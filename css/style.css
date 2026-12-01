@@ -743,10 +743,10 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .sm-glare i:nth-child(3) { width: 40px; height: 40px; translate: -50% -50%; background: #fff; }
 .sm-glare i:nth-child(4) { width: 8px; height: 150px; translate: -50% -50%; rotate: 45deg; }
 .sm-glare i:nth-child(5) { width: 8px; height: 150px; translate: -50% -50%; rotate: -45deg; }
-.s-glare .sm-glare { animation: sm-glare 0.65s steps(10) both; }
+.sm-glare { display: none; }
 @keyframes sm-glare { 0% { opacity: 0; transform: scale(0.1); } 30% { opacity: 1; transform: scale(1.1); } 60% { opacity: 1; transform: scale(0.8) rotate(45deg); } 100% { opacity: 0; transform: scale(1.6) rotate(45deg); } }
-.s-glare.summon::after { content: ''; position: absolute; inset: 0; background: #fff7d6; animation: sm-flash 0.5s ease-out 0.15s both; pointer-events: none; z-index: 5; }
-@keyframes sm-flash { 0% { opacity: 0; } 25% { opacity: 0.9; } 100% { opacity: 0; } }
+.s-glare.summon::after { content: ''; position: absolute; inset: 0; background: #fff; animation: sm-flash 1.2s ease-in-out both; pointer-events: none; z-index: 5; }
+@keyframes sm-flash { 0% { opacity: 0; } 40% { opacity: 1; } 62% { opacity: 1; } 100% { opacity: 0; } }
 .s-reveal .sm-glare { animation: none; opacity: 0; }
 .sm-card {
   z-index: 3; width: min(84vw, 380px); will-change: transform, opacity; padding: 12px 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px;

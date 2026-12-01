@@ -726,7 +726,7 @@ function summonShow(r, by) {
       () => { o.classList.add('s-spot'); Sfx.summon(); return fast ? 100 : 350; },
       () => { o.classList.add('s-palace'); return fast ? 200 : 1500; },
       () => { o.classList.add('s-text'); return fast ? 300 : (special ? 1400 : 1100); },
-      () => { o.classList.add('s-glare'); return fast ? 0 : 650; },
+      () => { o.classList.add('s-glare'); return fast ? 0 : 600; }, // full white flash; the portrait appears as it fades
       () => { o.classList.add('s-reveal'); Sfx.reveal(special); return fast ? 300 : 1300; }, // the portrait alone, centre stage
       () => { o.classList.add('s-info'); return fast ? 400 : (special ? 2400 : 1800); },        // then the card forms around it
       () => close(),
