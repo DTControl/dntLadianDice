@@ -63,7 +63,8 @@ const Tray = (() => {
       faces.push([11, (2 * k + 1) % 10, (2 * k + 2) % 10, (2 * k + 3) % 10]);  // lower kites
     }
     const S = 0.78; // size relative to the d6
-    return polyhedron(v.map(p => p.map(c => c * S)), faces, f => f.find(i => i >= 10), 1.15, 0.42);
+    // UV: the whole kite fits inside the square face art (see /mnt/project-files/ladiandice/d10/d10_face_template.png).
+    return polyhedron(v.map(p => p.map(c => c * S)), faces, f => f.find(i => i >= 10), 1.18, 0.347);
   })();
 
   // d8: octahedron.
