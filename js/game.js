@@ -32,8 +32,7 @@ const $app = document.getElementById('app');
 $app.innerHTML = `
   <header class="top" id="top"></header>
   <section class="monsters" id="monsters"></section>
-  <div class="tray-slot"><section class="tray" id="tray" aria-label="Dice tray"></section></div>
-  <ol class="log" id="log"></ol>
+  <section class="tray" id="tray" aria-label="Dice tray"></section>
   <section class="party" id="party"></section>
   <footer class="controls" id="controls"></footer>
   <svg class="aims" id="aims" aria-hidden="true"></svg>
@@ -161,17 +160,31 @@ function swapRow(id) {
   const to = h.row === 'front' ? 'back' : 'front';
   const p = freePos(to);
   if (p == null) return;
-  h.row = to; h.pos = p;
-  render();
+  tryMove(() => { h.row = to; h.pos = p; });
 }
 
-// Drag and drop: move to a cell, swapping with whoever is there.
+// Drag and drop: move to a cell (or to the end of a row with pos "any"), swapping with whoever is there.
 function moveTo(id, row, pos) {
   const h = hero(id);
-  if (!h || (h.row === row && h.pos === pos)) return render();
+  if (!h) return render();
+  if (pos === 'any') { if (h.row === row) return render(); pos = freePos(row); if (pos == null) return render(); }
+  if (h.row === row && h.pos === pos) return render();
   const other = memberAt(row, pos);
-  if (other) { other.row = h.row; other.pos = h.pos; }
-  h.row = row; h.pos = pos;
+  tryMove(() => {
+    if (other) { other.row = h.row; other.pos = h.pos; }
+    h.row = row; h.pos = pos;
+  });
+}
+
+// Before a fight you can leave a bad formation (Fight stays locked). Mid-fight a bad move is undone.
+function tryMove(change) {
+  const saved = state.heroes.map(h => [h, h.row, h.pos]);
+  change();
+  state.warn = null;
+  if (state.phase !== 'formation' && formationProblem()) {
+    state.warn = formationProblem();
+    for (const [h, row, pos] of saved) { h.row = row; h.pos = pos; }
+  }
   render();
 }
 
@@ -214,6 +227,7 @@ function startTurn() {
 // Your roll comes in phases: pawns first, then heroes (heroes can reroll after).
 function rollParty() {
   state.phase = 'rolling';
+  state.warn = null;
   for (const h of livingHeroes()) h.roll = rollHero(h);
   if (!canReroll()) state.rerolls = 0; // pawns can't reroll, so nothing to wait for
   const pawns = livingHeroes().filter(h => h.pawn), heroes = livingHeroes().filter(h => !h.pawn);
@@ -514,6 +528,14 @@ function nextFight() {
 
 // ---------- render ----------
 
+// HP as pixel hearts: one heart per point.
+function hearts(hp, max) {
+  const n = Math.max(0, hp);
+  let out = '';
+  for (let i = 0; i < max; i++) out += `<i class="ht ${i < n ? 'full' : ''}"></i>`;
+  return `<div class="hearts" title="${n}/${max} HP" aria-label="${n} of ${max} HP">${out}</div>`;
+}
+
 function hpBar(hp, max) {
   const pct = Math.max(0, Math.round((hp / max) * 100));
   return `<div class="hp"><div class="hp-fill" style="width:${pct}%"></div><span class="hp-num">${hp}/${max}</span></div>`;
@@ -550,7 +572,7 @@ function monsterHtml(m) {
         </div>
         <div class="m-label">${m.label}</div>
       </div>
-      ${hpBar(m.hp, m.maxHp)}
+      ${hearts(m.hp, m.maxHp)}
       <div class="m-intent">${intent}</div>
       ${hit ? `<div class="float">-${hit}</div>` : ''}
     </button>`;
@@ -575,13 +597,16 @@ function dieBadge(h) {
   if (state.phase === 'formation') return `<div class="die badge is-empty" data-die="${h.id}">${h.die}</div>`;
   if (!r || state.hidden.has(h.id)) return `<div class="die badge ${state.hidden.has(h.id) ? 'is-pending' : 'is-empty'}" data-die="${h.id}">${state.hidden.has(h.id) ? '·' : ''}</div>`;
   const act = ACTIONS[r.action];
-  return `<div class="die badge" data-die="${h.id}" style="background:${r.thrown.some(t => t.bonus) ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : NO_NUMBER[r.action] || r.value}</div>`;
+  const reach = outOfReach(h) && state.phase === 'assign' ? ' is-noreach' : '';
+  const tip = r.action === 'Recruit' ? `Recruit ${r.pool}` : `${r.action}${r.value ? ' ' + r.value : ''}${r.text ? ' (' + r.text + ')' : ''}${isRanged(r) ? ', ranged' : ''}${reach ? ': can\'t reach from the back' : ''}`;
+  return `<div class="die badge${reach}" title="${tip}" data-die="${h.id}" style="background:${r.thrown.some(t => t.bonus) ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : NO_NUMBER[r.action] || r.value}</div>`;
 }
 
 function heroHtml(h) {
   const formation = state.phase === 'formation';
+  const canMove = formation || (state.phase === 'intent' && !state.rolling && !state.using);
   const info = `<button class="info-btn" data-action="card" data-id="${h.id}" aria-label="Open ${h.name}'s card">i</button>`;
-  const drag = formation ? `data-drag="${h.id}" data-cell="${h.row}:${h.pos}"` : '';
+  const drag = canMove ? `data-drag="${h.id}" data-cell="${h.row}:${h.pos}"` : '';
   if (h.dead) {
     return `<div class="slot hero ${kindClass(h)} is-dead" aria-label="${h.name} dead">
       <div class="h-name">${h.name}</div>
@@ -605,38 +630,30 @@ function heroHtml(h) {
     state.selected === h.id ? 'is-selected' : '',
     state.hits[h.id] ? 'is-hit' : '',
     usingItem || targeting ? 'is-healable' : '',
-    formation ? 'is-movable' : '',
+    canMove ? 'is-movable' : '',
     h.untargetable ? 'is-untargetable' : '',
     aimers.length ? 'is-aimed' : '',
   ].join(' ');
   let action = '', enabled = false;
-  if (formation) { action = 'swap'; enabled = true; }
+  if (canMove) { action = 'swap'; enabled = true; }
   else if (usingItem) { action = 'use'; enabled = true; }
   else if (rolling) { action = 'lock'; enabled = !!r && (!h.pawn || RULES.pawnsCanReroll); }
   else if (assign) { action = 'tap'; enabled = targeting || usable(h); }
   if (!enabled && !busy) { action = 'card'; enabled = true; } // nothing to do with this one: a tap opens their card
-  const itemNames = (h.items || []).map(i => ITEMS[i].name);
-  let math = '&nbsp;';
-  if (formation) math = diceLabel(h);
-  else if (showRoll) math = (outOfReach(h) && state.phase === 'assign' ? 'out of reach' : r.action === 'Recruit' ? `Recruit ${r.pool}` : r.action) + (r.text ? ' ' + r.text : '');
-  else if (!r && !state.hidden.has(h.id) && state.phase !== 'intent') math = 'joins next turn';
   return `
     <div class="${cls}" ${drag} data-unit="${h.id}">
       <button class="h-body" data-action="${action}" data-id="${h.id}" ${enabled ? '' : 'disabled'}
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
         <div class="h-name">${h.name}</div>
-        <div class="h-role">${roleLine(h)}</div>
         <div class="pf-wrap">${portraitHtml(h)}${dieBadge(h)}</div>
-        ${hpBar(h.hp, h.maxHp)}
-        <div class="h-math">${math}</div>
-        <div class="h-foot">
-          ${h.shield ? `<span class="h-shield">◆ ${h.shield}</span>` : ''}
-          ${h.untargetable ? '<span class="h-untarget">untargetable</span>' : ''}
-          ${h.pawn && state.phase === 'rolling' && r && !busy ? '<span class="h-noreroll">no reroll</span>' : ''}
-          ${itemNames.length ? `<span class="h-item" title="${ITEMS[h.items[0]].desc}">${itemNames.join(', ')}</span>` : ''}
-        </div>
+        ${hearts(h.hp, h.maxHp)}
+        ${h.shield || h.untargetable ? `<div class="h-foot">
+          ${h.shield ? `<span class="h-shield" title="Shield: blocks ${h.shield} damage">◆${h.shield}</span>` : ''}
+          ${h.untargetable ? '<span class="h-untarget" title="Can\'t be attacked this turn">⊘</span>' : ''}
+        </div>` : ''}
       </button>
       ${info}
+      ${(h.items || []).map((it, k) => `<span class="item-gem" style="--k:${k}" tabindex="0" aria-label="${ITEMS[it].name}: ${ITEMS[it].desc}">◆<span class="tip"><b>${ITEMS[it].name}</b>${ITEMS[it].desc}</span></span>`).join('')}
       ${aimers.length ? `<div class="aim-tag">${aimers.map(m => `<b>${m.label}</b>`).join('')}</div>` : ''}
       ${state.hits[h.id] != null ? `<div class="float">-${state.hits[h.id]}</div>` : ''}
       ${state.heals[h.id] != null ? `<div class="float heal">+${state.heals[h.id]}</div>` : ''}
@@ -695,7 +712,7 @@ function partyHtml() {
     return `
     <div class="row-wrap">
       <div class="row-label">${label} <span class="muted">${n}</span></div>
-      <div class="row ${cols >= 5 ? 'is-compact' : ''}" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); --pf:${PF_SIZES[cols] || 36}px">${cells}</div>
+      <div class="row ${cols >= 5 ? 'is-compact' : ''}" data-cell="${name}:any" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); --pf:${PF_SIZES[cols] || 36}px">${cells}</div>
     </div>`;
   };
   return row('front', front, 'Frontline', c.front) + row('back', back, 'Backline', c.back);
@@ -715,9 +732,8 @@ function controlsHtml() {
       <div class="btns"><button class="btn primary" data-action="fight" ${problem ? 'disabled' : ''}>Fight</button></div>`;
   }
   if (state.phase === 'intent' && !state.rolling) {
-    const aims = livingMonsters().map(m => { const t = hero(m.intent.targetId); return `${m.label} → ${t ? t.name : 'no one'} (${m.intent.roll.value})`; }).join(', ');
     return `
-      <p class="hint">${aims}. Your turn.</p>
+      <p class="hint ${state.warn ? 'warn' : ''}">${state.warn || 'Tap or drag to rearrange, then Roll.'}</p>
       <div class="btns">${itemsBtn()}<button class="btn primary" data-action="roll">Roll</button></div>`;
   }
   if (state.using) {
@@ -732,7 +748,7 @@ function controlsHtml() {
   }
   if (state.phase === 'rolling') {
     return `
-      <p class="hint">Tap a hero to keep their die, then reroll the rest. Pawns can't reroll.</p>
+      <p class="hint">Tap a hero to keep their die, then reroll the rest.</p>
       <div class="btns">
         ${itemsBtn()}
         <button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>Reroll <span class="pill">${state.rerolls}</span></button>
@@ -837,7 +853,6 @@ function render() {
     <div class="brand">LadianDice</div>
     <div class="meta">Act <b>${state.act}</b> · Fight <b>${state.fightInAct}/${ACTS[Math.min(state.act, ACTS.length) - 1].fights}</b> · Turn <b>${state.turn}</b> · <b>${alive}/${PARTY_MAX}</b></div>`;
   $('monsters').innerHTML = state.monsters.map(monsterHtml).join('');
-  $('log').innerHTML = state.log.map(l => `<li>${l}</li>`).join('');
   $('party').innerHTML = partyHtml();
   $('controls').innerHTML = controlsHtml();
   $('overlays').innerHTML = overlayHtml() + bagHtml() + cardHtml();
@@ -872,7 +887,8 @@ window.addEventListener('resize', () => drawAims());
 // ---------- drag and drop (formation) ----------
 let drag = null, dragEndAt = 0;
 $app.addEventListener('pointerdown', e => {
-  if (state.phase !== 'formation' || e.target.closest('.info-btn')) return;
+  const canMove = state.phase === 'formation' || (state.phase === 'intent' && !state.rolling && !state.using);
+  if (!canMove || e.target.closest('.info-btn, .item-gem')) return;
   const el = e.target.closest('[data-drag]');
   if (el) drag = { id: el.dataset.drag, el, x: e.clientX, y: e.clientY, ghost: null };
 });
@@ -903,7 +919,7 @@ window.addEventListener('pointerup', () => {
   if (!d.ghost) return; // just a tap: the click handler does it
   d.ghost.remove();
   dragEndAt = performance.now();
-  if (d.cell) { const [row, pos] = d.cell.split(':'); moveTo(d.id, row, Number(pos)); }
+  if (d.cell) { const [row, pos] = d.cell.split(':'); moveTo(d.id, row, pos === 'any' ? 'any' : Number(pos)); }
   else render();
 });
 

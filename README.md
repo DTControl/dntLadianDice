@@ -19,6 +19,13 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Prototype 0.4: retro table
+
+- The app is a varnished tabletop with a dark edge. Frames are square and bevelled, names use the display font, HP is pixel hearts.
+- The dice tray is a felt well built into the table: always there, no zoom. Dice roll in real time with heavy gravity, low bounce and a jolt on hard landings. 2×/4× and tap-to-skip still work.
+- No log box and no filler text (role, action names). Hover a die badge for what it does. Items are a gem on the card: hover or focus it to read the item.
+- You can rearrange every turn before Roll (tap to switch rows, or drag onto someone to swap, or onto a row). A move that leaves the backline bigger than the frontline is undone.
+
 ## Prototype 0.3: look and feel
 
 - **Wooden table** background and felt tray, drawn in code at startup (`js/look.js`), no image files.

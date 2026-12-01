@@ -4,50 +4,51 @@
 (() => {
   const rnd = (a, b) => a + Math.random() * (b - a);
 
+  // Tabletop: three long boards running the length of the table, no butt joints (those read as a floor),
+  // tight grain and a warm varnish.
   function wood() {
-    const W = 512, H = 512, planks = 4, ph = H / planks;
+    const W = 512, H = 512, boards = 3, bw = W / boards;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d');
-    const tones = [[86, 54, 31], [76, 47, 27], [94, 60, 35], [70, 43, 25]];
-    for (let p = 0; p < planks; p++) {
+    const tones = [[104, 58, 30], [96, 52, 27], [110, 63, 33]];
+    for (let p = 0; p < boards; p++) {
       const [r, gr, b] = tones[p];
-      const y = p * ph;
-      const grad = g.createLinearGradient(0, y, 0, y + ph);
-      grad.addColorStop(0, `rgb(${r + 8},${gr + 5},${b + 3})`);
-      grad.addColorStop(1, `rgb(${r - 8},${gr - 6},${b - 4})`);
+      const x = p * bw;
+      const grad = g.createLinearGradient(x, 0, x + bw, 0);
+      grad.addColorStop(0, `rgb(${r - 10},${gr - 7},${b - 4})`);
+      grad.addColorStop(0.5, `rgb(${r + 6},${gr + 4},${b + 2})`);
+      grad.addColorStop(1, `rgb(${r - 12},${gr - 8},${b - 5})`);
       g.fillStyle = grad;
-      g.fillRect(0, y, W, ph);
-      // grain: wavy lines whose period divides the width, so the tile wraps without a seam
-      for (let i = 0; i < 90; i++) {
-        const y0 = y + rnd(0, ph), amp = rnd(0.5, 3.5), k = 1 + Math.floor(rnd(0, 3)), off = rnd(0, 6.28);
-        const dark = Math.random() < 0.6;
-        g.strokeStyle = dark ? `rgba(30,16,6,${rnd(0.08, 0.22)})` : `rgba(170,120,70,${rnd(0.05, 0.14)})`;
-        g.lineWidth = rnd(0.4, 1.8);
+      g.fillRect(x, 0, bw, H);
+      // grain runs along the board; its period divides the height so the tile wraps
+      for (let i = 0; i < 70; i++) {
+        const x0 = x + rnd(2, bw - 2), amp = rnd(1, 6), k = 1 + Math.floor(rnd(0, 2)), off = rnd(0, 6.28);
+        const dark = Math.random() < 0.65;
+        g.strokeStyle = dark ? `rgba(40,18,6,${rnd(0.1, 0.25)})` : `rgba(190,120,60,${rnd(0.06, 0.14)})`;
+        g.lineWidth = rnd(0.5, 2);
         g.beginPath();
-        for (let x = 0; x <= W; x += 4) {
-          const yy = Math.min(y + ph - 1, Math.max(y + 1, y0 + Math.sin((x / W) * 6.283 * k + off) * amp));
-          x ? g.lineTo(x, yy) : g.moveTo(x, yy);
+        for (let y = 0; y <= H; y += 4) {
+          const xx = Math.min(x + bw - 1, Math.max(x + 1, x0 + Math.sin((y / H) * 6.283 * k + off) * amp));
+          y ? g.lineTo(xx, y) : g.moveTo(xx, y);
         }
         g.stroke();
       }
-      // a knot now and then
-      if (Math.random() < 0.6) {
-        const kx = rnd(40, W - 40), ky = y + rnd(ph * 0.3, ph * 0.7);
-        for (let rr = 14; rr > 1; rr -= 2.5) {
-          g.strokeStyle = `rgba(35,18,8,${0.12 + (14 - rr) * 0.02})`;
-          g.lineWidth = 1.2;
-          g.beginPath(); g.ellipse(kx, ky, rr * 1.8, rr * 0.7, 0, 0, 6.283); g.stroke();
-        }
-      }
-      // plank seams
-      g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, y, W, 2);
-      g.fillStyle = 'rgba(255,220,170,0.07)'; g.fillRect(0, y + 2, W, 1);
-      const jx = Math.floor(rnd(30, W - 30));
-      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(jx, y, 2, ph);
+      // the gap between boards
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(x, 0, 1.5, H);
+      g.fillStyle = 'rgba(255,210,160,0.06)'; g.fillRect(x + 1.5, 0, 1, H);
     }
-    noise(g, W, H, 12);
-    return c.toDataURL('image/jpeg', 0.82);
+    noise(g, W, H, 10);
+    return c.toDataURL('image/jpeg', 0.85);
+  }
+
+  // 7x6 pixel heart for HP.
+  function heart(fill, shine) {
+    const rows = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+    let rects = '';
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') rects += `<rect x='${x}' y='${y}' width='1' height='1'/>`; }));
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'><g fill='${fill}'>${rects}</g>${shine ? `<rect x='1' y='1' width='1' height='1' fill='${shine}'/>` : ''}</svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
 
   function felt() {
@@ -79,5 +80,7 @@
     const root = document.documentElement.style;
     root.setProperty('--wood', `url(${wood()})`);
     root.setProperty('--felt-img', `url(${felt()})`);
+    root.setProperty('--heart-full', heart('#e0443a', '#ffb8a8'));
+    root.setProperty('--heart-empty', heart('#3a2420'));
   } catch (e) { /* plain colors are the fallback */ }
 })();

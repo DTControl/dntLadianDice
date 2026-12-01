@@ -3,19 +3,20 @@
 //   1. The game decides every result first (dice.js), so the rules never depend on the physics.
 //   2. The throw is simulated in one go, invisibly, until every die is at rest (a few ms of CPU).
 //   3. We check which face ended up on top, then relabel the die so that face shows the decided number.
-//   4. The recorded throw is played back (speed button: 1x / 2x / 4x, tap the tray to skip).
-//   5. The dice fly out of the tray to whoever rolled them, and the tray shrinks back.
+//   4. The recorded throw is played back in real time, with a small jolt on hard landings
+//      (speed button: 1x / 2x / 4x, tap the tray to skip).
+//   5. The dice fly out of the tray to whoever rolled them.
 // If WebGL or the libraries are missing, the tray is skipped and results show instantly.
 
 const Tray = (() => {
-  const BASE_SPEED = 0.6;     // 1x playback. 1 = real time
+  const BASE_SPEED = 1;       // 1x playback. 1 = real time (slow motion made the dice feel weightless)
   const SPEEDS = [1, 2, 4];
-  const GRAVITY = -40;
+  const GRAVITY = -75;        // heavy dice: fall fast, bounce low
   const DEPTH = 5.4;          // tray depth in world units. Width follows the box's aspect ratio
   const MAX_STEPS = 60 * 5;   // give up simulating after 5s of game time
 
   let ready = false;
-  let el, slot, shade, labelsEl, titleEl, speedBtn, renderer, scene, camera, width = 12;
+  let el, labelsEl, titleEl, speedBtn, renderer, scene, camera, width = 12;
   let speedIdx = 0, skip = false, isOpen = false;
   try { speedIdx = Math.max(0, SPEEDS.indexOf(Number(localStorage.getItem('ld-speed')))); } catch (e) {}
   const dice = new Map();     // key -> { dieKey, mesh, labelEl, face }
@@ -196,10 +197,6 @@ const Tray = (() => {
   // container = the small tray strip in the layout. While rolling it zooms into a big overlay.
   function init(container) {
     el = container;
-    slot = el.parentElement;
-    shade = document.createElement('div');
-    shade.className = 'tray-shade';
-    document.body.appendChild(shade);
     titleEl = document.createElement('div');
     titleEl.className = 'tray-title';
     el.appendChild(titleEl);
@@ -214,7 +211,7 @@ const Tray = (() => {
     });
     el.appendChild(speedBtn);
     showSpeed();
-    el.addEventListener('click', () => { if (isOpen) skip = true; }); // tap the tray to skip to the landing
+    el.addEventListener('click', () => { if (isOpen) skip = true; }); // tap the tray while dice roll to skip to the landing
 
     if (typeof THREE === 'undefined' || typeof CANNON === 'undefined') return;
     try {
@@ -297,48 +294,28 @@ const Tray = (() => {
     dice.delete(key);
   }
 
-  // ---------- zoom in / out ----------
+  // ---------- roll title ----------
 
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function bigRect() {
-    const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-    const w = Math.min(vw - 20, 520);
-    const h = Math.min(vh * 0.56, 480);
-    return { left: (vw - w) / 2, top: Math.max(50, vh * 0.16), width: w, height: h };
-  }
-
-  function place(r) {
-    Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  }
-
-  // Lift the strip out of the layout and grow it into the big tray.
+  // The tray is part of the table and never moves. open/close only set the title and the "rolling" look.
   async function open(title) {
     titleEl.textContent = title || '';
-    if (isOpen) return;
     isOpen = true;
-    place(slot.getBoundingClientRect());
-    el.classList.add('is-floating');
-    el.getBoundingClientRect(); // reflow so the transition starts from the strip
-    el.classList.add('is-open');
-    shade.classList.add('is-on');
-    place(bigRect());
-    await wait(reduceMotion() ? 0 : 320);
-    resize();
+    el.classList.add('is-rolling');
   }
-
   async function close() {
-    if (!isOpen) return;
     isOpen = false;
     titleEl.textContent = '';
-    el.classList.remove('is-open');
-    shade.classList.remove('is-on');
-    place(slot.getBoundingClientRect());
-    await wait(reduceMotion() ? 0 : 320);
-    el.classList.remove('is-floating');
-    el.removeAttribute('style');
-    resize();
+    el.classList.remove('is-rolling');
+  }
+
+  // A small jolt of the whole tray when a die slams down.
+  function thud(strength) {
+    if (reduceMotion() || !el.animate) return;
+    const d = Math.min(3, strength / 12);
+    el.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${d}px)` }, { transform: 'translateY(0)' }], { duration: 110, easing: 'ease-out' });
   }
 
   // ---------- throwing ----------
@@ -356,7 +333,7 @@ const Tray = (() => {
     world.solver.iterations = 14;
     world.allowSleep = false;
     const mat = new CANNON.Material('dice');
-    world.addContactMaterial(new CANNON.ContactMaterial(mat, mat, { friction: 0.3, restitution: 0.32 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(mat, mat, { friction: 0.45, restitution: 0.2 }));
 
     // floor + 4 walls (planes face into the tray)
     const W = width, D = DEPTH;
@@ -380,22 +357,26 @@ const Tray = (() => {
     const lanes = Math.max(1, Math.min(4, Math.floor(D - 1.4)));
     const bodies = throws.map((t, i) => {
       const b = makeBody(t.dieKey, mat);
-      b.linearDamping = 0.08;   // settles sooner without looking floaty
-      b.angularDamping = 0.12;
+      b.linearDamping = 0.02;
+      b.angularDamping = 0.06;
       const lane = i % lanes, col = Math.floor(i / lanes);
-      b.position.set(dir * (-W / 2 + 0.8 + Math.min(col * 1.1, W / 3)), 2.2 + (i % 3) * 0.9, -D / 2 + 1 + lane * (D - 2) / Math.max(1, lanes - 1) + (Math.random() - 0.5) * 0.3);
+      b.position.set(dir * (-W / 2 + 0.8 + Math.min(col * 1.1, W / 3)), 3 + (i % 3) * 0.9, -D / 2 + 1 + lane * (D - 2) / Math.max(1, lanes - 1) + (Math.random() - 0.5) * 0.3);
       b.quaternion.setFromEuler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
-      b.velocity.set(dir * (W * 1.1 + Math.random() * 5), -1 - Math.random() * 2, (Math.random() - 0.5) * 6);
+      b.velocity.set(dir * (W * 1.3 + Math.random() * 6), -4 - Math.random() * 3, (Math.random() - 0.5) * 6);
       b.angularVelocity.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
       world.addBody(b);
       return b;
     });
 
     // simulate the whole throw up front, recording every step
-    const frames = [];
+    const frames = [], impacts = [];
     let calm = 0;
     for (let s = 0; s < MAX_STEPS; s++) {
+      const before = bodies.map(b => b.velocity.y);
       world.step(1 / 60);
+      // a hard landing = a big downward speed that suddenly stops
+      const hit = Math.max(0, ...bodies.map((b, k) => (before[k] < -8 && b.velocity.y - before[k] > 8 ? -before[k] : 0)));
+      if (hit) impacts.push({ frame: s, strength: hit });
       frames.push(bodies.map(b => [b.position.x, b.position.y, b.position.z, b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w]));
       const moving = bodies.some(b => b.velocity.length() > 0.15 || b.angularVelocity.length() > 0.2);
       calm = moving ? 0 : calm + 1;
@@ -442,10 +423,11 @@ const Tray = (() => {
       };
       if (reduceMotion()) return finish();
       // Time is accumulated per frame so the speed button works mid-throw.
-      let f = 0, prev = performance.now();
+      let f = 0, prev = performance.now(), nextImpact = 0;
       const tick = now => {
         f += Math.max(0, Math.min(now - prev, 50)) / 1000 * 60 * BASE_SPEED * SPEEDS[speedIdx];
         prev = now;
+        while (nextImpact < impacts.length && impacts[nextImpact].frame <= f) thud(impacts[nextImpact++].strength);
         if (skip || f >= frames.length - 1) return finish();
         apply(Math.floor(f), f - Math.floor(f));
         draw();

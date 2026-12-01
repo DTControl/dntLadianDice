@@ -1,5 +1,6 @@
-/* LadianDice — look. One portrait column: monsters on top, the dice tray strip, log, the two party rows,
-   controls pinned at the bottom. Everything sits on a wooden table (texture drawn in js/look.js). */
+/* LadianDice — look. One portrait column on a wooden tabletop: monsters on top, the dice tray built into
+   the table, the two party rows, controls pinned at the bottom. Retro on purpose: square bevelled frames,
+   pixel hearts, no soft modern corners. Textures are drawn in js/look.js. */
 :root {
   --bg: #1a120c;        /* fallback under the wood */
   --surface: #221a14;   /* cards */
@@ -28,10 +29,7 @@
 html, body { height: 100%; }
 body {
   margin: 0;
-  background-color: var(--bg);
-  background-image: radial-gradient(ellipse at 50% 35%, transparent 35%, rgba(0,0,0,0.6) 100%), var(--wood);
-  background-size: 100% 100%, 512px 512px;
-  background-attachment: fixed, scroll;
+  background: radial-gradient(ellipse at 50% 30%, #2a1d14, #0b0705 75%) fixed;
   color: var(--fg);
   font: 14px/1.4 var(--font-body);
   -webkit-tap-highlight-color: transparent;
@@ -41,10 +39,17 @@ button { font: inherit; color: inherit; }
 #app {
   position: relative;
   max-width: 480px;
+  /* the tabletop: varnished boards, a lamp-lit middle, and a thick rounded-over edge on the sides */
+  background:
+    radial-gradient(ellipse at 50% 28%, rgba(255, 200, 130, 0.14), transparent 60%),
+    linear-gradient(90deg, rgba(0,0,0,0.55), transparent 6%, transparent 94%, rgba(0,0,0,0.55)),
+    var(--wood) 0 0 / 512px 512px,
+    #5e3519;
+  box-shadow: inset 6px 0 0 #2e170a, inset -6px 0 0 #2e170a, inset 8px 0 0 rgba(255,190,120,0.18), inset -8px 0 0 rgba(255,190,120,0.18), 0 0 40px #000;
   min-height: 100%;
   margin: 0 auto;
-  padding-left: max(12px, env(safe-area-inset-left, 0px));
-  padding-right: max(12px, env(safe-area-inset-right, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 10px 0;
   display: flex;
   flex-direction: column;
@@ -54,9 +59,10 @@ button { font: inherit; color: inherit; }
 .muted { color: var(--muted); font-weight: 400; }
 
 /* Shared "card on the table" look: dark leather with a thin brass edge and a soft drop shadow. */
-.monster, .slot.hero, .log, .panel, .btn {
+.monster, .slot.hero, .panel, .btn {
   background: linear-gradient(180deg, var(--card-top), var(--card-bot));
-  box-shadow: inset 0 1px 0 rgba(255, 230, 190, 0.08), 0 3px 8px rgba(0, 0, 0, 0.45);
+  /* bevel: light top-left, dark bottom-right, then a hard shadow on the table */
+  box-shadow: inset 1px 1px 0 rgba(255, 225, 180, 0.16), inset -1px -1px 0 rgba(0, 0, 0, 0.6), 3px 4px 0 rgba(0, 0, 0, 0.35);
 }
 
 /* ---- top bar ---- */
@@ -71,7 +77,7 @@ button { font: inherit; color: inherit; }
   position: relative;
   text-align: left;
   border: 1px solid color-mix(in srgb, var(--blood) 55%, var(--line));
-  border-radius: 12px;
+  border-radius: 3px;
   padding: 8px 10px 9px;
   display: flex; flex-direction: column; gap: 6px;
   min-width: 0;
@@ -101,24 +107,20 @@ button { font: inherit; color: inherit; }
   font: 600 10px/1 var(--font-num); color: var(--fg); text-shadow: 0 1px 1px #000;
 }
 
-/* ---- log ---- */
-.log { list-style: none; margin: 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; min-height: 0; }
-.log li { color: var(--muted); }
-.log li:first-child { color: var(--fg); }
 
 /* ---- portraits (the main thing on every card) with the die as a badge ---- */
 .pf-wrap { position: relative; width: var(--pf, 56px); height: var(--pf, 56px); flex: none; }
 .portrait {
-  width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+  width: 100%; height: 100%; border-radius: 2px; overflow: hidden;
   display: grid; place-items: center;
   background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--pc) 65%, #fff), var(--pc) 60%, color-mix(in srgb, var(--pc) 60%, #000));
-  box-shadow: 0 0 0 2px #120c08, 0 0 0 4px var(--ring, var(--brass-dim)), 0 3px 6px #000a;
+  box-shadow: 0 0 0 2px #120c08, 0 0 0 4px var(--ring, var(--brass-dim)), 0 0 0 5px #120c08, 3px 4px 0 5px rgba(0,0,0,0.35);
   font: 400 calc(var(--pf, 56px) * 0.55)/1 var(--font-display); color: #fff; text-shadow: 0 1px 2px #0008;
 }
 .portrait img { width: 100%; height: 100%; object-fit: cover; }
 .portrait.is-hero { --ring: var(--brass); }
-.portrait.is-special { --ring: var(--brass); border-radius: 26%; }
-.portrait.is-pawn { --ring: var(--steel); border-radius: 26%; }
+.portrait.is-special { --ring: var(--brass); }
+.portrait.is-pawn { --ring: var(--steel); }
 .portrait.is-monster { --ring: #7a2a20; }
 .pf-wrap .die.badge {
   position: absolute; right: calc(var(--pf, 56px) * -0.14); bottom: calc(var(--pf, 56px) * -0.12);
@@ -135,7 +137,7 @@ button { font: inherit; color: inherit; }
 .row-label .muted { font-family: var(--font-num); letter-spacing: 0; }
 .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 
-.slot { position: relative; min-width: 0; border-radius: 12px; }
+.slot { position: relative; min-width: 0; border-radius: 3px; }
 .slot.empty { border: 1px dashed rgba(214, 162, 63, 0.25); min-height: 96px; display: grid; place-items: center; color: var(--muted); font-size: 12px; background: rgba(0, 0, 0, 0.18); }
 .slot.cell { min-height: 74px; }
 .slot.hero { border: 1px solid var(--line); }
@@ -144,7 +146,7 @@ button { font: inherit; color: inherit; }
 .slot.hero.is-pawn { border-color: color-mix(in srgb, var(--steel) 40%, var(--line)); background: linear-gradient(180deg, #24221f, #181614); }
 .h-body {
   width: 100%; background: none; border: 0; padding: 6px 4px 5px; color: inherit; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 3px;
 }
 .h-body:disabled { cursor: default; }
 .h-body .pf-wrap { margin: 2px 0 4px; }
@@ -158,7 +160,7 @@ button { font: inherit; color: inherit; }
 .h-noreroll { font: 600 8px/1 var(--font-body); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
 .h-untarget { font: 700 9px/1 var(--font-body); color: #fff; background: #5b4a8a; border-radius: 4px; padding: 2px 4px; text-transform: uppercase; }
 .info-btn {
-  position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 50%;
+  position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 2px;
   border: 1px solid var(--line); background: rgba(0,0,0,0.35); color: var(--muted);
   font: italic 700 10px/1 Georgia, serif; display: grid; place-items: center; padding: 0; cursor: pointer;
 }
@@ -195,7 +197,7 @@ button { font: inherit; color: inherit; }
 /* ---- hero card ---- */
 .card { gap: 10px; }
 .card-art {
-  height: 150px; border-radius: 10px; display: grid; place-items: center; position: relative; overflow: hidden;
+  height: 150px; border-radius: 3px; display: grid; place-items: center; position: relative; overflow: hidden;
   background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 55%, #000) 0%, color-mix(in srgb, var(--pc) 25%, var(--bg)) 100%);
 }
 .portrait.big { --pf: 110px; width: 110px; height: 110px; font-size: 64px; }
@@ -207,7 +209,7 @@ button { font: inherit; color: inherit; }
 .lvl.is-todo { border-style: dashed; opacity: 0.6; }
 .card-meta { margin: 0; color: var(--muted); font-size: 12px; }
 .sides { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 40vh; overflow-y: auto; }
-.side { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-width: 0; }
+.side { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 3px; padding: 6px; min-width: 0; }
 .side-n { font: 600 10px/1 var(--font-num); color: var(--muted); width: 12px; text-align: right; flex: none; }
 .die.mini { width: 26px; height: 26px; font-size: 14px; border-radius: 6px; flex: none; }
 .side-text { font-size: 12px; min-width: 0; }
@@ -215,7 +217,7 @@ button { font: inherit; color: inherit; }
 .card-next { margin: 0; font-size: 12px; }
 
 .die {
-  width: 40px; height: 40px; border-radius: 8px;
+  width: 40px; height: 40px; border-radius: 3px;
   display: grid; place-items: center;
   background: var(--bone); color: var(--ink);
   font: 700 20px/1 var(--font-num);
@@ -225,37 +227,39 @@ button { font: inherit; color: inherit; }
 .die.is-empty { background: #2e2620; color: var(--muted); font-size: 11px; }
 @keyframes pulse { from { opacity: 0.5; } to { opacity: 1; } }
 
-/* ---- dice tray: a small strip that zooms into a big tray while dice roll ---- */
-.tray-slot { height: 40px; position: relative; }
+/* ---- dice tray: a felt-lined well cut into the table ---- */
 .tray {
-  position: absolute; inset: 0; border-radius: 12px; overflow: hidden; cursor: default;
+  position: relative; height: 170px; border-radius: 3px; overflow: hidden; flex: none;
   background:
-    radial-gradient(ellipse at 50% 35%, rgba(255,255,255,0.08), transparent 65%),
+    radial-gradient(ellipse at 50% 30%, rgba(255,255,255,0.07), transparent 65%),
     var(--felt-img),
     var(--felt);
-  border: 5px solid #3b2414;
-  box-shadow: inset 0 0 0 1px rgba(255, 220, 160, 0.12), inset 0 8px 22px #000b, 0 4px 10px #000a;
+  border: 10px solid #4a2812;
+  border-image: none;
+  /* the wooden lip (lit from above) and the shadow it casts into the well */
+  box-shadow:
+    0 0 0 1px #1b0c04,
+    inset 0 0 0 1px rgba(0,0,0,0.6),
+    inset 0 14px 18px -6px rgba(0,0,0,0.75),
+    inset 0 -4px 10px -4px rgba(0,0,0,0.5),
+    0 -2px 0 1px rgba(255, 200, 140, 0.15),
+    3px 4px 0 1px rgba(0,0,0,0.35);
 }
-.tray.is-floating { position: fixed; z-index: 20; transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease; }
-.tray.is-open { border-width: 8px; cursor: pointer; }
-.tray-shade { position: fixed; inset: 0; background: rgba(0,0,0,0.55); opacity: 0; pointer-events: none; transition: opacity .3s ease; z-index: 19; }
-.tray-shade.is-on { opacity: 1; }
+.tray.is-rolling { cursor: pointer; }
 .tray canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .tray-labels { position: absolute; inset: 0; pointer-events: none; }
 .tray-title {
-  position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none;
-  font: 400 15px/1 var(--font-display); color: rgba(241, 233, 218, 0.45); letter-spacing: 0.04em;
+  position: absolute; left: 10px; top: 8px; pointer-events: none;
+  font: 400 18px/1 var(--font-display); color: rgba(241, 233, 218, 0.55); letter-spacing: 0.04em; text-shadow: 0 1px 2px #000;
 }
-.tray-title:empty::before { content: 'Dice tray'; }
-.tray.is-open .tray-title { top: 12px; transform: none; font-size: 24px; color: rgba(241, 233, 218, 0.8); text-shadow: 0 2px 4px #000; }
+
 .tray-speed {
-  position: absolute; right: 6px; top: 50%; transform: translateY(-50%); z-index: 2;
-  min-width: 40px; height: 26px; border-radius: 13px; cursor: pointer;
+  position: absolute; right: 6px; top: 6px; z-index: 2;
+  min-width: 40px; height: 26px; border-radius: 3px; cursor: pointer;
   background: rgba(0,0,0,0.45); border: 1px solid rgba(214,162,63,0.5); color: var(--brass);
   font: 700 12px/1 var(--font-num);
 }
-.tray.is-open .tray-speed { top: 10px; transform: none; height: 32px; min-width: 52px; font-size: 14px; }
-.tray.is-open::after {
+.tray.is-rolling::after {
   content: 'tap to skip'; position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; pointer-events: none;
   font: 600 10px/1 var(--font-body); text-transform: uppercase; letter-spacing: 0.1em; color: rgba(241,233,218,0.35);
 }
@@ -295,7 +299,6 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .is-hit, .float, .die.is-pending, .aim-lines path { animation: none; }
   .float { opacity: 0; }
-  .tray.is-floating, .tray-shade { transition: none; }
 }
 
 /* ---- controls ---- */
@@ -309,7 +312,7 @@ button { font: inherit; color: inherit; }
 .hint.warn { color: var(--blood); }
 .btns { display: flex; gap: 10px; }
 .btn {
-  flex: 1; min-height: 50px; border-radius: 10px; cursor: pointer;
+  flex: 1; min-height: 50px; border-radius: 3px; cursor: pointer;
   border: 1px solid var(--line);
   font-weight: 600; font-size: 16px;
 }
@@ -320,7 +323,7 @@ button { font: inherit; color: inherit; }
 
 /* ---- overlay ---- */
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: grid; place-items: center; padding: 16px; z-index: 40; cursor: default; }
-.panel { border: 1px solid var(--brass); border-radius: 14px; padding: 22px; width: min(340px, 100%); text-align: center; display: flex; flex-direction: column; gap: 12px; }
+.panel { border: 1px solid var(--brass); border-radius: 3px; padding: 22px; width: min(340px, 100%); text-align: center; display: flex; flex-direction: column; gap: 12px; }
 .panel h2 { margin: 0; font-family: var(--font-display); font-size: 32px; font-weight: 400; color: var(--brass); }
 .panel p { margin: 0; color: var(--muted); }
 
@@ -329,8 +332,8 @@ button { font: inherit; color: inherit; }
 .sheet h2 { text-align: center; }
 .bag { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .bag-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
-.bag-item { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
-.bag-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--surface); color: var(--blood); font-size: 18px; }
+.bag-item { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 3px; padding: 10px; }
+.bag-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 3px; background: var(--surface); color: var(--blood); font-size: 18px; }
 .bag-text { flex: 1; min-width: 0; font-size: 13px; }
 .btn.small { flex: none; min-height: 38px; padding: 0 16px; font-size: 14px; }
 .bag-icon.equip { color: var(--brass); }
@@ -339,10 +342,40 @@ button { font: inherit; color: inherit; }
 .picks { display: flex; flex-direction: column; gap: 8px; }
 .pick {
   display: flex; gap: 12px; align-items: center; text-align: left; cursor: pointer;
-  background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+  background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 3px; padding: 10px;
 }
 .pick .portrait { --pf: 48px; width: 48px; height: 48px; flex: none; }
 .pick:hover, .pick:focus-visible { border-color: var(--brass); }
 .pick-text { min-width: 0; font-size: 13px; }
 .pick-sides { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
 .pick-sides .die.mini { width: 22px; height: 22px; font-size: 12px; border-radius: 5px; }
+
+/* ---- pixel hearts (HP) ---- */
+.hearts { display: flex; flex-wrap: wrap; gap: 2px 1px; justify-content: center; max-width: 100%; min-height: 9px; }
+.ht { width: 10px; height: 9px; background: var(--heart-empty) center / contain no-repeat; image-rendering: pixelated; }
+.ht.full { background-image: var(--heart-full); }
+.monster .hearts { justify-content: flex-start; }
+.row.is-compact .ht { width: 7px; height: 6px; }
+
+/* ---- items: a gem on the card, hover (or focus) shows what it does ---- */
+.item-gem {
+  position: absolute; right: 4px; top: calc(22px + var(--k, 0) * 18px); width: 16px; height: 16px; z-index: 2;
+  display: grid; place-items: center; font-size: 11px; color: var(--brass); cursor: help;
+  background: #120c08; border: 1px solid var(--brass-dim);
+}
+.item-gem .tip {
+  display: none; position: absolute; right: 0; top: 20px; width: 160px; z-index: 10;
+  background: #f0e2c0; color: #2a1a0c; border: 2px solid #2a1a0c; box-shadow: 3px 3px 0 rgba(0,0,0,0.5);
+  padding: 6px 8px; font: 12px/1.35 var(--font-body); text-align: left;
+}
+.item-gem .tip b { display: block; font: 400 16px/1.1 var(--font-display); }
+.item-gem:hover .tip, .item-gem:focus .tip { display: block; }
+
+/* a melee die in the backline can't be used: crossed out */
+.die.badge.is-noreach { opacity: 0.55; background-image: linear-gradient(135deg, transparent 45%, var(--blood) 45% 55%, transparent 55%) !important; }
+
+/* retro fonts: names in the display face */
+.h-name { font: 400 15px/1.05 var(--font-display); letter-spacing: 0.02em; }
+.row.is-compact .h-name { font-size: 12px; }
+.h-shield, .h-untarget { border-radius: 2px; }
+* { -webkit-user-select: none; user-select: none; }
