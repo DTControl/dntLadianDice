@@ -7,9 +7,12 @@ A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no i
 What works now:
 
 - **Formation** before each fight: tap a hero to move them between frontline and backline. The backline can never have more heroes than the frontline (5 heroes: 3-2, 4-1 or 5-0). Rows are only as wide as the biggest row, so there's no empty space. If deaths leave the backline bigger, a backliner steps up.
-- Two random monsters, **A** and **B**. They throw their own red dice into the tray, and the number is how hard they hit. You see who they're aiming at before you act.
+- Two random monsters, **A** and **B**. Each turn they throw first and declare who they'll hit and how hard (red tag on that hero). Then you press **Roll**. You act first, in any order, then they attack.
+- Heroes are defined once with **level 1, 2 and 3 versions** (`HEROES` in `js/data.js`, `null` = not designed yet). **Laedina** is the first real hero: Untargetable shields, ranged hits, and a side-6 that recruits a weakling into the party for the run.
+- Every hero has a **face card**: tap the round portrait for their art, level and all their dice sides. Drop an image in `art/` and set `portrait` to use real art.
+- Sides can carry extra tags (`TAGS`): `untargetable`, `recruit`, `ranged` (shown only, until monsters get a back row).
 - Five heroes. Every side of every hero die is an action: **Damage** (tap a monster), **Shield** (tap a hero, blocks damage until your next turn), **Heal** (tap a hero), or **Blank**. Hero 5 rolls a d10.
-- The sides live in the [LadianDice Hero Dice sheet](https://claude.ai/artifact/QFf1pdmX3oUbGV1ShckwDJ), copied into `HERO_DICE` in `js/data.js`.
+- The sides live in the [LadianDice Hero Dice sheet](https://claude.ai/artifact/QFf1pdmX3oUbGV1ShckwDJ), copied into `HEROES` in `js/data.js`.
 - **Dice tray**: every die is thrown into a felt tray with real physics (three.js + cannon.js), bounces off the walls and the other dice, and lands in slow motion. d6 cubes, a real d8 and d10. Kept dice stay put on a reroll and the new throw bounces off them.
 - Tap a hero to keep their die, reroll the rest (2 rerolls per turn), then **Use dice**.
 - **Items** button opens the bag: 3 Health Potions per run (heal one hero for 5, no die spent), plus a list of equipped items.

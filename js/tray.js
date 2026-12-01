@@ -102,8 +102,12 @@ const Tray = (() => {
       const t = String(spec.text);
       const big = spec.glyph ? (t.length > 1 ? 56 : 70) : (t.length > 1 ? 64 : 84);
       g.font = `700 ${big}px "JetBrains Mono", ui-monospace, monospace`;
-      g.fillText(t, 64, spec.glyph ? 80 : 68);
+      g.fillText(t, 64, spec.glyph ? (spec.sub ? 74 : 80) : 68);
       if (spec.mark) g.fillRect(42, 106, 44, 7);
+    }
+    if (spec.sub) { // special tags, e.g. "U+" — the side does something extra
+      g.font = '700 24px "JetBrains Mono", ui-monospace, monospace';
+      g.fillText(spec.sub, 64, 112);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = 4;

@@ -101,10 +101,53 @@ button { font: inherit; color: inherit; }
   display: flex; flex-direction: column; align-items: center; gap: 3px;
 }
 .slot.empty { border: 1px dashed var(--line); min-height: 96px; justify-content: center; color: var(--muted); font-size: 12px; }
-.hero { background: var(--surface); border: 2px solid var(--line); cursor: pointer; }
-.hero:disabled { cursor: default; }
+.hero { background: var(--surface); border: 2px solid var(--line); }
 .hero .hp { width: 100%; height: 12px; }
-.h-name { font: 600 11px/1 var(--font-num); color: var(--muted); }
+.h-head { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; }
+.h-name { font: 600 12px/1.1 var(--font-body); color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; flex-direction: column; }
+.h-name .h-role { margin-top: 2px; }
+.card-btn { background: none; border: 0; padding: 0; cursor: pointer; flex: none; border-radius: 50%; }
+.portrait {
+  width: 26px; height: 26px; border-radius: 50%; flex: none; overflow: hidden;
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--pc) 70%, #fff), var(--pc) 70%);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc) 60%, #000), 0 1px 3px #0008;
+  font: 400 17px/1 var(--font-display); color: #fff; text-shadow: 0 1px 2px #0007;
+}
+.portrait img { width: 100%; height: 100%; object-fit: cover; }
+.h-body {
+  width: 100%; background: none; border: 0; padding: 0; color: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+}
+.h-body:disabled { cursor: default; }
+.h-tags { font: 600 9px/1.1 var(--font-body); color: var(--brass); text-align: center; text-transform: uppercase; letter-spacing: 0.04em; }
+.h-untarget { font: 700 9px/1 var(--font-body); color: #fff; background: #5b4a8a; border-radius: 4px; padding: 2px 4px; text-transform: uppercase; }
+.hero.is-untargetable { border-color: #8a77c4; }
+.hero.is-aimed { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blood) 70%, transparent); }
+.aim-tag { position: absolute; top: -8px; right: -4px; display: flex; gap: 2px; }
+.aim-tag b { font: 700 11px/1 var(--font-display); background: var(--blood); color: #fff; border-radius: 4px; padding: 2px 4px; }
+
+/* ---- hero card ---- */
+.card { gap: 10px; }
+.card-art {
+  height: 150px; border-radius: 10px; display: grid; place-items: center; position: relative; overflow: hidden;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 55%, #000) 0%, color-mix(in srgb, var(--pc) 25%, var(--bg)) 100%);
+}
+.portrait.big { width: 110px; height: 110px; font-size: 64px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 50%, #000), 0 6px 18px #0009; }
+.card-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.card-title h2 { text-align: left; }
+.levels { display: flex; gap: 4px; }
+.lvl { font: 700 11px/1 var(--font-num); padding: 4px 6px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); }
+.lvl.is-on { background: var(--brass); color: var(--ink); border-color: var(--brass); }
+.lvl.is-todo { border-style: dashed; opacity: 0.6; }
+.card-meta { margin: 0; color: var(--muted); font-size: 12px; }
+.sides { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 40vh; overflow-y: auto; }
+.side { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-width: 0; }
+.side-n { font: 600 10px/1 var(--font-num); color: var(--muted); width: 12px; text-align: right; flex: none; }
+.die.mini { width: 26px; height: 26px; font-size: 14px; border-radius: 6px; flex: none; }
+.side-text { font-size: 12px; min-width: 0; }
+.side-tag { font-size: 10px; color: var(--brass); }
+.card-next { margin: 0; font-size: 12px; }
 .die {
   width: 40px; height: 40px; border-radius: 8px;
   display: grid; place-items: center;
@@ -118,7 +161,7 @@ button { font: inherit; color: inherit; }
 
 /* ---- dice tray ---- */
 .tray {
-  position: relative; height: 140px; border-radius: 12px; overflow: hidden;
+  position: relative; height: 130px; border-radius: 12px; overflow: hidden;
   background:
     radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--felt) 100%, #fff 6%), var(--felt) 70%);
   box-shadow: inset 0 0 0 3px var(--rim), inset 0 0 0 5px #0006, inset 0 6px 18px #0008;
@@ -150,6 +193,7 @@ button { font: inherit; color: inherit; }
 .hero.is-boom .die { background: var(--brass); }
 .hero.is-healable { border-color: var(--life); cursor: pointer; }
 .hero.is-healable.is-used { opacity: 1; }
+.hero.is-dead .h-head { opacity: 0.6; }
 .hero.is-dead { background: transparent; border: 1px dashed color-mix(in srgb, var(--blood) 50%, var(--line)); min-height: 96px; justify-content: center; }
 .tomb { font-size: 26px; color: var(--muted); }
 .h-role { font: 400 10px/1 var(--font-body); color: var(--muted); }

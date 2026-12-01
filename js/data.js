@@ -18,15 +18,75 @@ const ACTIONS = {
   Blank:  { target: null,      color: '#8f979c', ink: '#5a6166' },
 };
 
-// Every side of every hero die. Copied from the "LadianDice Hero Dice" sheet:
+// Extra effects a side can carry on top of its action. This is where sides get crazy.
+//   untargetable: the hero you target can't be attacked this turn. Monsters aiming at them pick someone else.
+//   recruit:      a Recruit (a weakling) joins the party for the rest of the run, if there's room.
+//   ranged:       shown on the die. Does nothing yet: it will matter once monsters have a back row.
+const TAGS = {
+  untargetable: { label: 'Untargetable', short: 'U', desc: 'Target can\'t be attacked this turn.' },
+  recruit:      { label: 'Recruit',      short: '+', desc: 'A Recruit joins the party (max 12).' },
+  ranged:       { label: 'Ranged',       short: 'R', desc: 'Ranged attack (matters once monsters have a back row).' },
+};
+
+// A side: [action, value, ...tags]
+const S = (action, value, ...tags) => ({ action, value, tags });
+
+// Heroes. Each has level 1, 2 and 3 versions. A level can change HP, die and every side.
+// `null` = not designed yet. Sides come from the "LadianDice Hero Dice" sheet:
 // https://claude.ai/artifact/QFf1pdmX3oUbGV1ShckwDJ
-// Index 0 is side 1. A d6 has 6 entries, a d10 has 10.
-const HERO_DICE = {
-  h1: [['Blank', 0], ['Shield', 2], ['Shield', 3], ['Damage', 2], ['Damage', 3], ['Shield', 5]],
-  h2: [['Blank', 0], ['Damage', 1], ['Damage', 2], ['Damage', 3], ['Damage', 3], ['Damage', 5]],
-  h3: [['Damage', 1], ['Damage', 2], ['Damage', 2], ['Damage', 3], ['Damage', 4], ['Damage', 6]],
-  h4: [['Blank', 0], ['Damage', 1], ['Damage', 2], ['Damage', 2], ['Damage', 3], ['Damage', 3]],
-  h5: [['Blank', 0], ['Heal', 2], ['Heal', 3], ['Shield', 2], ['Damage', 2], ['Damage', 3], ['Damage', 3], ['Damage', 4], ['Heal', 5], ['Damage', 6]],
+// portrait: path to an image (e.g. 'art/laedina.png'). null = a placeholder with the initial.
+const HEROES = {
+  laedina: {
+    name: 'Laedina', role: 'Guard', tag: 'Lae', color: '#6d4fa3', portrait: null,
+    levels: {
+      1: { hp: 12, die: 'd6', mods: [], sides: [
+        S('Blank', 0),
+        S('Shield', 2, 'untargetable'),
+        S('Shield', 3, 'untargetable'),
+        S('Damage', 2, 'ranged'),
+        S('Damage', 3, 'ranged'),
+        S('Shield', 5, 'recruit'),
+      ] },
+      2: null,
+      3: null,
+    },
+  },
+  blade: {
+    name: 'Hero 2', role: 'Blade', tag: 'H2', color: '#a14a3a', portrait: null,
+    levels: {
+      1: { hp: 9, die: 'd6', mods: [], sides: [S('Blank', 0), S('Damage', 1), S('Damage', 2), S('Damage', 3), S('Damage', 3), S('Damage', 5)] },
+      2: null, 3: null,
+    },
+  },
+  brute: {
+    name: 'Hero 3', role: 'Brute', tag: 'H3', color: '#8a6a2e', portrait: null,
+    levels: {
+      1: { hp: 11, die: 'd6', mods: [], sides: [S('Damage', 1), S('Damage', 2), S('Damage', 2), S('Damage', 3), S('Damage', 4), S('Damage', 6)] },
+      2: null, 3: null,
+    },
+  },
+  archer: {
+    name: 'Hero 4', role: 'Archer', tag: 'H4', color: '#3f7a52', portrait: null,
+    levels: {
+      1: { hp: 7, die: 'd6', mods: [{ type: 'explode' }], sides: [S('Blank', 0), S('Damage', 1), S('Damage', 2), S('Damage', 2), S('Damage', 3), S('Damage', 3)] },
+      2: null, 3: null,
+    },
+  },
+  mage: {
+    name: 'Hero 5', role: 'Mage', tag: 'H5', color: '#356f9e', portrait: null,
+    levels: {
+      1: { hp: 6, die: 'd10', mods: [], sides: [S('Blank', 0), S('Heal', 2), S('Heal', 3), S('Shield', 2), S('Damage', 2), S('Damage', 3), S('Damage', 3), S('Damage', 4), S('Heal', 5), S('Damage', 6)] },
+      2: null, 3: null,
+    },
+  },
+  // The weakling Laedina's 6th side brings in.
+  recruit: {
+    name: 'Recruit', role: 'Weakling', tag: 'R', color: '#5d6670', portrait: null,
+    levels: {
+      1: { hp: 4, die: 'd6', mods: [], sides: [S('Blank', 0), S('Blank', 0), S('Damage', 1), S('Damage', 1), S('Shield', 1), S('Damage', 2)] },
+      2: null, 3: null,
+    },
+  },
 };
 
 // Hero modifiers (items carry the same kinds):
@@ -48,17 +108,17 @@ const ITEMS = {
 };
 
 // Starting party. row: 'front' | 'back'. The player rearranges before each fight.
-// Front row gets hit first. Back row is only targeted when the front row is empty.
-const STARTING_HEROES = [
-  { id: 'h1', name: 'Hero 1', role: 'Guard',  die: 'd6',  maxHp: 12, row: 'front', mods: [],                    items: [] },
-  { id: 'h2', name: 'Hero 2', role: 'Blade',  die: 'd6',  maxHp: 9,  row: 'front', mods: [],                    items: ['twinFang'] },
-  { id: 'h3', name: 'Hero 3', role: 'Brute',  die: 'd6',  maxHp: 11, row: 'front', mods: [],                    items: [] },
-  { id: 'h4', name: 'Hero 4', role: 'Archer', die: 'd6',  maxHp: 7,  row: 'back',  mods: [{ type: 'explode' }], items: [] },
-  { id: 'h5', name: 'Hero 5', role: 'Mage',   die: 'd10', maxHp: 6,  row: 'back',  mods: [],                    items: [] },
+const STARTING_PARTY = [
+  { hero: 'laedina', level: 1, row: 'front', items: [] },
+  { hero: 'blade',   level: 1, row: 'front', items: ['twinFang'] },
+  { hero: 'brute',   level: 1, row: 'front', items: [] },
+  { hero: 'archer',  level: 1, row: 'back',  items: [] },
+  { hero: 'mage',    level: 1, row: 'back',  items: [] },
 ];
 
 // Party limits: 1 to 12 heroes, at most 6 per row, and the backline can't outnumber the frontline.
 const ROW_SIZE = 6;
+const PARTY_MAX = 12;
 
 // Monster pool. Two are picked at random per fight and labelled A and B.
 const MONSTERS = [
@@ -73,8 +133,6 @@ const MONSTERS = [
 const REROLLS_PER_TURN = 2;
 
 // Consumables live in the party bag (the Items button). Using one costs no die.
-//   target: 'hero' = tap a living hero to use it on them
-//   effect types: 'heal' (more later: 'revive', 'shield', 'rerollAll'...)
 const CONSUMABLES = {
   healthPotion: {
     name: 'Health Potion',

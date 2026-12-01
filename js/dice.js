@@ -26,8 +26,7 @@ function modFlags(unit) {
 }
 
 function heroSide(hero, side) {
-  const [action, value] = HERO_DICE[hero.id][side - 1];
-  return { action, value };
+  return hero.sides[side - 1];
 }
 
 // A hero's roll.
@@ -48,7 +47,7 @@ function rollHero(hero) {
     side = better ? second : first;
   }
 
-  let { action, value } = heroSide(hero, side);
+  let { action, value, tags } = heroSide(hero, side);
   const parts = [value];
   if (f.explode && side === sides && action !== 'Blank') {
     const extra = rollSide(hero.die);
@@ -59,7 +58,7 @@ function rollHero(hero) {
   }
   if (action !== 'Blank' && f.bonus) { value += f.bonus; parts.push(f.bonus); }
 
-  return { thrown, side, action, value, text: parts.length > 1 ? parts.join('+') : '' };
+  return { thrown, side, action, value, tags, text: parts.length > 1 ? parts.join('+') : '' };
 }
 
 // A monster's roll: the number is the damage.
