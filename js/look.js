@@ -76,11 +76,137 @@
     g.putImageData(img, 0, 0);
   }
 
+  // ---------- pixel sprites (icons) ----------
+  // Each sprite is a grid of letters; each letter is a color. '.' = transparent.
+  const PAL = {
+    k: '#1a0f08', W: '#f2ead8', w: '#d9c7a0', g: '#8a8f96', G: '#5a6068', R: '#c8322a', r: '#ff8a70',
+    y: '#e8b84a', Y: '#fff0a0', o: '#e0702a', b: '#8a5a2a', B: '#4e2e14', p: '#e8d6a8', P: '#b8a07a',
+    v: '#7a5ab8', t: '#3d8a5a', u: '#4a78c0',
+  };
+  const SPRITE_ROWS = {
+    potion: ['....kkkk....', '....kwwk....', '.....kk.....', '....kRRk....', '...kRRRRk...', '..kRrRRRRk..', '.kRrRRRRRRk.', '.kRRRRRRRRk.', '.kRRRRRRRRk.', '..kRRRRRRk..', '...kkkkkk...', '............'],
+    salve:  ['....kkkk....', '...kwwwwk...', '...kkkkkk...', '..kRRRRRRk..', '.kRrRRRRRRk.', '.kRrRRRRRRk.', '.kRRRRRRRRk.', '.kRRWWWWRRk.', '.kRRWRRWRRk.', '.kRRRRRRRRk.', '..kkkkkkkk..', '............'],
+    die:    ['.kkkkkkkkkk.', 'kWWWWWWWWWWk', 'kWkkWWWWkkWk', 'kWkkWWWWkkWk', 'kWWWWWWWWWWk', 'kWWWWkkWWWWk', 'kWWWWkkWWWWk', 'kWWWWWWWWWWk', 'kWkkWWWWkkWk', 'kWkkWWWWkkWk', 'kgWWWWWWWWgk', '.kkkkkkkkkk.'],
+    scroll: ['.kkkkkkkkkk.', 'kpPpppppppPk', '.kkppppppkk.', '..kpBBBBpk..', '..kppppppk..', '..kpBBBppk..', '..kppppppk..', '..kpBBBBpk..', '..kppppppk..', '.kkppppppkk.', 'kpPpppppppPk', '.kkkkkkkkkk.'],
+    bag:    ['....kkkk....', '...kbbbbk...', '....kyyk....', '...kbbbbk...', '..kbbbbbbk..', '.kbbbBbbbbk.', 'kbbbbbbbbbbk', 'kbbbbyybbbbk', 'kbbbbyybbbbk', 'kbbbbbbbbbbk', '.kbbbbbbbbk.', '..kkkkkkkk..'],
+    swords: ['k..........k', 'yk........ky', '.Wk......kW.', '..Wk....kW..', '...Wk..kW...', '....WkkW....', '....kWWk....', '...kW..Wk...', '.bkW....Wkb.', '..bk....kb..', '.b.b....b.b.', 'b..........b'],
+    skull:  ['...kkkkkk...', '..kWWWWWWk..', '.kWWWWWWWWk.', 'kWWWWWWWWWWk', 'kWkkWWWWkkWk', 'kWkkWWWWkkWk', 'kWWWWkkWWWWk', '.kWWWWWWWWk.', '..kWkWkWkWk.', '..kWWWWWWk..', '...kkkkkk...', '............'],
+    fire:   ['.....o......', '....oo......', '....ooo..o..', '...oyoo.oo..', '..ooyyoooo..', '..oyyyyyoo..', '.ooyYYyyoo..', '.ooyYYYyyoo.', '..oyyyyyyo..', '.bBbbBbbBb..', 'BbbBBbbBbbB.', '.BB.BB..BB..'],
+    question: ['...kkkkkk...', '..kyyyyyyk..', '.kyykkkkyyk.', '.kyk....kyk.', '.kkk...kyyk.', '......kyyk..', '.....kyyk...', '.....kyk....', '.....kkk....', '............', '.....kkk....', '.....kyk....'],
+    people: ['...kk...kk..', '..kppk.kppk.', '..kppk.kppk.', '...kk...kk..', '..kRRk.kuuk.', '.kRRRRkuuuuk', '.kRRRRkuuuuk', '.kRRRRkuuuuk', '.kRRRRkuuuuk', '..kkk...kkk.', '............', '............'],
+    book:   ['............', '.kkkkkkkkkk.', 'kRRRRkkRRRRk', 'kRppRkkRppRk', 'kRRRRkkRRRRk', 'kRppRkkRppRk', 'kRRRRkkRRRRk', 'kRRRRkkRRRRk', 'kRRRRkkRRRRk', '.kkkkkkkkkk.', '............', '............'],
+    gear:   ['....kkkk....', '..kkggggkk..', '..kggggggk..', '.kgggkkgggk.', 'kgggk..kgggk', 'kggk....kggk', 'kggk....kggk', 'kgggk..kgggk', '.kgggkkgggk.', '..kggggggk..', '..kkggggkk..', '....kkkk....'],
+    play:   ['..kk........', '..kYkk......', '..kyYYkk....', '..kyyyYYkk..', '..kyyyyyyYk.', '..kyyyyyyyyk', '..kyyyyyyyyk', '..kyyyyyyYk.', '..kyyyYYkk..', '..kyYYkk....', '..kYkk......', '..kk........'],
+    fang:   ['..........kk', '.........kWk', '........kWk.', '.......kWk..', '......kWk...', '.....kWk....', '..k.kWk.....', '..kkWk......', '...kyk......', '..kykk......', '.kyk........', 'kk..........'],
+    camp:   ['.....o......', '....oyo.....', '...oyYyo....', '...oyYyo....', '....oyo.....', 'bB.bBbb.bBb.', '.bbBb.bBbb..', '..bBbbbBb...', '.bb.....bb..', '............', '............', '............'],
+  };
+  function sprite(rows) {
+    let rects = '';
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (PAL[ch]) rects += `<rect x='${x}' y='${y}' width='1.02' height='1.02' fill='${PAL[ch]}'/>`; }));
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'>${rects}</svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  }
+  window.SPRITES = Object.fromEntries(Object.entries(SPRITE_ROWS).map(([k, rows]) => [k, sprite(rows)]));
+  window.icon = (name, cls = '') => `<img class="px ${cls}" src="${SPRITES[name] || SPRITES.question}" alt="">`;
+
+  // ---------- painted-in-code pixel scenes ----------
+  function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+  const px = (g, x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+
+  // Dungeon wall behind the monsters: big stone blocks, mortar, moss.
+  function stoneWall() {
+    const [c, g] = canvas(96, 96);
+    px(g, 0, 0, 96, 96, '#1b1a1f');
+    for (let row = 0; row < 8; row++) {
+      const off = row % 2 ? 8 : 0;
+      for (let col = -1; col < 6; col++) {
+        const x = col * 16 + off + 1, y = row * 12 + 1;
+        const v = Math.floor(rnd(52, 72));
+        px(g, x, y, 14, 10, `rgb(${v},${v - 2},${v + 6})`);
+        px(g, x, y, 14, 1, `rgba(255,255,255,0.08)`);
+        px(g, x, y + 9, 14, 1, `rgba(0,0,0,0.35)`);
+        for (let n = 0; n < 6; n++) px(g, x + Math.floor(rnd(0, 13)), y + Math.floor(rnd(1, 9)), 1, 1, `rgba(0,0,0,${rnd(0.1, 0.3)})`);
+        if (Math.random() < 0.15) px(g, x + Math.floor(rnd(0, 10)), y + 8, Math.floor(rnd(2, 5)), 2, '#3d5a2a');
+      }
+    }
+    return c.toDataURL();
+  }
+
+  // The arena painted inside the dice tray: green hall, pillars, two red banners, rubble, grass.
+  function arena() {
+    const [c, g] = canvas(200, 70);
+    px(g, 0, 0, 200, 70, '#1f3a2c');
+    for (let y = 0; y < 56; y += 6) for (let x = (y / 6) % 2 ? 0 : 6; x < 200; x += 12) {
+      px(g, x, y, 11, 5, `rgb(${Math.floor(rnd(30, 40))},${Math.floor(rnd(58, 70))},${Math.floor(rnd(44, 52))})`);
+    }
+    px(g, 0, 0, 200, 4, '#5a3a22'); px(g, 0, 3, 200, 1, '#2a1a0e');
+    for (const x of [66, 133]) { px(g, x, 4, 3, 52, '#16291f'); px(g, x + 3, 4, 1, 52, '#2c4a38'); }
+    for (const x of [26, 160]) {
+      px(g, x - 3, 7, 20, 2, '#3a2412');
+      px(g, x, 9, 14, 22, '#a8302a'); px(g, x, 9, 2, 22, '#7a1f1a');
+      for (let k = 0; k < 14; k += 3) px(g, x + k, 31, 2, 2 + (k % 2) * 2, '#a8302a');
+      for (let k = 0; k < 8; k++) { px(g, x + 3 + k, 14 + k, 2, 1, '#e07a5a'); px(g, x + 10 - k, 14 + k, 2, 1, '#e07a5a'); }
+    }
+    for (const [x, w] of [[4, 20], [20, 12], [168, 16], [182, 14]]) {
+      const h = Math.floor(rnd(6, 12));
+      px(g, x, 56 - h, w, h, '#5a5a66'); px(g, x, 56 - h, w, 1, '#8a8a96'); px(g, x + w - 2, 56 - h, 2, h, '#3a3a44');
+    }
+    px(g, 0, 56, 200, 14, '#3a5a24');
+    for (let x = 0; x < 200; x += 2) px(g, x, 55 - Math.floor(rnd(0, 3)), 1, 3, Math.random() < 0.5 ? '#5a8a34' : '#4a7a2a');
+    for (let n = 0; n < 120; n++) px(g, Math.floor(rnd(0, 200)), Math.floor(rnd(57, 70)), 1, 1, Math.random() < 0.5 ? '#2e4a1c' : '#6a9a3a');
+    return c.toDataURL();
+  }
+
+  // Title screen: sunset, mountains, a castle on a hill, pines.
+  function castleScene() {
+    const [c, g] = canvas(120, 170);
+    const sky = ['#2a1e4a', '#3a2656', '#55305e', '#7a3a5e', '#a24a52', '#c8643e', '#e0903e'];
+    sky.forEach((col, i) => px(g, 0, i * 14, 120, 14, col));
+    for (let i = 1; i < sky.length; i++) for (let x = 0; x < 120; x += 2) px(g, x + (i % 2), i * 14 - 1, 1, 1, sky[i]); // dither the bands
+    for (let n = 0; n < 30; n++) px(g, Math.floor(rnd(0, 120)), Math.floor(rnd(0, 40)), 1, 1, '#e8dcff');
+    g.fillStyle = '#f0b060'; g.beginPath(); g.arc(92, 88, 9, 0, 6.3); g.fill();
+    const ridge = (base, amp, col, seed) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, 170); for (let x = 0; x <= 120; x += 4) g.lineTo(x, base - Math.abs(Math.sin(x * 0.05 + seed)) * amp - Math.sin(x * 0.17 + seed) * amp * 0.3); g.lineTo(120, 170); g.fill(); };
+    ridge(104, 18, '#3a2448', 1); ridge(116, 12, '#2a1c38', 3);
+    g.fillStyle = '#1e1628'; g.beginPath(); g.moveTo(10, 170); g.quadraticCurveTo(50, 104, 95, 130); g.lineTo(120, 170); g.fill();
+    // castle
+    const K = '#151020';
+    px(g, 34, 86, 40, 30, K);
+    for (const [x, w, h] of [[30, 8, 44], [46, 10, 52], [62, 8, 46], [72, 7, 36]]) {
+      px(g, x, 116 - h, w, h, K);
+      for (let b = 0; b < w; b += 2) px(g, x + b, 115 - h, 1, 2, K);
+      g.fillStyle = K; g.beginPath(); g.moveTo(x - 1, 117 - h); g.lineTo(x + w / 2, 104 - h); g.lineTo(x + w + 1, 117 - h); g.fill();
+    }
+    for (const [x, y] of [[33, 80], [50, 72], [50, 84], [65, 80], [40, 98], [56, 98], [74, 92]]) px(g, x, y, 2, 3, '#f8c060');
+    for (let n = 0; n < 40; n++) { const x = Math.floor(rnd(0, 120)), y = Math.floor(rnd(132, 168)), h = Math.floor(rnd(8, 16)); g.fillStyle = Math.random() < 0.5 ? '#122018' : '#0e1812'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + 4, y); g.lineTo(x - 4, y); g.fill(); }
+    return c.toDataURL();
+  }
+
+  // Act map: grass, trees, a cliff edge at the bottom.
+  function mapScene() {
+    const [c, g] = canvas(120, 100);
+    px(g, 0, 0, 120, 100, '#3f6a2c');
+    for (let n = 0; n < 500; n++) px(g, Math.floor(rnd(0, 120)), Math.floor(rnd(0, 100)), 1, 1, ['#4a7a34', '#355e24', '#58883c'][n % 3]);
+    for (let n = 0; n < 30; n++) {
+      const x = rnd(0, 120), y = rnd(0, 70), r = rnd(3, 6);
+      g.fillStyle = '#1e3a1a'; g.beginPath(); g.arc(x, y + 1, r, 0, 6.3); g.fill();
+      g.fillStyle = '#2a4e22'; g.beginPath(); g.arc(x, y, r - 1, 0, 6.3); g.fill();
+      px(g, Math.floor(x - 1), Math.floor(y - r + 2), 2, 1, '#4a7a34');
+    }
+    g.fillStyle = '#5a4a3e'; g.beginPath(); g.moveTo(0, 100); for (let x = 0; x <= 120; x += 6) g.lineTo(x, 84 + Math.sin(x * 0.2) * 3 + rnd(-1, 1)); g.lineTo(120, 100); g.fill();
+    for (let n = 0; n < 60; n++) px(g, Math.floor(rnd(0, 120)), Math.floor(rnd(88, 100)), Math.floor(rnd(1, 4)), 1, Math.random() < 0.5 ? '#3a2e26' : '#7a6a5a');
+    return c.toDataURL();
+  }
+
   try {
     const root = document.documentElement.style;
     root.setProperty('--wood', `url(${wood()})`);
     root.setProperty('--felt-img', `url(${felt()})`);
     root.setProperty('--heart-full', heart('#e0443a', '#ffb8a8'));
     root.setProperty('--heart-empty', heart('#3a2420'));
+    root.setProperty('--stone', `url(${stoneWall()})`);
+    root.setProperty('--arena', `url(${arena()})`);
+    root.setProperty('--castle', `url(${castleScene()})`);
+    root.setProperty('--mapbg', `url(${mapScene()})`);
+    for (const [k, v] of Object.entries(SPRITES)) root.setProperty(`--sp-${k}`, `url("${v}")`);
   } catch (e) { /* plain colors are the fallback */ }
 })();

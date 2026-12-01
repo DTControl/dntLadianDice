@@ -46,12 +46,22 @@ const MONSTER_ROWS = [
 ];
 
 // ===== Run tab =====
-// Acts: [Act, Area, Fights, Monsters per fight (one number, or one per fight), Monster HP x, Monster damage +]
+// Acts: [Act, Area, Fights (unused now, the map decides), Monsters per fight (one number, or one per fight in the act), Monster HP x, Monster damage +]
 // Events: [Act, After fight, Event].
 const ACT_ROWS = [
-  [1, 'TBD', 4, '1,2,2,2', 0.5, -1],
-  [2, 'TBD', 4, '2',       1.0,  0],
-  [3, 'TBD', 4, '2',       1.3,  1],
+  [1, 'The Broken March', 4, '1,2,2,2', 0.5, -1],
+  [2, 'TBD',              4, '2',       1.0,  0],
+  [3, 'TBD',              4, '2',       1.3,  1],
+];
+// Map: [Act, Node, Step (left to right), Lane (1 top .. 3 bottom), Type (Fight / Event / Camp / Boss), Goes to]
+// You start at step 1 and pick a node linked from where you are. Beating the Boss ends the act.
+const MAP_ROWS = [
+  [1, 'A', 1, 2, 'Fight', 'B,C'], [1, 'B', 2, 1, 'Fight', 'D'], [1, 'C', 2, 3, 'Event', 'D,E'],
+  [1, 'D', 3, 1, 'Camp', 'F'],    [1, 'E', 3, 3, 'Fight', 'F'], [1, 'F', 4, 2, 'Boss', ''],
+  [2, 'A', 1, 2, 'Fight', 'B,C'], [2, 'B', 2, 1, 'Event', 'D'], [2, 'C', 2, 3, 'Fight', 'D,E'],
+  [2, 'D', 3, 1, 'Fight', 'F'],   [2, 'E', 3, 3, 'Camp', 'F'],  [2, 'F', 4, 2, 'Boss', ''],
+  [3, 'A', 1, 2, 'Fight', 'B,C'], [3, 'B', 2, 1, 'Fight', 'D'], [3, 'C', 2, 3, 'Event', 'D,E'],
+  [3, 'D', 3, 1, 'Camp', 'F'],    [3, 'E', 3, 3, 'Fight', 'F'], [3, 'F', 4, 2, 'Boss', ''],
 ];
 const EVENT_ROWS = [
   [1, 1, 'Choose a hero (1 of 3)'],
@@ -63,7 +73,11 @@ const EVENT_ROWS = [
 const ITEM_ROWS = [
   ['Twin Fang',     'Equip',      'Advantage', null, 'Hero 2', 'Throw 2 dice, keep the better side'],
   ['Health Potion', 'Consumable', 'Heal',      5,    3,        null],
+  ['Healing Salve', 'Consumable', 'Heal',      3,    0,        'Heal 3 to a hero.'],
+  ['Steel Die',     'Consumable', 'Boost',     1,    0,        '+1 to one rolled die.'],
+  ['Tactical Plan', 'Consumable', 'Reroll',    1,    0,        'Reroll 1 extra time this turn.'],
 ];
+// Rewards after a won fight: pick 1 of 3 consumables.
 
 // ===== Rules tab =====
 const RULES = {
@@ -98,17 +112,21 @@ const MODIFIERS = {
   Advantage: { type: 'advantage' },        // throw 2 dice, keep the better side
 };
 
+// Item icons (pixel sprites from js/look.js).
+const ITEM_LOOKS = { 'Health Potion': 'potion', 'Healing Salve': 'salve', 'Steel Die': 'die', 'Tactical Plan': 'scroll', 'Twin Fang': 'fang' };
+
 // Dice shapes the tray can throw.
 const DICE = { d6: { sides: 6 }, d8: { sides: 8 }, d10: { sides: 10 } };
 
 // Looks only (not in the sheet): portrait color and image per hero. Drop images in art/.
+// Stand-in art cut from the mockup: art/laedina.png, art/recruit-a.png, art/recruit-b.png.
 const HERO_LOOKS = {
-  'Laedina': { color: '#6d4fa3', portrait: null },
+  'Laedina': { color: '#6d4fa3', portrait: 'art/laedina.png' },
   'Hero 2':  { color: '#a14a3a', portrait: null },
   'Hero 3':  { color: '#8a6a2e', portrait: null },
   'Hero 4':  { color: '#3f7a52', portrait: null },
   'Hero 5':  { color: '#356f9e', portrait: null },
-  'Recruit':     { color: '#5d6670', portrait: null },
+  'Recruit':     { color: '#5d6670', portrait: ['art/recruit-a.png', 'art/recruit-b.png'] },
   'SGE Member':  { color: '#4d6b6b', portrait: null },
   'SGE Special': { color: '#9a7a2a', portrait: null },
 };
@@ -153,9 +171,9 @@ const STARTING_BAG = {};
 for (const [name, kind, effect, value, starts, notes] of ITEM_ROWS) {
   const key = keyOf(name);
   if (kind === 'Equip') {
-    ITEMS[key] = { name, desc: notes || effect, mods: MODIFIERS[effect] ? [MODIFIERS[effect]] : [], holder: starts };
+    ITEMS[key] = { name, icon: ITEM_LOOKS[name] || 'fang', desc: notes || effect, mods: MODIFIERS[effect] ? [MODIFIERS[effect]] : [], holder: starts };
   } else {
-    CONSUMABLES[key] = { name, desc: notes || `${effect} ${value ?? ''}`.trim(), icon: effect === 'Heal' ? '♥' : '◆', target: 'hero', effect: { type: effect.toLowerCase(), value } };
+    CONSUMABLES[key] = { name, desc: notes || `${effect} ${value ?? ''}`.trim(), icon: ITEM_LOOKS[name] || 'potion', target: effect === 'Reroll' ? null : 'hero', effect: { type: effect.toLowerCase(), value } };
     if (effect === 'Heal' && !notes) CONSUMABLES[key].desc = `Heal one hero for ${value} HP. Can't bring back the dead.`;
     STARTING_BAG[key] = Number(starts) || 0;
   }
@@ -206,6 +224,10 @@ const ACTS = ACT_ROWS.map(([act, area, fights, perFight, hpX, dmg]) => {
   return { act, area, fights, monsters: i => n[Math.min(i, n.length - 1)], hpX: hpX ?? 1, dmg: dmg || 0 };
 });
 const EVENTS = EVENT_ROWS.map(([act, afterFight, event]) => ({ act, afterFight, event }));
+const MAPS = {};
+for (const [act, id, step, lane, type, to] of MAP_ROWS) {
+  (MAPS[act] = MAPS[act] || {})[id] = { id, step, lane, type: type.toLowerCase(), to: String(to || '').split(',').map(t => t.trim()).filter(Boolean) };
+}
 
 const MONSTERS = MONSTER_ROWS.map(([name, type, row, hpMin, hpMax, die, bonus, firstFight, notes]) => ({
   name, type, row: String(row || 'Front').toLowerCase(), hpMin, hpMax, die, firstFight, notes, mods: bonus ? [{ type: 'bonus', value: bonus }] : [],

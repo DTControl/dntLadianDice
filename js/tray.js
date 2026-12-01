@@ -203,12 +203,7 @@ const Tray = (() => {
     speedBtn = document.createElement('button');
     speedBtn.className = 'tray-speed';
     speedBtn.setAttribute('aria-label', 'Dice speed');
-    speedBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      speedIdx = (speedIdx + 1) % SPEEDS.length;
-      try { localStorage.setItem('ld-speed', SPEEDS[speedIdx]); } catch (err) {}
-      showSpeed();
-    });
+    speedBtn.addEventListener('click', e => { e.stopPropagation(); cycleSpeed(); });
     el.appendChild(speedBtn);
     showSpeed();
     el.addEventListener('click', () => { if (isOpen) skip = true; }); // tap the tray while dice roll to skip to the landing
@@ -252,7 +247,13 @@ const Tray = (() => {
     ready = true;
   }
 
-  function showSpeed() { speedBtn.textContent = `${SPEEDS[speedIdx]}×`; }
+  function showSpeed() { speedBtn.textContent = speedLabel(); }
+  function speedLabel() { return `${SPEEDS[speedIdx]}×`; }
+  function cycleSpeed() {
+    speedIdx = (speedIdx + 1) % SPEEDS.length;
+    try { localStorage.setItem('ld-speed', SPEEDS[speedIdx]); } catch (err) {}
+    showSpeed();
+  }
 
   function resize() {
     const w = el.clientWidth, h = el.clientHeight;
@@ -476,5 +477,5 @@ const Tray = (() => {
 
   function clearDice() { for (const key of [...dice.keys()]) removeDie(key); draw(); }
 
-  return { init, open, close, roll, flyOut, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
+  return { init, open, close, roll, flyOut, cycleSpeed, speedLabel, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
 })();

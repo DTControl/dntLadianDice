@@ -2,15 +2,24 @@
 // Fight: formation -> turns until someone wins.
 // Turn: monsters throw and declare who they'll hit -> you roll -> keep/reroll (2 rerolls, heroes only)
 //       -> use each side in any order -> end turn -> monsters hit.
-// Run: 3 acts (Run tab), each a few fights. Start = Laedina + 2 starter pawns. Events between fights.
+// Run: title -> act map (pick a path of fights, ? events, camps, a boss) -> next act. 3 acts.
+// Start = Laedina + 2 starter pawns. After each won fight: pick 1 of 3 rewards.
 // The party ("heroes" in the code) holds heroes, special pawns and pawns.
 
 const state = {
+  screen: 'title',    // title | map | battle | heroes | collection | settings
+  node: null,         // map node you're on (null = start of the act)
+  visited: [],        // node ids visited this act
+  reward: [],         // consumable keys offered after a fight
+  notice: null,       // { title, text, icon, then } a message on the map
+  camp: false,        // camp choice open
+  boss: false,        // this fight is the act's boss
+  chosen: {},         // "act:fight" -> hero choice already made
   fight: 1,           // fights in the whole run (drives monster scaling)
   act: 1,
   fightInAct: 1,
   turn: 1,
-  phase: 'formation', // formation | intent | rolling | assign | won | choose | lost | victory
+  phase: 'map',       // map | formation | intent | rolling | assign | won | choose | reward | lost | victory
   choice: [],         // hero keys offered in a "choose a hero" event
   fallen: [],         // dead from earlier fights (they leave the board, and stay dead)
   hidden: new Set(),  // unit ids whose die is still in the tray / in the air
@@ -30,12 +39,14 @@ const state = {
 const $app = document.getElementById('app');
 // Static skeleton: the dice tray must never be re-rendered, or its 3D canvas would reset.
 $app.innerHTML = `
+  <div class="wall" aria-hidden="true"><i class="torch l"></i><i class="window"></i><i class="torch r"></i></div>
   <header class="top" id="top"></header>
   <section class="monsters" id="monsters"></section>
   <section class="tray" id="tray" aria-label="Dice tray"></section>
   <section class="party" id="party"></section>
   <footer class="controls" id="controls"></footer>
   <svg class="aims" id="aims" aria-hidden="true"></svg>
+  <div id="screen"></div>
   <div id="overlays"></div>`;
 Tray.init(document.getElementById('tray'));
 let INSTANT = false; // tests: skip all animation
@@ -56,6 +67,7 @@ function makeMember(heroKey, level, row, items = [], pos = null) {
     name: n ? `${def.name} ${n}` : def.name, tag: n ? `${def.tag}${n}` : def.tag, role: def.role,
     die: lv.die, sides: lv.sides, mods: lv.mods, maxHp: lv.hp, hp: lv.hp, row, items,
     pos: pos ?? freePos(row) ?? 0,
+    portrait: Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
     dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false,
   };
 }
@@ -109,7 +121,144 @@ function newRun() {
   state.bag = { ...STARTING_BAG };
   state.ui = null;
   state.using = null;
+  state.fight = 0; state.fightInAct = 0;
+  state.node = null; state.visited = []; state.chosen = {};
+  state.monsters = [];
+  toMap();
+}
+
+// ---------- the act map ----------
+
+function mapNodes() { return MAPS[state.act] || MAPS[1]; }
+function nextNodes() {
+  const nodes = mapNodes();
+  return state.node ? nodes[state.node].to : Object.values(nodes).filter(n => n.step === 1).map(n => n.id);
+}
+
+function toMap() {
+  state.screen = 'map';
+  state.phase = 'map';
+  state.monsters = [];
+  Tray.clear();
+  saveRun();
+  render();
+}
+
+function enterNode(id) {
+  if (!nextNodes().includes(id)) return;
+  state.node = id;
+  state.visited.push(id);
+  const type = mapNodes()[id].type;
+  if (type === 'fight') return startBattle(false);
+  if (type === 'boss') return startBattle(true);
+  if (type === 'camp') { state.camp = true; return render(); }
+  // ? event: an ambush, a find, or a shrine
+  const r = Math.random();
+  if (r < 0.45) return notice('Ambush!', 'Monsters jump out of the bushes.', 'swords', () => startBattle(false));
+  if (r < 0.8) return notice('A forgotten cache', 'Something useful lies among the stones.', 'bag', () => offerReward());
+  for (const h of livingHeroes()) h.hp = Math.min(h.maxHp, h.hp + 3);
+  return notice('A quiet shrine', 'Everyone heals 3.', 'question', () => toMap());
+}
+
+function notice(title, text, icon, then) { state.notice = { title, text, icon, then }; render(); }
+function closeNotice() { const n = state.notice; state.notice = null; n && n.then ? n.then() : render(); }
+
+function campChoice(kind) {
+  state.camp = false;
+  if (kind === 'rest') {
+    for (const h of livingHeroes()) { h.maxHp += 2; h.hp = h.maxHp; }
+    return notice('Rested', 'Everyone gains 2 max HP for the run.', 'camp', () => toMap());
+  }
+  const r = makeMember(drawFromPool('Starter'), 1, 'front');
+  if (livingHeroes().length < PARTY_MAX && seat(r, newcomerRow(false))) { state.heroes.push(r); return notice('A new face', `${r.name} joins by the fire.`, 'people', () => toMap()); }
+  return notice('No room', 'The party is full.', 'people', () => toMap());
+}
+
+function startBattle(boss) {
+  state.boss = boss;
+  state.fight++;
+  state.fightInAct++;
+  state.screen = 'battle';
   setupFight();
+}
+
+// After a won fight: hero choice (if this is the spot for it), then a reward, then back to the map.
+function afterWin() {
+  const key = `${state.act}:${state.fightInAct}`;
+  const ev = EVENTS.find(e => e.act === state.act && e.afterFight === state.fightInAct);
+  if (ev && /choose a hero/i.test(ev.event) && !state.chosen[key]) {
+    state.chosen[key] = true;
+    const have = new Set([...state.heroes, ...state.fallen].map(h => h.hero));
+    const offer = HERO_POOL.filter(k => !have.has(k));
+    state.choice = [];
+    while (state.choice.length < 3 && offer.length) state.choice.push(offer.splice(Math.floor(Math.random() * offer.length), 1)[0]);
+    if (state.choice.length) { state.phase = 'choose'; return render(); }
+  }
+  offerReward();
+}
+
+function offerReward() {
+  const keys = Object.keys(CONSUMABLES);
+  state.reward = [];
+  while (state.reward.length < 3 && keys.length) state.reward.push(keys.splice(Math.floor(Math.random() * keys.length), 1)[0]);
+  state.phase = 'reward';
+  render();
+}
+
+function takeReward(key) {
+  state.bag[key] = (state.bag[key] || 0) + 1;
+  state.reward = [];
+  finishNode();
+}
+
+// Leaving a node. Beating the boss opens the next act.
+function finishNode() {
+  // the dead leave the board; the living heal between fights
+  state.fallen.push(...state.heroes.filter(h => h.dead));
+  state.heroes = state.heroes.filter(h => !h.dead);
+  if (RULES.healBetweenFights) for (const h of state.heroes) h.hp = h.maxHp;
+  if (state.node && mapNodes()[state.node].type === 'boss') {
+    state.act++;
+    state.fightInAct = 0;
+    state.node = null;
+    state.visited = [];
+    if (state.act > ACTS.length) { state.screen = 'map'; state.phase = 'victory'; clearSave(); return render(); }
+  }
+  toMap();
+}
+
+// ---------- save / continue ----------
+
+const SAVE_KEY = 'ladiandice-run';
+function saveRun() {
+  try {
+    const heroes = state.heroes.map(({ roll, ...h }) => h);
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, node: state.node, visited: state.visited, fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount }));
+  } catch (e) { /* private mode: no save */ }
+}
+function loadRun() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (!d || !d.heroes || !d.heroes.length) return false;
+    // sides and mods come from the current data, so a sheet change applies to old saves too
+    const fresh = h => { const lv = HEROES[h.hero] && HEROES[h.hero].levels[h.level]; return lv ? { ...h, sides: lv.sides, mods: lv.mods, roll: null } : null; };
+    state.heroes = d.heroes.map(fresh).filter(Boolean);
+    state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
+    Object.assign(state, { bag: d.bag || {}, act: d.act, node: d.node, visited: d.visited || [], fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {} });
+    pawnCount = d.pawnCount || {};
+    return true;
+  } catch (e) { return false; }
+}
+function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+
+function continueRun() {
+  if (state.heroes.length && state.phase !== 'lost' && state.phase !== 'victory') {
+    state.screen = state.monsters.length ? 'battle' : 'map';
+    return render();
+  }
+  if (loadRun()) return toMap();
+  newRun();
 }
 
 function setupFight() {
@@ -117,15 +266,20 @@ function setupFight() {
   state.fallen.push(...state.heroes.filter(h => h.dead));
   state.heroes = state.heroes.filter(h => !h.dead);
   state.hidden = new Set();
-  for (const h of state.heroes) { if (!h.dead && RULES.healBetweenFights) h.hp = h.maxHp; h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; }
+  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; }
 
   // Monster strength comes from the act (Run tab), plus growth for each fight inside the act.
   const act = ACTS[state.act - 1];
-  const scale = act.hpX * (1 + RULES.monsterHpGrowth * (state.fightInAct - 1));
-  const pool = MONSTERS.filter(m => (m.firstFight || 1) <= state.fight);
-  const labels = 'ABCDEF'.slice(0, act.monsters(state.fightInAct - 1)).split('');
-  state.monsters = labels.map(label => {
-    const m = pool.length ? pool.splice(Math.floor(Math.random() * pool.length), 1)[0] : pick(MONSTERS);
+  // Boss node: the toughest monster type there is (Boss, else Elite) plus a grunt, with 40% more HP.
+  const scale = act.hpX * (1 + RULES.monsterHpGrowth * (state.fightInAct - 1)) * (state.boss ? 1.4 : 1);
+  const pool = MONSTERS.filter(m => (m.firstFight || 1) <= state.fight && m.type === 'Grunt');
+  const bossPool = MONSTERS.filter(m => m.type === 'Boss').length ? MONSTERS.filter(m => m.type === 'Boss') : MONSTERS.filter(m => m.type === 'Elite');
+  const elites = MONSTERS.filter(m => m.type === 'Elite' && (m.firstFight || 1) <= state.fight);
+  if (!state.boss) pool.push(...elites);
+  const count = state.boss ? 2 : act.monsters(state.fightInAct - 1);
+  const labels = 'ABCDEF'.slice(0, count).split('');
+  state.monsters = labels.map((label, i) => {
+    const m = state.boss && i === 0 ? pick(bossPool) : pool.length ? pool.splice(Math.floor(Math.random() * pool.length), 1)[0] : pick(MONSTERS);
     // Random HP between the sheet's min and max, then scaled.
     const maxHp = Math.max(1, Math.round((m.hpMin + Math.floor(Math.random() * (m.hpMax - m.hpMin + 1))) * scale));
     const mods = act.dmg ? [...m.mods, { type: 'bonus', value: act.dmg }] : m.mods;
@@ -135,7 +289,7 @@ function setupFight() {
   state.phase = 'formation';
   state.hits = {}; state.heals = {};
   Tray.clear();
-  log(`Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
+  log(`${state.boss ? 'Boss! ' : ''}Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
   render();
 }
 
@@ -424,9 +578,24 @@ function cancelSelect() { state.selected = null; render(); }
 function openBag() { state.ui = 'bag'; render(); }
 function closeBag() { state.ui = null; render(); }
 
+function itemUsable(cid) {
+  const c = CONSUMABLES[cid];
+  if (!c || !state.bag[cid] || state.rolling) return false;
+  if (c.effect.type === 'reroll') return state.phase === 'rolling';
+  if (c.effect.type === 'boost') return (state.phase === 'rolling' || state.phase === 'assign') && livingHeroes().some(h => h.roll && !h.used && ['Damage', 'Shield', 'Heal'].includes(h.roll.action));
+  return ['intent', 'rolling', 'assign'].includes(state.phase);
+}
+
 function startUsing(cid) {
-  if (!state.bag[cid]) return;
+  if (!itemUsable(cid)) return;
   state.ui = null;
+  const c = CONSUMABLES[cid];
+  if (c.effect.type === 'reroll') { // no target: just one more reroll this turn
+    state.rerolls += c.effect.value;
+    state.bag[cid]--;
+    log(`${c.name}: +${c.effect.value} reroll.`);
+    return render();
+  }
   state.using = cid;
   render();
 }
@@ -442,6 +611,11 @@ function useItemOn(heroId) {
     h.hp += healed;
     state.heals = { [h.id]: healed };
     log(`${h.name} drinks a ${c.name}: +${healed} HP.`);
+  } else if (c.effect.type === 'boost') {
+    if (!h.roll || h.used || !['Damage', 'Shield', 'Heal'].includes(h.roll.action)) return;
+    h.roll.value += c.effect.value;
+    h.roll.text = h.roll.text ? `${h.roll.text}+${c.effect.value}` : `${h.roll.value - c.effect.value}+${c.effect.value}`;
+    log(`${c.name}: ${h.name}'s die is now ${h.roll.value}.`);
   }
   state.bag[state.using]--;
   state.using = null;
@@ -470,6 +644,7 @@ function endTurn() {
   }
   if (!livingHeroes().length) {
     state.phase = 'lost';
+    clearSave();
     render();
     return;
   }
@@ -491,19 +666,6 @@ function fixFormationAfterDeaths() {
   }
 }
 
-// After a won fight: run the event for this spot (if any), then move on.
-function afterWin() {
-  const ev = EVENTS.find(e => e.act === state.act && e.afterFight === state.fightInAct);
-  if (ev && /choose a hero/i.test(ev.event)) {
-    const have = new Set([...state.heroes, ...state.fallen].map(h => h.hero));
-    const offer = HERO_POOL.filter(k => !have.has(k));
-    state.choice = [];
-    while (state.choice.length < 3 && offer.length) state.choice.push(offer.splice(Math.floor(Math.random() * offer.length), 1)[0]);
-    if (state.choice.length) { state.phase = 'choose'; return render(); }
-  }
-  nextFight();
-}
-
 function chooseHero(key) {
   // Melee heroes go in front. Ranged/support heroes go back if the backline has room.
   const melee = HEROES[key].levels[1].sides.some(sd => sd.action === 'Damage' && !sd.tags.includes('ranged'));
@@ -511,19 +673,7 @@ function chooseHero(key) {
   if (seat(h, newcomerRow(!melee))) state.heroes.push(h);
   log(`${h.name} joins the party.`);
   state.choice = [];
-  nextFight();
-}
-
-function nextFight() {
-  state.fight++;
-  state.fightInAct++;
-  if (state.fightInAct > ACTS[state.act - 1].fights) {
-    state.act++;
-    state.fightInAct = 1;
-    if (state.act > ACTS.length) { state.phase = 'victory'; return render(); }
-    log(`Act ${state.act} begins.`);
-  }
-  setupFight();
+  offerReward();
 }
 
 // ---------- render ----------
@@ -582,8 +732,9 @@ function monsterHtml(m) {
 // Accepts a party member ({hero}) or a plain look ({name, color, portrait, kind}).
 function portraitHtml(u, big) {
   const def = u.hero ? HEROES[u.hero] : u;
-  const inner = def.portrait
-    ? `<img src="${def.portrait}" alt="">`
+  const art = u.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
+  const inner = art
+    ? `<img src="${art}" alt="">`
     : `<span>${def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0]}</span>`;
   const kind = u.kind || (def.category === 'Special pawn' ? 'is-special' : def.category === 'Pawn' ? 'is-pawn' : 'is-hero');
   return `<div class="portrait ${big ? 'big' : ''} ${kind}" style="--pc:${def.color}">${inner}</div>`;
@@ -653,7 +804,7 @@ function heroHtml(h) {
         </div>` : ''}
       </button>
       ${info}
-      ${(h.items || []).map((it, k) => `<span class="item-gem" style="--k:${k}" tabindex="0" aria-label="${ITEMS[it].name}: ${ITEMS[it].desc}">◆<span class="tip"><b>${ITEMS[it].name}</b>${ITEMS[it].desc}</span></span>`).join('')}
+      ${(h.items || []).map((it, k) => `<span class="item-gem" style="--k:${k}" tabindex="0" aria-label="${ITEMS[it].name}: ${ITEMS[it].desc}">${icon(ITEMS[it].icon)}<span class="tip"><b>${ITEMS[it].name}</b>${ITEMS[it].desc}</span></span>`).join('')}
       ${aimers.length ? `<div class="aim-tag">${aimers.map(m => `<b>${m.label}</b>`).join('')}</div>` : ''}
       ${state.hits[h.id] != null ? `<div class="float">-${state.hits[h.id]}</div>` : ''}
       ${state.heals[h.id] != null ? `<div class="float heal">+${state.heals[h.id]}</div>` : ''}
@@ -667,10 +818,18 @@ const SIDE_HELP = {
   Damage: '',
 };
 
+// A look at a hero or pawn outside a run (Heroes screen).
+function previewMember(key) {
+  const def = HEROES[key], lv = def && def.levels[1];
+  if (!lv) return null;
+  return { hero: key, name: def.name, level: 1, category: def.category, pawn: def.category !== 'Hero', role: def.role, die: lv.die, sides: lv.sides, mods: lv.mods,
+    maxHp: lv.hp, hp: lv.hp, items: [...def.items], row: null, portrait: Array.isArray(def.portrait) ? def.portrait[0] : def.portrait };
+}
+
 // The hero's full card: illustration, level, and every side of their die.
 function cardHtml() {
-  if (!state.ui || !state.ui.card) return '';
-  const h = hero(state.ui.card);
+  if (!state.ui || !(state.ui.card || state.ui.def)) return '';
+  const h = state.ui.card ? hero(state.ui.card) : previewMember(state.ui.def);
   if (!h) return '';
   const def = HEROES[h.hero];
   const levels = h.pawn ? `<span class="lvl is-on">${h.category}</span>` : [1, 2, 3].map(l => `<span class="lvl ${l === h.level ? 'is-on' : ''} ${def.levels[l] ? '' : 'is-todo'}">L${l}</span>`).join('');
@@ -688,7 +847,7 @@ function cardHtml() {
   return `<div class="overlay" data-action="closeCard"><div class="panel sheet card" data-stop>
     <div class="card-art" style="--pc:${def.color}">${portraitHtml(h, true)}</div>
     <div class="card-title"><h2>${h.name}</h2><div class="levels">${levels}</div></div>
-    <p class="card-meta">${h.pawn ? `${h.category} · pool ${def.pool} · can't reroll` : h.role} · ${h.hp}/${h.maxHp} HP · ${diceLabel(h)} · ${h.row}line${h.items.length ? ' · ' + h.items.map(i => ITEMS[i].name).join(', ') : ''}</p>
+    <p class="card-meta">${h.pawn ? `${h.category} · pool ${def.pool} · can't reroll` : h.role} · ${h.hp}/${h.maxHp} HP · ${diceLabel(h)}${h.row ? ` · ${h.row}line` : ''}${h.items.length ? ' · ' + h.items.map(i => ITEMS[i].name).join(', ') : ''}</p>
     <ul class="sides">${sides}</ul>
     ${def.notes[h.level] ? `<p class="card-next">${def.notes[h.level]}</p>` : ''}
     ${h.level < 3 && !h.pawn ? `<p class="muted card-next">Level ${h.level + 1}: ${next ? `ready (${next.hp} HP, ${next.die})` : 'not designed yet'}.</p>` : ''}
@@ -720,7 +879,7 @@ function partyHtml() {
 
 function itemsBtn(disabled) {
   const n = Object.values(state.bag).reduce((a, b) => a + b, 0);
-  return `<button class="btn" data-action="bag" ${disabled ? 'disabled' : ''}>Items <span class="pill">${n}</span></button>`;
+  return `<button class="btn" data-action="bag" ${disabled ? 'disabled' : ''}>${icon('bag')}Items <span class="pill">${n}</span></button>`;
 }
 
 function controlsHtml() {
@@ -729,12 +888,12 @@ function controlsHtml() {
     const c = rowCounts();
     return `
       <p class="hint ${problem ? 'warn' : ''}">${problem || `Drag anyone to a spot, or tap to switch rows. Melee only hits from the front. Formation ${c.front}-${c.back}.`}</p>
-      <div class="btns"><button class="btn primary" data-action="fight" ${problem ? 'disabled' : ''}>Fight</button></div>`;
+      <div class="btns"><button class="btn primary" data-action="fight" ${problem ? 'disabled' : ''}>${icon('swords')}Fight</button></div>`;
   }
   if (state.phase === 'intent' && !state.rolling) {
     return `
       <p class="hint ${state.warn ? 'warn' : ''}">${state.warn || 'Tap or drag to rearrange, then Roll.'}</p>
-      <div class="btns">${itemsBtn()}<button class="btn primary" data-action="roll">Roll</button></div>`;
+      <div class="btns">${itemsBtn()}<button class="btn primary" data-action="roll">${icon('die')}Roll</button></div>`;
   }
   if (state.using) {
     return `
@@ -744,15 +903,15 @@ function controlsHtml() {
   if (state.rolling) {
     return `
       <p class="hint">${state.phase === 'intent' ? 'Monsters are rolling…' : 'Rolling…'}</p>
-      <div class="btns">${itemsBtn(true)}<button class="btn" disabled>Reroll</button><button class="btn primary" disabled>Use dice</button></div>`;
+      <div class="btns">${itemsBtn(true)}<button class="btn" disabled>${icon('die')}Reroll</button><button class="btn primary" disabled>${icon('swords')}Use dice</button></div>`;
   }
   if (state.phase === 'rolling') {
     return `
       <p class="hint">Tap a hero to keep their die, then reroll the rest.</p>
       <div class="btns">
         ${itemsBtn()}
-        <button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>Reroll <span class="pill">${state.rerolls}</span></button>
-        <button class="btn primary" data-action="done">Use dice</button>
+        <button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>${icon('die')}Reroll <span class="pill">${state.rerolls}</span></button>
+        <button class="btn primary" data-action="done">${icon('swords')}Use dice</button>
       </div>`;
   }
   if (state.phase === 'assign') {
@@ -774,7 +933,7 @@ function controlsHtml() {
       <div class="btns">
         ${itemsBtn()}
         ${h ? '<button class="btn" data-action="deselect">Pick another</button>' : ''}
-        <button class="btn primary" data-action="end">End turn</button>
+        <button class="btn primary" data-action="end">${icon('swords')}End turn</button>
       </div>`;
   }
   return '';
@@ -782,18 +941,17 @@ function controlsHtml() {
 
 function bagHtml() {
   if (state.ui !== 'bag') return '';
-  const canUse = state.phase === 'rolling' || state.phase === 'assign' || state.phase === 'intent';
   const consumables = Object.entries(CONSUMABLES).map(([id, c]) => {
     const n = state.bag[id] || 0;
     return `<li class="bag-item">
-      <div class="bag-icon">${c.icon}</div>
+      <div class="bag-icon">${icon(c.icon)}</div>
       <div class="bag-text"><b>${c.name}</b> <span class="muted">×${n}</span><br><span class="muted">${c.desc}</span></div>
-      <button class="btn small primary" data-action="useItem" data-id="${id}" ${n && canUse ? '' : 'disabled'}>Use</button>
+      <button class="btn small primary" data-action="useItem" data-id="${id}" ${n && itemUsable(id) ? '' : 'disabled'}>Use</button>
     </li>`;
   }).join('');
   const equipped = state.heroes.filter(h => h.items.length).map(h => h.items.map(i => `
     <li class="bag-item">
-      <div class="bag-icon equip">◆</div>
+      <div class="bag-icon equip">${icon(ITEMS[i].icon)}</div>
       <div class="bag-text"><b>${ITEMS[i].name}</b> <span class="muted">on ${h.name}${h.dead ? ' (dead)' : ''}</span><br><span class="muted">${ITEMS[i].desc}</span></div>
     </li>`).join('')).join('');
   return `<div class="overlay" data-action="closeBag"><div class="panel sheet" data-stop>
@@ -809,7 +967,7 @@ function overlayHtml() {
   if (state.phase === 'won') {
     const fallen = state.heroes.filter(h => h.dead).length;
     return `<div class="overlay"><div class="panel">
-      <h2>Fight won</h2>
+      <h2>${state.boss ? 'Boss defeated' : 'Victory'}</h2>
       <p>${fallen ? `${fallen} fallen stay dead. ` : ''}The rest heal to full.</p>
       <button class="btn primary" data-action="next">Continue</button>
     </div></div>`;
@@ -830,11 +988,43 @@ function overlayHtml() {
       <div class="picks">${opts}</div>
     </div></div>`;
   }
+  if (state.phase === 'reward') {
+    const cards = state.reward.map(k => { const c = CONSUMABLES[k]; return `
+      <button class="reward" data-action="reward" data-id="${k}">
+        ${icon(c.icon, 'big')}
+        <b>${c.name}</b>
+        <span>${c.desc}</span>
+      </button>`; }).join('');
+    return `<div class="overlay"><div class="panel ornate reward-panel">
+      <h2>Reward</h2>
+      <p>Choose one:</p>
+      <div class="rewards">${cards}</div>
+    </div></div>`;
+  }
+  if (state.camp) {
+    return `<div class="overlay"><div class="panel ornate">
+      ${icon('fire', 'big')}
+      <h2>Campfire</h2>
+      <div class="rewards two">
+        <button class="reward" data-action="camp" data-id="rest">${icon('camp', 'big')}<b>Rest</b><span>Everyone heals and gains 2 max HP.</span></button>
+        <button class="reward" data-action="camp" data-id="recruit">${icon('people', 'big')}<b>Recruit</b><span>A pawn joins by the fire.</span></button>
+      </div>
+    </div></div>`;
+  }
+  if (state.notice) {
+    return `<div class="overlay"><div class="panel ornate">
+      ${icon(state.notice.icon, 'big')}
+      <h2>${state.notice.title}</h2>
+      <p>${state.notice.text}</p>
+      <button class="btn primary" data-action="notice">Continue</button>
+    </div></div>`;
+  }
   if (state.phase === 'victory') {
     return `<div class="overlay"><div class="panel">
       <h2>Run complete</h2>
       <p>All ${ACTS.length} acts cleared with ${livingHeroes().length} still standing.</p>
       <button class="btn primary" data-action="restart">New run</button>
+      <button class="btn" data-action="title">Title</button>
     </div></div>`;
   }
   if (state.phase === 'lost') {
@@ -842,22 +1032,97 @@ function overlayHtml() {
       <h2>Party wiped</h2>
       <p>You made it to act ${state.act}, fight ${state.fightInAct}.</p>
       <button class="btn primary" data-action="restart">New run</button>
+      <button class="btn" data-action="title">Title</button>
     </div></div>`;
   }
   return '';
 }
 
-function render() {
-  const alive = livingHeroes().length;
-  $('top').innerHTML = `
-    <div class="brand">LadianDice</div>
-    <div class="meta">Act <b>${state.act}</b> · Fight <b>${state.fightInAct}/${ACTS[Math.min(state.act, ACTS.length) - 1].fights}</b> · Turn <b>${state.turn}</b> · <b>${alive}/${PARTY_MAX}</b></div>`;
-  $('monsters').innerHTML = state.monsters.map(monsterHtml).join('');
-  $('party').innerHTML = partyHtml();
-  $('controls').innerHTML = controlsHtml();
-  $('overlays').innerHTML = overlayHtml() + bagHtml() + cardHtml();
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+const D20 = `<svg class="d20" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M16 2 29 9.5v13L16 30 3 22.5v-13z"/><path d="M16 2 9 12h14zM9 12l-6 10.5M23 12l6 10.5M9 12l7 11 7-11M16 23v7M3 22.5 16 23l13-.5"/></g></svg>`;
 
-  drawAims();
+function render() {
+  document.body.dataset.screen = state.screen;
+  if (state.screen === 'battle') {
+    const alive = livingHeroes().length;
+    $('top').innerHTML = `
+      <div class="brand">${D20}<span>LadianDice</span></div>
+      <div class="meta frame-sm">Act <b>${ROMAN[state.act] || state.act}</b> · ${state.boss ? '<b>Boss</b>' : `Fight <b>${state.fightInAct}</b>`} · Turn <b>${state.turn}</b> · <b>${alive}/${PARTY_MAX}</b></div>
+      <button class="menu-btn" data-action="title" aria-label="Menu">${icon('gear')}</button>`;
+    $('monsters').innerHTML = state.monsters.map(monsterHtml).join('');
+    $('party').innerHTML = partyHtml();
+    $('controls').innerHTML = controlsHtml();
+  }
+  $('screen').innerHTML = screenHtml();
+  $('overlays').innerHTML = overlayHtml() + bagHtml() + cardHtml();
+  if (state.screen === 'battle') drawAims(); else $('aims').innerHTML = '';
+}
+
+// ---------- screens: title, map, heroes, collection, settings ----------
+
+function screenHtml() {
+  if (state.screen === 'title') {
+    const canContinue = (state.heroes.length && !['lost', 'victory'].includes(state.phase)) || hasSave();
+    const item = (action, sprite, label, on = true) => `<button class="menu-item" data-action="${action}" ${on ? '' : 'disabled'}>${icon(sprite)}<span>${label}</span></button>`;
+    return `<div class="title-screen">
+      <div class="title-banner">${D20}</div>
+      <h1 class="logo">LadianDice</h1>
+      <nav class="menu frame">
+        ${canContinue ? item('continue', 'play', 'Continue Run') : ''}
+        ${item('restart', 'swords', 'New Run')}
+        ${item('heroes', 'people', 'Heroes')}
+        ${item('collection', 'book', 'Collection')}
+        ${item('settings', 'gear', 'Settings')}
+      </nav>
+    </div>`;
+  }
+  if (state.screen === 'map') {
+    const nodes = Object.values(mapNodes());
+    const steps = Math.max(...nodes.map(n => n.step));
+    const at = n => ({ x: 12 + ((n.step - 1) / Math.max(1, steps - 1)) * 76, y: [0, 24, 50, 76][n.lane] || 50 });
+    const open = nextNodes();
+    const paths = nodes.flatMap(n => n.to.map(t => { const a = at(n), b = at(mapNodes()[t]); const walked = state.visited.includes(n.id) && state.visited.includes(t); return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${walked ? 'walked' : ''}"/>`; })).join('');
+    const ICON = { fight: 'swords', event: 'question', camp: 'fire', boss: 'skull' };
+    const NAME = { fight: 'Fight', event: 'Unknown', camp: 'Campfire', boss: 'Boss' };
+    const btns = nodes.map(n => {
+      const p = at(n), avail = open.includes(n.id), seen = state.visited.includes(n.id), here = state.node === n.id;
+      return `<button class="node is-${n.type} ${avail ? 'is-open' : ''} ${seen ? 'is-seen' : ''} ${here ? 'is-here' : ''}" style="left:${p.x}%;top:${p.y}%"
+        data-action="node" data-id="${n.id}" ${avail ? '' : 'disabled'} aria-label="${NAME[n.type]}">${icon(ICON[n.type])}</button>`;
+    }).join('');
+    const party = livingHeroes().map(h => `<div class="mini-unit" title="${h.name}">${portraitHtml(h)}${hearts(h.hp, h.maxHp)}</div>`).join('');
+    const items = Object.values(state.bag).reduce((a, b) => a + b, 0);
+    return `<div class="map-screen">
+      <header class="top"><div class="brand">${D20}<span>LadianDice</span></div>
+        <button class="menu-btn" data-action="title" aria-label="Menu">${icon('gear')}</button></header>
+      <div class="map-frame frame">
+        <div class="act-banner"><b>Act ${ROMAN[state.act] || state.act}</b><span>${ACTS[state.act - 1] ? ACTS[state.act - 1].area : ''}</span></div>
+        <div class="map-area">
+          <svg class="map-paths" viewBox="0 0 100 100" preserveAspectRatio="none">${paths}</svg>
+          ${btns}
+        </div>
+      </div>
+      <p class="hint">${state.phase === 'victory' ? '' : 'Pick where to go next.'}</p>
+      <div class="map-party frame">${party}</div>
+      <div class="map-bag">${icon('bag')} ${items} items</div>
+    </div>`;
+  }
+  if (state.screen === 'heroes') {
+    const cards = Object.entries(HEROES).filter(([, d]) => d.levels[1]).map(([k, d]) => `
+      <button class="gallery-card frame-sm" data-action="viewHero" data-id="${k}">${portraitHtml(previewMember(k))}<b>${d.name}</b><span>${d.category === 'Hero' ? d.role : d.category}</span></button>`).join('');
+    return `<div class="sub-screen"><h2 class="sub-title">Heroes</h2><div class="gallery">${cards}</div><button class="btn" data-action="back">Back</button></div>`;
+  }
+  if (state.screen === 'collection') {
+    const all = [...Object.values(ITEMS).map(i => ({ ...i, kind: 'Equip' })), ...Object.values(CONSUMABLES).map(c => ({ ...c, kind: 'Consumable' }))];
+    const rows = all.map(i => `<li class="bag-item">${icon(i.icon, 'big')}<div class="bag-text"><b>${i.name}</b> <span class="muted">${i.kind}</span><br><span class="muted">${i.desc}</span></div></li>`).join('');
+    return `<div class="sub-screen"><h2 class="sub-title">Collection</h2><ul class="bag">${rows}</ul><button class="btn" data-action="back">Back</button></div>`;
+  }
+  if (state.screen === 'settings') {
+    return `<div class="sub-screen"><h2 class="sub-title">Settings</h2>
+      <div class="setting frame-sm"><span>Dice speed</span><button class="btn small" data-action="speed">${Tray.speedLabel()}</button></div>
+      <div class="setting frame-sm"><span>Saved run</span><button class="btn small" data-action="erase" ${hasSave() ? '' : 'disabled'}>Erase</button></div>
+      <button class="btn" data-action="back">Back</button></div>`;
+  }
+  return '';
 }
 
 // Dotted line from each monster to whoever it's going to hit.
@@ -948,9 +1213,20 @@ $app.addEventListener('click', e => {
     case 'hit': return hitMonster(id);
     case 'end': return endTurn();
     case 'next': return afterWin();
+    case 'continue': return continueRun();
+    case 'title': state.screen = 'title'; state.ui = null; return render();
+    case 'heroes': case 'collection': case 'settings': state.screen = el.dataset.action; return render();
+    case 'back': state.screen = 'title'; state.ui = null; return render();
+    case 'viewHero': state.ui = { def: id }; return render();
+    case 'node': return enterNode(id);
+    case 'camp': return campChoice(id);
+    case 'notice': return closeNotice();
+    case 'reward': return takeReward(id);
+    case 'speed': Tray.cycleSpeed(); return render();
+    case 'erase': clearSave(); return render();
     case 'choose': return chooseHero(id);
-    case 'restart': return newRun();
+    case 'restart': clearSave(); return newRun();
   }
 });
 
-newRun();
+render(); // start on the title screen

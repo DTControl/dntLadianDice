@@ -19,6 +19,16 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Prototype 0.5: mockup replica
+
+Built from the four mockups (battle, title, reward, act map).
+
+- **Title screen**: castle at sunset, red d20 banner, menu (Continue Run, New Run, Heroes, Collection, Settings). Runs autosave, so Continue picks up where you left off.
+- **Act map**: each act is a branching path (Fight, Event `?`, Camp, Boss skull). Layout lives in the Map table on the sheet's Run tab (`MAP_ROWS` in `js/data.js`). Act 1 is "The Broken March".
+- **Rewards**: after each won fight, pick 1 of 3 consumables (Health Potion, Healing Salve, Steel Die +1, Tactical Plan extra reroll).
+- **Look**: gold-framed cards with corner studs, dungeon wall with torches behind the monsters, a painted arena inside the dice tray, pixel icons on buttons and items, Cinzel display font.
+- **Art**: `art/` holds portraits. The current three are stand-in crops from the mockup. Scenes and icons are drawn in code in `js/look.js`. Drop a PNG in `art/` and point `HERO_LOOKS` at it.
+
 ## Prototype 0.4: retro table
 
 - The app is a varnished tabletop with a dark edge. Frames are square and bevelled, names use the display font, HP is pixel hearts.
