@@ -9,7 +9,11 @@ const state = {
   monsters: [],
   rerolls: REROLLS_PER_TURN,
   selected: null,   // hero id whose die is picked for assigning
-  hits: {},         // unit id -> damage taken this enemy phase (for the flash)
+  hits: {},         // unit id -> damage taken (for the flash)
+  heals: {},        // unit id -> HP healed (for the flash)
+  bag: {},          // consumable id -> count
+  ui: null,         // null | 'bag'
+  using: null,      // consumable id waiting for a target
   log: [],
 };
 
@@ -28,6 +32,9 @@ function newRun() {
   state.fight = 1;
   state.heroes = STARTING_HEROES.map(h => ({ ...h, hp: h.maxHp, dead: false, roll: null, locked: false, used: false }));
   state.log = [];
+  state.bag = { ...STARTING_BAG };
+  state.ui = null;
+  state.using = null;
   startFight();
 }
 
@@ -61,13 +68,23 @@ function startTurn() {
   state.rerolls = REROLLS_PER_TURN;
   state.selected = null;
   for (const h of state.heroes) { h.locked = false; h.used = false; h.roll = null; }
-  for (const h of livingHeroes()) h.roll = rollWithMods(h.die, allMods(h));
+  livingHeroes().forEach((h, i) => rollHero(h, i));
   // Monsters show what they'll do before you act.
   for (const m of livingMonsters()) {
     const t = pickTarget();
     m.intent = { targetId: t.id, roll: rollWithMods(m.die, allMods(m)) };
   }
   render();
+}
+
+// Roll a hero's die and remember when the tumble started, so re-renders keep the animation going.
+function rollHero(h, order) {
+  h.roll = rollWithMods(h.die, allMods(h));
+  const sides = maxFace(h.die);
+  // Faces you see flying past while it tumbles. The front face is the real result.
+  h.roll.faces = [h.roll.rolls[0], ...Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * sides))];
+  h.roll.spin = [720 + Math.floor(Math.random() * 360), 540 + Math.floor(Math.random() * 360) * (Math.random() < 0.5 ? -1 : 1)];
+  h.roll.startedAt = performance.now() + order * ROLL_STAGGER_MS;
 }
 
 // ---------- player actions ----------
@@ -83,7 +100,7 @@ function reroll() {
   if (state.rerolls <= 0) return;
   const toRoll = livingHeroes().filter(h => !h.locked);
   if (!toRoll.length) return;
-  for (const h of toRoll) h.roll = rollWithMods(h.die, allMods(h));
+  toRoll.forEach((h, i) => rollHero(h, i));
   state.rerolls--;
   if (state.rerolls === 0) return doneRolling();
   render();
@@ -126,6 +143,33 @@ function hitMonster(mid) {
     const next = livingHeroes().find(x => !x.used);
     state.selected = next ? next.id : null;
   }
+  render();
+}
+
+function openBag() { state.ui = 'bag'; render(); }
+function closeBag() { state.ui = null; render(); }
+
+function startUsing(cid) {
+  if (!state.bag[cid]) return;
+  state.ui = null;
+  state.using = cid;
+  render();
+}
+
+function cancelUsing() { state.using = null; render(); }
+
+function useOn(heroId) {
+  const c = CONSUMABLES[state.using];
+  const h = state.heroes.find(x => x.id === heroId);
+  if (!c || !h || h.dead) return;
+  if (c.effect.type === 'heal') {
+    const healed = Math.min(c.effect.value, h.maxHp - h.hp);
+    h.hp += healed;
+    state.heals = { [h.id]: healed };
+    log(`${h.name} drinks a ${c.name}: +${healed} HP.`);
+  }
+  state.bag[state.using]--;
+  state.using = null;
   render();
 }
 
@@ -194,8 +238,9 @@ function heroHtml(h) {
     </div>`;
   }
   const r = h.roll;
-  const rolling = state.phase === 'rolling';
-  const assign = state.phase === 'assign';
+  const using = !!state.using;
+  const rolling = state.phase === 'rolling' && !using;
+  const assign = state.phase === 'assign' && !using;
   const cls = [
     'slot', 'hero',
     h.locked && rolling ? 'is-locked' : '',
@@ -203,21 +248,46 @@ function heroHtml(h) {
     state.selected === h.id ? 'is-selected' : '',
     state.hits[h.id] ? 'is-hit' : '',
     r && r.exploded ? 'is-boom' : '',
+    using ? 'is-healable' : '',
   ].join(' ');
-  const action = rolling ? 'lock' : assign ? 'select' : '';
+  const action = using ? 'use' : rolling ? 'lock' : assign ? 'select' : '';
+  const enabled = action && (using || !h.used);
   const itemNames = (h.items || []).map(i => ITEMS[i].name);
   return `
-    <button class="${cls}" data-action="${action}" data-id="${h.id}" ${action && !h.used ? '' : 'disabled'}
+    <button class="${cls}" data-action="${action}" data-id="${h.id}" ${enabled ? '' : 'disabled'}
             aria-label="${h.name}, rolled ${r ? r.total : '-'}">
       <div class="h-name">${h.name.replace('Hero ', 'H')}</div>
-      <div class="die">${r ? r.total : '–'}</div>
-      <div class="h-math">${r && (r.rolls.length > 1 || r.bonus) ? r.text : '&nbsp;'}</div>
+      ${r ? dieHtml(h.die, r) : '<div class="die-scene"></div>'}
+      <div class="h-math ${r && performance.now() - r.startedAt < ROLL_MS ? 'is-pending' : ''}" style="${r ? `--delay:${Math.round(r.startedAt - performance.now())}ms` : ''}">${r && (r.rolls.length > 1 || r.bonus) ? r.text : '&nbsp;'}</div>
       <div class="h-dice">${diceLabel(h)}</div>
       ${hpBar(h.hp, h.maxHp)}
       ${itemNames.length ? `<div class="h-item" title="${ITEMS[h.items[0]].desc}">◆ ${itemNames.join(', ')}</div>` : ''}
       ${state.hits[h.id] ? `<div class="float">-${state.hits[h.id]}</div>` : ''}
+      ${state.heals[h.id] != null ? `<div class="float heal">+${state.heals[h.id]}</div>` : ''}
       ${h.locked && rolling ? '<div class="lock-tag">kept</div>' : ''}
     </button>`;
+}
+
+// A 3D die: a cube whose front face is the real roll. While it tumbles the other faces fly past.
+// The brass badge shows the total when bonuses or extra rolls change it.
+function dieHtml(dieKey, r) {
+  const delay = Math.round(r.startedAt - performance.now()); // negative = already mid-tumble
+  const rolling = -delay < ROLL_MS;
+  const f = r.faces;
+  const showTotal = r.total !== r.rolls[0];
+  return `
+    <div class="die-scene ${rolling ? 'is-rolling' : ''} die-${dieKey}" style="--delay:${delay}ms; --rx:${r.spin[0]}deg; --ry:${r.spin[1]}deg">
+      <div class="die-shadow"></div>
+      <div class="cube">
+        <div class="face f-front">${f[0]}</div>
+        <div class="face f-back">${f[1]}</div>
+        <div class="face f-right">${f[2]}</div>
+        <div class="face f-left">${f[3]}</div>
+        <div class="face f-top">${f[4]}</div>
+        <div class="face f-bottom">${f[5]}</div>
+      </div>
+      ${showTotal ? `<div class="die-total">${r.total}</div>` : ''}
+    </div>`;
 }
 
 function rowHtml(row, label) {
@@ -233,11 +303,22 @@ function rowHtml(row, label) {
     </div>`;
 }
 
+function itemsBtn() {
+  const n = Object.values(state.bag).reduce((a, b) => a + b, 0);
+  return `<button class="btn" data-action="bag">Items <span class="pill">${n}</span></button>`;
+}
+
 function controlsHtml() {
+  if (state.using) {
+    return `
+      <p class="hint">Tap a hero to use the ${CONSUMABLES[state.using].name}.</p>
+      <div class="btns"><button class="btn" data-action="cancel">Cancel</button></div>`;
+  }
   if (state.phase === 'rolling') {
     return `
       <p class="hint">Tap dice to keep them, then reroll the rest.</p>
       <div class="btns">
+        ${itemsBtn()}
         <button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>Reroll <span class="pill">${state.rerolls}</span></button>
         <button class="btn primary" data-action="done">Attack</button>
       </div>`;
@@ -247,10 +328,36 @@ function controlsHtml() {
     return `
       <p class="hint">${state.selected ? 'Now tap monster A or B.' : 'Tap a die, then a monster.'} ${left} ${left === 1 ? 'die' : 'dice'} left.</p>
       <div class="btns">
+        ${itemsBtn()}
         <button class="btn primary" data-action="end">End turn</button>
       </div>`;
   }
   return '';
+}
+
+function bagHtml() {
+  if (state.ui !== 'bag') return '';
+  const canUse = state.phase === 'rolling' || state.phase === 'assign';
+  const consumables = Object.entries(CONSUMABLES).map(([id, c]) => {
+    const n = state.bag[id] || 0;
+    return `<li class="bag-item">
+      <div class="bag-icon">${c.icon}</div>
+      <div class="bag-text"><b>${c.name}</b> <span class="muted">×${n}</span><br><span class="muted">${c.desc}</span></div>
+      <button class="btn small primary" data-action="useItem" data-id="${id}" ${n && canUse ? '' : 'disabled'}>Use</button>
+    </li>`;
+  }).join('');
+  const equipped = state.heroes.filter(h => h.items.length).map(h => h.items.map(i => `
+    <li class="bag-item">
+      <div class="bag-icon equip">◆</div>
+      <div class="bag-text"><b>${ITEMS[i].name}</b> <span class="muted">on ${h.name}${h.dead ? ' (dead)' : ''}</span><br><span class="muted">${ITEMS[i].desc}</span></div>
+    </li>`).join('')).join('');
+  return `<div class="overlay" data-action="closeBag"><div class="panel sheet" data-stop>
+    <h2>Items</h2>
+    <div class="bag-label">Bag</div>
+    <ul class="bag">${consumables}</ul>
+    ${equipped ? `<div class="bag-label">Equipped</div><ul class="bag">${equipped}</ul>` : ''}
+    <button class="btn" data-action="closeBag">Close</button>
+  </div></div>`;
 }
 
 function overlayHtml() {
@@ -287,14 +394,21 @@ function render() {
     </section>
     <footer class="controls">${controlsHtml()}</footer>
     ${overlayHtml()}
+    ${bagHtml()}
   `;
 }
 
 $app.addEventListener('click', e => {
-  const el = e.target.closest('[data-action]');
-  if (!el || el.disabled) return;
+  const el = e.target.closest('[data-action], [data-stop]');
+  if (!el || el.disabled || el.hasAttribute('data-stop')) return; // taps inside the bag panel don't close it
   const id = el.dataset.id;
+  state.hits = {}; state.heals = {}; // old damage numbers shouldn't replay on every tap
   switch (el.dataset.action) {
+    case 'bag': return openBag();
+    case 'closeBag': return closeBag();
+    case 'useItem': return startUsing(id);
+    case 'use': return useOn(id);
+    case 'cancel': return cancelUsing();
     case 'lock': return toggleLock(id);
     case 'reroll': return reroll();
     case 'done': return doneRolling();

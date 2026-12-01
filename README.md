@@ -10,6 +10,8 @@ What works now:
 - Five heroes. Each rolls a die: d6, some with a bonus, and **Hero 5 rolls a d10**.
 - Tap dice to keep them, reroll the rest (2 rerolls per turn).
 - Tap **Attack**, then tap a die and a monster to deal that much damage. HP bars drop.
+- Dice physically tumble in 3D and land one after another. A brass badge on the die shows the total when bonuses or extra rolls add to it.
+- **Items** button opens the bag: 3 Health Potions per run (heal one hero for 5, no die spent), plus a list of equipped items.
 - **End turn**: monsters hit back. Win a fight → next fight with tougher monsters. Lose everyone → new run.
 
 ## The four spins, and where they live in the code
@@ -24,7 +26,7 @@ What works now:
 
 ## Next steps (not built)
 
-- Events between fights: recruit a hero, revive a dead one, find an item.
+- Events between fights: recruit a hero, revive a dead one, find an item or more potions.
 - More modifier types: reroll 1s, multiply, pierce, shield, heal, "on death" triggers.
 - Hero dice with custom faces (e.g. `[0, 2, 2, 3, 3, 5]`) instead of plain 1..N.
 - Swap heroes between rows.

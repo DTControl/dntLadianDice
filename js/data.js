@@ -54,3 +54,23 @@ const MONSTERS = [
 ];
 
 const REROLLS_PER_TURN = 2;
+
+// Consumables live in the party bag (the Items button). Using one costs no die.
+//   target: 'hero' = tap a living hero to use it on them
+//   effect types: 'heal' (more later: 'revive', 'shield', 'rerollAll'...)
+const CONSUMABLES = {
+  healthPotion: {
+    name: 'Health Potion',
+    desc: 'Heal one hero for 5 HP. Can\'t bring back the dead.',
+    icon: '♥',
+    target: 'hero',
+    effect: { type: 'heal', value: 5 },
+  },
+};
+
+// What the bag holds at the start of a run.
+const STARTING_BAG = { healthPotion: 3 };
+
+// How long a die tumbles before it lands (ms). Each hero lands a bit after the previous one.
+const ROLL_MS = 900;
+const ROLL_STAGGER_MS = 90;
