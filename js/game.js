@@ -1180,13 +1180,13 @@ function cardHtml() {
       <div class="hc-ui">
         <div class="hc-title">
           <div class="hc-hex${ult ? ' has-ult' : ''}" ${ult ? `data-action="side" data-id="${ult.i}" title="Ultimate: ${sideName(ult.sd)}"` : ''}>${ult ? faceHtml(ult.sd, 'ult', '', def.dieStyle) : `<span>${letter}</span>`}</div>
-          <div class="hc-ribbon"><h2 style="font-size:${Math.min(10, 70 / Math.max(1, cardName.length) * 1.5).toFixed(2)}cqw">${cardName}</h2></div>
+          <div class="hc-ribbon"><h2 style="font-size:${Math.min(9.5, 70 / Math.max(1, cardName.length) * 1.4).toFixed(2)}cqw">${cardName}</h2></div>
         </div>
         <div class="hc-meta">${role}${where} <span class="sep">·</span> ${icon('heart', 'tiny')} ${h.hp}/${h.maxHp} HP</div>
         <div class="hc-levels">${levels}</div>
         <div class="hc-rule"><i></i></div>
         <div class="hc-dice">
-          <div class="hc-left"><div class="hc-count">${icon('die', 'tiny')} Dice <span class="sep">·</span> ${h.sides.length}</div>${cubeHtml(h.sides, def.dieStyle)}</div>
+          <div class="hc-left"><div class="hc-count">${icon('die', 'tiny')} Dice</div>${cubeHtml(h.sides, def.dieStyle)}</div>
           ${netHtml(h.sides, pick, def.dieStyle)}
         </div>
       </div>

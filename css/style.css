@@ -519,7 +519,7 @@ img.px.tiny { width: 14px; height: 14px; vertical-align: -2px; }
   border-top: 0.6cqw solid #d9a640; border-bottom: 0.6cqw solid #d9a640;
   clip-path: polygon(0 0, 100% 0, calc(100% - 4cqw) 50%, 100% 100%, 0 100%);
 }
-.hc-ribbon h2 { margin: 0; font: 400 8.4cqw/1 'Jacquarda Bastarda 9', 'Grenze Gotisch', var(--font-display); letter-spacing: 0.02em; color: #f8e8c4; text-shadow: 0 0.5cqw 0 #1a0a24, 0 0 2cqw #000a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-ribbon h2 { margin: 0; font: 800 8.4cqw/1 'Grenze Gotisch', var(--font-display); letter-spacing: 0.02em; color: #f8e8c4; text-shadow: 0 0.5cqw 0 #1a0a24, 0 0 2cqw #000a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hc-badge {
   position: absolute; right: 0; top: 2.5cqw; width: 11cqw; height: 11cqw; display: grid; place-items: center; overflow: hidden;
   background: #4a2370; border: 0.6cqw solid #d9a640; border-radius: 1.2cqw; box-shadow: 0 0.8cqw 1.4cqw #000a;
@@ -539,7 +539,7 @@ img.px.tiny { width: 14px; height: 14px; vertical-align: -2px; }
 .hc-rule i { position: absolute; left: 50%; top: 50%; width: 2.6cqw; height: 2.6cqw; transform: translate(-50%, -50%) rotate(45deg); background: #1b0f18; border: 0.5cqw solid #d9a640; }
 .hc-dice { display: flex; align-items: flex-start; justify-content: space-between; gap: 1cqw; }
 .hc-left { display: grid; gap: 5cqw; justify-items: center; padding-top: 1cqw; width: 30cqw; flex: none; }
-.hc-count { font: 700 4.8cqw/1 var(--font-display); color: #f6e7c4; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+.hc-count { font: 900 5.6cqw/1 var(--font-display); color: #f6e7c4; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
 .cube-wrap { width: 21cqw; height: 21cqw; perspective: 110cqw; }
 .cube { position: relative; width: 21cqw; height: 21cqw; transform-style: preserve-3d; animation: cube-spin 9s linear infinite; }
 .cube-f { position: absolute; inset: 0; }
