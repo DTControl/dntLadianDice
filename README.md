@@ -28,7 +28,7 @@ A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no i
 - Laedina's L1 die uses your custom faces (`art/dice/laedina/` bow_2, bow_3, recruit, untargetable, blank).
 - Hearts are bigger, outlined, glowing, with the HP number; they beat when low and shake when hit.
 - When monsters attack, used heroes stop being greyed out.
-- Roll titles are big and pop in. Before the roll the heroes stand in the tray next to a big ROLL button (moved from the bottom bar).
+- Roll titles are big and pop in. Before the roll the heroes stand in the tray next to a big ROLL button (moved from the bottom bar). Two presses: ROLL PAWNS, then ROLL HEROES.
 - Heroes and Collection pages show all SGE pawns behind one "SGE pawns" card (palace art), which opens a page with every type, its odds, dice and all portraits.
 
 ## Prototype 0.7: game feel

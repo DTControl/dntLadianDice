@@ -677,12 +677,14 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 }
 
 /* ===== v0.8: heroes wait in the tray before the roll, the big Roll button, SGE summons ===== */
+.tray { container-type: size; }
 .tray-lineup { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 12px; pointer-events: none; }
 .tray-lineup:empty { display: none; }
-.lineup-cards { height: 100%; min-width: 0; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.lineup-cards { height: 100%; flex: none; display: flex; justify-content: center; align-items: center; gap: 8px; }
 .lineup-cards:empty { display: none; }
 .lineup-card {
-  position: relative; height: 100%; aspect-ratio: 0.78; min-width: 0; flex: 0 1 auto; overflow: hidden; border-radius: 6px;
+  position: relative; flex: none; aspect-ratio: 0.9; overflow: hidden; border-radius: 6px;
+  height: min(100%, 260px, calc((100cqw - 350px) / var(--n, 1) / 0.9 - 10px));
   background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--pc) 70%, #fff 10%), color-mix(in srgb, var(--pc) 35%, #120a0e) 75%);
   box-shadow: 0 0 0 2px #0b0705, 0 0 0 4px #d9a640, 0 0 26px 4px rgba(255, 200, 100, 0.35), 0 10px 20px #000;
   animation: lineup-in 0.5s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--i) * 90ms);
@@ -690,15 +692,22 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 }
 .lineup-card img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
 .lineup-card:not(.has-card) img { image-rendering: pixelated; object-position: 50% 30%; }
+.lineup-letter { display: grid; place-items: center; height: 100%; font: 900 clamp(40px, 12cqw, 90px)/1 var(--font-display); color: #f6dfa0; text-shadow: 0 3px 0 #000; }
 .lineup-card b { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 4px 5px; font: 900 clamp(11px, 3.4vw, 17px)/1 var(--font-display); color: #f8e8c4; text-align: center; text-shadow: 0 2px 0 #000; background: linear-gradient(transparent, rgba(20, 8, 30, 0.95)); }
 @keyframes lineup-in { 0% { transform: translateY(40%) scale(0.7); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .roll-big {
   pointer-events: auto; flex: none;
   display: flex; align-items: center; gap: 10px; padding: 12px 20px; cursor: pointer;
-  font: 900 clamp(20px, 6vw, 34px)/1 var(--font-display); letter-spacing: 0.08em; color: #2a1606;
+  font: 900 26px/1 var(--font-display); letter-spacing: 0.06em; color: #2a1606; white-space: nowrap;
   background: linear-gradient(#ffe9a8, #e0a83c 55%, #b47a1e); border: 3px solid #0b0705; border-radius: 4px;
   box-shadow: 0 0 0 3px #f6d27a, 0 6px 0 #5a3a10, 0 10px 24px rgba(0, 0, 0, 0.7), 0 0 30px rgba(255, 200, 90, 0.6);
   animation: roll-breathe 1.6s ease-in-out infinite;
+}
+@container (max-width: 620px) {
+  .tray-lineup { flex-direction: column; gap: 8px; padding: 8px; }
+  .lineup-cards { height: calc(100% - 56px); }
+  .lineup-card { height: min(100%, 260px, calc((100cqw - 20px) / var(--n, 1) / 0.9 - 8px)); }
+  .roll-big { font-size: 20px; padding: 9px 18px; }
 }
 .roll-big svg, .roll-big img { width: 1.1em; height: 1.1em; }
 .roll-big:active { transform: translateY(4px); box-shadow: 0 0 0 3px #f6d27a, 0 2px 0 #5a3a10; }

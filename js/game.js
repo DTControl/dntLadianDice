@@ -390,23 +390,34 @@ function retarget() {
 function startTurn() {
   state.phase = 'intent';
   state.rerolls = REROLLS_PER_TURN;
+  state.pawnsRolled = false;
   state.selected = null;
   for (const h of state.heroes) { h.locked = false; h.used = false; h.roll = null; h.shield = 0; h.untargetable = false; }
   for (const m of livingMonsters()) m.intent = { targetId: pickTarget().id, roll: rollMonster(m) };
   animateRoll([{ title: 'Monsters roll', units: livingMonsters() }], () => render());
 }
 
-// Your roll comes in phases: pawns first, then heroes (heroes can reroll after).
+// Your roll comes in two presses: Roll throws the pawns, then Roll heroes throws the heroes
+// (heroes can reroll after). No pawns: one press throws the heroes.
 function rollParty() {
   if (state.rolling) return;
   feelRoll();
   state.undo = [];
-  state.phase = 'rolling';
   state.warn = null;
-  for (const h of livingHeroes()) h.roll = rollHero(h);
-  if (!canReroll()) state.rerolls = 0; // pawns can't reroll, so nothing to wait for
   const pawns = livingHeroes().filter(h => h.pawn), heroes = livingHeroes().filter(h => !h.pawn);
-  animateRoll([{ title: 'Pawns roll', units: pawns }, { title: 'Heroes roll', units: heroes }], afterRoll);
+  if (pawns.length && !state.pawnsRolled) {
+    for (const h of pawns) h.roll = rollHero(h);
+    state.pawnsRolled = true;
+    if (heroes.length) return animateRoll([{ title: 'Pawns roll', units: pawns }], () => render());
+    state.phase = 'rolling';
+    if (!canReroll()) state.rerolls = 0;
+    return animateRoll([{ title: 'Pawns roll', units: pawns }], afterRoll);
+  }
+  state.phase = 'rolling';
+  for (const h of heroes) h.roll = rollHero(h);
+  for (const h of pawns) if (!h.roll) h.roll = rollHero(h); // joined after the pawn roll
+  if (!canReroll()) state.rerolls = 0; // pawns can't reroll, so nothing to wait for
+  animateRoll([{ title: 'Heroes roll', units: heroes }], afterRoll);
 }
 
 function canReroll() { return livingHeroes().some(h => !h.pawn || RULES.pawnsCanReroll); }
@@ -1215,9 +1226,11 @@ function lineupHtml() {
     const def = HEROES[h.hero];
     const pic = def.card || h.portrait;
     return `<button class="lineup-card${def.card ? ' has-card' : ''}" style="--pc:${def.color};--i:${i}" data-action="card" data-id="${h.id}" aria-label="${h.name}'s card">
-      ${pic ? `<img src="${art(pic)}" alt="">` : ''}<b>${h.name}</b></button>`;
+      ${pic ? `<img src="${art(pic)}" alt="">` : `<span class="lineup-letter">${def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0]}</span>`}<b>${h.name}</b></button>`;
   }).join('');
-  return `<div class="lineup-cards">${cards}</div><button class="roll-big" data-action="roll">${icon('die')}ROLL</button>`;
+  const hasPawns = livingHeroes().some(h => h.pawn);
+  const label = !stars.length || !hasPawns ? 'ROLL' : state.pawnsRolled ? 'ROLL HEROES' : 'ROLL PAWNS';
+  return `<div class="lineup-cards" style="--n:${Math.max(1, stars.length)}">${cards}</div><button class="roll-big" data-action="roll">${icon('die')}${label}</button>`;
 }
 
 function itemsBtn(disabled) {
@@ -1235,7 +1248,7 @@ function controlsHtml() {
   }
   if (state.phase === 'intent' && !state.rolling) {
     return `
-      <p class="hint ${state.warn ? 'warn' : ''}">${state.warn || 'Tap or drag to rearrange, then hit Roll in the tray.'}</p>
+      <p class="hint ${state.warn ? 'warn' : ''}">${state.warn || (state.pawnsRolled ? 'Pawns are set. Now roll your heroes.' : 'Tap or drag to rearrange, then hit Roll in the tray.')}</p>
       <div class="btns">${itemsBtn()}</div>`;
   }
   if (state.using) {
