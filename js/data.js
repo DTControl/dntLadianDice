@@ -153,7 +153,8 @@ function faceName(sd) {
 function faceArt(sd, style) {
   const name = faceName(sd);
   if (!name) return null;
-  if (style && typeof ART_DATA !== 'undefined' && ART_DATA[`art/dice/${style}/${name}.png`]) return `art/dice/${style}/${name}.png`;
+  for (const st of String(style || '').split(',').filter(Boolean)) // "laedina_card,laedina": first style that has the face
+    if (typeof ART_DATA !== 'undefined' && ART_DATA[`art/dice/${st}/${name}.png`]) return `art/dice/${st}/${name}.png`;
   return `art/dice/${KIT_FACE[name] || name}.png`;
 }
 // Monster dice: plain numbered faces (the number is the damage).
@@ -177,7 +178,10 @@ const DICE = { d6: { sides: 6 }, d8: { sides: 8 }, d10: { sides: 10 } };
 // Looks only (not in the sheet): portrait color and image per hero. Drop images in art/.
 // Stand-in art cut from the mockup: art/laedina.png, art/recruit-a.png, art/recruit-b.png.
 const HERO_LOOKS = {
-  'Laedina': { color: '#6d4fa3', portrait: 'art/laedina.png', card: 'art/cards/laedina.jpg', emblem: 'art/dice/unique_L.png', dieStyle: 'laedina' },
+  // Hero card art is picked up automatically from art/heroes/<name>/ (see README "Making a new hero"):
+  //   art.jpg (9:16, no text), emblem.png (hex next to the name), badge.png (small square), die.png (die icon).
+  // cardStyle: the die faces drawn on the card's net (art/dice/<cardStyle>/); dieStyle: the faces in the tray.
+  'Laedina': { color: '#6d4fa3', portrait: 'art/laedina.png', dieStyle: 'laedina', cardStyle: 'laedina_card' },
   'Hero 2':  { color: '#a14a3a', portrait: null },
   'Hero 3':  { color: '#8a6a2e', portrait: null },
   'Hero 4':  { color: '#3f7a52', portrait: null },
@@ -241,11 +245,17 @@ for (const [name, kind, effect, value, starts, notes] of ITEM_ROWS) {
 }
 const itemKeyByName = Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [v.name, k]));
 
+// Standard per-hero art folder: art/heroes/<key>/{art.jpg, emblem.png, badge.png, die.png}.
+function heroArt(key, looks) {
+  const has = f => typeof ART_DATA !== 'undefined' && ART_DATA[`art/heroes/${key}/${f}`] ? `art/heroes/${key}/${f}` : null;
+  return { card: looks.card || has('art.jpg') || has('art.png'), emblem: looks.emblem || has('emblem.png'), badge: looks.badge || has('badge.png'), cardDie: looks.cardDie || has('die.png'), cardStyle: [looks.cardStyle, looks.dieStyle].filter(Boolean).join(',') || null };
+}
+
 const HEROES = {};
 for (const [name, level, hp, die, sides, role, start, mod, notes] of HERO_ROWS) {
   const key = keyOf(name);
   const looks = HERO_LOOKS[name] || { color: '#5d6670', portrait: null };
-  HEROES[key] = HEROES[key] || { name, role, category: 'Hero', tag: tagOf(name), color: looks.color, portrait: looks.portrait, card: looks.card || null, emblem: looks.emblem || null, dieStyle: looks.dieStyle || null, start: false, items: [], levels: { 1: null, 2: null, 3: null }, notes: {} };
+  HEROES[key] = HEROES[key] || { name, role, category: 'Hero', tag: tagOf(name), color: looks.color, portrait: looks.portrait, ...heroArt(key, looks), dieStyle: looks.dieStyle || null, start: false, items: [], levels: { 1: null, 2: null, 3: null }, notes: {} };
   const h = HEROES[key];
   h.notes[level] = notes;
   if (!hp || !die || !sides.length) continue; // not designed yet
@@ -264,7 +274,7 @@ const POOLS = {};
 for (const [name, category, pool, chance, hp, die, sides, notes] of PAWN_ROWS) {
   const key = keyOf(name);
   const looks = HERO_LOOKS[name] || { color: category === 'Special pawn' ? '#8a6a2e' : '#5d6670', portrait: null };
-  HEROES[key] = { name, role: category, category, pool, tag: tagOf(name), color: looks.color, portrait: looks.portrait, card: looks.card || null, emblem: looks.emblem || null, dieStyle: looks.dieStyle || null, pics: looks.pics || null, group: looks.group || null, start: false, items: [],
+  HEROES[key] = { name, role: category, category, pool, tag: tagOf(name), color: looks.color, portrait: looks.portrait, ...heroArt(key, looks), dieStyle: looks.dieStyle || null, pics: looks.pics || null, group: looks.group || null, start: false, items: [],
     levels: { 1: { hp, die, mods: [], sides: sides.map(parseSide) }, 2: null, 3: null }, notes: { 1: notes } };
   (POOLS[pool] = POOLS[pool] || []).push({ key, chance: Number(chance) || 1 });
 }

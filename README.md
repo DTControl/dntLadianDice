@@ -19,6 +19,20 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Making a new hero (standard art)
+
+Every hero card is the same kit with the hero's own art underneath, and the game writes all the text.
+1. Add the hero's rows to the Heroes tab (name, level, HP, die, sides) and copy them into `HERO_ROWS`.
+2. Drop the art in `art/heroes/<name in lowercase, letters only>/`:
+   - `art.jpg`: 9:16 (720x1280 or bigger), **no text or UI**. Keep face and weapon in the top ~55%; the bottom 45% sits under the name ribbon, plates and dice.
+   - `emblem.png`: the hex next to the name (optional: a letter hex in the hero's colour is drawn otherwise).
+   - `badge.png`: the small square on the right (optional).
+   - `die.png`: the die icon under "Dice · N" (optional: a spinning cube otherwise).
+3. Optional: card-only die faces in `art/dice/<name>_card/` (bow_2.png, recruit.png...) and set `cardStyle` in `HERO_LOOKS`; tray faces come from `dieStyle`.
+4. Run `python3 tools/make_art.py`.
+
+Shared pieces (frame, LD banners, title plaque, blank ribbon, blank plates, L1-L3 tabs, divider, dice plate, studs) live in `art/ui/`, cut from the UI sheet by `python3 tools/make_card_kit.py` (sources in `art/kit/`).
+
 ## Prototype 0.8: SGE summons and polish
 
 - Laedina's summon face is a gacha pull, retro and stepped: the palace slides in going from see-through to solid with a gold shine sweep, "Help is coming.." appears under it (no box), the screen flashes white, the pulled portrait slides into the centre with its own shine and sits for a second, then the card (name, hearts, dice) forms around it. Special pawns get a pink glare and a shake. Tap to skip. A summon can't be undone.
