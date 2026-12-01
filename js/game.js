@@ -709,11 +709,10 @@ function summonShow(r, by) {
     o.className = `summon${special ? ' is-special' : ''}`;
     const faces = heroFaces(r).map(f => `<img src="${f.img}" alt="">`).join('');
     o.innerHTML = `
-      <div class="sm-rays"></div>
-      <img class="sm-palace" src="${art('art/cards/sge_palace.jpg')}" alt="">
-      <div class="sm-beam"></div>
+      <div class="sm-palace"><img src="${art('art/cards/sge_palace.jpg')}" alt=""><i class="sm-shine"></i></div>
+      <div class="sm-glare"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="sm-text">Help is coming..</div>
-      <div class="sm-card" style="--pc:${def.color}">
+      <div class="sm-card" style="--pc:${def.color}"><i class="sm-shine"></i>
         <div class="sm-pic"><img src="${art(r.portrait)}" alt=""></div>
         <div class="sm-tag">${special ? 'SPECIAL PAWN' : 'SGE pawn'}</div>
         <div class="sm-name">${r.name}</div>
@@ -724,9 +723,10 @@ function summonShow(r, by) {
     document.body.appendChild(o);
     let step = 0, timer = null, closed = false;
     const steps = [
-      () => { o.classList.add('s-spot'); Sfx.summon(); return fast ? 200 : 700; },
-      () => { o.classList.add('s-palace'); return fast ? 200 : 900; },
-      () => { o.classList.add('s-text'); return fast ? 300 : (special ? 1500 : 1100); },
+      () => { o.classList.add('s-spot'); Sfx.summon(); return fast ? 100 : 350; },
+      () => { o.classList.add('s-palace'); return fast ? 200 : 1500; },
+      () => { o.classList.add('s-text'); return fast ? 300 : (special ? 1400 : 1100); },
+      () => { o.classList.add('s-glare'); return fast ? 0 : 650; },
       () => { o.classList.add('s-reveal'); Sfx.reveal(special); return fast ? 400 : (special ? 2600 : 1900); },
       () => close(),
     ];
@@ -738,7 +738,7 @@ function summonShow(r, by) {
     const next = () => { if (closed) return; const ms = steps[step++](); if (ms != null) timer = setTimeout(next, ms); };
     // a tap jumps straight to the reveal; a tap on the reveal closes it
     o.addEventListener('click', () => {
-      if (step >= 4) return close();
+      if (step >= 5) return close();
       clearTimeout(timer);
       o.classList.add('s-spot', 's-palace', 's-text');
       step = 3; next();

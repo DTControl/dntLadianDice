@@ -704,52 +704,66 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .roll-big:active { transform: translateY(4px); box-shadow: 0 0 0 3px #f6d27a, 0 2px 0 #5a3a10; }
 @keyframes roll-breathe { 50% { box-shadow: 0 0 0 3px #fff2c0, 0 6px 0 #5a3a10, 0 10px 24px rgba(0, 0, 0, 0.7), 0 0 46px rgba(255, 210, 110, 0.95); } }
 
-/* the gacha summon */
-.summon { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; overflow: hidden; cursor: pointer; background: rgba(4, 3, 10, 0); transition: background 0.4s; }
-.summon.s-spot { background: rgba(4, 3, 10, 0.9); }
-.summon.s-out { opacity: 0; transition: opacity 0.25s; }
-.sm-rays {
-  position: absolute; width: 220vmax; height: 220vmax; left: 50%; top: 50%; translate: -50% -50%; opacity: 0;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 214, 110, 0.2) 0deg 5deg, transparent 5deg 15deg);
-  mask: radial-gradient(circle, #000 0, #000 6%, transparent 30%); -webkit-mask: radial-gradient(circle, #000 0, #000 6%, transparent 30%);
-  transition: opacity 0.6s; animation: rays-spin 14s linear infinite;
-}
-.s-spot .sm-rays { opacity: 1; }
-@keyframes rays-spin { to { rotate: 360deg; } }
-.sm-beam { position: absolute; left: 50%; top: -10%; width: 60vmin; height: 120%; translate: -50% 0; opacity: 0; pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 240, 190, 0.85), rgba(255, 210, 110, 0.25) 60%, transparent); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); filter: blur(6px); transition: opacity 0.5s; }
-.s-spot .sm-beam { opacity: 0.7; }
-.sm-palace { position: absolute; width: min(96vw, 720px); border: 3px solid #f6d27a; border-radius: 6px; opacity: 0; box-shadow: 0 0 60px rgba(255, 220, 140, 0.8); }
-.s-palace .sm-palace { animation: palace-flash 1.6s ease-out both; }
-@keyframes palace-flash { 0% { opacity: 0; transform: scale(1.15); filter: brightness(3); } 20% { opacity: 1; filter: brightness(1.8); } 60% { opacity: 0.95; transform: scale(1); filter: brightness(1); } 100% { opacity: 0.6; transform: scale(0.98); filter: brightness(0.8); } }
-.s-reveal .sm-palace { animation: none; opacity: 0.12; }
+/* the gacha summon: retro, stepped. The palace slides in and turns solid with a gold shine,
+   the words drop, a pixel glare bursts, then the member's card slides in the same way. */
+.summon { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; overflow: hidden; cursor: pointer; background: rgba(6, 4, 14, 0); }
+.summon.s-spot { animation: sm-dim 0.35s steps(4) both; }
+@keyframes sm-dim { to { background: rgba(6, 4, 14, 0.92); } }
+.summon.s-out { animation: sm-out 0.25s steps(3) both; }
+@keyframes sm-out { to { opacity: 0; } }
+.sm-palace, .sm-card { position: absolute; overflow: hidden; opacity: 0; }
+.sm-palace { width: min(94vw, 720px); border: 4px solid #f6d27a; box-shadow: 0 0 0 4px #0b0705, 8px 8px 0 4px rgba(0, 0, 0, 0.6); }
+.sm-palace img { display: block; width: 100%; image-rendering: pixelated; }
+/* the gold shine: a hard-edged diagonal band that sweeps across once */
+.sm-shine { position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: linear-gradient(115deg, transparent 0 38%, rgba(255, 236, 160, 0.0) 38%, rgba(255, 236, 160, 0.85) 42%, #fff8d8 46%, rgba(255, 220, 120, 0.85) 50%, transparent 54%);
+  background-size: 300% 100%; background-position: 100% 0; mix-blend-mode: screen; }
+.s-palace .sm-palace { animation: sm-slide 0.7s steps(7) both; }
+.s-palace .sm-palace .sm-shine { animation: sm-sweep 0.6s steps(8) 0.75s both; }
+@keyframes sm-slide { 0% { opacity: 0; transform: translateX(-60%); } 30% { opacity: 0.25; } 60% { opacity: 0.6; } 100% { opacity: 1; transform: none; } }
+@keyframes sm-sweep { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+.s-glare .sm-palace, .s-reveal .sm-palace { animation: sm-fadeout 0.4s steps(4) both; }
+@keyframes sm-fadeout { from { opacity: 1; } to { opacity: 0.15; } }
 .sm-text {
-  position: relative; opacity: 0; padding: 10px 22px; border-radius: 4px;
-  font: 900 clamp(26px, 8vw, 46px)/1 var(--font-display); color: #14246b; letter-spacing: 0.05em;
-  background: linear-gradient(#f8f4ea, #e4dccb); box-shadow: 0 0 0 3px #f6d27a, 0 0 0 5px #0b0705, 0 0 40px rgba(255, 220, 140, 0.9);
+  position: relative; z-index: 3; opacity: 0; padding: 10px 20px;
+  font: 900 clamp(24px, 7.5vw, 44px)/1 var(--font-display); color: #14246b; letter-spacing: 0.05em;
+  background: #f4efe2; border: 4px solid #f6d27a; box-shadow: 0 0 0 4px #0b0705, 6px 6px 0 4px rgba(0, 0, 0, 0.6);
 }
-.s-text .sm-text { animation: text-in 0.5s cubic-bezier(.2, 1.5, .4, 1) both; }
-.s-reveal .sm-text { animation: none; opacity: 0; transform: translateY(-40vh); transition: all 0.35s ease-in; }
-@keyframes text-in { 0% { opacity: 0; transform: scale(0.4); letter-spacing: 0.5em; } 100% { opacity: 1; transform: scale(1); } }
+.s-text .sm-text { animation: sm-drop 0.4s steps(5) both; }
+@keyframes sm-drop { 0% { opacity: 0; transform: translateY(-80px); } 60% { opacity: 1; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
+.s-glare .sm-text, .s-reveal .sm-text { animation: sm-out 0.2s steps(2) both; }
+/* the glare: a white flash plus a pixel star that grows and blinks out */
+.sm-glare { position: absolute; z-index: 4; width: 0; height: 0; opacity: 0; }
+.sm-glare i { position: absolute; left: 0; top: 0; background: #fff6c8; box-shadow: 0 0 0 4px #f6d27a; }
+.sm-glare i:nth-child(1) { width: 12px; height: 260px; translate: -50% -50%; }
+.sm-glare i:nth-child(2) { width: 260px; height: 12px; translate: -50% -50%; }
+.sm-glare i:nth-child(3) { width: 40px; height: 40px; translate: -50% -50%; background: #fff; }
+.sm-glare i:nth-child(4) { width: 8px; height: 150px; translate: -50% -50%; rotate: 45deg; }
+.sm-glare i:nth-child(5) { width: 8px; height: 150px; translate: -50% -50%; rotate: -45deg; }
+.s-glare .sm-glare { animation: sm-glare 0.65s steps(6) both; }
+@keyframes sm-glare { 0% { opacity: 0; transform: scale(0.1); } 30% { opacity: 1; transform: scale(1.1); } 60% { opacity: 1; transform: scale(0.8) rotate(45deg); } 100% { opacity: 0; transform: scale(1.6) rotate(45deg); } }
+.s-glare.summon::after { content: ''; position: absolute; inset: 0; background: #fff7d6; animation: sm-flash 0.5s steps(4) 0.15s both; pointer-events: none; z-index: 5; }
+@keyframes sm-flash { 0% { opacity: 0; } 25% { opacity: 0.9; } 100% { opacity: 0; } }
+.s-reveal .sm-glare { animation: none; opacity: 0; }
 .sm-card {
-  position: absolute; width: min(70vw, 300px); padding: 12px 12px 14px; opacity: 0; display: flex; flex-direction: column; align-items: center; gap: 8px;
-  background: linear-gradient(#1b2b66, #0d1638); border-radius: 6px;
-  box-shadow: 0 0 0 3px #f6d27a, 0 0 0 6px #0b0705, 0 0 60px 10px rgba(255, 215, 120, 0.7);
+  z-index: 3; width: min(70vw, 300px); padding: 12px 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  background: #16245a; border: 4px solid #f6d27a; box-shadow: 0 0 0 4px #0b0705, 8px 8px 0 4px rgba(0, 0, 0, 0.6);
 }
-.s-reveal .sm-card { animation: card-drop 0.7s cubic-bezier(.2, 1.4, .4, 1) both; }
-@keyframes card-drop { 0% { opacity: 0; transform: scale(0.2) rotate(-12deg); filter: brightness(6); } 55% { opacity: 1; filter: brightness(2); } 100% { opacity: 1; transform: none; filter: none; } }
-.sm-pic { width: 100%; aspect-ratio: 1; border: 3px solid #f6d27a; border-radius: 4px; overflow: hidden; background: #e8eef8; }
+.s-reveal .sm-card { animation: sm-slide-r 0.6s steps(6) both; }
+.s-reveal .sm-card .sm-shine { animation: sm-sweep 0.6s steps(8) 0.6s both; }
+@keyframes sm-slide-r { 0% { opacity: 0; transform: translateX(60%); } 35% { opacity: 0.3; } 70% { opacity: 0.7; } 100% { opacity: 1; transform: none; } }
+.sm-pic { width: 100%; aspect-ratio: 1; border: 3px solid #f6d27a; overflow: hidden; background: #e8eef8; }
 .sm-pic img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 .sm-tag { font: 700 12px/1 var(--font-display); letter-spacing: 0.25em; color: #9fb6ff; text-transform: uppercase; }
-.sm-name { font: 900 clamp(20px, 6vw, 28px)/1.05 var(--font-display); color: #fff; text-align: center; text-shadow: 0 2px 0 #000; }
+.sm-name { font: 900 clamp(20px, 6vw, 28px)/1.05 var(--font-display); color: #fff; text-align: center; text-shadow: 2px 2px 0 #000; }
 .sm-meta { display: flex; gap: 2px; }
 .sm-heart { width: 18px; height: 16px; background: var(--heart-full) center / contain no-repeat; image-rendering: pixelated; }
 .sm-dice { display: flex; gap: 4px; }
-.sm-dice img { width: 38px; height: 38px; image-rendering: pixelated; box-shadow: 0 0 0 1px #0b0705; }
+.sm-dice img { width: 38px; height: 38px; image-rendering: pixelated; box-shadow: 0 0 0 2px #0b0705; }
 .sm-skip { position: absolute; bottom: 18px; font: 700 11px/1 var(--font-body); color: rgba(255, 255, 255, 0.45); letter-spacing: 0.2em; text-transform: uppercase; }
-.summon.is-special .sm-rays { background: repeating-conic-gradient(from 0deg, rgba(255, 120, 200, 0.35) 0deg 5deg, rgba(120, 220, 255, 0.3) 5deg 10deg, transparent 10deg 18deg); animation-duration: 5s; }
-.summon.is-special .sm-card { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #f6d27a, 0 0 90px 24px rgba(255, 180, 240, 0.8); }
-.summon.is-special .sm-tag { color: #ffd76a; font-size: 15px; animation: heart-beat 0.8s infinite; }
+.summon.is-special .sm-card { border-color: #fff; background: #3a1a5a; }
+.summon.is-special .sm-glare i { background: #ffe0ff; box-shadow: 0 0 0 4px #ff7ad0; }
+.summon.is-special .sm-tag { color: #ffd76a; font-size: 15px; animation: heart-beat 0.8s steps(4) infinite; }
 .summon.is-special.s-reveal { animation: special-shake 0.5s steps(6) 1; }
 @keyframes special-shake { 25% { transform: translate(-6px, 3px); } 50% { transform: translate(6px, -3px); } 75% { transform: translate(-3px, 2px); } }
 
@@ -762,7 +776,7 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .sge-row .sge-faces img { width: 26px; height: 26px; image-rendering: pixelated; }
 .sge-strip { display: flex; gap: 3px; overflow-x: auto; padding: 4px 0; }
 .sge-strip img { width: 44px; height: 44px; image-rendering: pixelated; border: 1px solid #2c4a8c; flex: none; }
-@media (prefers-reduced-motion: reduce) { .summon *, .tray-title, .lineup-card, .roll-big { animation: none !important; } .sm-palace, .sm-text, .sm-card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .summon, .summon *, .summon::after, .tray-title, .lineup-card, .roll-big { animation: none !important; } .s-palace .sm-palace, .s-reveal .sm-card, .s-text .sm-text { opacity: 1; } }
 .sge-row { --pf: 56px; }
 .sge-row .portrait { width: 56px; height: 56px; flex: none; }
 .sge-row .bag-text { min-width: 0; flex: 1; }
