@@ -707,29 +707,32 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 /* the gacha summon: retro, stepped. The palace slides in and turns solid with a gold shine,
    the words drop, a pixel glare bursts, then the member's card slides in the same way. */
 .summon { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; overflow: hidden; cursor: pointer; background: rgba(6, 4, 14, 0); }
-.summon.s-spot { animation: sm-dim 0.35s steps(4) both; }
+.summon.s-spot { animation: sm-dim 0.35s ease-out both; }
 @keyframes sm-dim { to { background: rgba(6, 4, 14, 0.92); } }
 .summon.s-out { animation: sm-out 0.25s steps(3) both; }
 @keyframes sm-out { to { opacity: 0; } }
 .sm-palace, .sm-card { position: absolute; overflow: hidden; opacity: 0; }
-.sm-palace { width: min(94vw, 720px); border: 4px solid #f6d27a; box-shadow: 0 0 0 4px #0b0705, 8px 8px 0 4px rgba(0, 0, 0, 0.6); }
+.sm-palace { width: min(100vw, 860px); will-change: transform, opacity; border: 4px solid #f6d27a; box-shadow: 0 0 0 4px #0b0705, 8px 8px 0 4px rgba(0, 0, 0, 0.6); }
 .sm-palace img { display: block; width: 100%; image-rendering: pixelated; }
 /* the gold shine: a hard-edged diagonal band that sweeps across once */
 .sm-shine { position: absolute; inset: 0; pointer-events: none; z-index: 2;
   background: linear-gradient(115deg, transparent 0 38%, rgba(255, 236, 160, 0.0) 38%, rgba(255, 236, 160, 0.85) 42%, #fff8d8 46%, rgba(255, 220, 120, 0.85) 50%, transparent 54%);
-  background-size: 300% 100%; background-position: 100% 0; mix-blend-mode: screen; }
-.s-palace .sm-palace { animation: sm-slide 0.7s steps(7) both; }
-.s-palace .sm-palace .sm-shine { animation: sm-sweep 0.6s steps(8) 0.75s both; }
-@keyframes sm-slide { 0% { opacity: 0; transform: translateX(-60%); } 30% { opacity: 0.25; } 60% { opacity: 0.6; } 100% { opacity: 1; transform: none; } }
+  background-size: 300% 100%; background-position: 100% 0; will-change: background-position; }
+.s-palace .sm-palace { animation: sm-slide 0.6s cubic-bezier(.2, .8, .3, 1) both; }
+.s-palace .sm-palace img { animation: sm-zoom 3s ease-out both; }
+@keyframes sm-zoom { from { transform: scale(1); } to { transform: scale(1.18); } }
+.s-palace .sm-palace .sm-shine { animation: sm-sweep 0.7s ease-in-out 0.6s both; }
+@keyframes sm-slide { 0% { opacity: 0; transform: translateX(-50%) scale(1.05); } 100% { opacity: 1; transform: scale(1.12); } }
 @keyframes sm-sweep { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
-.s-glare .sm-palace, .s-reveal .sm-palace { animation: sm-fadeout 0.4s steps(4) both; }
-@keyframes sm-fadeout { from { opacity: 1; } to { opacity: 0.15; } }
+.s-glare .sm-palace, .s-reveal .sm-palace { animation: sm-fadeout 0.4s ease-out both; }
+@keyframes sm-fadeout { from { opacity: 1; transform: scale(1.12); } to { opacity: 0.15; transform: scale(1.12); } }
 .sm-text {
-  position: relative; z-index: 3; opacity: 0; translate: 0 calc(min(94vw, 720px) * 0.28 + 44px);
+  position: relative; z-index: 3; opacity: 0; translate: 0 calc(min(100vw, 860px) * 0.32 + 44px);
   font: 900 clamp(26px, 8vw, 46px)/1 var(--font-display); color: #1a2f8a; letter-spacing: 0.05em; text-align: center;
   text-shadow: 2px 0 0 #fff4d0, -2px 0 0 #fff4d0, 0 2px 0 #fff4d0, 0 -2px 0 #fff4d0, 2px 2px 0 #fff4d0, -2px -2px 0 #fff4d0, 2px -2px 0 #fff4d0, -2px 2px 0 #fff4d0, 4px 4px 0 #b8862a;
 }
-.s-text .sm-text { animation: sm-drop 0.4s steps(5) both; }
+.s-text .sm-text { animation: sm-drop 0.3s ease-out both, sm-blink 0.9s steps(1) 0.3s both; }
+@keyframes sm-blink { 0%, 34%, 68% { opacity: 1; } 17%, 51% { opacity: 0.15; } 100% { opacity: 1; } }
 @keyframes sm-drop { 0% { opacity: 0; transform: translateY(24px); } 50% { opacity: 0.5; } 100% { opacity: 1; transform: none; } }
 .s-glare .sm-text, .s-reveal .sm-text { animation: sm-out 0.2s steps(2) both; }
 /* the glare: a white flash plus a pixel star that grows and blinks out */
@@ -740,25 +743,25 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .sm-glare i:nth-child(3) { width: 40px; height: 40px; translate: -50% -50%; background: #fff; }
 .sm-glare i:nth-child(4) { width: 8px; height: 150px; translate: -50% -50%; rotate: 45deg; }
 .sm-glare i:nth-child(5) { width: 8px; height: 150px; translate: -50% -50%; rotate: -45deg; }
-.s-glare .sm-glare { animation: sm-glare 0.65s steps(6) both; }
+.s-glare .sm-glare { animation: sm-glare 0.65s steps(10) both; }
 @keyframes sm-glare { 0% { opacity: 0; transform: scale(0.1); } 30% { opacity: 1; transform: scale(1.1); } 60% { opacity: 1; transform: scale(0.8) rotate(45deg); } 100% { opacity: 0; transform: scale(1.6) rotate(45deg); } }
-.s-glare.summon::after { content: ''; position: absolute; inset: 0; background: #fff7d6; animation: sm-flash 0.5s steps(4) 0.15s both; pointer-events: none; z-index: 5; }
+.s-glare.summon::after { content: ''; position: absolute; inset: 0; background: #fff7d6; animation: sm-flash 0.5s ease-out 0.15s both; pointer-events: none; z-index: 5; }
 @keyframes sm-flash { 0% { opacity: 0; } 25% { opacity: 0.9; } 100% { opacity: 0; } }
 .s-reveal .sm-glare { animation: none; opacity: 0; }
 .sm-card {
-  z-index: 3; width: min(70vw, 300px); padding: 12px 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  z-index: 3; width: min(84vw, 380px); will-change: transform, opacity; padding: 12px 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px;
   background: #16245a; border: 4px solid #f6d27a; box-shadow: 0 0 0 4px #0b0705, 8px 8px 0 4px rgba(0, 0, 0, 0.6);
 }
-.s-reveal .sm-card { animation: sm-slide-r 0.6s steps(6) both; background: transparent; border-color: transparent; box-shadow: none; }
+.s-reveal .sm-card { animation: sm-slide-r 0.55s cubic-bezier(.2, .8, .3, 1) both; background: transparent; border-color: transparent; box-shadow: none; }
 .s-reveal:not(.s-info) .sm-pic { box-shadow: 0 0 0 4px #0b0705, 0 0 0 8px #f6d27a, 8px 8px 0 8px rgba(0, 0, 0, 0.6); }
 .sm-card > :not(.sm-pic) { display: none; }
 .s-info .sm-card { background: #16245a; border-color: #f6d27a; box-shadow: 0 0 0 4px #0b0705, 8px 8px 0 4px rgba(0, 0, 0, 0.6); }
 .s-info .sm-card > :not(.sm-pic) { display: flex; justify-content: center; animation: sm-in 0.3s steps(3) both; }
 .s-info .sm-card > .sm-skip { display: none; }
 @keyframes sm-in { from { opacity: 0; } to { opacity: 1; } }
-.s-reveal .sm-pic .sm-shine { animation: sm-sweep 0.6s steps(8) 0.6s both; }
+.s-reveal .sm-pic .sm-shine { animation: sm-sweep 0.7s ease-in-out 0.5s both; }
 .sm-pic { position: relative; }
-@keyframes sm-slide-r { 0% { opacity: 0; transform: translateX(60%); } 35% { opacity: 0.3; } 70% { opacity: 0.7; } 100% { opacity: 1; transform: none; } }
+@keyframes sm-slide-r { 0% { opacity: 0; transform: translateX(50%) scale(0.9); } 100% { opacity: 1; transform: none; } }
 .sm-pic { width: 100%; aspect-ratio: 1; border: 3px solid #f6d27a; overflow: hidden; background: #e8eef8; }
 .sm-pic img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 .sm-tag { font: 700 12px/1 var(--font-display); letter-spacing: 0.25em; color: #9fb6ff; text-transform: uppercase; }
