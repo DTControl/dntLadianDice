@@ -16,9 +16,9 @@ const HERO_ROWS = [
   ['Laedina', 1, 8, 'd6', ['Blank', 'Untargetable', 'Untargetable', 'Ranged 2 damage', 'Ranged 3 Damage', 'Recruit SGE member'], 'Ranger / Commander', 'Yes', null, 'Full name Laedina Lolar. Ultimate: Recruit SGE member.'],
   ['Laedina', 2, null, null, [], 'Ranger / Commander', null, null, 'Design me: better dice than level 1'],
   ['Laedina', 3, null, null, [], 'Ranger / Commander', null, null, null],
-  ['Akuma', 1, 10, 'd6', ['Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Rage'], 'Brawler', 'No', null, 'Fire punches leave 1 Burn per hit (stacks). Fire shield also blocks all Fire damage. Ultimate: Rage. HP and role are placeholders.'],
-  ['Akuma', 2, null, null, [], 'Brawler', null, null, 'Design me: better dice than level 1'],
-  ['Akuma', 3, null, null, [], 'Brawler', null, null, null],
+  ['Akuma', 1, 12, 'd6', ['Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Rage'], 'Brawler / Fire Elemental', 'No', null, 'Fire punches leave 1 Burn per hit (stacks). Fire shield also blocks all Fire damage. Ultimate: Rage.'],
+  ['Akuma', 2, null, null, [], 'Brawler / Fire Elemental', null, null, 'Design me: better dice than level 1'],
+  ['Akuma', 3, null, null, [], 'Brawler / Fire Elemental', null, null, null],
   ['Hero 2',  1, 9,  'd6',  ['Blank', 'Damage 1', 'Damage 2', 'Damage 3', 'Damage 3', 'Damage 5'], 'Blade', 'No', 'Twin Fang', 'Placeholder hero, offered as a pick after fight 1'],
   ['Hero 3',  1, 11, 'd6',  ['Damage 1', 'Damage 2', 'Damage 2', 'Damage 3', 'Damage 4', 'Damage 6'], 'Brute', 'No', null, 'Placeholder hero, offered as a pick after fight 1'],
   ['Hero 4',  1, 7,  'd6',  ['Blank', 'Damage 1 +Ranged', 'Damage 2 +Ranged', 'Damage 2 +Ranged', 'Damage 3 +Ranged', 'Damage 3 +Ranged'], 'Archer', 'No', 'Explode', 'Placeholder hero, offered as a pick after fight 1'],
@@ -275,6 +275,7 @@ const ROLES = {
   Ranger:    'Tricky to hit, and can target the backline.',
   Commander: 'Summons and controls units that empower them.',
   Brawler:   'Fights up close from the frontline, trading heavy hits.',
+  'Fire Elemental': 'Wields fire: their attacks carry the Fire element and leave enemies burning.',
 };
 
 const HEROES = {};
