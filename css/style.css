@@ -551,3 +551,26 @@ img.px.tiny { width: 14px; height: 14px; vertical-align: -2px; }
 .hc-caption b { color: #f2c25a; font-family: var(--font-display); }
 .hc-caption .die.mini.face { width: 34px; height: 34px; flex: none; }
 @media (prefers-reduced-motion: reduce) { .cube { animation: none; transform: rotateX(-26deg) rotateY(-30deg); } }
+
+/* ===== bigger screens: use the room instead of leaving an empty table ===== */
+.party { container-type: inline-size; --pfmax: 64px; }
+@media (min-height: 820px) {
+  .tray { height: clamp(170px, 24vh, 320px); }
+}
+@media (min-width: 560px) {
+  #app { max-width: 640px; padding-left: 22px; padding-right: 22px; }
+  .party { --pfmax: 84px; gap: 8px; }
+  .row { gap: 12px; }
+  .h-name { font-size: 15px; }
+  .monsters { gap: 14px; }
+  .m-top .pf-wrap { --pf: 68px; }
+  #app > .wall { height: 256px; }
+}
+@media (min-width: 560px) and (min-height: 820px) {
+  .tray { height: clamp(190px, 24vh, 360px); }
+}
+/* Tall windows: a bigger tray, and the party sits in the middle of the table instead of hugging the top. */
+@media (min-height: 1000px) {
+  .tray { height: clamp(220px, 32vh, 440px); }
+  body[data-screen="battle"] .party { flex: 1; justify-content: center; }
+}

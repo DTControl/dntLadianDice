@@ -920,7 +920,7 @@ function cardHtml() {
 
 // Formation: the full 6x2 board, drag anyone to any cell (or tap to switch rows).
 // In a fight: only the used cells, packed, so 3-2 shows 3 columns, not 6.
-const PF_SIZES = { 3: 60, 4: 50, 5: 42, 6: 36 };
+// Portrait size follows the room each column gets (cqw = % of the party's width), capped by --pfmax.
 function partyHtml() {
   const formation = state.phase === 'formation';
   const inRow = r => state.heroes.filter(h => h.row === r).sort((a, b) => a.pos - b.pos);
@@ -934,7 +934,7 @@ function partyHtml() {
     return `
     <div class="row-wrap">
       <div class="row-label">${label} <span class="muted">${n}</span></div>
-      <div class="row ${cols >= 5 ? 'is-compact' : ''}" data-cell="${name}:any" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); --pf:${PF_SIZES[cols] || 36}px">${cells}</div>
+      <div class="row ${cols >= 5 ? 'is-compact' : ''}" data-cell="${name}:any" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); --pf:min(var(--pfmax), ${(66 / cols).toFixed(1)}cqw)">${cells}</div>
     </div>`;
   };
   return row('front', front, 'Frontline', c.front) + row('back', back, 'Backline', c.back);
