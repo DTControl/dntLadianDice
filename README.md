@@ -23,7 +23,7 @@ A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no i
 
 - Every die face (in the tray, on the badges, in the hero picker) now uses the Retro Dice Texture Kit in `art/dice`. Sword = melee damage, bow = ranged damage, shield, heart = heal, U = untargetable, person+ = recruit, red X = blank. Monsters roll the numbered faces.
 - `faceArt()` in `js/data.js` decides which face a side gets. Values above 6 fall back to the old drawn face.
-- New hero card (tap the `i`), laid out like the Laedina mockup: art on top, name banner, level tabs, a spinning die, and the die unfolded as a cross. Tap a face to read what it does.
+- New hero card (tap the `i`), laid out like the Laedina mockup: the art fills the whole card inside the gold frame, with the name banner, stats, level tabs, a spinning 3D die and the die unfolded as a cross (gold studs at the joins) laid over it. Tap a face to read what it does. Heroes without card art get the same layout over their portrait.
 - Laedina's portrait and card art are cropped from that mockup (`art/laedina.png`, `art/cards/laedina.jpg`).
 - To add art: drop files in `art/`, run `python3 tools/make_art.py` (it inlines everything into `js/artdata.js`), and point `HERO_LOOKS` at them. Run it with the unpacked kit folder as an argument to refresh `art/dice` and `art/icons` from the kit.
 

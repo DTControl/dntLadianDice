@@ -872,43 +872,49 @@ function cardHtml() {
   const h = state.ui.card ? hero(state.ui.card) : previewMember(state.ui.def);
   if (!h) return '';
   const def = HEROES[h.hero];
-  const pick = Math.min(state.ui.side || 0, h.sides.length - 1);
-  const sd = h.sides[pick];
+  const pick = state.ui.side;
+  const sd = pick != null ? h.sides[Math.min(pick, h.sides.length - 1)] : null;
   const levels = h.pawn
     ? `<span class="lvl-tab is-on">${h.category}</span>`
     : [1, 2, 3].map(l => `<span class="lvl-tab ${l === h.level ? 'is-on' : ''} ${def.levels[l] ? '' : 'is-todo'}">L${l}</span>`).join('');
-  const emblem = def.emblem
-    ? `<img src="${art(def.emblem)}" alt="">`
-    : `<span>${def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0]}</span>`;
-  const artBox = def.card
-    ? `<div class="hc-art" style="background-image:url('${art(def.card)}')"></div>`
-    : `<div class="hc-art is-plain" style="--pc:${def.color}">${portraitHtml(h, true)}</div>`;
+  const letter = def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0];
   const where = h.row ? ` · ${h.row === 'front' ? 'Frontline' : 'Backline'}` : '';
   const role = h.pawn ? `${h.category} · ${def.pool}` : h.role;
-  const tags = (sd.tags || []).filter(t => t !== 'ranged').map(t => `${TAGS[t].label}: ${TAGS[t].desc}`).join(' ');
   const next = def.levels[h.level + 1];
   const extra = [
     h.pawn ? 'Pawns can\'t reroll.' : '',
     h.items.length ? 'Holds ' + h.items.map(i => `<b>${ITEMS[i].name}</b> (${ITEMS[i].desc})`).join(', ') + '.' : '',
     modFlags(h).explode ? 'Explodes: the last side throws again and adds.' : '',
     h.level < 3 && !h.pawn ? `Level ${h.level + 1}: ${next ? `ready (${next.hp} HP, ${next.die})` : 'not designed yet'}.` : '',
+    def.notes[h.level] || '',
   ].filter(Boolean).join(' ');
-  return `<div class="overlay" data-action="closeCard"><div class="hcard" data-stop style="--pc:${def.color}">
-    ${artBox}
-    <button class="hc-close" data-action="closeCard" aria-label="Close">✕</button>
-    <div class="hc-body">
-      <div class="hc-title"><div class="hc-emblem">${emblem}</div><h2>${h.name}</h2></div>
-      <div class="hc-meta">${role}${where} · ${icon('heart', 'tiny')} ${h.hp}/${h.maxHp} HP · ${icon('die', 'tiny')} ${diceLabel(h)}</div>
-      <div class="hc-levels">${levels}</div>
-      <div class="hc-rule"></div>
-      <div class="hc-dice">
-        <div class="hc-left"><div class="hc-count">${icon('die', 'tiny')} Dice · ${h.sides.length}</div>${cubeHtml(h.sides)}</div>
-        ${netHtml(h.sides, pick)}
+  const tags = sd ? (sd.tags || []).filter(t => t !== 'ranged').map(t => `${TAGS[t].label}: ${TAGS[t].desc}`).join(' ') : '';
+  const caption = sd
+    ? `${faceHtml(sd, 'mini')}<div><b>${sideName(sd)}</b> ${sideHelp(sd)} ${tags}</div>`
+    : `<div>Tap a face to see what it does.${extra ? ` <span class="muted">${extra}</span>` : ''}</div>`;
+  const bg = def.card
+    ? `<div class="hc-bg" style="background-image:url('${art(def.card)}')"></div>`
+    : `<div class="hc-bg is-plain" style="--pc:${def.color}">${portraitHtml(h, true)}</div>`;
+  return `<div class="overlay hc-overlay" data-action="closeCard"><div class="hc-stack" data-stop>
+    <div class="hcard" style="--pc:${def.color}">
+      ${bg}
+      <button class="hc-close" data-action="closeCard" aria-label="Close">✕</button>
+      <div class="hc-ui">
+        <div class="hc-title">
+          <div class="hc-hex"><span>${letter}</span></div>
+          <div class="hc-ribbon"><h2>${h.name}</h2></div>
+          <div class="hc-badge">${def.emblem ? `<img src="${art(def.emblem)}" alt="">` : `<span>${letter}</span>`}</div>
+        </div>
+        <div class="hc-meta">${role}${where} <span class="sep">·</span> ${icon('heart', 'tiny')} ${h.hp}/${h.maxHp} HP <span class="sep">·</span> ${icon('die', 'tiny')} ${diceLabel(h)}</div>
+        <div class="hc-levels">${levels}</div>
+        <div class="hc-rule"><i></i></div>
+        <div class="hc-dice">
+          <div class="hc-left"><div class="hc-count">${icon('die', 'tiny')} Dice <span class="sep">·</span> ${h.sides.length}</div>${cubeHtml(h.sides)}</div>
+          ${netHtml(h.sides, pick)}
+        </div>
       </div>
-      <div class="hc-side"><b>${sideName(sd)}</b> ${sideHelp(sd)} ${tags}</div>
-      ${extra ? `<p class="hc-extra">${extra}</p>` : ''}
-      ${def.notes[h.level] ? `<p class="hc-extra muted">${def.notes[h.level]}</p>` : ''}
     </div>
+    <div class="hc-caption">${caption}</div>
   </div></div>`;
 }
 
