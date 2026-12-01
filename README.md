@@ -21,6 +21,8 @@ A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no i
 
 ## Making a new hero (card art)
 
+Card standard: full name in the ribbon (in the hero's colour, `fullName` and `color` in `HERO_LOOKS`), roles from `ROLES` in `js/data.js` explained under the card, and the hero's **ultimate** side (`ultimate` in `HERO_LOOKS`) in the emblem next to the name.
+
 1. Add the hero's rows to the Heroes tab and copy them into `HERO_ROWS`.
 2. Put the art in `art/heroes/<name in lowercase, letters only>/art.jpg`: 9:16 (720x1280 or bigger), **no text or UI**. Keep face and weapon in the top ~55%; the card draws the name, stats and dice over the bottom.
 3. Run `python3 tools/make_art.py`.

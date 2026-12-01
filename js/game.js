@@ -1152,6 +1152,11 @@ function cardHtml() {
     : [1, 2, 3].map(l => `<span class="lvl-tab ${l === h.level ? 'is-on' : ''} ${def.levels[l] ? '' : 'is-todo'}">L${l}</span>`).join('');
   const letter = def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0];
   const where = h.row ? ` · ${h.row === 'front' ? 'Frontline' : 'Backline'}` : '';
+  // The ultimate (signature side) sits in the emblem next to the name; tap it to read it.
+  const ultIdx = def.ultimate ? h.sides.findIndex((x, i) => (HERO_ROWS.find(r => r[0] === def.name && r[1] === h.level) || [, , , , []])[4][i] === def.ultimate) : -1;
+  const ult = ultIdx >= 0 ? { i: ultIdx, sd: h.sides[ultIdx] } : null;
+  const cardName = h.pawn ? h.name : def.fullName || h.name;
+  const roleHelp = h.pawn ? '' : String(h.role || '').split('/').map(r => r.trim()).filter(r => ROLES[r]).map(r => `<b>${r}:</b> ${ROLES[r]}`).join(' ');
   const role = h.pawn ? `${h.category} · ${def.pool}` : h.role;
   const next = def.levels[h.level + 1];
   const extra = [
@@ -1163,8 +1168,8 @@ function cardHtml() {
   ].filter(Boolean).join(' ');
   const tags = sd ? (sd.tags || []).filter(t => t !== 'ranged').map(t => `${TAGS[t].label}: ${TAGS[t].desc}`).join(' ') : '';
   const caption = sd
-    ? `${faceHtml(sd, 'mini', '', def.dieStyle)}<div><b>${sideName(sd)}</b> ${sideHelp(sd)} ${tags}</div>`
-    : `<div>Tap a face to see what it does.${extra ? ` <span class="muted">${extra}</span>` : ''}</div>`;
+    ? `${faceHtml(sd, 'mini', '', def.dieStyle)}<div>${ult && pick === ult.i ? '<b class="ult-tag">Ultimate</b> ' : ''}<b>${sideName(sd)}</b> ${sideHelp(sd)} ${tags}</div>`
+    : `<div>${roleHelp ? roleHelp + '<br>' : ''}Tap a face to see what it does.${extra ? ` <span class="muted">${extra}</span>` : ''}</div>`;
   const bg = def.card
     ? `<div class="hc-bg" style="background-image:url('${art(def.card)}')"></div>`
     : `<div class="hc-bg is-plain" style="--pc:${def.color}">${portraitHtml(h, true)}</div>`;
@@ -1174,11 +1179,10 @@ function cardHtml() {
       <button class="hc-close" data-action="closeCard" aria-label="Close">✕</button>
       <div class="hc-ui">
         <div class="hc-title">
-          <div class="hc-hex"><span>${letter}</span></div>
-          <div class="hc-ribbon"><h2>${h.name}</h2></div>
-          <div class="hc-badge">${def.emblem ? `<img src="${art(def.emblem)}" alt="">` : `<span>${letter}</span>`}</div>
+          <div class="hc-hex${ult ? ' has-ult' : ''}" ${ult ? `data-action="side" data-id="${ult.i}" title="Ultimate: ${sideName(ult.sd)}"` : ''}>${ult ? faceHtml(ult.sd, 'ult', '', def.dieStyle) : `<span>${letter}</span>`}</div>
+          <div class="hc-ribbon"><h2 style="font-size:${Math.min(8.4, 70 / Math.max(1, cardName.length) * 1.25).toFixed(2)}cqw">${cardName}</h2></div>
         </div>
-        <div class="hc-meta">${role}${where} <span class="sep">·</span> ${icon('heart', 'tiny')} ${h.hp}/${h.maxHp} HP <span class="sep">·</span> ${icon('die', 'tiny')} ${diceLabel(h)}</div>
+        <div class="hc-meta">${role}${where} <span class="sep">·</span> ${icon('heart', 'tiny')} ${h.hp}/${h.maxHp} HP</div>
         <div class="hc-levels">${levels}</div>
         <div class="hc-rule"><i></i></div>
         <div class="hc-dice">

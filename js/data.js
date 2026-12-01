@@ -13,9 +13,9 @@
 // "Ranged 2 damage", "Untargetable", "Recruit SGE member", "Blank".
 // A level with no HP/Die/sides is "not designed yet".
 const HERO_ROWS = [
-  ['Laedina', 1, 12, 'd6', ['Blank', 'Untargetable', 'Untargetable', 'Ranged 2 damage', 'Ranged 3 Damage', 'Recruit SGE member'], 'Guard', 'Yes', null, 'Ranged = can attack from the backline and can hit the monsters\' backline.'],
-  ['Laedina', 2, null, null, [], 'Guard', null, null, 'Design me: better dice than level 1'],
-  ['Laedina', 3, null, null, [], 'Guard', null, null, null],
+  ['Laedina', 1, 8, 'd6', ['Blank', 'Untargetable', 'Untargetable', 'Ranged 2 damage', 'Ranged 3 Damage', 'Recruit SGE member'], 'Ranger / Commander', 'Yes', null, 'Full name Laedina Lolar. Ultimate: Recruit SGE member.'],
+  ['Laedina', 2, null, null, [], 'Ranger / Commander', null, null, 'Design me: better dice than level 1'],
+  ['Laedina', 3, null, null, [], 'Ranger / Commander', null, null, null],
   ['Hero 2',  1, 9,  'd6',  ['Blank', 'Damage 1', 'Damage 2', 'Damage 3', 'Damage 3', 'Damage 5'], 'Blade', 'No', 'Twin Fang', 'Placeholder hero, offered as a pick after fight 1'],
   ['Hero 3',  1, 11, 'd6',  ['Damage 1', 'Damage 2', 'Damage 2', 'Damage 3', 'Damage 4', 'Damage 6'], 'Brute', 'No', null, 'Placeholder hero, offered as a pick after fight 1'],
   ['Hero 4',  1, 7,  'd6',  ['Blank', 'Damage 1 +Ranged', 'Damage 2 +Ranged', 'Damage 2 +Ranged', 'Damage 3 +Ranged', 'Damage 3 +Ranged'], 'Archer', 'No', 'Explode', 'Placeholder hero, offered as a pick after fight 1'],
@@ -179,7 +179,8 @@ const DICE = { d6: { sides: 6 }, d8: { sides: 8 }, d10: { sides: 10 } };
 // Stand-in art cut from the mockup: art/laedina.png, art/recruit-a.png, art/recruit-b.png.
 const HERO_LOOKS = {
   // Card art is picked up from art/heroes/<name>/art.jpg (9:16, no text): the card draws name, stats and dice on top.
-  'Laedina': { color: '#6d4fa3', portrait: 'art/laedina.png', emblem: 'art/dice/unique_L.png', dieStyle: 'laedina' },
+  // fullName: shown on the card. ultimate: the side shown in the emblem next to the name (her signature move).
+  'Laedina': { color: '#1f5a32', fullName: 'Laedina Lolar', portrait: 'art/laedina.png', dieStyle: 'laedina', ultimate: 'Recruit SGE member' },
   'Hero 2':  { color: '#a14a3a', portrait: null },
   'Hero 3':  { color: '#8a6a2e', portrait: null },
   'Hero 4':  { color: '#3f7a52', portrait: null },
@@ -249,11 +250,17 @@ function heroArt(key, looks) {
   return { card: looks.card || has('art.jpg') || has('art.png'), emblem: looks.emblem || has('emblem.png'), badge: looks.badge || has('badge.png'), cardDie: looks.cardDie || has('die.png'), cardStyle: [looks.cardStyle, looks.dieStyle].filter(Boolean).join(',') || null };
 }
 
+// Roles: what each one means (shown on the hero card). A hero can have several: "Ranger / Commander".
+const ROLES = {
+  Ranger:    'Tricky to hit, and can target the backline.',
+  Commander: 'Summons and controls units that empower them.',
+};
+
 const HEROES = {};
 for (const [name, level, hp, die, sides, role, start, mod, notes] of HERO_ROWS) {
   const key = keyOf(name);
   const looks = HERO_LOOKS[name] || { color: '#5d6670', portrait: null };
-  HEROES[key] = HEROES[key] || { name, role, category: 'Hero', tag: tagOf(name), color: looks.color, portrait: looks.portrait, ...heroArt(key, looks), dieStyle: looks.dieStyle || null, start: false, items: [], levels: { 1: null, 2: null, 3: null }, notes: {} };
+  HEROES[key] = HEROES[key] || { name, role, category: 'Hero', tag: tagOf(name), color: looks.color, fullName: looks.fullName || name, ultimate: looks.ultimate || null, portrait: looks.portrait, ...heroArt(key, looks), dieStyle: looks.dieStyle || null, start: false, items: [], levels: { 1: null, 2: null, 3: null }, notes: {} };
   const h = HEROES[key];
   h.notes[level] = notes;
   if (!hp || !die || !sides.length) continue; // not designed yet

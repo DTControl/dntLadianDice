@@ -504,13 +504,17 @@ img.px.tiny { width: 14px; height: 14px; vertical-align: -2px; }
   filter: drop-shadow(0 1cqw 1cqw #000);
 }
 .hc-hex::before {
-  content: ''; position: absolute; inset: 1.3cqw; background: radial-gradient(circle at 40% 35%, #8a4fc0, #4a2370 70%);
+  content: ''; position: absolute; inset: 1.3cqw; background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--pc) 70%, #fff 20%), color-mix(in srgb, var(--pc) 70%, #000) 70%);
   clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
 }
+.hc-hex.has-ult { cursor: pointer; z-index: 3; }
+.hc-hex .die.ult { position: relative; width: 12.5cqw; height: 12.5cqw; border-radius: 0; }
+.hc-hex .die.ult img { width: 100%; height: 100%; image-rendering: pixelated; }
+.ult-tag { color: #8fe0a0 !important; text-transform: uppercase; letter-spacing: 0.08em; }
 .hc-hex span { position: relative; font: 900 10cqw/1 var(--font-display); color: #f6dfa0; text-shadow: 0 0.5cqw 0 #2a1040; }
 .hc-ribbon {
-  position: absolute; left: 12cqw; right: 12cqw; top: 3.2cqw; height: 11cqw; display: flex; align-items: center; padding-left: 8cqw;
-  background: linear-gradient(180deg, #7a45a6, #4c2470 60%, #3a1a58);
+  position: absolute; left: 12cqw; right: 2cqw; top: 3.2cqw; height: 11cqw; display: flex; align-items: center; padding-left: 8cqw;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 75%, #fff 12%), var(--pc) 60%, color-mix(in srgb, var(--pc) 70%, #000));
   border-top: 0.6cqw solid #d9a640; border-bottom: 0.6cqw solid #d9a640;
   clip-path: polygon(0 0, 100% 0, calc(100% - 4cqw) 50%, 100% 100%, 0 100%);
 }
