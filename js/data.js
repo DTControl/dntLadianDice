@@ -7,31 +7,54 @@
 // what the game uses, so nothing else needs editing for a data change.
 
 // ===== Heroes tab =====
-// One row per hero per level.
+// One row per hero per level. Heroes level up (1/2/3), reroll, keep dice, and have a face card.
 // [Hero, Level, HP, Die, [Side 1 .. Side N], Role, In starting party, Item / modifier, Notes]
-// A side is written "Action Value +Tag +Tag", e.g. "Shield 2 +Untargetable", or just "Blank".
+// A side is "Action Value +Tag", e.g. "Shield 2 +Untargetable", or natural phrases the Key tab lists:
+// "Ranged 2 damage", "Untargetable", "Recruit SGE member", "Blank".
 // A level with no HP/Die/sides is "not designed yet".
 const HERO_ROWS = [
-  ['Laedina', 1, 12, 'd6', ['Blank', 'Shield 2 +Untargetable', 'Shield 3 +Untargetable', 'Damage 2 +Ranged', 'Damage 3 +Ranged', 'Shield 5 +Recruit'], 'Guard', 'Yes', null, 'Old notes said sides 4/5 do 1 and 2 ranged. Using 2 and 3 until confirmed.'],
+  ['Laedina', 1, 12, 'd6', ['Blank', 'Untargetable', 'Untargetable', 'Ranged 2 damage', 'Ranged 3 Damage', 'Recruit SGE member'], 'Guard', 'Yes', null, 'Ranged = can attack from the backline and can hit the monsters\' backline.'],
   ['Laedina', 2, null, null, [], 'Guard', null, null, 'Design me: better dice than level 1'],
   ['Laedina', 3, null, null, [], 'Guard', null, null, null],
-  ['Hero 2',  1, 9,  'd6',  ['Blank', 'Damage 1', 'Damage 2', 'Damage 3', 'Damage 3', 'Damage 5'], 'Blade', 'Yes', 'Twin Fang', null],
-  ['Hero 3',  1, 11, 'd6',  ['Damage 1', 'Damage 2', 'Damage 2', 'Damage 3', 'Damage 4', 'Damage 6'], 'Brute', 'Yes', null, null],
-  ['Hero 4',  1, 7,  'd6',  ['Blank', 'Damage 1', 'Damage 2', 'Damage 2', 'Damage 3', 'Damage 3'], 'Archer', 'Yes', 'Explode', null],
-  ['Hero 5',  1, 6,  'd10', ['Blank', 'Heal 2', 'Heal 3', 'Shield 2', 'Damage 2', 'Damage 3', 'Damage 3', 'Damage 4', 'Heal 5', 'Damage 6'], 'Mage', 'Yes', null, null],
-  ['Recruit', 1, 4,  'd6',  ['Blank', 'Blank', 'Damage 1', 'Damage 1', 'Shield 1', 'Damage 2'], 'Weakling', 'No', null, 'Joins when Laedina lands side 6'],
+  ['Hero 2',  1, 9,  'd6',  ['Blank', 'Damage 1', 'Damage 2', 'Damage 3', 'Damage 3', 'Damage 5'], 'Blade', 'No', 'Twin Fang', 'Placeholder hero, offered as a pick after fight 1'],
+  ['Hero 3',  1, 11, 'd6',  ['Damage 1', 'Damage 2', 'Damage 2', 'Damage 3', 'Damage 4', 'Damage 6'], 'Brute', 'No', null, 'Placeholder hero, offered as a pick after fight 1'],
+  ['Hero 4',  1, 7,  'd6',  ['Blank', 'Damage 1 +Ranged', 'Damage 2 +Ranged', 'Damage 2 +Ranged', 'Damage 3 +Ranged', 'Damage 3 +Ranged'], 'Archer', 'No', 'Explode', 'Placeholder hero, offered as a pick after fight 1'],
+  ['Hero 5',  1, 6,  'd10', ['Blank', 'Heal 2', 'Heal 3', 'Shield 2', 'Damage 2 +Ranged', 'Damage 3 +Ranged', 'Damage 3 +Ranged', 'Damage 4 +Ranged', 'Heal 5', 'Damage 6 +Ranged'], 'Mage', 'No', null, 'Placeholder hero, offered as a pick after fight 1'],
+];
+
+// ===== Pawns tab =====
+// Pawns and special pawns: no levels, no rerolls. They come from pools (Starter, SGE, ...).
+// Chance = weight inside the pool: SGE Member 3 vs SGE Special 1 -> 25% of SGE recruits are special.
+// [Name, Category (Pawn / Special pawn), Pool, Chance, HP, Die, [Side 1 .. Side 6], Notes]
+const PAWN_ROWS = [
+  ['Recruit',     'Pawn',         'Starter', 1, 4, 'd6', ['Blank', 'Blank', 'Damage 1', 'Damage 1', 'Shield 1', 'Damage 2'], 'Placeholder weakling. The run\'s 2 starting pawns are drawn from pool Starter.'],
+  ['SGE Member',  'Pawn',         'SGE',     3, 5, 'd6', ['Blank', 'Damage 1', 'Damage 1', 'Damage 2', 'Shield 1', 'Shield 2'], 'Placeholder. Rename and redesign.'],
+  ['SGE Special', 'Special pawn', 'SGE',     1, 7, 'd6', ['Blank', 'Damage 2', 'Damage 2', 'Shield 2', 'Heal 2', 'Ranged 3 damage'], 'Placeholder special pawn.'],
 ];
 
 // ===== Monsters tab =====
-// [Monster, Type, HP min, HP max, Die, Damage bonus, First fight, Notes]
+// [Monster, Type, Row, HP min, HP max, Die, Damage bonus, First fight, Notes]
 // HP is rolled between min and max each time the monster shows up.
+// Row: Back-row monsters can only be hit by Ranged sides (unless the front row is empty).
 const MONSTER_ROWS = [
-  ['Goblin',   'Grunt', 12, 16, 'd6', 0, 1, null],
-  ['Skeleton', 'Grunt', 14, 18, 'd6', 1, 1, null],
-  ['Wolf',     'Grunt', 11, 15, 'd6', 1, 1, null],
-  ['Cultist',  'Grunt', 10, 14, 'd8', 0, 1, null],
-  ['Slime',    'Grunt', 17, 23, 'd6', 0, 1, null],
-  ['Ogre',     'Elite', 22, 28, 'd8', 1, 3, 'Only shows up from fight 3'],
+  ['Goblin',   'Grunt', 'Front', 12, 16, 'd6', 0, 1, null],
+  ['Skeleton', 'Grunt', 'Front', 14, 18, 'd6', 1, 1, null],
+  ['Wolf',     'Grunt', 'Front', 11, 15, 'd6', 1, 1, null],
+  ['Cultist',  'Grunt', 'Back',  10, 14, 'd8', 0, 1, null],
+  ['Slime',    'Grunt', 'Front', 17, 23, 'd6', 0, 1, null],
+  ['Ogre',     'Elite', 'Front', 22, 28, 'd8', 1, 3, 'Only shows up from fight 3'],
+];
+
+// ===== Run tab =====
+// Acts: [Act, Area, Fights, Monsters per fight (one number, or one per fight), Monster HP x, Monster damage +]
+// Events: [Act, After fight, Event].
+const ACT_ROWS = [
+  [1, 'TBD', 4, '1,2,2,2', 0.5, -1],
+  [2, 'TBD', 4, '2',       1.0,  0],
+  [3, 'TBD', 4, '2',       1.3,  1],
+];
+const EVENT_ROWS = [
+  [1, 1, 'Choose a hero (1 of 3)'],
 ];
 
 // ===== Items tab =====
@@ -46,24 +69,28 @@ const ITEM_ROWS = [
 const RULES = {
   rerollsPerTurn: 2,
   monstersPerFight: 2,
-  monsterHpGrowth: 0.20,     // per fight after the first
+  monsterHpGrowth: 0.20,     // per fight after the first one of each act (on top of the act's HP x)
   maxParty: 12,
   maxPerRow: 6,              // and the backline can never outnumber the frontline
   healBetweenFights: true,
   deadStayDead: true,
+  startingHero: 'Laedina',
+  startingPawns: 2,          // drawn from pool Starter
+  pawnsCanReroll: false,
 };
 
 // ===== Key tab (what the words mean) =====
 const ACTIONS = {
-  Damage: { target: 'monster', color: '#efe8d8', ink: '#9e2f1f' },
-  Shield: { target: 'hero',    color: '#cfe0f2', ink: '#1f4f8a' }, // blocks damage until your next turn
-  Heal:   { target: 'hero',    color: '#d3ecd5', ink: '#256b35' },
-  Blank:  { target: null,      color: '#8f979c', ink: '#5a6166' },
+  Damage:       { target: 'monster', color: '#efe8d8', ink: '#9e2f1f' }, // front row only, unless +Ranged
+  Shield:       { target: 'hero',    color: '#cfe0f2', ink: '#1f4f8a' }, // blocks damage until your next turn
+  Heal:         { target: 'hero',    color: '#d3ecd5', ink: '#256b35' },
+  Untargetable: { target: 'hero',    color: '#e3d6f2', ink: '#5b3a8c' }, // target can't be attacked this turn
+  Recruit:      { target: null,      color: '#f2e2b8', ink: '#7a5512' }, // instant: a pawn from the pool joins
+  Blank:        { target: null,      color: '#8f979c', ink: '#5a6166' },
 };
 const TAGS = {
   untargetable: { label: 'Untargetable', short: 'U', desc: 'Target can\'t be attacked this turn.' },
-  recruit:      { label: 'Recruit',      short: '+', desc: 'A Recruit joins the party (max 12).' },
-  ranged:       { label: 'Ranged',       short: 'R', desc: 'Ranged attack (matters once monsters have a back row).' },
+  ranged:       { label: 'Ranged',       short: 'R', desc: 'Works from the backline and can hit monsters in the back row.' },
 };
 // Hero modifiers, from the "Item / modifier" column (items carry the same kinds).
 const MODIFIERS = {
@@ -81,7 +108,9 @@ const HERO_LOOKS = {
   'Hero 3':  { color: '#8a6a2e', portrait: null },
   'Hero 4':  { color: '#3f7a52', portrait: null },
   'Hero 5':  { color: '#356f9e', portrait: null },
-  'Recruit': { color: '#5d6670', portrait: null },
+  'Recruit':     { color: '#5d6670', portrait: null },
+  'SGE Member':  { color: '#4d6b6b', portrait: null },
+  'SGE Special': { color: '#9a7a2a', portrait: null },
 };
 
 // ===================================================================
@@ -89,17 +118,33 @@ const HERO_LOOKS = {
 // ===================================================================
 
 const keyOf = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
-const tagOf = name => name.startsWith('Hero ') ? 'H' + name.slice(5) : name === 'Recruit' ? 'R' : name.slice(0, 3);
+const tagOf = name => {
+  if (name.startsWith('Hero ')) return 'H' + name.slice(5);
+  const words = name.split(' ');
+  return words.length > 1 ? words.map(w => w[0]).join('').toUpperCase() : name.slice(0, 3);
+};
 
-// "Shield 2 +Untargetable" -> { action: 'Shield', value: 2, tags: ['untargetable'] }
+// Turns a side's text into { action, value, tags, pool }. Accepts:
+//   "Shield 2 +Untargetable"  "Damage 3 +Ranged"  "Ranged 2 damage"  "Untargetable"  "Recruit SGE member"  "Blank"
+const ACTION_NAMES = Object.fromEntries(Object.keys(ACTIONS).map(a => [a.toLowerCase(), a]));
 function parseSide(text) {
-  const parts = String(text).trim().split(/\s+/);
-  const action = parts[0];
-  if (!ACTIONS[action]) console.warn(`Unknown action "${action}" in side "${text}"`);
-  const value = parts[1] && !parts[1].startsWith('+') ? Number(parts[1]) : 0;
-  const tags = parts.filter(p => p.startsWith('+')).map(p => p.slice(1).toLowerCase());
-  for (const t of tags) if (!TAGS[t]) console.warn(`Unknown tag "+${t}" in side "${text}"`);
-  return { action, value, tags };
+  const raw = String(text).trim();
+  const words = raw.split(/\s+/);
+  const tags = words.filter(p => p.startsWith('+')).map(p => p.slice(1).toLowerCase());
+  const body = words.filter(p => !p.startsWith('+')).join(' ');
+  let m;
+  if ((m = body.match(/^ranged\s+(\d+)\s*damage$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])] };
+  if ((m = body.match(/^recruit\s+(.+?)(\s+members?)?$/i))) return { action: 'Recruit', value: 0, tags, pool: poolName(m[1]) };
+  const [first, num] = body.split(' ');
+  const action = ACTION_NAMES[(first || '').toLowerCase()];
+  if (!action) console.warn(`Unknown action in side "${raw}"`);
+  for (const t of tags) if (!TAGS[t]) console.warn(`Unknown tag "+${t}" in side "${raw}"`);
+  return { action: action || 'Blank', value: num ? Number(num) : 0, tags };
+}
+function poolName(s) {
+  const want = s.trim().toLowerCase();
+  const pools = [...new Set(PAWN_ROWS.map(r => r[2]))];
+  return pools.find(p => p.toLowerCase() === want) || (console.warn(`Unknown pool "${s}"`), s.trim());
 }
 
 const ITEMS = {};
@@ -121,7 +166,7 @@ const HEROES = {};
 for (const [name, level, hp, die, sides, role, start, mod, notes] of HERO_ROWS) {
   const key = keyOf(name);
   const looks = HERO_LOOKS[name] || { color: '#5d6670', portrait: null };
-  HEROES[key] = HEROES[key] || { name, role, tag: tagOf(name), color: looks.color, portrait: looks.portrait, start: false, items: [], levels: { 1: null, 2: null, 3: null }, notes: {} };
+  HEROES[key] = HEROES[key] || { name, role, category: 'Hero', tag: tagOf(name), color: looks.color, portrait: looks.portrait, start: false, items: [], levels: { 1: null, 2: null, 3: null }, notes: {} };
   const h = HEROES[key];
   h.notes[level] = notes;
   if (!hp || !die || !sides.length) continue; // not designed yet
@@ -135,12 +180,35 @@ for (const [name, level, hp, die, sides, role, start, mod, notes] of HERO_ROWS) 
   if (level === 1 && start === 'Yes') h.start = true;
 }
 
-// Starting party: everyone marked "Yes", first 3 in front. The player rearranges before each fight.
-const STARTING_PARTY = Object.entries(HEROES).filter(([, h]) => h.start)
-  .map(([key, h], i) => ({ hero: key, level: 1, row: i < 3 ? 'front' : 'back', items: [...h.items] }));
+// Pawns live in the same HEROES map (one "level", no rerolls), grouped by pool.
+const POOLS = {};
+for (const [name, category, pool, chance, hp, die, sides, notes] of PAWN_ROWS) {
+  const key = keyOf(name);
+  const looks = HERO_LOOKS[name] || { color: category === 'Special pawn' ? '#8a6a2e' : '#5d6670', portrait: null };
+  HEROES[key] = { name, role: category, category, pool, tag: tagOf(name), color: looks.color, portrait: looks.portrait, start: false, items: [],
+    levels: { 1: { hp, die, mods: [], sides: sides.map(parseSide) }, 2: null, 3: null }, notes: { 1: notes } };
+  (POOLS[pool] = POOLS[pool] || []).push({ key, chance: Number(chance) || 1 });
+}
+// Draw one pawn key from a pool, weighted by Chance.
+function drawFromPool(pool) {
+  const list = POOLS[pool] || [];
+  let r = Math.random() * list.reduce((a, p) => a + p.chance, 0);
+  for (const p of list) if ((r -= p.chance) < 0) return p.key;
+  return list.length ? list[list.length - 1].key : null;
+}
+const isPawn = key => HEROES[key] && HEROES[key].category !== 'Hero';
 
-const MONSTERS = MONSTER_ROWS.map(([name, type, hpMin, hpMax, die, bonus, firstFight, notes]) => ({
-  name, type, hpMin, hpMax, die, firstFight, notes, mods: bonus ? [{ type: 'bonus', value: bonus }] : [],
+// Heroes you can be offered in the "choose a hero" event: designed at level 1, not the starter.
+const HERO_POOL = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && HEROES[k].name !== RULES.startingHero);
+
+const ACTS = ACT_ROWS.map(([act, area, fights, perFight, hpX, dmg]) => {
+  const n = String(perFight || RULES.monstersPerFight).split(',').map(Number);
+  return { act, area, fights, monsters: i => n[Math.min(i, n.length - 1)], hpX: hpX ?? 1, dmg: dmg || 0 };
+});
+const EVENTS = EVENT_ROWS.map(([act, afterFight, event]) => ({ act, afterFight, event }));
+
+const MONSTERS = MONSTER_ROWS.map(([name, type, row, hpMin, hpMax, die, bonus, firstFight, notes]) => ({
+  name, type, row: String(row || 'Front').toLowerCase(), hpMin, hpMax, die, firstFight, notes, mods: bonus ? [{ type: 'bonus', value: bonus }] : [],
 }));
 
 const REROLLS_PER_TURN = RULES.rerollsPerTurn;

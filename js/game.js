@@ -1,12 +1,17 @@
 // LadianDice — game state, turn flow and rendering.
 // Fight: formation -> turns until someone wins.
-// Turn: monsters throw and declare who they'll hit -> you roll -> keep/reroll (2 rerolls)
-//       -> use each hero's side in any order -> end turn -> monsters hit.
+// Turn: monsters throw and declare who they'll hit -> you roll -> keep/reroll (2 rerolls, heroes only)
+//       -> use each side in any order -> end turn -> monsters hit.
+// Run: 3 acts (Run tab), each a few fights. Start = Laedina + 2 starter pawns. Events between fights.
+// The party ("heroes" in the code) holds heroes, special pawns and pawns.
 
 const state = {
-  fight: 1,
+  fight: 1,           // fights in the whole run (drives monster scaling)
+  act: 1,
+  fightInAct: 1,
   turn: 1,
-  phase: 'formation', // formation | intent | rolling | assign | won | lost
+  phase: 'formation', // formation | intent | rolling | assign | won | choose | lost | victory
+  choice: [],         // hero keys offered in a "choose a hero" event
   heroes: [],
   monsters: [],
   rerolls: REROLLS_PER_TURN,
@@ -34,15 +39,17 @@ Tray.init(document.getElementById('tray'));
 
 const $ = id => document.getElementById(id);
 const short = h => h.tag;
-let recruitCount = 0;
+let pawnCount = {};
 
-// A party member: one hero at one level, with their own HP and row.
+// A party member: a hero at one level, or a pawn, with their own HP and row.
+// Pawns can appear many times, so they get a number: "SGE Member 2".
 function makeMember(heroKey, level, row, items = []) {
   const def = HEROES[heroKey];
   const lv = def.levels[level];
-  const n = heroKey === 'recruit' ? ++recruitCount : 0;
+  const pawn = def.category !== 'Hero';
+  const n = pawn ? (pawnCount[heroKey] = (pawnCount[heroKey] || 0) + 1) : 0;
   return {
-    id: n ? `recruit${n}` : heroKey, hero: heroKey, level,
+    id: n ? `${heroKey}${n}` : heroKey, hero: heroKey, level, category: def.category, pawn,
     name: n ? `${def.name} ${n}` : def.name, tag: n ? `${def.tag}${n}` : def.tag, role: def.role,
     die: lv.die, sides: lv.sides, mods: lv.mods, maxHp: lv.hp, hp: lv.hp, row, items,
     dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false,
@@ -64,8 +71,13 @@ function hero(id) { return state.heroes.find(h => h.id === id); }
 
 function newRun() {
   state.fight = 1;
-  recruitCount = 0;
-  state.heroes = STARTING_PARTY.map(p => makeMember(p.hero, p.level, p.row, [...p.items]));
+  state.act = 1;
+  state.fightInAct = 1;
+  pawnCount = {};
+  // Laedina in the back (her damage is Ranged), the starter pawns in front.
+  const start = keyOf(RULES.startingHero);
+  state.heroes = [makeMember(start, 1, 'back', [...HEROES[start].items])];
+  for (let i = 0; i < RULES.startingPawns; i++) state.heroes.push(makeMember(drawFromPool('Starter'), 1, 'front'));
   state.log = [];
   state.bag = { ...STARTING_BAG };
   state.ui = null;
@@ -77,20 +89,23 @@ function setupFight() {
   // Dead heroes stay dead. Living heroes heal to full between fights.
   for (const h of state.heroes) { if (!h.dead && RULES.healBetweenFights) h.hp = h.maxHp; h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; }
 
-  const scale = 1 + RULES.monsterHpGrowth * (state.fight - 1); // monsters get tougher each fight
+  // Monster strength comes from the act (Run tab), plus growth for each fight inside the act.
+  const act = ACTS[state.act - 1];
+  const scale = act.hpX * (1 + RULES.monsterHpGrowth * (state.fightInAct - 1));
   const pool = MONSTERS.filter(m => (m.firstFight || 1) <= state.fight);
-  const labels = 'ABCDEF'.slice(0, RULES.monstersPerFight).split('');
+  const labels = 'ABCDEF'.slice(0, act.monsters(state.fightInAct - 1)).split('');
   state.monsters = labels.map(label => {
     const m = pool.length ? pool.splice(Math.floor(Math.random() * pool.length), 1)[0] : pick(MONSTERS);
-    // Random HP between the sheet's min and max, then grown for later fights.
-    const maxHp = Math.round((m.hpMin + Math.floor(Math.random() * (m.hpMax - m.hpMin + 1))) * scale);
-    return { id: 'm' + label, label, name: m.name, type: m.type, die: m.die, mods: m.mods, items: [], maxHp, hp: maxHp, intent: null };
+    // Random HP between the sheet's min and max, then scaled.
+    const maxHp = Math.max(1, Math.round((m.hpMin + Math.floor(Math.random() * (m.hpMax - m.hpMin + 1))) * scale));
+    const mods = act.dmg ? [...m.mods, { type: 'bonus', value: act.dmg }] : m.mods;
+    return { id: 'm' + label, label, name: m.name, type: m.type, row: m.row, die: m.die, mods, items: [], maxHp, hp: maxHp, intent: null };
   });
   state.turn = 1;
   state.phase = 'formation';
   state.hits = {}; state.heals = {};
   Tray.clear();
-  log(`Fight ${state.fight}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} appear.`);
+  log(`Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
   render();
 }
 
@@ -105,7 +120,7 @@ function rowCounts() {
 function formationProblem() {
   const { front, back } = rowCounts();
   if (front > ROW_SIZE || back > ROW_SIZE) return `A row holds at most ${ROW_SIZE}.`;
-  if (back > front) return 'The backline can\'t have more heroes than the frontline.';
+  if (back > front) return 'The backline can\'t have more people than the frontline.';
   return null;
 }
 
@@ -155,17 +170,24 @@ function startTurn() {
 function rollParty() {
   state.phase = 'rolling';
   for (const h of livingHeroes()) h.roll = rollHero(h);
+  // Nothing to reroll without a living hero (pawns can't reroll): go straight to using dice.
+  if (!canReroll()) state.rerolls = 0;
   throwDice(livingHeroes(), [], []);
 }
+
+function canReroll() { return livingHeroes().some(h => !h.pawn || RULES.pawnsCanReroll); }
 
 // ---------- the tray ----------
 
 function sideFace(side) {
   const a = ACTIONS[side.action];
   const sub = (side.tags || []).map(t => TAGS[t].short).join('');
-  return { text: side.action === 'Blank' ? '' : side.value, bg: a.color, fg: a.ink, glyph: side.action, sub };
+  const text = side.action === 'Blank' ? '' : NO_NUMBER[side.action] || side.value;
+  return { text, bg: a.color, fg: a.ink, glyph: side.action, sub: side.pool ? side.pool.slice(0, 3).toUpperCase() : sub };
 }
 function heroFaces(h) { return h.sides.map(sideFace); }
+// Faces for the sides with no number.
+const NO_NUMBER = { Untargetable: 'U', Recruit: '+' };
 
 function monsterFaces(m) {
   return Array.from({ length: DICE[m.die].sides }, (_, i) => ({
@@ -180,12 +202,12 @@ function throwDice(heroes, monsters, kept) {
   const throws = [];
   for (const h of heroes) {
     h.roll.thrown.forEach((t, i) => throws.push({
-      key: `${h.id}:${i}`, dieKey: h.die, value: t.side, label: short(h),
+      key: `${h.id}:${i}`, zone: h.pawn ? 'pawn' : 'hero', dieKey: h.die, value: t.side, label: short(h),
       faces: heroFaces(h).map(f => (t.bonus ? { ...f, bg: '#d6a23f' } : f)),
     }));
   }
   for (const m of monsters) {
-    throws.push({ key: `${m.id}:0`, dieKey: m.die, value: m.intent.roll.side, label: m.label, faces: monsterFaces(m) });
+    throws.push({ key: `${m.id}:0`, zone: 'monster', dieKey: m.die, value: m.intent.roll.side, label: m.label, faces: monsterFaces(m) });
   }
   const keep = [
     ...kept.flatMap(heroDiceKeys),
@@ -204,23 +226,35 @@ function throwDice(heroes, monsters, kept) {
 
 function toggleLock(id) {
   const h = hero(id);
-  if (!h || h.dead) return;
+  if (!h || h.dead || (h.pawn && !RULES.pawnsCanReroll)) return;
   h.locked = !h.locked;
   render();
 }
 
 function reroll() {
   if (state.rerolls <= 0 || state.rolling) return;
-  const toRoll = livingHeroes().filter(h => !h.locked);
+  const rerollable = h => !h.pawn || RULES.pawnsCanReroll;
+  const toRoll = livingHeroes().filter(h => !h.locked && rerollable(h));
   if (!toRoll.length) return;
   for (const h of toRoll) h.roll = rollHero(h);
   state.rerolls--;
-  throwDice(toRoll, [], livingHeroes().filter(h => h.locked));
+  throwDice(toRoll, [], livingHeroes().filter(h => h.locked || !rerollable(h)));
 }
 
-function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !== 'Blank'; }
-
 function sideTags(r) { return r.tags || []; }
+function isRanged(r) { return sideTags(r).includes('ranged'); }
+
+// Melee damage only works from the frontline. Ranged works from anywhere.
+function outOfReach(h) { return h.roll && h.roll.action === 'Damage' && !isRanged(h.roll) && h.row === 'back'; }
+
+function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !== 'Blank' && !outOfReach(h); }
+
+// Back-row monsters can only be hit by Ranged sides, unless nobody is left in their front row.
+function canReach(h, m) {
+  if (!h || !m || m.hp <= 0) return false;
+  if (m.row !== 'back' || isRanged(h.roll)) return true;
+  return !livingMonsters().some(x => x.row !== 'back');
+}
 
 function selectNext() {
   const next = livingHeroes().find(usable);
@@ -229,8 +263,12 @@ function selectNext() {
 
 function doneRolling() {
   state.phase = 'assign';
-  // Blank sides do nothing: spend them right away.
-  for (const h of livingHeroes()) if (h.roll.action === 'Blank') h.used = true;
+  // Blank sides do nothing, and melee from the backline can't reach: spend them right away.
+  for (const h of livingHeroes()) {
+    if (!h.roll) continue;
+    if (h.roll.action === 'Blank') h.used = true;
+    else if (outOfReach(h)) { h.used = true; log(`${h.name} can't reach from the backline.`); }
+  }
   selectNext();
   if (!state.selected) return endTurn();
   render();
@@ -247,8 +285,23 @@ function tapHero(id) {
   if (a && a.target === 'hero') return useOnHero(id);
   const h = hero(id);
   if (!usable(h)) return;
+  if (h.roll.action === 'Recruit') return recruit(h); // no target: fires right away
   state.selected = state.selected === id ? null : id;
   render();
+}
+
+function recruit(h) {
+  const pool = h.roll.pool;
+  if (livingHeroes().length >= PARTY_MAX) log('The party is full. No one joins.');
+  else {
+    const { front, back } = rowCounts();
+    const row = back + 1 <= front && back < ROW_SIZE ? 'back' : 'front';
+    const r = makeMember(drawFromPool(pool), 1, row);
+    state.heroes.push(r);
+    log(`${h.name} recruits ${r.name}${r.category === 'Special pawn' ? ' (special!)' : ''}. They roll next turn.`);
+  }
+  h.used = true;
+  afterUse();
 }
 
 function afterUse() {
@@ -266,10 +319,9 @@ function afterUse() {
 function hitMonster(mid) {
   const h = hero(state.selected);
   const m = state.monsters.find(x => x.id === mid);
-  if (!usable(h) || !m || m.hp <= 0 || h.roll.action !== 'Damage') return;
+  if (!usable(h) || h.roll.action !== 'Damage' || !canReach(h, m)) return;
   const dmg = h.roll.value;
   m.hp = Math.max(0, m.hp - dmg);
-  applyExtraTags(h);
   h.used = true;
   state.hits = { [m.id]: dmg };
   log(`${h.name} hits ${m.label} ${m.name} for ${dmg}.`);
@@ -285,32 +337,19 @@ function useOnHero(targetId) {
   if (h.roll.action === 'Shield') {
     t.shield += v;
     log(`${h.name} shields ${t === h ? 'themself' : t.name} for ${v}.`);
-    if (sideTags(h.roll).includes('untargetable')) {
-      t.untargetable = true;
-      log(`${t.name} can't be targeted this turn.`);
-      retarget();
-    }
   } else if (h.roll.action === 'Heal') {
     const healed = Math.min(v, t.maxHp - t.hp);
     t.hp += healed;
     state.heals = { [t.id]: healed };
     log(`${h.name} heals ${t === h ? 'themself' : t.name} for ${healed}.`);
   }
-  applyExtraTags(h);
+  if (h.roll.action === 'Untargetable' || sideTags(h.roll).includes('untargetable')) {
+    t.untargetable = true;
+    log(`${t.name} can't be targeted this turn.`);
+    retarget();
+  }
   h.used = true;
   afterUse();
-}
-
-// Tags that fire no matter who was targeted.
-function applyExtraTags(h) {
-  if (sideTags(h.roll).includes('recruit')) {
-    if (state.heroes.filter(x => !x.dead).length >= PARTY_MAX) { log('The party is full. No one joins.'); return; }
-    const { front, back } = rowCounts();
-    const row = back + 1 <= front && back < ROW_SIZE ? 'back' : 'front';
-    const r = makeMember('recruit', 1, row);
-    state.heroes.push(r);
-    log(`${h.name} recruits ${r.name}! They join the ${row}line next turn.`);
-  }
 }
 
 function cancelSelect() { state.selected = null; render(); }
@@ -383,8 +422,40 @@ function fixFormationAfterDeaths() {
   }
 }
 
+// After a won fight: run the event for this spot (if any), then move on.
+function afterWin() {
+  const ev = EVENTS.find(e => e.act === state.act && e.afterFight === state.fightInAct);
+  if (ev && /choose a hero/i.test(ev.event)) {
+    const have = new Set(state.heroes.map(h => h.hero));
+    const offer = HERO_POOL.filter(k => !have.has(k));
+    state.choice = [];
+    while (state.choice.length < 3 && offer.length) state.choice.push(offer.splice(Math.floor(Math.random() * offer.length), 1)[0]);
+    if (state.choice.length) { state.phase = 'choose'; return render(); }
+  }
+  nextFight();
+}
+
+function chooseHero(key) {
+  const { front, back } = rowCounts();
+  // Melee heroes go in front. Ranged/support heroes go back if the backline has room.
+  const melee = HEROES[key].levels[1].sides.some(sd => sd.action === 'Damage' && !sd.tags.includes('ranged'));
+  const row = !melee && back + 1 <= front ? 'back' : 'front';
+  const h = makeMember(key, 1, row, [...HEROES[key].items]);
+  state.heroes.push(h);
+  log(`${h.name} joins the party.`);
+  state.choice = [];
+  nextFight();
+}
+
 function nextFight() {
   state.fight++;
+  state.fightInAct++;
+  if (state.fightInAct > ACTS[state.act - 1].fights) {
+    state.act++;
+    state.fightInAct = 1;
+    if (state.act > ACTS.length) { state.phase = 'victory'; return render(); }
+    log(`Act ${state.act} begins.`);
+  }
   setupFight();
 }
 
@@ -399,7 +470,7 @@ function monsterHtml(m) {
   const dead = m.hp <= 0;
   const target = m.intent && hero(m.intent.targetId);
   const a = selectedAction();
-  const canHit = state.phase === 'assign' && !state.rolling && a && a.target === 'monster' && !dead;
+  const canHit = state.phase === 'assign' && !state.rolling && a && a.target === 'monster' && canReach(hero(state.selected), m);
   const hit = state.hits[m.id];
   let intent = '';
   if (dead) intent = 'Defeated';
@@ -411,6 +482,7 @@ function monsterHtml(m) {
     <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''}"
             data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}">
       <div class="m-label">${m.label}</div>
+      <div class="m-row">${m.row === 'back' ? 'Back row' : 'Front row'}</div>
       <div class="m-name">${m.name}${m.type && m.type !== 'Grunt' ? ` <span class="m-type">${m.type}</span>` : ''}</div>
       ${hpBar(m.hp, m.maxHp)}
       <div class="m-intent">${intent}</div>
@@ -424,16 +496,20 @@ function portraitHtml(h, big) {
   const inner = def.portrait
     ? `<img src="${def.portrait}" alt="">`
     : `<span>${def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0]}</span>`;
-  return `<div class="portrait ${big ? 'big' : ''}" style="--pc:${def.color}">${inner}</div>`;
+  const kind = def.category === 'Hero' ? '' : def.category === 'Special pawn' ? 'is-special' : 'is-pawn';
+  return `<div class="portrait ${big ? 'big' : ''} ${kind}" style="--pc:${def.color}">${inner}</div>`;
 }
+
+function kindClass(h) { return h.category === 'Hero' ? 'is-hero' : h.category === 'Special pawn' ? 'is-special' : 'is-pawn'; }
+function roleLine(h) { return h.pawn ? h.category : `${h.role} · L${h.level}`; }
 
 function heroHtml(h) {
   const cardBtn = `<button class="card-btn" data-action="card" data-id="${h.id}" aria-label="Open ${h.name}'s card">${portraitHtml(h)}</button>`;
+  const head = `<div class="h-head"><div class="h-name">${h.name}</div><div class="h-role">${roleLine(h)}</div></div>`;
   if (h.dead) {
-    return `<div class="slot hero is-dead" aria-label="${h.name} dead">
-      <div class="h-head">${cardBtn}<div class="h-name">${h.name}<span class="h-role">${h.role}</span></div></div>
-      <div class="tomb">✝</div>
-      <div class="h-dead">dead</div>
+    return `<div class="slot hero ${kindClass(h)} is-dead" aria-label="${h.name} dead">
+      ${head}${cardBtn}
+      <div class="h-body"><div class="tomb">✝</div><div class="h-dead">dead</div></div>
     </div>`;
   }
   const r = h.roll;
@@ -447,7 +523,7 @@ function heroHtml(h) {
   const pending = busy && state.phase === 'rolling' && !h.locked && r;
   const act = r && ACTIONS[r.action];
   const cls = [
-    'slot', 'hero',
+    'slot', 'hero', kindClass(h),
     h.locked && state.phase === 'rolling' ? 'is-locked' : '',
     h.used ? 'is-used' : '',
     state.selected === h.id ? 'is-selected' : '',
@@ -460,7 +536,7 @@ function heroHtml(h) {
   let action = '', enabled = false;
   if (formation) { action = 'swap'; enabled = true; }
   else if (usingItem) { action = 'use'; enabled = true; }
-  else if (rolling) { action = 'lock'; enabled = !!r; }
+  else if (rolling) { action = 'lock'; enabled = !!r && (!h.pawn || RULES.pawnsCanReroll); }
   else if (assign) { action = 'tap'; enabled = targeting || usable(h); }
   const itemNames = (h.items || []).map(i => ITEMS[i].name);
   const showDie = r && !pending && !formation;
@@ -468,18 +544,19 @@ function heroHtml(h) {
   const aimedBy = state.monsters.filter(m => m.hp > 0 && m.intent && m.intent.targetId === h.id).map(m => m.label).join('');
   return `
     <div class="${cls}">
-      <div class="h-head">${cardBtn}<div class="h-name">${h.name}<span class="h-role">${h.role} · L${h.level}</span></div></div>
+      ${head}${cardBtn}
       <button class="h-body" data-action="${action}" data-id="${h.id}" ${enabled ? '' : 'disabled'}
               aria-label="${h.name}${showDie ? `, ${r.action} ${r.value}` : ''}">
         ${showDie
-          ? `<div class="die" style="background:${r.thrown.some(t => t.bonus) ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : r.value}</div>
-             <div class="h-math">${r.action}${r.text ? ' ' + r.text : ''}</div>
+          ? `<div class="die" style="background:${r.thrown.some(t => t.bonus) ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : NO_NUMBER[r.action] || r.value}</div>
+             <div class="h-math">${outOfReach(h) && state.phase === 'assign' ? 'out of reach' : r.action === 'Recruit' ? `Recruit ${r.pool}` : r.action}${r.text ? ' ' + r.text : ''}</div>
              ${tags ? `<div class="h-tags">${tags}</div>` : ''}`
           : `<div class="die ${pending ? 'is-pending' : 'is-empty'}">${formation || !r ? h.die : '·'}</div><div class="h-math">${formation ? diceLabel(h) : !r && state.phase !== 'intent' && state.phase !== 'formation' ? 'joins next turn' : '&nbsp;'}</div>`}
         ${hpBar(h.hp, h.maxHp)}
         <div class="h-foot">
           ${h.shield ? `<span class="h-shield">◆ ${h.shield}</span>` : ''}
           ${h.untargetable ? '<span class="h-untarget">untargetable</span>' : ''}
+          ${h.pawn && state.phase === 'rolling' && r && !busy ? '<span class="h-noreroll">no reroll</span>' : ''}
           ${itemNames.length ? `<span class="h-item" title="${ITEMS[h.items[0]].desc}">${itemNames.join(', ')}</span>` : ''}
         </div>
       </button>
@@ -491,30 +568,37 @@ function heroHtml(h) {
     </div>`;
 }
 
+const SIDE_HELP = {
+  Untargetable: 'Pick someone: they can\'t be attacked this turn.',
+  Recruit: 'A pawn from this pool joins (sometimes a special one).',
+  Damage: '',
+};
+
 // The hero's full card: illustration, level, and every side of their die.
 function cardHtml() {
   if (!state.ui || !state.ui.card) return '';
   const h = hero(state.ui.card);
   if (!h) return '';
   const def = HEROES[h.hero];
-  const levels = [1, 2, 3].map(l => `<span class="lvl ${l === h.level ? 'is-on' : ''} ${def.levels[l] ? '' : 'is-todo'}">L${l}</span>`).join('');
+  const levels = h.pawn ? `<span class="lvl is-on">${h.category}</span>` : [1, 2, 3].map(l => `<span class="lvl ${l === h.level ? 'is-on' : ''} ${def.levels[l] ? '' : 'is-todo'}">L${l}</span>`).join('');
   const sides = h.sides.map((sd, i) => {
     const a = ACTIONS[sd.action];
     const tags = (sd.tags || []).map(t => `<div class="side-tag" title="${TAGS[t].desc}">${TAGS[t].label}: <span class="muted">${TAGS[t].desc}</span></div>`).join('');
+    const name = sd.action === 'Recruit' ? `Recruit ${sd.pool} member` : NO_NUMBER[sd.action] || sd.action === 'Blank' ? sd.action : `${sd.action} ${sd.value}`;
     return `<li class="side">
       <div class="side-n">${i + 1}</div>
-      <div class="die mini" style="background:${a.color};color:${a.ink}">${sd.action === 'Blank' ? '–' : sd.value}</div>
-      <div class="side-text"><b>${sd.action}${sd.action === 'Blank' ? '' : ' ' + sd.value}</b>${tags}</div>
+      <div class="die mini" style="background:${a.color};color:${a.ink}">${sd.action === 'Blank' ? '–' : NO_NUMBER[sd.action] || sd.value}</div>
+      <div class="side-text"><b>${name}</b>${tags}${SIDE_HELP[sd.action] ? `<div class="side-tag"><span class="muted">${SIDE_HELP[sd.action]}</span></div>` : ''}</div>
     </li>`;
   }).join('');
   const next = def.levels[h.level + 1];
   return `<div class="overlay" data-action="closeCard"><div class="panel sheet card" data-stop>
     <div class="card-art" style="--pc:${def.color}">${portraitHtml(h, true)}</div>
     <div class="card-title"><h2>${h.name}</h2><div class="levels">${levels}</div></div>
-    <p class="card-meta">${h.role} · ${h.hp}/${h.maxHp} HP · ${diceLabel(h)} · ${h.row}line${h.items.length ? ' · ' + h.items.map(i => ITEMS[i].name).join(', ') : ''}</p>
+    <p class="card-meta">${h.pawn ? `${h.category} · pool ${def.pool} · can't reroll` : h.role} · ${h.hp}/${h.maxHp} HP · ${diceLabel(h)} · ${h.row}line${h.items.length ? ' · ' + h.items.map(i => ITEMS[i].name).join(', ') : ''}</p>
     <ul class="sides">${sides}</ul>
     ${def.notes[h.level] ? `<p class="card-next">${def.notes[h.level]}</p>` : ''}
-    ${h.level < 3 ? `<p class="muted card-next">Level ${h.level + 1}: ${next ? `ready (${next.hp} HP, ${next.die})` : 'not designed yet'}.</p>` : ''}
+    ${h.level < 3 && !h.pawn ? `<p class="muted card-next">Level ${h.level + 1}: ${next ? `ready (${next.hp} HP, ${next.die})` : 'not designed yet'}.</p>` : ''}
     <button class="btn" data-action="closeCard">Close</button>
   </div></div>`;
 }
@@ -545,7 +629,7 @@ function controlsHtml() {
     const problem = formationProblem();
     const c = rowCounts();
     return `
-      <p class="hint ${problem ? 'warn' : ''}">${problem || `Tap a hero to move them. Formation ${c.front}-${c.back}.`}</p>
+      <p class="hint ${problem ? 'warn' : ''}">${problem || `Tap someone to move them. Melee only hits from the front. Formation ${c.front}-${c.back}.`}</p>
       <div class="btns"><button class="btn primary" data-action="fight" ${problem ? 'disabled' : ''}>Fight</button></div>`;
   }
   if (state.phase === 'intent' && !state.rolling) {
@@ -566,7 +650,7 @@ function controlsHtml() {
   }
   if (state.phase === 'rolling') {
     return `
-      <p class="hint">Tap a hero to keep their die, then reroll the rest.</p>
+      <p class="hint">Tap a hero to keep their die, then reroll the rest. Pawns can't reroll.</p>
       <div class="btns">
         ${itemsBtn()}
         <button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>Reroll <span class="pill">${state.rerolls}</span></button>
@@ -578,7 +662,13 @@ function controlsHtml() {
     const left = livingHeroes().filter(usable).length;
     let hint = 'Tap a hero\'s die to use it.';
     if (h) {
-      const verb = { Damage: `Tap a monster to hit it for ${h.roll.value}.`, Shield: `Tap a hero to shield them for ${h.roll.value}.`, Heal: `Tap a hero to heal them for ${h.roll.value}.` };
+      const verb = {
+        Damage: `Tap a monster to hit it for ${h.roll.value}${isRanged(h.roll) ? ' (ranged, any row)' : ' (front row)'}.`,
+        Shield: `Tap someone to shield them for ${h.roll.value}.`,
+        Heal: `Tap someone to heal them for ${h.roll.value}.`,
+        Untargetable: 'Tap someone: monsters can\'t attack them this turn.',
+        Recruit: `Tap ${h.name} again to recruit from ${h.roll.pool}.`,
+      };
       hint = `${short(h)}: ${verb[h.roll.action]}`;
     }
     return `
@@ -621,15 +711,38 @@ function overlayHtml() {
   if (state.phase === 'won') {
     const fallen = state.heroes.filter(h => h.dead).length;
     return `<div class="overlay"><div class="panel">
-      <h2>Fight ${state.fight} won</h2>
-      <p>${fallen ? `${fallen} fallen ${fallen === 1 ? 'hero stays' : 'heroes stay'} dead. ` : ''}The rest heal to full.</p>
-      <button class="btn primary" data-action="next">Next fight</button>
+      <h2>Fight won</h2>
+      <p>${fallen ? `${fallen} fallen stay dead. ` : ''}The rest heal to full.</p>
+      <button class="btn primary" data-action="next">Continue</button>
+    </div></div>`;
+  }
+  if (state.phase === 'choose') {
+    const opts = state.choice.map(k => {
+      const d = HEROES[k], lv = d.levels[1];
+      const sides = lv.sides.map(sd => { const a = ACTIONS[sd.action]; return `<span class="die mini" style="background:${a.color};color:${a.ink}">${sd.action === 'Blank' ? '–' : NO_NUMBER[sd.action] || sd.value}</span>`; }).join('');
+      return `<button class="pick" data-action="choose" data-id="${k}">
+        ${portraitHtml({ hero: k })}
+        <div class="pick-text"><b>${d.name}</b> <span class="muted">${d.role} · ${lv.hp} HP · ${lv.die}${d.items.length ? ' · ' + d.items.map(i => ITEMS[i].name).join(', ') : ''}</span>
+        <div class="pick-sides">${sides}</div></div>
+      </button>`;
+    }).join('');
+    return `<div class="overlay"><div class="panel sheet">
+      <h2>Choose a hero</h2>
+      <p class="muted">One of them joins the party for the rest of the run.</p>
+      <div class="picks">${opts}</div>
+    </div></div>`;
+  }
+  if (state.phase === 'victory') {
+    return `<div class="overlay"><div class="panel">
+      <h2>Run complete</h2>
+      <p>All ${ACTS.length} acts cleared with ${livingHeroes().length} still standing.</p>
+      <button class="btn primary" data-action="restart">New run</button>
     </div></div>`;
   }
   if (state.phase === 'lost') {
     return `<div class="overlay"><div class="panel">
       <h2>Party wiped</h2>
-      <p>You made it to fight ${state.fight}.</p>
+      <p>You made it to act ${state.act}, fight ${state.fightInAct}.</p>
       <button class="btn primary" data-action="restart">New run</button>
     </div></div>`;
   }
@@ -640,7 +753,7 @@ function render() {
   const alive = livingHeroes().length;
   $('top').innerHTML = `
     <div class="brand">LadianDice</div>
-    <div class="meta">Fight <b>${state.fight}</b> · Turn <b>${state.turn}</b> · Party <b>${alive}/12</b></div>`;
+    <div class="meta">Act <b>${state.act}</b> · Fight <b>${state.fightInAct}/${ACTS[Math.min(state.act, ACTS.length) - 1].fights}</b> · Turn <b>${state.turn}</b> · <b>${alive}/${PARTY_MAX}</b></div>`;
   $('monsters').innerHTML = state.monsters.map(monsterHtml).join('');
   $('log').innerHTML = state.log.map(l => `<li>${l}</li>`).join('');
   $('party').innerHTML = partyHtml();
@@ -682,7 +795,8 @@ $app.addEventListener('click', e => {
     case 'deselect': return cancelSelect();
     case 'hit': return hitMonster(id);
     case 'end': return endTurn();
-    case 'next': return nextFight();
+    case 'next': return afterWin();
+    case 'choose': return chooseHero(id);
     case 'restart': return newRun();
   }
 });

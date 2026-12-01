@@ -12,8 +12,16 @@ const Tray = (() => {
   const DEPTH = 5.4;           // tray depth in world units. Width follows the box's aspect ratio
   const MAX_STEPS = 60 * 8;  // give up simulating after 8s of game time
 
+  // The tray is split left to right into zones, so monster, hero and pawn dice never mix.
+  const ZONES = [
+    { id: 'monster', label: 'Monsters', w: 0.26 },
+    { id: 'hero',    label: 'Heroes',   w: 0.40 },
+    { id: 'pawn',    label: 'Pawns',    w: 0.34 },
+  ];
+
   let ready = false;
   let el, labelsEl, renderer, scene, camera, width = 12;
+  let dividerMeshes = [], zoneEls = [];
   const dice = new Map();    // key -> { dieKey, mesh, label, pos, quat, labelEl }
   const textureCache = new Map();
 
@@ -83,6 +91,13 @@ const Tray = (() => {
       g.beginPath(); g.moveTo(0, -14); g.lineTo(13, -9); g.lineTo(11, 4); g.lineTo(0, 15); g.lineTo(-11, 4); g.lineTo(-13, -9); g.closePath(); g.fill();
     } else if (glyph === 'Heal') {     // cross
       g.fillRect(-4, -13, 8, 26); g.fillRect(-13, -4, 26, 8);
+    } else if (glyph === 'Untargetable') { // crossed-out target
+      g.beginPath(); g.arc(0, 0, 12, 0, 7); g.stroke();
+      g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(-14, 14); g.lineTo(14, -14); g.stroke();
+    } else if (glyph === 'Recruit') {  // little figure
+      g.beginPath(); g.arc(0, -8, 6, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(-11, 15); g.quadraticCurveTo(0, -6, 11, 15); g.closePath(); g.fill();
     }
     g.restore();
   }
@@ -196,6 +211,13 @@ const Tray = (() => {
     labelsEl = document.createElement('div');
     labelsEl.className = 'tray-labels';
     el.appendChild(labelsEl);
+    zoneEls = ZONES.map(z => {
+      const e = document.createElement('div');
+      e.className = 'tray-zone';
+      e.textContent = z.label;
+      labelsEl.appendChild(e);
+      return e;
+    });
 
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(20, 2, 1, 100);
@@ -231,7 +253,27 @@ const Tray = (() => {
     camera.updateProjectionMatrix();
     // Fit the tray floor to the visible area.
     width = DEPTH * camera.aspect * 0.95;
+    buildDividers();
     draw();
+  }
+
+  // [x0, x1] of each zone in world units.
+  function zoneBounds() {
+    let x = -width / 2;
+    return ZONES.map(z => { const b = [x, x + z.w * width]; x = b[1]; return b; });
+  }
+
+  function buildDividers() {
+    for (const m of dividerMeshes) scene.remove(m);
+    dividerMeshes = [];
+    const bounds = zoneBounds();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xd8c08a, transparent: true, opacity: 0.35 });
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, DEPTH * 0.96), mat);
+      m.position.set(bounds[i][1], 0.01, 0);
+      scene.add(m);
+      dividerMeshes.push(m);
+    }
   }
 
   function draw() {
@@ -242,6 +284,10 @@ const Tray = (() => {
 
   function placeLabels() {
     const w = el.clientWidth, h = el.clientHeight;
+    zoneBounds().forEach(([x0, x1], i) => {
+      const p = new THREE.Vector3((x0 + x1) / 2, 0, -DEPTH / 2 + 0.1).project(camera);
+      zoneEls[i].style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px, ${(-p.y * 0.5 + 0.5) * h}px) translate(-50%, 0)`;
+    });
     for (const d of dice.values()) {
       if (!d.labelEl) continue;
       const p = d.mesh.position.clone().add(new THREE.Vector3(0, 0, 0.75)).project(camera); // just below the die
@@ -259,7 +305,7 @@ const Tray = (() => {
 
   // ---------- throwing ----------
 
-  // throws: [{ key, dieKey, value (side number that must land on top), label, faces: [spec for side 1, side 2...] }]
+  // throws: [{ key, zone ('monster'|'hero'|'pawn'), dieKey, value (side number that must land on top), label, faces: [spec for side 1, side 2...] }]
   // keep:   keys of dice that stay where they are (kept/locked dice). Everything else is cleared.
   function roll(throws, keep = []) {
     if (!ready) return Promise.resolve();
@@ -291,6 +337,15 @@ const Tray = (() => {
       world.addBody(b);
     }
 
+    // zone dividers: thin invisible walls between monsters | heroes | pawns
+    const bounds = zoneBounds();
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const b = new CANNON.Body({ mass: 0, material: mat });
+      b.addShape(new CANNON.Box(new CANNON.Vec3(0.03, 6, D / 2)));
+      b.position.set(bounds[i][1], 6, 0);
+      world.addBody(b);
+    }
+
     // kept dice are fixed obstacles
     for (const key of keepSet) {
       const d = dice.get(key);
@@ -301,15 +356,20 @@ const Tray = (() => {
       world.addBody(b);
     }
 
-    // thrown dice start bunched on the left and get flung right
-    const fromLeft = Math.random() < 0.5;
-    const dir = fromLeft ? 1 : -1;
-    const bodies = throws.map((t, i) => {
+    // each zone throws its own dice: bunched on one side of the zone, flung across it
+    const zoneIdx = id => Math.max(0, ZONES.findIndex(z => z.id === id));
+    const counts = {}, dirs = ZONES.map(() => (Math.random() < 0.5 ? 1 : -1));
+    const bodies = throws.map(t => {
+      const zi = zoneIdx(t.zone);
+      const i = (counts[zi] = (counts[zi] || 0) + 1) - 1;
+      const [x0, x1] = bounds[zi];
+      const zw = x1 - x0, dir = dirs[zi];
       const b = makeBody(t.dieKey, mat);
       const lane = i % 4, col = Math.floor(i / 4);
-      b.position.set(dir * (-W / 2 + 1 + col * 1.3), 2.2 + (i % 3) * 0.9, -D / 2 + 1 + lane * (D - 2) / 3 + (Math.random() - 0.5) * 0.3);
+      const edge = dir > 0 ? x0 + 0.7 : x1 - 0.7;
+      b.position.set(edge + dir * Math.min(col * 1.1, zw - 1.4), 2.2 + (i % 3) * 0.9, -D / 2 + 1 + lane * (D - 2) / 3 + (Math.random() - 0.5) * 0.3);
       b.quaternion.setFromEuler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
-      b.velocity.set(dir * (9 + Math.random() * 7), -1 - Math.random() * 2, (Math.random() - 0.5) * 6);
+      b.velocity.set(dir * (zw * 1.2 + Math.random() * 4), -1 - Math.random() * 2, (Math.random() - 0.5) * 6);
       b.angularVelocity.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
       world.addBody(b);
       return b;

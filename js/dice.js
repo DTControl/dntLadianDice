@@ -47,7 +47,7 @@ function rollHero(hero) {
     side = better ? second : first;
   }
 
-  let { action, value, tags } = heroSide(hero, side);
+  let { action, value, tags, pool } = heroSide(hero, side);
   const parts = [value];
   if (f.explode && side === sides && action !== 'Blank') {
     const extra = rollSide(hero.die);
@@ -58,14 +58,14 @@ function rollHero(hero) {
   }
   if (action !== 'Blank' && f.bonus) { value += f.bonus; parts.push(f.bonus); }
 
-  return { thrown, side, action, value, tags, text: parts.length > 1 ? parts.join('+') : '' };
+  return { thrown, side, action, value, tags, pool, text: parts.length > 1 ? parts.join('+') : '' };
 }
 
 // A monster's roll: the number is the damage.
 function rollMonster(m) {
   const f = modFlags(m);
   const side = rollSide(m.die);
-  return { thrown: [{ side, kept: true }], side, value: side + f.bonus };
+  return { thrown: [{ side, kept: true }], side, value: Math.max(0, side + f.bonus) };
 }
 
 // Short label for a unit's dice, e.g. "d6", "2×d6", "d6!" (! = explodes), "d8+1"

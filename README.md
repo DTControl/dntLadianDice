@@ -8,14 +8,25 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 | Tab | One row is | Columns |
 |---|---|---|
 | Heroes | one hero at one level | Hero, Level, HP, Die, Side 1..10, Role, In starting party, Item / modifier, Notes |
-| Monsters | one monster | Monster, Type (Grunt/Elite/Boss), HP min, HP max (rolled each fight), Die, Damage bonus, First fight, Notes |
+| Pawns | one pawn or special pawn | Name, Category (Pawn / Special pawn), Pool (Starter, SGE…), Chance (weight in pool), HP, Die, Side 1..6, Notes |
+| Monsters | one monster | Monster, Type (Grunt/Elite/Boss), Row (Front/Back), HP min, HP max (rolled each fight), Die, Damage bonus, First fight, Notes |
+| Run | acts and events | Acts: Act, Area, Fights (+ monsters per fight, HP x, damage + in data.js). Events: Act, After fight, Event |
 | Items | one item | Item, Kind (Equip/Consumable), Effect, Value, Starts with, Notes |
 | Rules | one setting | Setting, Value, Notes |
 | Key | — | how to write a side (`Shield 2 +Untargetable`), what every action, tag and modifier does |
 
-`js/data.js` mirrors those tabs row for row (`HERO_ROWS`, `MONSTER_ROWS`, `ITEM_ROWS`, `RULES`), so a change in the sheet is a copy of rows, and a diff of `data.js` shows exactly what changed.
+`js/data.js` mirrors those tabs row for row (`HERO_ROWS`, `PAWN_ROWS`, `MONSTER_ROWS`, `ITEM_ROWS`, `ACT_ROWS`, `EVENT_ROWS`, `RULES`), so a change in the sheet is a copy of rows, and a diff of `data.js` shows exactly what changed.
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
+
+## Prototype 0.2: Laedina, pawns, acts
+
+- **Characters come in three kinds**: Heroes (levels 1-3, reroll, face card), Special pawns and Pawns (drawn from pools, can't reroll or keep dice).
+- **Run** = 3 acts of 4 fights (areas TBD). Start: Laedina + 2 pawns from pool Starter. After fight 1: pick 1 of 3 heroes.
+- **Laedina L1**: Blank, Untargetable ×2, Ranged 2 damage, Ranged 3 damage, Recruit SGE member (25% chance it's a special pawn).
+- **Ranged**: melee damage only works from the frontline and only hits the monsters' front row (until it's empty). Ranged works from the backline and hits any row. Cultist stands in the back row.
+- **Tray zones**: Monsters | Heroes | Pawns, each throws in its own lane.
+- Each character slot has a bigger portrait (pfp) next to their die. Pawns are square tokens with dashed borders.
 
 ## Prototype 0.1: dice combat
 
