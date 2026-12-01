@@ -12,6 +12,8 @@ const state = {
   turn: 1,
   phase: 'formation', // formation | intent | rolling | assign | won | choose | lost | victory
   choice: [],         // hero keys offered in a "choose a hero" event
+  fallen: [],         // dead from earlier fights (they leave the board, and stay dead)
+  hidden: new Set(),  // unit ids whose die is still in the tray / in the air
   heroes: [],
   monsters: [],
   rerolls: REROLLS_PER_TURN,
@@ -30,12 +32,14 @@ const $app = document.getElementById('app');
 $app.innerHTML = `
   <header class="top" id="top"></header>
   <section class="monsters" id="monsters"></section>
-  <section class="tray" id="tray" aria-label="Dice tray"></section>
+  <div class="tray-slot"><section class="tray" id="tray" aria-label="Dice tray"></section></div>
   <ol class="log" id="log"></ol>
   <section class="party" id="party"></section>
   <footer class="controls" id="controls"></footer>
+  <svg class="aims" id="aims" aria-hidden="true"></svg>
   <div id="overlays"></div>`;
 Tray.init(document.getElementById('tray'));
+let INSTANT = false; // tests: skip all animation
 
 const $ = id => document.getElementById(id);
 const short = h => h.tag;
@@ -43,7 +47,7 @@ let pawnCount = {};
 
 // A party member: a hero at one level, or a pawn, with their own HP and row.
 // Pawns can appear many times, so they get a number: "SGE Member 2".
-function makeMember(heroKey, level, row, items = []) {
+function makeMember(heroKey, level, row, items = [], pos = null) {
   const def = HEROES[heroKey];
   const lv = def.levels[level];
   const pawn = def.category !== 'Hero';
@@ -52,6 +56,7 @@ function makeMember(heroKey, level, row, items = []) {
     id: n ? `${heroKey}${n}` : heroKey, hero: heroKey, level, category: def.category, pawn,
     name: n ? `${def.name} ${n}` : def.name, tag: n ? `${def.tag}${n}` : def.tag, role: def.role,
     die: lv.die, sides: lv.sides, mods: lv.mods, maxHp: lv.hp, hp: lv.hp, row, items,
+    pos: pos ?? freePos(row) ?? 0,
     dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false,
   };
 }
@@ -67,6 +72,27 @@ function livingHeroes() { return state.heroes.filter(h => !h.dead); }
 function livingMonsters() { return state.monsters.filter(m => m.hp > 0); }
 function hero(id) { return state.heroes.find(h => h.id === id); }
 
+// ---------- board positions: 2 rows x 6 cells ----------
+
+function memberAt(row, pos) { return state.heroes.find(h => h.row === row && h.pos === pos); }
+function freePos(row) {
+  for (let p = 0; p < ROW_SIZE; p++) if (!memberAt(row, p)) return p;
+  return null;
+}
+// Put a new member in their preferred row, or the other one if it's full. False = no room.
+function seat(m, row) {
+  for (const r of [row, row === 'front' ? 'back' : 'front']) {
+    const p = freePos(r);
+    if (p != null) { m.row = r; m.pos = p; return true; }
+  }
+  return false;
+}
+// Where a newcomer goes: back if that keeps back <= front, else front.
+function newcomerRow(preferBack) {
+  const { front, back } = rowCounts();
+  return preferBack && back + 1 <= front ? 'back' : 'front';
+}
+
 // ---------- setup ----------
 
 function newRun() {
@@ -74,10 +100,12 @@ function newRun() {
   state.act = 1;
   state.fightInAct = 1;
   pawnCount = {};
+  state.heroes = [];
+  state.fallen = [];
   // Laedina in the back (her damage is Ranged), the starter pawns in front.
+  for (let i = 0; i < RULES.startingPawns; i++) state.heroes.push(makeMember(drawFromPool('Starter'), 1, 'front', [], i));
   const start = keyOf(RULES.startingHero);
-  state.heroes = [makeMember(start, 1, 'back', [...HEROES[start].items])];
-  for (let i = 0; i < RULES.startingPawns; i++) state.heroes.push(makeMember(drawFromPool('Starter'), 1, 'front'));
+  state.heroes.push(makeMember(start, 1, 'back', [...HEROES[start].items], 0));
   state.log = [];
   state.bag = { ...STARTING_BAG };
   state.ui = null;
@@ -86,7 +114,10 @@ function newRun() {
 }
 
 function setupFight() {
-  // Dead heroes stay dead. Living heroes heal to full between fights.
+  // Dead stay dead and leave the board. The living heal to full between fights.
+  state.fallen.push(...state.heroes.filter(h => h.dead));
+  state.heroes = state.heroes.filter(h => !h.dead);
+  state.hidden = new Set();
   for (const h of state.heroes) { if (!h.dead && RULES.healBetweenFights) h.hp = h.maxHp; h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; }
 
   // Monster strength comes from the act (Run tab), plus growth for each fight inside the act.
@@ -127,7 +158,20 @@ function formationProblem() {
 function swapRow(id) {
   const h = hero(id);
   if (!h || h.dead) return;
-  h.row = h.row === 'front' ? 'back' : 'front';
+  const to = h.row === 'front' ? 'back' : 'front';
+  const p = freePos(to);
+  if (p == null) return;
+  h.row = to; h.pos = p;
+  render();
+}
+
+// Drag and drop: move to a cell, swapping with whoever is there.
+function moveTo(id, row, pos) {
+  const h = hero(id);
+  if (!h || (h.row === row && h.pos === pos)) return render();
+  const other = memberAt(row, pos);
+  if (other) { other.row = h.row; other.pos = h.pos; }
+  h.row = row; h.pos = pos;
   render();
 }
 
@@ -164,18 +208,24 @@ function startTurn() {
   state.selected = null;
   for (const h of state.heroes) { h.locked = false; h.used = false; h.roll = null; h.shield = 0; h.untargetable = false; }
   for (const m of livingMonsters()) m.intent = { targetId: pickTarget().id, roll: rollMonster(m) };
-  throwDice([], livingMonsters(), []);
+  animateRoll([{ title: 'Monsters roll', units: livingMonsters() }], () => render());
 }
 
+// Your roll comes in phases: pawns first, then heroes (heroes can reroll after).
 function rollParty() {
   state.phase = 'rolling';
   for (const h of livingHeroes()) h.roll = rollHero(h);
-  // Nothing to reroll without a living hero (pawns can't reroll): go straight to using dice.
-  if (!canReroll()) state.rerolls = 0;
-  throwDice(livingHeroes(), [], []);
+  if (!canReroll()) state.rerolls = 0; // pawns can't reroll, so nothing to wait for
+  const pawns = livingHeroes().filter(h => h.pawn), heroes = livingHeroes().filter(h => !h.pawn);
+  animateRoll([{ title: 'Pawns roll', units: pawns }, { title: 'Heroes roll', units: heroes }], afterRoll);
 }
 
 function canReroll() { return livingHeroes().some(h => !h.pawn || RULES.pawnsCanReroll); }
+
+function afterRoll() {
+  if (state.phase === 'rolling' && state.rerolls === 0) return doneRolling();
+  render();
+}
 
 // ---------- the tray ----------
 
@@ -195,31 +245,35 @@ function monsterFaces(m) {
   }));
 }
 
-function heroDiceKeys(h) { return h.roll ? h.roll.thrown.map((_, i) => `${h.id}:${i}`) : []; }
+function throwsFor(u) {
+  if (u.intent) return [{ key: `${u.id}:0`, monster: true, dieKey: u.die, value: u.intent.roll.side, label: u.label, faces: monsterFaces(u) }];
+  return u.roll.thrown.map((t, i) => ({
+    key: `${u.id}:${i}`, dieKey: u.die, value: t.side, label: short(u),
+    faces: heroFaces(u).map(f => (t.bonus ? { ...f, bg: '#d6a23f' } : f)),
+  }));
+}
 
-// Throw dice into the tray. `kept` heroes' dice stay where they landed.
-function throwDice(heroes, monsters, kept) {
-  const throws = [];
-  for (const h of heroes) {
-    h.roll.thrown.forEach((t, i) => throws.push({
-      key: `${h.id}:${i}`, zone: h.pawn ? 'pawn' : 'hero', dieKey: h.die, value: t.side, label: short(h),
-      faces: heroFaces(h).map(f => (t.bonus ? { ...f, bg: '#d6a23f' } : f)),
-    }));
-  }
-  for (const m of monsters) {
-    throws.push({ key: `${m.id}:0`, zone: 'monster', dieKey: m.die, value: m.intent.roll.side, label: m.label, faces: monsterFaces(m) });
-  }
-  const keep = [
-    ...kept.flatMap(heroDiceKeys),
-    ...(monsters.length ? [] : livingMonsters().map(m => `${m.id}:0`)), // on a reroll monster dice stay
-  ];
+// Zoom the tray in, throw each phase's dice, fly each die to its owner, zoom back out. Then `after`.
+function animateRoll(phases, after) {
+  phases = phases.filter(p => p.units.length);
   state.rolling = true;
+  state.hidden = new Set(phases.flatMap(p => p.units.map(u => u.id)));
+  if (INSTANT || !phases.length) { state.hidden.clear(); state.rolling = false; return after(); }
   render();
-  Tray.roll(throws, keep).then(() => {
+  (async () => {
+    for (let i = 0; i < phases.length; i++) {
+      const { title, units } = phases[i];
+      await Tray.open(title);
+      await Tray.roll(units.flatMap(throwsFor));
+      const targets = {};
+      for (const u of units) for (const t of throwsFor(u)) targets[t.key] = document.querySelector(`[data-die="${u.id}"]`);
+      await Tray.flyOut(targets, i < phases.length - 1);
+      for (const u of units) state.hidden.delete(u.id);
+      render();
+    }
     state.rolling = false;
-    if (state.phase === 'rolling' && state.rerolls === 0) return doneRolling();
-    render();
-  });
+    after();
+  })();
 }
 
 // ---------- player actions ----------
@@ -238,7 +292,7 @@ function reroll() {
   if (!toRoll.length) return;
   for (const h of toRoll) h.roll = rollHero(h);
   state.rerolls--;
-  throwDice(toRoll, [], livingHeroes().filter(h => h.locked || !rerollable(h)));
+  animateRoll([{ title: 'Reroll', units: toRoll }], afterRoll);
 }
 
 function sideTags(r) { return r.tags || []; }
@@ -294,9 +348,8 @@ function recruit(h) {
   const pool = h.roll.pool;
   if (livingHeroes().length >= PARTY_MAX) log('The party is full. No one joins.');
   else {
-    const { front, back } = rowCounts();
-    const row = back + 1 <= front && back < ROW_SIZE ? 'back' : 'front';
-    const r = makeMember(drawFromPool(pool), 1, row);
+    const r = makeMember(drawFromPool(pool), 1, 'front');
+    if (!seat(r, newcomerRow(true))) { log('No room on the board. No one joins.'); h.used = true; return afterUse(); }
     state.heroes.push(r);
     log(`${h.name} recruits ${r.name}${r.category === 'Special pawn' ? ' (special!)' : ''}. They roll next turn.`);
   }
@@ -415,8 +468,10 @@ function endTurn() {
 function fixFormationAfterDeaths() {
   let { front, back } = rowCounts();
   while (back > front) {
-    const h = livingHeroes().find(x => x.row === 'back');
-    h.row = 'front';
+    const h = livingHeroes().filter(x => x.row === 'back').sort((a, b) => a.pos - b.pos)[0];
+    const p = freePos('front');
+    if (p == null) break;
+    h.row = 'front'; h.pos = p;
     front++; back--;
     log(`${h.name} steps up to the frontline.`);
   }
@@ -426,7 +481,7 @@ function fixFormationAfterDeaths() {
 function afterWin() {
   const ev = EVENTS.find(e => e.act === state.act && e.afterFight === state.fightInAct);
   if (ev && /choose a hero/i.test(ev.event)) {
-    const have = new Set(state.heroes.map(h => h.hero));
+    const have = new Set([...state.heroes, ...state.fallen].map(h => h.hero));
     const offer = HERO_POOL.filter(k => !have.has(k));
     state.choice = [];
     while (state.choice.length < 3 && offer.length) state.choice.push(offer.splice(Math.floor(Math.random() * offer.length), 1)[0]);
@@ -436,12 +491,10 @@ function afterWin() {
 }
 
 function chooseHero(key) {
-  const { front, back } = rowCounts();
   // Melee heroes go in front. Ranged/support heroes go back if the backline has room.
   const melee = HEROES[key].levels[1].sides.some(sd => sd.action === 'Damage' && !sd.tags.includes('ranged'));
-  const row = !melee && back + 1 <= front ? 'back' : 'front';
-  const h = makeMember(key, 1, row, [...HEROES[key].items]);
-  state.heroes.push(h);
+  const h = makeMember(key, 1, 'front', [...HEROES[key].items]);
+  if (seat(h, newcomerRow(!melee))) state.heroes.push(h);
   log(`${h.name} joins the party.`);
   state.choice = [];
   nextFight();
@@ -466,62 +519,85 @@ function hpBar(hp, max) {
   return `<div class="hp"><div class="hp-fill" style="width:${pct}%"></div><span class="hp-num">${hp}/${max}</span></div>`;
 }
 
+function aimVisible(m) { return m.hp > 0 && m.intent && !state.hidden.has(m.id) && state.phase !== 'formation'; }
+
+const MONSTER_COLORS = { Grunt: '#7a4a32', Elite: '#9a6a1c', Boss: '#8a1f1f' };
+
 function monsterHtml(m) {
   const dead = m.hp <= 0;
   const target = m.intent && hero(m.intent.targetId);
   const a = selectedAction();
   const canHit = state.phase === 'assign' && !state.rolling && a && a.target === 'monster' && canReach(hero(state.selected), m);
   const hit = state.hits[m.id];
+  const shown = aimVisible(m);
   let intent = '';
   if (dead) intent = 'Defeated';
   else if (state.phase === 'formation') intent = `Hits with ${diceLabel(m)}`;
-  else if (state.rolling && state.phase === 'intent') intent = 'Rolling…';
-  else if (m.intent && !target) intent = 'No one to hit';
-  else if (target) intent = `Will hit <b>${target.name}</b> for <b>${m.intent.roll.value}</b> <span class="muted">(${diceLabel(m)})</span>`;
+  else if (!shown) intent = 'Rolling…';
+  else if (!target) intent = 'No one to hit';
+  else intent = `Hits <b>${target.name}</b> for <b>${m.intent.roll.value}</b>`;
+  const die = shown
+    ? `<div class="die badge m-die" data-die="${m.id}">${m.intent.roll.value}</div>`
+    : `<div class="die badge ${dead ? 'is-empty' : 'is-pending'}" data-die="${m.id}">${state.phase === 'formation' || dead ? '' : '·'}</div>`;
   return `
     <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''}"
             data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}">
-      <div class="m-label">${m.label}</div>
-      <div class="m-row">${m.row === 'back' ? 'Back row' : 'Front row'}</div>
-      <div class="m-name">${m.name}${m.type && m.type !== 'Grunt' ? ` <span class="m-type">${m.type}</span>` : ''}</div>
+      <div class="m-top">
+        <div class="pf-wrap">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster' })}${die}</div>
+        <div class="m-info">
+          <div class="m-row">${m.row === 'back' ? 'Back row' : 'Front row'}${m.type && m.type !== 'Grunt' ? ` · <span class="m-type">${m.type}</span>` : ''}</div>
+          <div class="m-name">${m.name}</div>
+        </div>
+        <div class="m-label">${m.label}</div>
+      </div>
       ${hpBar(m.hp, m.maxHp)}
       <div class="m-intent">${intent}</div>
       ${hit ? `<div class="float">-${hit}</div>` : ''}
     </button>`;
 }
 
-// Small face card. Uses the hero's art if there is any, otherwise their initial on their color.
-function portraitHtml(h, big) {
-  const def = HEROES[h.hero];
+// Face token. Uses art if there is any, otherwise an initial on the character's color.
+// Accepts a party member ({hero}) or a plain look ({name, color, portrait, kind}).
+function portraitHtml(u, big) {
+  const def = u.hero ? HEROES[u.hero] : u;
   const inner = def.portrait
     ? `<img src="${def.portrait}" alt="">`
     : `<span>${def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0]}</span>`;
-  const kind = def.category === 'Hero' ? '' : def.category === 'Special pawn' ? 'is-special' : 'is-pawn';
+  const kind = u.kind || (def.category === 'Special pawn' ? 'is-special' : def.category === 'Pawn' ? 'is-pawn' : 'is-hero');
   return `<div class="portrait ${big ? 'big' : ''} ${kind}" style="--pc:${def.color}">${inner}</div>`;
 }
 
 function kindClass(h) { return h.category === 'Hero' ? 'is-hero' : h.category === 'Special pawn' ? 'is-special' : 'is-pawn'; }
 function roleLine(h) { return h.pawn ? h.category : `${h.role} · L${h.level}`; }
 
+function dieBadge(h) {
+  const r = h.roll;
+  if (state.phase === 'formation') return `<div class="die badge is-empty" data-die="${h.id}">${h.die}</div>`;
+  if (!r || state.hidden.has(h.id)) return `<div class="die badge ${state.hidden.has(h.id) ? 'is-pending' : 'is-empty'}" data-die="${h.id}">${state.hidden.has(h.id) ? '·' : ''}</div>`;
+  const act = ACTIONS[r.action];
+  return `<div class="die badge" data-die="${h.id}" style="background:${r.thrown.some(t => t.bonus) ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : NO_NUMBER[r.action] || r.value}</div>`;
+}
+
 function heroHtml(h) {
-  const cardBtn = `<button class="card-btn" data-action="card" data-id="${h.id}" aria-label="Open ${h.name}'s card">${portraitHtml(h)}</button>`;
-  const head = `<div class="h-head"><div class="h-name">${h.name}</div><div class="h-role">${roleLine(h)}</div></div>`;
+  const formation = state.phase === 'formation';
+  const info = `<button class="info-btn" data-action="card" data-id="${h.id}" aria-label="Open ${h.name}'s card">i</button>`;
+  const drag = formation ? `data-drag="${h.id}" data-cell="${h.row}:${h.pos}"` : '';
   if (h.dead) {
     return `<div class="slot hero ${kindClass(h)} is-dead" aria-label="${h.name} dead">
-      ${head}${cardBtn}
-      <div class="h-body"><div class="tomb">✝</div><div class="h-dead">dead</div></div>
+      <div class="h-name">${h.name}</div>
+      <div class="pf-wrap">${portraitHtml(h)}<div class="tomb">✝</div></div>
+      <div class="h-dead">dead</div>
     </div>`;
   }
   const r = h.roll;
-  const formation = state.phase === 'formation';
   const usingItem = !!state.using;
   const busy = state.rolling;
   const rolling = state.phase === 'rolling' && !usingItem && !busy;
   const assign = state.phase === 'assign' && !usingItem && !busy;
   const a = selectedAction();
   const targeting = assign && a && a.target === 'hero';
-  const pending = busy && state.phase === 'rolling' && !h.locked && r;
-  const act = r && ACTIONS[r.action];
+  const showRoll = r && !state.hidden.has(h.id) && !formation;
+  const aimers = state.monsters.filter(m => aimVisible(m) && m.intent.targetId === h.id);
   const cls = [
     'slot', 'hero', kindClass(h),
     h.locked && state.phase === 'rolling' ? 'is-locked' : '',
@@ -531,28 +607,28 @@ function heroHtml(h) {
     usingItem || targeting ? 'is-healable' : '',
     formation ? 'is-movable' : '',
     h.untargetable ? 'is-untargetable' : '',
-    state.monsters.some(m => m.hp > 0 && m.intent && m.intent.targetId === h.id && state.phase !== 'formation' && !(state.rolling && state.phase === 'intent')) ? 'is-aimed' : '',
+    aimers.length ? 'is-aimed' : '',
   ].join(' ');
   let action = '', enabled = false;
   if (formation) { action = 'swap'; enabled = true; }
   else if (usingItem) { action = 'use'; enabled = true; }
   else if (rolling) { action = 'lock'; enabled = !!r && (!h.pawn || RULES.pawnsCanReroll); }
   else if (assign) { action = 'tap'; enabled = targeting || usable(h); }
+  if (!enabled && !busy) { action = 'card'; enabled = true; } // nothing to do with this one: a tap opens their card
   const itemNames = (h.items || []).map(i => ITEMS[i].name);
-  const showDie = r && !pending && !formation;
-  const tags = r ? sideTags(r).map(t => TAGS[t].label).join(' · ') : '';
-  const aimedBy = state.monsters.filter(m => m.hp > 0 && m.intent && m.intent.targetId === h.id).map(m => m.label).join('');
+  let math = '&nbsp;';
+  if (formation) math = diceLabel(h);
+  else if (showRoll) math = (outOfReach(h) && state.phase === 'assign' ? 'out of reach' : r.action === 'Recruit' ? `Recruit ${r.pool}` : r.action) + (r.text ? ' ' + r.text : '');
+  else if (!r && !state.hidden.has(h.id) && state.phase !== 'intent') math = 'joins next turn';
   return `
-    <div class="${cls}">
-      ${head}${cardBtn}
+    <div class="${cls}" ${drag} data-unit="${h.id}">
       <button class="h-body" data-action="${action}" data-id="${h.id}" ${enabled ? '' : 'disabled'}
-              aria-label="${h.name}${showDie ? `, ${r.action} ${r.value}` : ''}">
-        ${showDie
-          ? `<div class="die" style="background:${r.thrown.some(t => t.bonus) ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : NO_NUMBER[r.action] || r.value}</div>
-             <div class="h-math">${outOfReach(h) && state.phase === 'assign' ? 'out of reach' : r.action === 'Recruit' ? `Recruit ${r.pool}` : r.action}${r.text ? ' ' + r.text : ''}</div>
-             ${tags ? `<div class="h-tags">${tags}</div>` : ''}`
-          : `<div class="die ${pending ? 'is-pending' : 'is-empty'}">${formation || !r ? h.die : '·'}</div><div class="h-math">${formation ? diceLabel(h) : !r && state.phase !== 'intent' && state.phase !== 'formation' ? 'joins next turn' : '&nbsp;'}</div>`}
+              aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
+        <div class="h-name">${h.name}</div>
+        <div class="h-role">${roleLine(h)}</div>
+        <div class="pf-wrap">${portraitHtml(h)}${dieBadge(h)}</div>
         ${hpBar(h.hp, h.maxHp)}
+        <div class="h-math">${math}</div>
         <div class="h-foot">
           ${h.shield ? `<span class="h-shield">◆ ${h.shield}</span>` : ''}
           ${h.untargetable ? '<span class="h-untarget">untargetable</span>' : ''}
@@ -560,11 +636,11 @@ function heroHtml(h) {
           ${itemNames.length ? `<span class="h-item" title="${ITEMS[h.items[0]].desc}">${itemNames.join(', ')}</span>` : ''}
         </div>
       </button>
-      ${aimedBy && state.phase !== 'formation' && !(state.rolling && state.phase === 'intent') ? `<div class="aim-tag">${aimedBy.split('').map(l => `<b>${l}</b>`).join('')}</div>` : ''}
+      ${info}
+      ${aimers.length ? `<div class="aim-tag">${aimers.map(m => `<b>${m.label}</b>`).join('')}</div>` : ''}
       ${state.hits[h.id] != null ? `<div class="float">-${state.hits[h.id]}</div>` : ''}
       ${state.heals[h.id] != null ? `<div class="float heal">+${state.heals[h.id]}</div>` : ''}
       ${h.locked && state.phase === 'rolling' ? '<div class="lock-tag">kept</div>' : ''}
-      ${formation ? `<div class="lock-tag move-tag">${h.row === 'front' ? '↓ back' : '↑ front'}</div>` : ''}
     </div>`;
 }
 
@@ -603,20 +679,26 @@ function cardHtml() {
   </div></div>`;
 }
 
-// Rows are only as wide as the biggest row, so 3-2 shows 3 columns, not 6.
+// Formation: the full 6x2 board, drag anyone to any cell (or tap to switch rows).
+// In a fight: only the used cells, packed, so 3-2 shows 3 columns, not 6.
+const PF_SIZES = { 3: 60, 4: 50, 5: 42, 6: 36 };
 function partyHtml() {
-  const front = state.heroes.filter(h => h.row === 'front');
-  const back = state.heroes.filter(h => h.row === 'back');
-  const cols = Math.max(3, front.length, back.length);
-  const row = (list, label, n) => `
+  const formation = state.phase === 'formation';
+  const inRow = r => state.heroes.filter(h => h.row === r).sort((a, b) => a.pos - b.pos);
+  const front = inRow('front'), back = inRow('back');
+  const cols = formation ? ROW_SIZE : Math.max(3, front.length, back.length);
+  const c = rowCounts();
+  const row = (name, list, label, n) => {
+    const cells = formation
+      ? Array.from({ length: ROW_SIZE }, (_, p) => { const h = list.find(x => x.pos === p); return h ? heroHtml(h) : `<div class="slot empty cell" data-cell="${name}:${p}"></div>`; }).join('')
+      : list.length ? list.map(heroHtml).join('') : '<div class="slot empty">empty</div>';
+    return `
     <div class="row-wrap">
       <div class="row-label">${label} <span class="muted">${n}</span></div>
-      <div class="row" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr))">
-        ${list.length ? list.map(heroHtml).join('') : '<div class="slot empty">empty</div>'}
-      </div>
+      <div class="row ${cols >= 5 ? 'is-compact' : ''}" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); --pf:${PF_SIZES[cols] || 36}px">${cells}</div>
     </div>`;
-  const c = rowCounts();
-  return row(front, 'Frontline', c.front) + row(back, 'Backline', c.back);
+  };
+  return row('front', front, 'Frontline', c.front) + row('back', back, 'Backline', c.back);
 }
 
 function itemsBtn(disabled) {
@@ -629,7 +711,7 @@ function controlsHtml() {
     const problem = formationProblem();
     const c = rowCounts();
     return `
-      <p class="hint ${problem ? 'warn' : ''}">${problem || `Tap someone to move them. Melee only hits from the front. Formation ${c.front}-${c.back}.`}</p>
+      <p class="hint ${problem ? 'warn' : ''}">${problem || `Drag anyone to a spot, or tap to switch rows. Melee only hits from the front. Formation ${c.front}-${c.back}.`}</p>
       <div class="btns"><button class="btn primary" data-action="fight" ${problem ? 'disabled' : ''}>Fight</button></div>`;
   }
   if (state.phase === 'intent' && !state.rolling) {
@@ -760,19 +842,73 @@ function render() {
   $('controls').innerHTML = controlsHtml();
   $('overlays').innerHTML = overlayHtml() + bagHtml() + cardHtml();
 
-  // Show kept / spent / picked dice in the tray too.
-  if (state.rolling) return;
-  const marks = {};
-  for (const h of livingHeroes()) {
-    if (!h.roll) continue;
-    const m = h.used ? 'used' : state.selected === h.id ? 'selected' : h.locked && state.phase === 'rolling' ? 'kept' : '';
-    h.roll.thrown.forEach((t, i) => { marks[`${h.id}:${i}`] = t.kept ? m : 'dropped'; });
-  }
-  for (const m of state.monsters) marks[`${m.id}:0`] = m.hp <= 0 ? 'used' : 'monster';
-  Tray.mark(marks);
+  drawAims();
 }
 
+// Dotted line from each monster to whoever it's going to hit.
+function drawAims() {
+  const svg = $('aims');
+  const box = $app.getBoundingClientRect();
+  svg.setAttribute('width', box.width);
+  svg.setAttribute('height', $app.scrollHeight);
+  if (state.phase === 'formation' || state.phase === 'won' || state.phase === 'lost') { svg.innerHTML = ''; return; }
+  const paths = [];
+  for (const m of state.monsters) {
+    if (!aimVisible(m)) continue;
+    const from = document.querySelector(`[data-die="${m.id}"]`);
+    const to = document.querySelector(`[data-unit="${m.intent.targetId}"] .portrait`);
+    if (!from || !to) continue;
+    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+    const x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top;
+    const x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top;
+    const bend = (x2 - x1) * 0.25;
+    paths.push(`<path d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 4}" />`);
+  }
+  svg.innerHTML = `<defs><marker id="aim-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d2483a"/></marker></defs>` +
+    `<g class="aim-lines">${paths.join('')}</g>`;
+}
+window.addEventListener('resize', () => drawAims());
+
+// ---------- drag and drop (formation) ----------
+let drag = null, dragEndAt = 0;
+$app.addEventListener('pointerdown', e => {
+  if (state.phase !== 'formation' || e.target.closest('.info-btn')) return;
+  const el = e.target.closest('[data-drag]');
+  if (el) drag = { id: el.dataset.drag, el, x: e.clientX, y: e.clientY, ghost: null };
+});
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+    const r = drag.el.getBoundingClientRect();
+    drag.ghost = drag.el.cloneNode(true);
+    drag.ghost.classList.add('drag-ghost');
+    Object.assign(drag.ghost.style, { width: r.width + 'px', height: r.height + 'px' });
+    drag.dx = drag.x - r.left; drag.dy = drag.y - r.top;
+    document.body.appendChild(drag.ghost);
+    drag.el.classList.add('is-dragging');
+  }
+  e.preventDefault();
+  drag.ghost.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px) rotate(-3deg) scale(1.05)`;
+  document.querySelectorAll('.is-over').forEach(c => c.classList.remove('is-over'));
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const cell = under && under.closest('[data-cell]');
+  if (cell) cell.classList.add('is-over');
+  drag.cell = cell ? cell.dataset.cell : null;
+}, { passive: false });
+window.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  if (!d.ghost) return; // just a tap: the click handler does it
+  d.ghost.remove();
+  dragEndAt = performance.now();
+  if (d.cell) { const [row, pos] = d.cell.split(':'); moveTo(d.id, row, Number(pos)); }
+  else render();
+});
+
 $app.addEventListener('click', e => {
+  if (performance.now() - dragEndAt < 400 && e.target.closest('[data-cell]')) return; // the end of a drag isn't a tap
   const el = e.target.closest('[data-action], [data-stop]');
   if (!el || el.disabled || el.hasAttribute('data-stop')) return; // taps inside the bag panel don't close it
   const id = el.dataset.id;

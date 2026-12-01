@@ -1,18 +1,23 @@
-/* LadianDice — placeholder look. Layout: one portrait column — monsters on top, log, two party rows, controls pinned at the bottom.
-   Single dark "tavern table" look on purpose; real art replaces this later. */
+/* LadianDice — look. One portrait column: monsters on top, the dice tray strip, log, the two party rows,
+   controls pinned at the bottom. Everything sits on a wooden table (texture drawn in js/look.js). */
 :root {
-  --bg: #12171b;        /* table */
-  --surface: #1b2329;   /* cards */
-  --line: #2e3a43;
-  --fg: #ebe6dc;
-  --muted: #8d989f;
+  --bg: #1a120c;        /* fallback under the wood */
+  --surface: #221a14;   /* cards */
+  --card-top: #2b211a;
+  --card-bot: #1a1410;
+  --line: #4a3a2c;
+  --fg: #f1e9da;
+  --muted: #a99a86;
   --bone: #efe8d8;      /* hero dice */
   --ink: #1a1a1a;
   --brass: #d6a23f;     /* accent: selection, primary button */
-  --blood: #cf5440;     /* monsters, damage */
+  --brass-dim: #8c6a2a;
+  --blood: #d2483a;     /* monsters, damage */
   --life: #5fae6e;      /* hp */
-  --felt: #1f4a3c;      /* dice tray */
-  --rim: #5a3d22;
+  --felt: #1d4a3a;      /* dice tray */
+  --steel: #7d8790;     /* pawns */
+  --wood: none;         /* set by look.js */
+  --felt-img: none;
   --font-display: 'Grenze Gotisch', Georgia, serif;
   --font-body: 'Inter', system-ui, -apple-system, sans-serif;
   --font-num: 'JetBrains Mono', ui-monospace, Menlo, monospace;
@@ -23,7 +28,10 @@
 html, body { height: 100%; }
 body {
   margin: 0;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse at 50% 35%, transparent 35%, rgba(0,0,0,0.6) 100%), var(--wood);
+  background-size: 100% 100%, 512px 512px;
+  background-attachment: fixed, scroll;
   color: var(--fg);
   font: 14px/1.4 var(--font-body);
   -webkit-tap-highlight-color: transparent;
@@ -31,6 +39,7 @@ body {
 button { font: inherit; color: inherit; }
 
 #app {
+  position: relative;
   max-width: 480px;
   min-height: 100%;
   margin: 0 auto;
@@ -44,10 +53,16 @@ button { font: inherit; color: inherit; }
 
 .muted { color: var(--muted); font-weight: 400; }
 
+/* Shared "card on the table" look: dark leather with a thin brass edge and a soft drop shadow. */
+.monster, .slot.hero, .log, .panel, .btn {
+  background: linear-gradient(180deg, var(--card-top), var(--card-bot));
+  box-shadow: inset 0 1px 0 rgba(255, 230, 190, 0.08), 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
 /* ---- top bar ---- */
 .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.brand { font-family: var(--font-display); font-size: 26px; letter-spacing: 0.02em; color: var(--brass); }
-.meta { font-size: 12px; color: var(--muted); }
+.brand { font-family: var(--font-display); font-size: 28px; letter-spacing: 0.02em; color: var(--brass); text-shadow: 0 2px 0 #000, 0 0 12px rgba(214, 162, 63, 0.25); }
+.meta { font-size: 12px; color: var(--muted); text-shadow: 0 1px 2px #000; }
 .meta b { color: var(--fg); font-family: var(--font-num); font-weight: 600; }
 
 /* ---- monsters ---- */
@@ -55,90 +70,127 @@ button { font: inherit; color: inherit; }
 .monster {
   position: relative;
   text-align: left;
-  background: var(--surface);
-  border: 2px solid color-mix(in srgb, var(--blood) 45%, var(--line));
-  border-radius: 10px;
-  padding: 8px 10px;
-  display: flex; flex-direction: column; gap: 5px;
+  border: 1px solid color-mix(in srgb, var(--blood) 55%, var(--line));
+  border-radius: 12px;
+  padding: 8px 10px 9px;
+  display: flex; flex-direction: column; gap: 6px;
   min-width: 0;
 }
 .monster:disabled { cursor: default; }
-.monster.is-target { border-color: var(--brass); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brass) 30%, transparent); cursor: pointer; }
+.monster.is-target { border-color: var(--brass); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brass) 35%, transparent), 0 3px 8px #0008; cursor: pointer; }
 .monster.is-dead { opacity: 0.35; }
+.m-top { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.m-top .pf-wrap { --pf: 48px; }
+.m-info { min-width: 0; flex: 1; }
 .m-label {
-  position: absolute; top: 8px; right: 10px;
-  font-family: var(--font-display); font-size: 30px; line-height: 1; color: var(--blood);
+  align-self: flex-start;
+  font-family: var(--font-display); font-size: 28px; line-height: 1; color: var(--blood); text-shadow: 0 1px 0 #000;
 }
 .m-row { font: 600 9px/1 var(--font-body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
-.m-name { font-family: var(--font-display); font-size: 19px; line-height: 1.1; }
+.m-name { font-family: var(--font-display); font-size: 20px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-intent { font-size: 12px; line-height: 1.3; color: var(--muted); }
 .m-intent b { color: var(--fg); }
-.monster .hp-fill { background: var(--blood); }
+.monster .hp-fill { background: linear-gradient(180deg, #e0604f, #a8342a); }
+.m-type { font: 700 9px/1 var(--font-body); color: var(--brass); }
 
 /* ---- hp bar ---- */
-.hp { position: relative; height: 14px; background: color-mix(in srgb, var(--fg) 10%, transparent); border-radius: 4px; overflow: hidden; }
-.hp-fill { height: 100%; background: var(--life); transition: width 0.35s ease; }
+.hp { position: relative; height: 14px; background: rgba(0, 0, 0, 0.45); border-radius: 4px; overflow: hidden; box-shadow: inset 0 1px 2px #000a; }
+.hp-fill { height: 100%; background: linear-gradient(180deg, #74c482, #4a9258); transition: width 0.35s ease; }
 .hp-num {
   position: absolute; inset: 0; display: grid; place-items: center;
   font: 600 10px/1 var(--font-num); color: var(--fg); text-shadow: 0 1px 1px #000;
 }
 
 /* ---- log ---- */
-.log { list-style: none; margin: 0; padding: 8px 10px; background: color-mix(in srgb, var(--surface) 60%, transparent); border-radius: 8px; min-height: 0; font-size: 12px; padding-block: 4px; }
+.log { list-style: none; margin: 0; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; min-height: 0; }
 .log li { color: var(--muted); }
 .log li:first-child { color: var(--fg); }
 
+/* ---- portraits (the main thing on every card) with the die as a badge ---- */
+.pf-wrap { position: relative; width: var(--pf, 56px); height: var(--pf, 56px); flex: none; }
+.portrait {
+  width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--pc) 65%, #fff), var(--pc) 60%, color-mix(in srgb, var(--pc) 60%, #000));
+  box-shadow: 0 0 0 2px #120c08, 0 0 0 4px var(--ring, var(--brass-dim)), 0 3px 6px #000a;
+  font: 400 calc(var(--pf, 56px) * 0.55)/1 var(--font-display); color: #fff; text-shadow: 0 1px 2px #0008;
+}
+.portrait img { width: 100%; height: 100%; object-fit: cover; }
+.portrait.is-hero { --ring: var(--brass); }
+.portrait.is-special { --ring: var(--brass); border-radius: 26%; }
+.portrait.is-pawn { --ring: var(--steel); border-radius: 26%; }
+.portrait.is-monster { --ring: #7a2a20; }
+.pf-wrap .die.badge {
+  position: absolute; right: calc(var(--pf, 56px) * -0.14); bottom: calc(var(--pf, 56px) * -0.12);
+  width: calc(var(--pf, 56px) * 0.5); height: calc(var(--pf, 56px) * 0.5);
+  min-width: 20px; min-height: 20px;
+  font-size: max(11px, calc(var(--pf, 56px) * 0.27)); border-radius: 6px;
+  box-shadow: 0 0 0 2px #120c08, 0 2px 4px #000a, inset 0 -2px 0 rgba(0,0,0,0.18);
+}
+.pf-wrap .die.m-die { background: #a8342a; color: #fff; }
+
 /* ---- party ---- */
 .party { display: flex; flex-direction: column; gap: 6px; }
-.row-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 3px; }
+.row-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 3px; text-shadow: 0 1px 2px #000; }
 .row-label .muted { font-family: var(--font-num); letter-spacing: 0; }
 .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 
-.slot {
-  position: relative;
-  min-width: 0;
-  border-radius: 8px;
-  padding: 5px 3px 4px;
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-}
-.slot.empty { border: 1px dashed var(--line); min-height: 96px; justify-content: center; color: var(--muted); font-size: 12px; }
-.hero { background: var(--surface); border: 2px solid var(--line); }
-.hero .hp { width: 100%; height: 12px; }
-/* Slot: name on top, then the portrait (pfp) on the left of the die/HP column. */
-.slot.hero { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head head" "pfp body"; align-items: start; column-gap: 4px; padding: 5px 4px 4px; }
-.h-head { grid-area: head; width: 100%; min-width: 0; text-align: center; }
-.slot.hero > .card-btn { grid-area: pfp; align-self: center; }
-.slot.hero > .h-body { grid-area: body; }
-.h-name { font: 600 12px/1.15 var(--font-body); color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.h-head .h-role { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-btn { background: none; border: 0; padding: 0; cursor: pointer; flex: none; border-radius: 50%; }
-.portrait {
-  width: 38px; height: 38px; border-radius: 50%; flex: none; overflow: hidden;
-  display: grid; place-items: center;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--pc) 70%, #fff), var(--pc) 70%);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc) 60%, #000), 0 1px 3px #0008;
-  font: 400 22px/1 var(--font-display); color: #fff; text-shadow: 0 1px 2px #0007;
-}
-/* Pawns: smaller square-ish token. Special pawns get a brass ring. */
-.portrait.is-pawn { width: 30px; height: 30px; border-radius: 8px; font-size: 17px; }
-.portrait.is-special { width: 32px; height: 32px; border-radius: 8px; font-size: 18px; box-shadow: 0 0 0 2px var(--brass), 0 1px 3px #0008; }
-.portrait.big.is-pawn, .portrait.big.is-special { width: 96px; height: 96px; border-radius: 18px; font-size: 54px; }
-.hero.is-pawn { background: color-mix(in srgb, var(--surface) 70%, var(--bg)); border-style: dashed; }
-.hero.is-special { border-color: color-mix(in srgb, var(--brass) 55%, var(--line)); border-style: dashed; }
-.h-noreroll { font: 600 9px/1 var(--font-body); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
-.hero.is-dead > .h-body { align-items: center; }
-.portrait img { width: 100%; height: 100%; object-fit: cover; }
+.slot { position: relative; min-width: 0; border-radius: 12px; }
+.slot.empty { border: 1px dashed rgba(214, 162, 63, 0.25); min-height: 96px; display: grid; place-items: center; color: var(--muted); font-size: 12px; background: rgba(0, 0, 0, 0.18); }
+.slot.cell { min-height: 74px; }
+.slot.hero { border: 1px solid var(--line); }
+.slot.hero.is-hero { border-color: color-mix(in srgb, var(--brass) 45%, var(--line)); }
+.slot.hero.is-special { border-color: color-mix(in srgb, var(--brass) 70%, var(--line)); box-shadow: inset 0 0 0 1px rgba(214,162,63,0.25), 0 3px 8px rgba(0,0,0,0.45); }
+.slot.hero.is-pawn { border-color: color-mix(in srgb, var(--steel) 40%, var(--line)); background: linear-gradient(180deg, #24221f, #181614); }
 .h-body {
-  width: 100%; background: none; border: 0; padding: 0; color: inherit; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  width: 100%; background: none; border: 0; padding: 6px 4px 5px; color: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 12px;
 }
 .h-body:disabled { cursor: default; }
-.h-tags { font: 600 9px/1.1 var(--font-body); color: var(--brass); text-align: center; text-transform: uppercase; letter-spacing: 0.04em; }
+.h-body .pf-wrap { margin: 2px 0 4px; }
+.h-name { font: 600 12px/1.15 var(--font-body); color: var(--fg); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-role { font: 400 10px/1 var(--font-body); color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -2px; }
+.slot.hero .hp { width: 100%; height: 12px; }
+.h-math { font: 10px/1 var(--font-num); color: var(--brass); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.h-foot { display: flex; gap: 4px; justify-content: center; align-items: center; min-height: 12px; max-width: 100%; flex-wrap: wrap; }
+.h-shield { font: 700 11px/1 var(--font-num); color: #fff; background: #3d6fb0; border-radius: 4px; padding: 2px 5px; }
+.h-item { font-size: 10px; line-height: 1.1; color: var(--brass); text-align: center; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-noreroll { font: 600 8px/1 var(--font-body); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
 .h-untarget { font: 700 9px/1 var(--font-body); color: #fff; background: #5b4a8a; border-radius: 4px; padding: 2px 4px; text-transform: uppercase; }
-.hero.is-untargetable { border-color: #8a77c4; }
-.hero.is-aimed { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blood) 70%, transparent); }
+.info-btn {
+  position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 50%;
+  border: 1px solid var(--line); background: rgba(0,0,0,0.35); color: var(--muted);
+  font: italic 700 10px/1 Georgia, serif; display: grid; place-items: center; padding: 0; cursor: pointer;
+}
+/* 5-6 columns: drop the extras so the portrait still reads. */
+.row.is-compact .h-role, .row.is-compact .h-math, .row.is-compact .h-item, .row.is-compact .info-btn { display: none; }
+.row.is-compact .h-name { font-size: 10px; }
+.row.is-compact .h-body { padding: 5px 2px 4px; gap: 3px; }
+
+.slot.hero.is-untargetable { border-color: #8a77c4; }
+.slot.hero.is-aimed { border-color: color-mix(in srgb, var(--blood) 70%, var(--line)); }
 .aim-tag { position: absolute; top: -8px; right: -4px; display: flex; gap: 2px; }
-.aim-tag b { font: 700 11px/1 var(--font-display); background: var(--blood); color: #fff; border-radius: 4px; padding: 2px 4px; }
+.aim-tag b { font: 700 11px/1 var(--font-display); background: var(--blood); color: #fff; border-radius: 4px; padding: 2px 4px; box-shadow: 0 1px 3px #000a; }
+.lock-tag {
+  position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
+  background: var(--brass); color: var(--ink); font: 700 9px/1 var(--font-body);
+  padding: 2px 5px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.05em;
+}
+.slot.hero.is-locked { border-color: var(--brass); }
+.slot.hero.is-selected { border-color: var(--brass); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brass) 40%, transparent), 0 6px 12px #000a; transform: translateY(-3px); }
+.slot.hero.is-used { opacity: 0.45; }
+.slot.hero.is-healable { border-color: var(--life); cursor: pointer; }
+.slot.hero.is-healable.is-used { opacity: 1; }
+.slot.hero.is-dead { background: rgba(0,0,0,0.25); border: 1px dashed color-mix(in srgb, var(--blood) 50%, var(--line)); box-shadow: none; display: flex; flex-direction: column; align-items: center; padding: 6px 4px; gap: 4px; }
+.slot.hero.is-dead .portrait { filter: grayscale(1) brightness(0.5); }
+.tomb { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--pf, 56px) * 0.6); color: var(--fg); text-shadow: 0 2px 4px #000; }
+.h-dead { font-size: 10px; color: var(--blood); }
+
+/* Formation: dashed outline, draggable. */
+.slot.hero.is-movable { cursor: grab; touch-action: none; }
+.slot.is-over { outline: 2px solid var(--brass); outline-offset: 1px; }
+.slot.is-dragging { opacity: 0.3; }
+.drag-ghost { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; opacity: 0.95; box-shadow: 0 12px 24px #000c; }
 
 /* ---- hero card ---- */
 .card { gap: 10px; }
@@ -146,7 +198,7 @@ button { font: inherit; color: inherit; }
   height: 150px; border-radius: 10px; display: grid; place-items: center; position: relative; overflow: hidden;
   background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 55%, #000) 0%, color-mix(in srgb, var(--pc) 25%, var(--bg)) 100%);
 }
-.portrait.big { width: 110px; height: 110px; font-size: 64px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 50%, #000), 0 6px 18px #0009; }
+.portrait.big { --pf: 110px; width: 110px; height: 110px; font-size: 64px; }
 .card-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .card-title h2 { text-align: left; }
 .levels { display: flex; gap: 4px; }
@@ -155,12 +207,13 @@ button { font: inherit; color: inherit; }
 .lvl.is-todo { border-style: dashed; opacity: 0.6; }
 .card-meta { margin: 0; color: var(--muted); font-size: 12px; }
 .sides { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 40vh; overflow-y: auto; }
-.side { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-width: 0; }
+.side { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-width: 0; }
 .side-n { font: 600 10px/1 var(--font-num); color: var(--muted); width: 12px; text-align: right; flex: none; }
 .die.mini { width: 26px; height: 26px; font-size: 14px; border-radius: 6px; flex: none; }
 .side-text { font-size: 12px; min-width: 0; }
 .side-tag { font-size: 10px; color: var(--brass); }
 .card-next { margin: 0; font-size: 12px; }
+
 .die {
   width: 40px; height: 40px; border-radius: 8px;
   display: grid; place-items: center;
@@ -168,60 +221,66 @@ button { font: inherit; color: inherit; }
   font: 700 20px/1 var(--font-num);
   box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18);
 }
-.die-d10 { background: #e2c992; }
-.die.is-pending { background: var(--line); color: var(--muted); animation: pulse 0.8s ease-in-out infinite alternate; }
+.die.is-pending { background: #3a3029; color: var(--muted); animation: pulse 0.8s ease-in-out infinite alternate; }
+.die.is-empty { background: #2e2620; color: var(--muted); font-size: 11px; }
 @keyframes pulse { from { opacity: 0.5; } to { opacity: 1; } }
 
-/* ---- dice tray ---- */
+/* ---- dice tray: a small strip that zooms into a big tray while dice roll ---- */
+.tray-slot { height: 40px; position: relative; }
 .tray {
-  position: relative; height: 150px; border-radius: 12px; overflow: hidden;
+  position: absolute; inset: 0; border-radius: 12px; overflow: hidden; cursor: default;
   background:
-    radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--felt) 100%, #fff 6%), var(--felt) 70%);
-  box-shadow: inset 0 0 0 3px var(--rim), inset 0 0 0 5px #0006, inset 0 6px 18px #0008;
+    radial-gradient(ellipse at 50% 35%, rgba(255,255,255,0.08), transparent 65%),
+    var(--felt-img),
+    var(--felt);
+  border: 5px solid #3b2414;
+  box-shadow: inset 0 0 0 1px rgba(255, 220, 160, 0.12), inset 0 8px 22px #000b, 0 4px 10px #000a;
 }
+.tray.is-floating { position: fixed; z-index: 20; transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease; }
+.tray.is-open { border-width: 8px; cursor: pointer; }
+.tray-shade { position: fixed; inset: 0; background: rgba(0,0,0,0.55); opacity: 0; pointer-events: none; transition: opacity .3s ease; z-index: 19; }
+.tray-shade.is-on { opacity: 1; }
 .tray canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .tray-labels { position: absolute; inset: 0; pointer-events: none; }
+.tray-title {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none;
+  font: 400 15px/1 var(--font-display); color: rgba(241, 233, 218, 0.45); letter-spacing: 0.04em;
+}
+.tray-title:empty::before { content: 'Dice tray'; }
+.tray.is-open .tray-title { top: 12px; transform: none; font-size: 24px; color: rgba(241, 233, 218, 0.8); text-shadow: 0 2px 4px #000; }
+.tray-speed {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%); z-index: 2;
+  min-width: 40px; height: 26px; border-radius: 13px; cursor: pointer;
+  background: rgba(0,0,0,0.45); border: 1px solid rgba(214,162,63,0.5); color: var(--brass);
+  font: 700 12px/1 var(--font-num);
+}
+.tray.is-open .tray-speed { top: 10px; transform: none; height: 32px; min-width: 52px; font-size: 14px; }
+.tray.is-open::after {
+  content: 'tap to skip'; position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; pointer-events: none;
+  font: 600 10px/1 var(--font-body); text-transform: uppercase; letter-spacing: 0.1em; color: rgba(241,233,218,0.35);
+}
 .tray-tag {
   position: absolute; left: 0; top: 0;
   font: 700 10px/1 var(--font-num); color: var(--fg);
   background: #000a; padding: 2px 4px; border-radius: 4px; white-space: nowrap;
 }
-.tray-zone {
-  position: absolute; left: 0; top: 0;
-  font: 600 9px/1 var(--font-body); text-transform: uppercase; letter-spacing: 0.1em;
-  color: color-mix(in srgb, var(--fg) 45%, transparent); white-space: nowrap; padding-top: 6px;
-}
-.tray-tag.is-kept { background: var(--brass); color: var(--ink); }
-.tray-tag.is-selected { background: var(--fg); color: var(--ink); }
-.tray-tag.is-used { opacity: 0.35; }
-.h-math { font: 10px/1 var(--font-num); color: var(--brass); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.h-dice { font: 10px/1 var(--font-num); color: var(--muted); }
-.h-foot { display: flex; gap: 4px; justify-content: center; align-items: center; min-height: 14px; max-width: 100%; }
-.h-shield { font: 700 11px/1 var(--font-num); color: #fff; background: #3d6fb0; border-radius: 4px; padding: 2px 5px; }
-.h-item { font-size: 10px; line-height: 1.1; color: var(--brass); text-align: center; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lock-tag {
-  position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
-  background: var(--brass); color: var(--ink); font: 700 9px/1 var(--font-body);
-  padding: 2px 5px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.05em;
+.tray-tag.is-monster { background: #a8342a; color: #fff; }
+/* A die flying from the tray to its owner. */
+.fly-die {
+  position: fixed; left: 0; top: 0; z-index: 25; pointer-events: none; transform-origin: center;
+  display: grid; place-items: center; border-radius: 6px;
+  font: 700 16px/1 var(--font-num);
+  box-shadow: 0 0 0 2px #120c08, 0 8px 14px #000b;
 }
 
-.hero.is-locked { border-color: var(--brass); }
-.hero.is-selected { border-color: var(--brass); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brass) 35%, transparent); transform: translateY(-3px); }
-.hero.is-used { opacity: 0.4; }
-.hero.is-boom .die { background: var(--brass); }
-.hero.is-healable { border-color: var(--life); cursor: pointer; }
-.hero.is-healable.is-used { opacity: 1; }
-.hero.is-dead .h-head { opacity: 0.6; }
-.slot.hero.is-dead { background: transparent; border: 1px dashed color-mix(in srgb, var(--blood) 50%, var(--line)); min-height: 96px; justify-content: center; }
-.tomb { font-size: 26px; color: var(--muted); }
-.h-role { font: 400 10px/1 var(--font-body); color: var(--muted); }
-.h-dead { font-size: 10px; color: var(--blood); }
-.die.is-empty { background: var(--line); color: var(--muted); font-size: 13px; }
-.hint.warn { color: var(--blood); }
-.hero.is-movable { cursor: pointer; border-style: dashed; }
-.move-tag { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
-.tray-tag.is-monster { background: #a8342a; color: #fff; }
-.tray-tag.is-dropped { opacity: 0.35; text-decoration: line-through; }
+/* ---- monster aim lines ---- */
+.aims { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3; overflow: visible; }
+.aim-lines path {
+  fill: none; stroke: var(--blood); stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round;
+  marker-end: url(#aim-head); filter: drop-shadow(0 1px 1px #000);
+  animation: march 0.9s linear infinite;
+}
+@keyframes march { to { stroke-dashoffset: -16; } }
 
 /* ---- damage flash ---- */
 .is-hit { animation: shake 0.35s ease; }
@@ -233,53 +292,56 @@ button { font: inherit; color: inherit; }
 @keyframes shake { 0%,100% { translate: 0 } 25% { translate: -4px 0 } 75% { translate: 4px 0 } }
 @keyframes rise { from { opacity: 1; margin-top: 0 } to { opacity: 0; margin-top: -24px } }
 .float.heal { color: var(--life); }
-@media (prefers-reduced-motion: reduce) { .is-hit, .float, .die.is-pending { animation: none; } .float { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .is-hit, .float, .die.is-pending, .aim-lines path { animation: none; }
+  .float { opacity: 0; }
+  .tray.is-floating, .tray-shade { transition: none; }
+}
 
 /* ---- controls ---- */
 .controls {
-  position: sticky; bottom: 0; margin-top: auto;
-  background: linear-gradient(transparent, var(--bg) 25%);
-  padding-top: 10px;
+  position: sticky; bottom: 0; margin-top: auto; z-index: 4;
+  background: linear-gradient(rgba(20,13,8,0), rgba(20,13,8,0.92) 30%);
+  padding-top: 14px;
   padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
 }
-.hint { margin: 0 0 6px; font-size: 13px; color: var(--muted); text-align: center; }
+.hint { margin: 0 0 6px; font-size: 13px; color: var(--muted); text-align: center; text-shadow: 0 1px 2px #000; }
+.hint.warn { color: var(--blood); }
 .btns { display: flex; gap: 10px; }
 .btn {
   flex: 1; min-height: 50px; border-radius: 10px; cursor: pointer;
-  background: var(--surface); border: 2px solid var(--line);
+  border: 1px solid var(--line);
   font-weight: 600; font-size: 16px;
 }
-.btn.primary { background: var(--brass); border-color: var(--brass); color: var(--ink); }
+.btn.primary { background: linear-gradient(180deg, #e6b453, #b98422); border-color: #f0c870; color: var(--ink); }
 .btn:disabled { opacity: 0.4; cursor: default; }
-.btn:focus-visible, .slot:focus-visible, .monster:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-.pill { font-family: var(--font-num); background: var(--bg); color: var(--fg); border-radius: 99px; padding: 1px 8px; margin-left: 4px; font-size: 13px; }
+.btn:focus-visible, .slot:focus-visible, .monster:focus-visible, .h-body:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.pill { font-family: var(--font-num); background: rgba(0,0,0,0.4); color: var(--fg); border-radius: 99px; padding: 1px 8px; margin-left: 4px; font-size: 13px; }
 
 /* ---- overlay ---- */
-.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: grid; place-items: center; padding: 16px; z-index: 5; }
-.panel { background: var(--surface); border: 2px solid var(--brass); border-radius: 14px; padding: 22px; width: min(340px, 100%); text-align: center; display: flex; flex-direction: column; gap: 12px; }
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: grid; place-items: center; padding: 16px; z-index: 40; cursor: default; }
+.panel { border: 1px solid var(--brass); border-radius: 14px; padding: 22px; width: min(340px, 100%); text-align: center; display: flex; flex-direction: column; gap: 12px; }
 .panel h2 { margin: 0; font-family: var(--font-display); font-size: 32px; font-weight: 400; color: var(--brass); }
 .panel p { margin: 0; color: var(--muted); }
 
 /* ---- items bag ---- */
-.overlay { cursor: default; }
 .sheet { text-align: left; width: min(380px, 100%); }
 .sheet h2 { text-align: center; }
 .bag { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .bag-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
-.bag-item { display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.bag-item { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
 .bag-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--surface); color: var(--blood); font-size: 18px; }
 .bag-text { flex: 1; min-width: 0; font-size: 13px; }
 .btn.small { flex: none; min-height: 38px; padding: 0 16px; font-size: 14px; }
 .bag-icon.equip { color: var(--brass); }
 
-.m-type { font: 700 10px/1 var(--font-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--brass); vertical-align: middle; }
-
 /* ---- choose a hero ---- */
 .picks { display: flex; flex-direction: column; gap: 8px; }
 .pick {
-  display: flex; gap: 10px; align-items: center; text-align: left; cursor: pointer;
-  background: var(--bg); border: 2px solid var(--line); border-radius: 10px; padding: 8px;
+  display: flex; gap: 12px; align-items: center; text-align: left; cursor: pointer;
+  background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 10px; padding: 10px;
 }
+.pick .portrait { --pf: 48px; width: 48px; height: 48px; flex: none; }
 .pick:hover, .pick:focus-visible { border-color: var(--brass); }
 .pick-text { min-width: 0; font-size: 13px; }
 .pick-sides { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }

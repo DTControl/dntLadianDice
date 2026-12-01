@@ -1,28 +1,24 @@
 // LadianDice — physical dice tray.
 // Real physics (cannon.js) + 3D rendering (three.js). How it works:
 //   1. The game decides every result first (dice.js), so the rules never depend on the physics.
-//   2. The throw is simulated in one go, invisibly, until every die is at rest.
+//   2. The throw is simulated in one go, invisibly, until every die is at rest (a few ms of CPU).
 //   3. We check which face ended up on top, then relabel the die so that face shows the decided number.
-//   4. The recorded throw is played back in slow motion.
+//   4. The recorded throw is played back (speed button: 1x / 2x / 4x, tap the tray to skip).
+//   5. The dice fly out of the tray to whoever rolled them, and the tray shrinks back.
 // If WebGL or the libraries are missing, the tray is skipped and results show instantly.
 
 const Tray = (() => {
-  const SPEED = 0.5;         // playback speed. 1 = real time, lower = slower
+  const BASE_SPEED = 0.6;     // 1x playback. 1 = real time
+  const SPEEDS = [1, 2, 4];
   const GRAVITY = -40;
-  const DEPTH = 5.4;           // tray depth in world units. Width follows the box's aspect ratio
-  const MAX_STEPS = 60 * 8;  // give up simulating after 8s of game time
-
-  // The tray is split left to right into zones, so monster, hero and pawn dice never mix.
-  const ZONES = [
-    { id: 'monster', label: 'Monsters', w: 0.26 },
-    { id: 'hero',    label: 'Heroes',   w: 0.40 },
-    { id: 'pawn',    label: 'Pawns',    w: 0.34 },
-  ];
+  const DEPTH = 5.4;          // tray depth in world units. Width follows the box's aspect ratio
+  const MAX_STEPS = 60 * 5;   // give up simulating after 5s of game time
 
   let ready = false;
-  let el, labelsEl, renderer, scene, camera, width = 12;
-  let dividerMeshes = [], zoneEls = [];
-  const dice = new Map();    // key -> { dieKey, mesh, label, pos, quat, labelEl }
+  let el, slot, shade, labelsEl, titleEl, speedBtn, renderer, scene, camera, width = 12;
+  let speedIdx = 0, skip = false, isOpen = false;
+  try { speedIdx = Math.max(0, SPEEDS.indexOf(Number(localStorage.getItem('ld-speed')))); } catch (e) {}
+  const dice = new Map();     // key -> { dieKey, mesh, labelEl, face }
   const textureCache = new Map();
 
   // ---------- geometry ----------
@@ -197,8 +193,29 @@ const Tray = (() => {
 
   // ---------- setup ----------
 
+  // container = the small tray strip in the layout. While rolling it zooms into a big overlay.
   function init(container) {
     el = container;
+    slot = el.parentElement;
+    shade = document.createElement('div');
+    shade.className = 'tray-shade';
+    document.body.appendChild(shade);
+    titleEl = document.createElement('div');
+    titleEl.className = 'tray-title';
+    el.appendChild(titleEl);
+    speedBtn = document.createElement('button');
+    speedBtn.className = 'tray-speed';
+    speedBtn.setAttribute('aria-label', 'Dice speed');
+    speedBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      speedIdx = (speedIdx + 1) % SPEEDS.length;
+      try { localStorage.setItem('ld-speed', SPEEDS[speedIdx]); } catch (err) {}
+      showSpeed();
+    });
+    el.appendChild(speedBtn);
+    showSpeed();
+    el.addEventListener('click', () => { if (isOpen) skip = true; }); // tap the tray to skip to the landing
+
     if (typeof THREE === 'undefined' || typeof CANNON === 'undefined') return;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -207,17 +224,10 @@ const Tray = (() => {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputEncoding = THREE.sRGBEncoding;
-    el.appendChild(renderer.domElement);
+    el.insertBefore(renderer.domElement, el.firstChild);
     labelsEl = document.createElement('div');
     labelsEl.className = 'tray-labels';
     el.appendChild(labelsEl);
-    zoneEls = ZONES.map(z => {
-      const e = document.createElement('div');
-      e.className = 'tray-zone';
-      e.textContent = z.label;
-      labelsEl.appendChild(e);
-      return e;
-    });
 
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(20, 2, 1, 100);
@@ -229,10 +239,10 @@ const Tray = (() => {
     sun.position.set(-5, 14, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 8, bottom: -8, near: 1, far: 40 });
+    Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 });
     scene.add(sun);
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), new THREE.ShadowMaterial({ opacity: 0.45 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.45 }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
@@ -245,35 +255,16 @@ const Tray = (() => {
     ready = true;
   }
 
+  function showSpeed() { speedBtn.textContent = `${SPEEDS[speedIdx]}×`; }
+
   function resize() {
     const w = el.clientWidth, h = el.clientHeight;
-    if (!w || !h) return;
+    if (!w || !h || !renderer) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    // Fit the tray floor to the visible area.
-    width = DEPTH * camera.aspect * 0.95;
-    buildDividers();
+    width = DEPTH * camera.aspect * 0.95; // fit the tray floor to the visible area
     draw();
-  }
-
-  // [x0, x1] of each zone in world units.
-  function zoneBounds() {
-    let x = -width / 2;
-    return ZONES.map(z => { const b = [x, x + z.w * width]; x = b[1]; return b; });
-  }
-
-  function buildDividers() {
-    for (const m of dividerMeshes) scene.remove(m);
-    dividerMeshes = [];
-    const bounds = zoneBounds();
-    const mat = new THREE.MeshBasicMaterial({ color: 0xd8c08a, transparent: true, opacity: 0.35 });
-    for (let i = 0; i < bounds.length - 1; i++) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, DEPTH * 0.96), mat);
-      m.position.set(bounds[i][1], 0.01, 0);
-      scene.add(m);
-      dividerMeshes.push(m);
-    }
   }
 
   function draw() {
@@ -282,16 +273,19 @@ const Tray = (() => {
     placeLabels();
   }
 
+  // Screen position (viewport px) of a world point.
+  function toScreen(v) {
+    const r = el.getBoundingClientRect();
+    const p = v.clone().project(camera);
+    return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height };
+  }
+
   function placeLabels() {
-    const w = el.clientWidth, h = el.clientHeight;
-    zoneBounds().forEach(([x0, x1], i) => {
-      const p = new THREE.Vector3((x0 + x1) / 2, 0, -DEPTH / 2 + 0.1).project(camera);
-      zoneEls[i].style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px, ${(-p.y * 0.5 + 0.5) * h}px) translate(-50%, 0)`;
-    });
+    const r = el.getBoundingClientRect();
     for (const d of dice.values()) {
       if (!d.labelEl) continue;
-      const p = d.mesh.position.clone().add(new THREE.Vector3(0, 0, 0.75)).project(camera); // just below the die
-      d.labelEl.style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px, ${(-p.y * 0.5 + 0.5) * h}px) translate(-50%, 0)`;
+      const p = toScreen(d.mesh.position.clone().add(new THREE.Vector3(0, 0, 0.75)));
+      d.labelEl.style.transform = `translate(${p.x - r.left}px, ${p.y - r.top}px) translate(-50%, 0)`;
     }
   }
 
@@ -303,14 +297,58 @@ const Tray = (() => {
     dice.delete(key);
   }
 
+  // ---------- zoom in / out ----------
+
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function bigRect() {
+    const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    const w = Math.min(vw - 20, 520);
+    const h = Math.min(vh * 0.56, 480);
+    return { left: (vw - w) / 2, top: Math.max(50, vh * 0.16), width: w, height: h };
+  }
+
+  function place(r) {
+    Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  }
+
+  // Lift the strip out of the layout and grow it into the big tray.
+  async function open(title) {
+    titleEl.textContent = title || '';
+    if (isOpen) return;
+    isOpen = true;
+    place(slot.getBoundingClientRect());
+    el.classList.add('is-floating');
+    el.getBoundingClientRect(); // reflow so the transition starts from the strip
+    el.classList.add('is-open');
+    shade.classList.add('is-on');
+    place(bigRect());
+    await wait(reduceMotion() ? 0 : 320);
+    resize();
+  }
+
+  async function close() {
+    if (!isOpen) return;
+    isOpen = false;
+    titleEl.textContent = '';
+    el.classList.remove('is-open');
+    shade.classList.remove('is-on');
+    place(slot.getBoundingClientRect());
+    await wait(reduceMotion() ? 0 : 320);
+    el.classList.remove('is-floating');
+    el.removeAttribute('style');
+    resize();
+  }
+
   // ---------- throwing ----------
 
-  // throws: [{ key, zone ('monster'|'hero'|'pawn'), dieKey, value (side number that must land on top), label, faces: [spec for side 1, side 2...] }]
-  // keep:   keys of dice that stay where they are (kept/locked dice). Everything else is cleared.
-  function roll(throws, keep = []) {
+  // throws: [{ key, dieKey, value (side number that must land on top), label, faces: [spec for side 1, side 2...] }]
+  // Clears the tray, throws these dice, and resolves when they have landed.
+  function roll(throws) {
     if (!ready) return Promise.resolve();
-    const keepSet = new Set(keep);
-    for (const key of [...dice.keys()]) if (!keepSet.has(key)) removeDie(key);
+    clearDice();
+    skip = false;
 
     const world = new CANNON.World();
     world.gravity.set(0, GRAVITY, 0);
@@ -318,7 +356,7 @@ const Tray = (() => {
     world.solver.iterations = 14;
     world.allowSleep = false;
     const mat = new CANNON.Material('dice');
-    world.addContactMaterial(new CANNON.ContactMaterial(mat, mat, { friction: 0.28, restitution: 0.35 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(mat, mat, { friction: 0.3, restitution: 0.32 }));
 
     // floor + 4 walls (planes face into the tray)
     const W = width, D = DEPTH;
@@ -337,39 +375,17 @@ const Tray = (() => {
       world.addBody(b);
     }
 
-    // zone dividers: thin invisible walls between monsters | heroes | pawns
-    const bounds = zoneBounds();
-    for (let i = 0; i < bounds.length - 1; i++) {
-      const b = new CANNON.Body({ mass: 0, material: mat });
-      b.addShape(new CANNON.Box(new CANNON.Vec3(0.03, 6, D / 2)));
-      b.position.set(bounds[i][1], 6, 0);
-      world.addBody(b);
-    }
-
-    // kept dice are fixed obstacles
-    for (const key of keepSet) {
-      const d = dice.get(key);
-      if (!d) continue;
-      const b = makeBody(d.dieKey, mat, 0);
-      b.position.copy(d.mesh.position);
-      b.quaternion.copy(d.mesh.quaternion);
-      world.addBody(b);
-    }
-
-    // each zone throws its own dice: bunched on one side of the zone, flung across it
-    const zoneIdx = id => Math.max(0, ZONES.findIndex(z => z.id === id));
-    const counts = {}, dirs = ZONES.map(() => (Math.random() < 0.5 ? 1 : -1));
-    const bodies = throws.map(t => {
-      const zi = zoneIdx(t.zone);
-      const i = (counts[zi] = (counts[zi] || 0) + 1) - 1;
-      const [x0, x1] = bounds[zi];
-      const zw = x1 - x0, dir = dirs[zi];
+    // dice start bunched on one side and get flung across
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const lanes = Math.max(1, Math.min(4, Math.floor(D - 1.4)));
+    const bodies = throws.map((t, i) => {
       const b = makeBody(t.dieKey, mat);
-      const lane = i % 4, col = Math.floor(i / 4);
-      const edge = dir > 0 ? x0 + 0.7 : x1 - 0.7;
-      b.position.set(edge + dir * Math.min(col * 1.1, zw - 1.4), 2.2 + (i % 3) * 0.9, -D / 2 + 1 + lane * (D - 2) / 3 + (Math.random() - 0.5) * 0.3);
+      b.linearDamping = 0.08;   // settles sooner without looking floaty
+      b.angularDamping = 0.12;
+      const lane = i % lanes, col = Math.floor(i / lanes);
+      b.position.set(dir * (-W / 2 + 0.8 + Math.min(col * 1.1, W / 3)), 2.2 + (i % 3) * 0.9, -D / 2 + 1 + lane * (D - 2) / Math.max(1, lanes - 1) + (Math.random() - 0.5) * 0.3);
       b.quaternion.setFromEuler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
-      b.velocity.set(dir * (zw * 1.2 + Math.random() * 4), -1 - Math.random() * 2, (Math.random() - 0.5) * 6);
+      b.velocity.set(dir * (W * 1.1 + Math.random() * 5), -1 - Math.random() * 2, (Math.random() - 0.5) * 6);
       b.angularVelocity.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
       world.addBody(b);
       return b;
@@ -381,9 +397,9 @@ const Tray = (() => {
     for (let s = 0; s < MAX_STEPS; s++) {
       world.step(1 / 60);
       frames.push(bodies.map(b => [b.position.x, b.position.y, b.position.z, b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w]));
-      const moving = bodies.some(b => b.velocity.length() > 0.08 || b.angularVelocity.length() > 0.12);
+      const moving = bodies.some(b => b.velocity.length() > 0.15 || b.angularVelocity.length() > 0.2);
       calm = moving ? 0 : calm + 1;
-      if (calm > 20) break;
+      if (calm > 12) break;
     }
 
     // relabel so the face that landed on top shows the decided value
@@ -398,11 +414,11 @@ const Tray = (() => {
       mesh.castShadow = true;
       scene.add(mesh);
       const labelEl = document.createElement('div');
-      labelEl.className = 'tray-tag';
+      labelEl.className = 'tray-tag' + (t.monster ? ' is-monster' : '');
       labelEl.textContent = t.label;
       labelEl.hidden = true;
       labelsEl.appendChild(labelEl);
-      dice.set(t.key, { dieKey: t.dieKey, mesh, labelEl });
+      dice.set(t.key, { dieKey: t.dieKey, mesh, labelEl, face: t.faces[t.value - 1] });
     });
 
     const apply = (idx, a) => {
@@ -417,7 +433,6 @@ const Tray = (() => {
       });
     };
 
-    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     return new Promise(resolve => {
       const finish = () => {
         apply(frames.length - 1, 0);
@@ -425,11 +440,13 @@ const Tray = (() => {
         draw();
         resolve();
       };
-      if (reduce) return finish();
-      const start = performance.now();
+      if (reduceMotion()) return finish();
+      // Time is accumulated per frame so the speed button works mid-throw.
+      let f = 0, prev = performance.now();
       const tick = now => {
-        const f = Math.max(0, ((now - start) / 1000) * 60 * SPEED);
-        if (f >= frames.length - 1) return finish();
+        f += Math.max(0, Math.min(now - prev, 50)) / 1000 * 60 * BASE_SPEED * SPEEDS[speedIdx];
+        prev = now;
+        if (skip || f >= frames.length - 1) return finish();
         apply(Math.floor(f), f - Math.floor(f));
         draw();
         requestAnimationFrame(tick);
@@ -438,18 +455,44 @@ const Tray = (() => {
     });
   }
 
-  // marks: key -> 'kept' | 'used' | 'selected' | ''
-  function mark(marks) {
-    if (!ready) return;
+  // ---------- dice leave the tray ----------
+
+  // Every die in the tray becomes a flat chip that flies to its owner's die slot.
+  // targets: key -> element (or null to just drop it). The tray shrinks back at the same time.
+  async function flyOut(targets, keepOpen) {
+    const flights = [];
+    let i = 0;
     for (const [key, d] of dice) {
-      const m = marks[key] || '';
-      d.labelEl.className = 'tray-tag' + (m ? ' is-' + m : '');
-      for (const mat of d.mesh.material) mat.opacity = m === 'used' || m === 'dropped' ? 0.3 : 1;
+      const target = targets[key];
+      const from = ready ? toScreen(d.mesh.position) : null;
+      if (!target || !from) continue;
+      const size = ready ? Math.abs(toScreen(d.mesh.position.clone().add(new THREE.Vector3(0.5, 0, 0))).x - toScreen(d.mesh.position.clone().add(new THREE.Vector3(-0.5, 0, 0))).x) : 30;
+      flights.push({ key, from, size, target, face: d.face, delay: i++ * 70 });
     }
-    draw();
+    clearDice();
+    if (!keepOpen) close();
+    if (reduceMotion()) return;
+    await Promise.all(flights.map(fl => {
+      const to = fl.target.getBoundingClientRect();
+      if (!to.width) return null;
+      const chip = document.createElement('div');
+      chip.className = 'fly-die';
+      chip.textContent = fl.face.text === '' || fl.face.text == null ? '–' : fl.face.text;
+      Object.assign(chip.style, { background: fl.face.bg, color: fl.face.fg, width: to.width + 'px', height: to.height + 'px', fontSize: Math.round(to.height * 0.5) + 'px' });
+      document.body.appendChild(chip);
+      const s0 = fl.size / to.width;
+      const x0 = fl.from.x - to.width / 2, y0 = fl.from.y - to.height / 2;
+      const spin = (Math.random() - 0.5) * 90;
+      const anim = chip.animate([
+        { transform: `translate(${x0}px, ${y0}px) scale(${s0}) rotate(${spin}deg)` },
+        { transform: `translate(${(x0 + to.left) / 2}px, ${Math.min(y0, to.top) - 40}px) scale(${(s0 + 1) / 2 * 1.15}) rotate(${spin / 2}deg)`, offset: 0.55 },
+        { transform: `translate(${to.left}px, ${to.top}px) scale(1) rotate(0deg)` },
+      ], { duration: 560 / Math.sqrt(SPEEDS[speedIdx]), delay: fl.delay / SPEEDS[speedIdx], easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' });
+      return anim.finished.then(() => chip.remove(), () => chip.remove());
+    }));
   }
 
-  function clear() { for (const key of [...dice.keys()]) removeDie(key); draw(); }
+  function clearDice() { for (const key of [...dice.keys()]) removeDie(key); draw(); }
 
-  return { init, roll, mark, clear, get ready() { return ready; } };
+  return { init, open, close, roll, flyOut, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
 })();

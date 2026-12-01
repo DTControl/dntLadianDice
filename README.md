@@ -19,6 +19,15 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Prototype 0.3: look and feel
+
+- **Wooden table** background and felt tray, drawn in code at startup (`js/look.js`), no image files.
+- **Rolls come in phases**: monsters, then pawns, then heroes (heroes can reroll). For each phase the small tray strip zooms into a big tray, the dice roll, then they fly out to whoever rolled them and the tray shrinks back.
+- **Speed**: the 1×/2×/4× button on the tray (remembered), and tapping the open tray skips to the landing. Every throw is simulated ahead of time and replayed, so playback is smooth.
+- **Dotted lines** from each monster to the character it will hit.
+- **Cards**: the portrait is the main thing, the die is a small badge on it. Monsters get a portrait and a die badge too. Pawns have square steel-rimmed tokens, special pawns brass.
+- **Formation**: a full 6×2 board where you drag anyone to any cell (or tap to switch rows). In the fight only the used cells show, packed together. The backline still can't outnumber the frontline.
+
 ## Prototype 0.2: Laedina, pawns, acts
 
 - **Characters come in three kinds**: Heroes (levels 1-3, reroll, face card), Special pawns and Pawns (drawn from pools, can't reroll or keep dice).
@@ -68,6 +77,7 @@ What works now:
 ```
 index.html      page shell
 css/style.css   placeholder look
+js/look.js      wood + felt textures, drawn at startup
 js/data.js      dice, heroes, items, monsters (edit this to tune the game)
 js/dice.js      roll math
 js/tray.js      physical dice tray (3D + physics)
