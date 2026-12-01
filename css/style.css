@@ -91,7 +91,7 @@ button { font: inherit; color: inherit; }
 .party { display: flex; flex-direction: column; gap: 6px; }
 .row-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 3px; }
 .row-label .muted { font-family: var(--font-num); letter-spacing: 0; }
-.row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 
 .slot {
   position: relative;
@@ -100,7 +100,7 @@ button { font: inherit; color: inherit; }
   padding: 5px 3px 4px;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
 }
-.slot.empty { border: 1px dashed var(--line); min-height: 104px; }
+.slot.empty { border: 1px dashed var(--line); min-height: 96px; justify-content: center; color: var(--muted); font-size: 12px; }
 .hero { background: var(--surface); border: 2px solid var(--line); cursor: pointer; }
 .hero:disabled { cursor: default; }
 .hero .hp { width: 100%; height: 12px; }
@@ -135,7 +135,9 @@ button { font: inherit; color: inherit; }
 .tray-tag.is-used { opacity: 0.35; }
 .h-math { font: 10px/1 var(--font-num); color: var(--brass); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .h-dice { font: 10px/1 var(--font-num); color: var(--muted); }
-.h-item { font-size: 9px; line-height: 1.1; color: var(--brass); text-align: center; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-foot { display: flex; gap: 4px; justify-content: center; align-items: center; min-height: 14px; max-width: 100%; }
+.h-shield { font: 700 11px/1 var(--font-num); color: #fff; background: #3d6fb0; border-radius: 4px; padding: 2px 5px; }
+.h-item { font-size: 10px; line-height: 1.1; color: var(--brass); text-align: center; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lock-tag {
   position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
   background: var(--brass); color: var(--ink); font: 700 9px/1 var(--font-body);
@@ -148,9 +150,16 @@ button { font: inherit; color: inherit; }
 .hero.is-boom .die { background: var(--brass); }
 .hero.is-healable { border-color: var(--life); cursor: pointer; }
 .hero.is-healable.is-used { opacity: 1; }
-.hero.is-dead { background: transparent; border: 1px dashed color-mix(in srgb, var(--blood) 50%, var(--line)); min-height: 104px; justify-content: center; }
+.hero.is-dead { background: transparent; border: 1px dashed color-mix(in srgb, var(--blood) 50%, var(--line)); min-height: 96px; justify-content: center; }
 .tomb { font-size: 26px; color: var(--muted); }
-.h-role { font-size: 10px; color: var(--blood); }
+.h-role { font: 400 10px/1 var(--font-body); color: var(--muted); }
+.h-dead { font-size: 10px; color: var(--blood); }
+.die.is-empty { background: var(--line); color: var(--muted); font-size: 13px; }
+.hint.warn { color: var(--blood); }
+.hero.is-movable { cursor: pointer; border-style: dashed; }
+.move-tag { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
+.tray-tag.is-monster { background: #a8342a; color: #fff; }
+.tray-tag.is-dropped { opacity: 0.35; text-decoration: line-through; }
 
 /* ---- damage flash ---- */
 .is-hit { animation: shake 0.35s ease; }

@@ -6,11 +6,12 @@ A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no i
 
 What works now:
 
-- Two random monsters, **A** and **B**, picked from a pool. Each shows its intent (who it will hit and for how much) before you act.
-- Five heroes. Each rolls a die: d6, some with a bonus, and **Hero 5 rolls a d10**.
-- Tap dice to keep them, reroll the rest (2 rerolls per turn).
-- Tap **Attack**, then tap a die and a monster to deal that much damage. HP bars drop.
-- **Dice tray**: every die is thrown into a felt tray with real physics (three.js + cannon.js), bounces off the walls and the other dice, and lands in slow motion. d6 are cubes, the d10 is a real 10-sided die. Twin Fang throws two dice; an exploding 6 throws a gold bonus die. Kept dice stay put in the tray on a reroll and the new throw bounces off them.
+- **Formation** before each fight: tap a hero to move them between frontline and backline. The backline can never have more heroes than the frontline (5 heroes: 3-2, 4-1 or 5-0). Rows are only as wide as the biggest row, so there's no empty space. If deaths leave the backline bigger, a backliner steps up.
+- Two random monsters, **A** and **B**. They throw their own red dice into the tray, and the number is how hard they hit. You see who they're aiming at before you act.
+- Five heroes. Every side of every hero die is an action: **Damage** (tap a monster), **Shield** (tap a hero, blocks damage until your next turn), **Heal** (tap a hero), or **Blank**. Hero 5 rolls a d10.
+- The sides live in the [LadianDice Hero Dice sheet](https://claude.ai/artifact/QFf1pdmX3oUbGV1ShckwDJ), copied into `HERO_DICE` in `js/data.js`.
+- **Dice tray**: every die is thrown into a felt tray with real physics (three.js + cannon.js), bounces off the walls and the other dice, and lands in slow motion. d6 cubes, a real d8 and d10. Kept dice stay put on a reroll and the new throw bounces off them.
+- Tap a hero to keep their die, reroll the rest (2 rerolls per turn), then **Use dice**.
 - **Items** button opens the bag: 3 Health Potions per run (heal one hero for 5, no die spent), plus a list of equipped items.
 - **End turn**: monsters hit back. Win a fight → next fight with tougher monsters. Lose everyone → new run.
 
@@ -18,11 +19,11 @@ What works now:
 
 | Spin | Status in 0.1 | Where |
 |---|---|---|
-| **1. Dice types, extra rolls, bonuses** | Working. Dice are data (`DICE`). Rolls go through one modifier pipeline: `bonus`, `extraRoll`, `explode`. The die shows the math (e.g. `6+3+1`). Hero 4's d6 explodes on a 6, Hero 1 and 3 have +1. | `js/data.js`, `js/dice.js → rollWithMods()` |
-| **1b. Items are game changers** | One item working: **Twin Fang** on Hero 2 rolls the die twice. Items carry the same modifiers as heroes, so a big item is just a big modifier. | `js/data.js → ITEMS` |
+| **1. Dice types, extra rolls, bonuses** | Working. Each side is an action from `HERO_DICE`. Modifiers: `bonus`, `advantage` (2 dice, keep better), `explode` (last side throws again and adds). | `js/data.js`, `js/dice.js → rollHero()` |
+| **1b. Items are game changers** | One item working: **Twin Fang** on Hero 2 throws 2 dice and keeps the better side. Items carry the same modifiers as heroes, so a big item is just a big modifier. | `js/data.js → ITEMS` |
 | **2. Dead heroes stay dead** | Working. A dead hero becomes a tombstone and stays dead for the rest of the run. Living heroes heal between fights. Revive events are not built yet. | `js/game.js → startFight(), endTurn()` |
-| **3. Frontline / backline** | Working. Monsters target the frontline first. Backline only gets hit once the frontline is gone. | `js/game.js → pickTarget()` |
-| **4. Party up to 12 (6 + 6)** | Layout ready: both rows show 6 slots, empty ones dashed. Adding heroes is just adding entries to the party. No recruit event yet. | `js/data.js → ROW_SIZE`, `js/game.js → rowHtml()` |
+| **3. Frontline / backline** | Working. Player sets the formation before each fight. Monsters target the frontline first. | `js/game.js → formationProblem(), pickTarget()` |
+| **4. Party of 1 to 12** | Layout grows with the party (columns = biggest row, max 6). Adding heroes is just adding entries to the party plus their dice in `HERO_DICE`. No recruit event yet. | `js/data.js → ROW_SIZE`, `js/game.js → partyHtml()` |
 
 ## Next steps (not built)
 

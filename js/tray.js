@@ -23,6 +23,24 @@ const Tray = (() => {
   const D6_NORMALS = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
   const D6_LABELS = [1, 6, 2, 5, 3, 4]; // opposite faces add to 7
 
+  // Build a convex die from vertices + faces. Faces are fixed to be counter-clockwise from outside.
+  // textUp(faceVertexIndices) picks the vertex the number points toward.
+  function polyhedron(verts, faces, textUp, uvScale, vShift) {
+    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const normals = [];
+    for (const f of faces) {
+      const [a, b, c] = f.map(i => verts[i]);
+      let n = cross(sub(b, a), sub(c, a));
+      const centre = f.reduce((s, i) => [s[0]+verts[i][0]/f.length, s[1]+verts[i][1]/f.length, s[2]+verts[i][2]/f.length], [0,0,0]);
+      if (dot(n, centre) < 0) { f.reverse(); n = n.map(x => -x); }
+      const len = Math.hypot(...n);
+      normals.push(n.map(x => x / len));
+    }
+    return { verts, faces, normals, textUp, uvScale, vShift };
+  }
+
   // d10: pentagonal trapezohedron. 10 ring vertices zig-zag around the middle, two tips.
   const D10 = (() => {
     const e = (1 - Math.cos(Math.PI / 5)) / (1 + Math.cos(Math.PI / 5)); // keeps every kite flat
@@ -39,80 +57,98 @@ const Tray = (() => {
       faces.push([11, (2 * k + 1) % 10, (2 * k + 2) % 10, (2 * k + 3) % 10]);  // lower kites
     }
     const S = 0.78; // size relative to the d6
-    const verts = v.map(p => p.map(c => c * S));
-    // Make every face counter-clockwise from outside (cannon needs that).
-    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
-    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
-    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
-    const normals = [];
-    for (const f of faces) {
-      const [a, b, c] = f.map(i => verts[i]);
-      let n = cross(sub(b, a), sub(c, a));
-      const centre = f.reduce((s, i) => [s[0]+verts[i][0]/4, s[1]+verts[i][1]/4, s[2]+verts[i][2]/4], [0,0,0]);
-      if (dot(n, centre) < 0) { f.reverse(); n = n.map(x => -x); }
-      const len = Math.hypot(...n);
-      normals.push(n.map(x => x / len));
-    }
-    return { verts, faces, normals, labels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
+    return polyhedron(v.map(p => p.map(c => c * S)), faces, f => f.find(i => i >= 10), 1.15, 0.42);
   })();
 
-  function faceTexture(text, bg, fg) {
-    const id = text + bg + fg;
+  // d8: octahedron.
+  const D8 = (() => {
+    const S = 0.85;
+    const v = [[S,0,0],[-S,0,0],[0,S,0],[0,-S,0],[0,0,S],[0,0,-S]];
+    const faces = [];
+    for (const x of [0, 1]) for (const y of [2, 3]) for (const z of [4, 5]) faces.push([y, x, z]);
+    return polyhedron(v, faces, f => f[0], 1.05, 0.45);
+  })();
+
+  const SHAPES = { d8: D8, d10: D10 };
+
+  // Small icons drawn on hero dice sides.
+  function drawGlyph(g, glyph, color) {
+    g.save();
+    g.translate(64, 22);
+    g.fillStyle = color; g.strokeStyle = color; g.lineWidth = 5; g.lineCap = 'round';
+    if (glyph === 'Damage') {          // sword
+      g.beginPath(); g.moveTo(-12, 12); g.lineTo(12, -12); g.stroke();
+      g.beginPath(); g.moveTo(-14, 2); g.lineTo(-2, 14); g.stroke();
+    } else if (glyph === 'Shield') {   // shield
+      g.beginPath(); g.moveTo(0, -14); g.lineTo(13, -9); g.lineTo(11, 4); g.lineTo(0, 15); g.lineTo(-11, 4); g.lineTo(-13, -9); g.closePath(); g.fill();
+    } else if (glyph === 'Heal') {     // cross
+      g.fillRect(-4, -13, 8, 26); g.fillRect(-13, -4, 26, 8);
+    }
+    g.restore();
+  }
+
+  // spec: { text, bg, fg, glyph?, mark? }  mark = underline for 6/9
+  function faceTexture(spec) {
+    const id = JSON.stringify(spec);
     if (textureCache.has(id)) return textureCache.get(id);
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
-    g.fillStyle = fg;
+    g.fillStyle = spec.bg; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = spec.fg;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `700 ${String(text).length > 1 ? 64 : 84}px "JetBrains Mono", ui-monospace, monospace`;
-    g.fillText(text, 64, 68);
-    if (text === 6 || text === 9) g.fillRect(42, 106, 44, 7); // tell 6 from 9
-    const t = new THREE.CanvasTexture(c);
-    t.anisotropy = 4;
-    textureCache.set(id, t);
-    return t;
+    if (spec.glyph) drawGlyph(g, spec.glyph, spec.fg);
+    if (spec.text !== '' && spec.text != null) {
+      const t = String(spec.text);
+      const big = spec.glyph ? (t.length > 1 ? 56 : 70) : (t.length > 1 ? 64 : 84);
+      g.font = `700 ${big}px "JetBrains Mono", ui-monospace, monospace`;
+      g.fillText(t, 64, spec.glyph ? 80 : 68);
+      if (spec.mark) g.fillRect(42, 106, 44, 7);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    textureCache.set(id, tex);
+    return tex;
   }
 
-  function makeMaterials(labels, colors) {
-    return labels.map(n => new THREE.MeshStandardMaterial({
-      map: faceTexture(n, colors.bg, colors.fg), roughness: 0.45, metalness: 0.05, transparent: true,
+  function makeMaterials(specs) {
+    return specs.map(spec => new THREE.MeshStandardMaterial({
+      map: faceTexture(spec), roughness: 0.45, metalness: 0.05, transparent: true,
     }));
   }
 
-  function buildD10Geometry() {
+  function buildGeometry(shape) {
     const pos = [], uv = [];
     const g = new THREE.BufferGeometry();
-    D10.faces.forEach((f, fi) => {
-      const p = f.map(i => new THREE.Vector3(...D10.verts[i]));
-      const n = new THREE.Vector3(...D10.normals[fi]);
-      const centre = p.reduce((s, q) => s.add(q.clone()), new THREE.Vector3()).multiplyScalar(0.25);
-      const tipIdx = f.findIndex(i => i >= 10);         // text points toward the die's tip
-      const up = p[tipIdx].clone().sub(centre).projectOnPlane(n).normalize();
+    shape.faces.forEach((f, fi) => {
+      const p = f.map(i => new THREE.Vector3(...shape.verts[i]));
+      const n = new THREE.Vector3(...shape.normals[fi]);
+      const centre = p.reduce((s, q) => s.add(q.clone()), new THREE.Vector3()).multiplyScalar(1 / p.length);
+      const tip = new THREE.Vector3(...shape.verts[shape.textUp(f)]);
+      const up = tip.sub(centre).projectOnPlane(n).normalize();
       const right = new THREE.Vector3().crossVectors(up, n).normalize();
-      const scale = 1.15;
       const toUv = q => {
         const d = q.clone().sub(centre);
-        // shift the number a bit toward the wide part of the kite
-        return [0.5 + d.dot(right) / scale, 0.42 + d.dot(up) / scale];
+        return [0.5 + d.dot(right) / shape.uvScale, shape.vShift + d.dot(up) / shape.uvScale];
       };
       const start = pos.length / 3;
-      for (const tri of [[0, 1, 2], [0, 2, 3]]) {
-        for (const k of tri) { pos.push(p[k].x, p[k].y, p[k].z); uv.push(...toUv(p[k])); }
+      for (let k = 1; k < p.length - 1; k++) {
+        for (const idx of [0, k, k + 1]) { pos.push(p[idx].x, p[idx].y, p[idx].z); uv.push(...toUv(p[idx])); }
       }
-      g.addGroup(start, 6, fi);
+      g.addGroup(start, (p.length - 2) * 3, fi);
     });
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.computeVertexNormals();
     return g;
   }
-  let d10Geometry, d6Geometry;
+  const geometries = {};
 
   function makeBody(dieKey, mat, mass = 1) {
     let shape;
-    if (dieKey === 'd10') {
-      shape = new CANNON.ConvexPolyhedron(D10.verts.map(v => new CANNON.Vec3(...v)), D10.faces.map(f => f.slice()));
+    const poly = SHAPES[dieKey];
+    if (poly) {
+      shape = new CANNON.ConvexPolyhedron(poly.verts.map(v => new CANNON.Vec3(...v)), poly.faces.map(f => f.slice()));
     } else {
       shape = new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5));
     }
@@ -123,8 +159,12 @@ const Tray = (() => {
     return body;
   }
 
-  function faceNormals(dieKey) { return dieKey === 'd10' ? D10.normals : D6_NORMALS; }
-  function baseLabels(dieKey) { return dieKey === 'd10' ? D10.labels.slice() : D6_LABELS.slice(); }
+  function faceNormals(dieKey) { return SHAPES[dieKey] ? SHAPES[dieKey].normals : D6_NORMALS; }
+  // Which side number sits on each face before relabelling.
+  function baseLabels(dieKey) {
+    if (!SHAPES[dieKey]) return D6_LABELS.slice();
+    return SHAPES[dieKey].faces.map((_, i) => i + 1);
+  }
 
   function topFace(dieKey, q) {
     const quat = new THREE.Quaternion(q.x, q.y, q.z, q.w);
@@ -171,8 +211,8 @@ const Tray = (() => {
     floor.receiveShadow = true;
     scene.add(floor);
 
-    d6Geometry = new THREE.BoxGeometry(1, 1, 1);
-    d10Geometry = buildD10Geometry();
+    geometries.d6 = new THREE.BoxGeometry(1, 1, 1);
+    for (const k in SHAPES) geometries[k] = buildGeometry(SHAPES[k]);
 
     new ResizeObserver(resize).observe(el);
     resize();
@@ -215,7 +255,7 @@ const Tray = (() => {
 
   // ---------- throwing ----------
 
-  // throws: [{ key, dieKey, value, label, colors: {bg, fg} }]
+  // throws: [{ key, dieKey, value (side number that must land on top), label, faces: [spec for side 1, side 2...] }]
   // keep:   keys of dice that stay where they are (kept/locked dice). Everything else is cleared.
   function roll(throws, keep = []) {
     if (!ready) return Promise.resolve();
@@ -290,7 +330,7 @@ const Tray = (() => {
       const labels = baseLabels(t.dieKey);
       const j = labels.indexOf(t.value);
       [labels[top], labels[j]] = [labels[j], labels[top]];
-      const mesh = new THREE.Mesh(t.dieKey === 'd10' ? d10Geometry : d6Geometry, makeMaterials(labels, t.colors));
+      const mesh = new THREE.Mesh(geometries[t.dieKey], makeMaterials(labels.map(side => t.faces[side - 1])));
       mesh.castShadow = true;
       scene.add(mesh);
       const labelEl = document.createElement('div');
@@ -340,7 +380,7 @@ const Tray = (() => {
     for (const [key, d] of dice) {
       const m = marks[key] || '';
       d.labelEl.className = 'tray-tag' + (m ? ' is-' + m : '');
-      for (const mat of d.mesh.material) mat.opacity = m === 'used' ? 0.3 : 1;
+      for (const mat of d.mesh.material) mat.opacity = m === 'used' || m === 'dropped' ? 0.3 : 1;
     }
     draw();
   }

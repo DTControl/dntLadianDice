@@ -1,15 +1,8 @@
 // LadianDice — dice math.
-// One function turns (die + list of modifiers) into a result with a readable breakdown.
+// Results are decided here. The tray only shows them.
 
-function rollFace(dieKey) {
-  const die = DICE[dieKey];
-  if (die.faces) return die.faces[Math.floor(Math.random() * die.faces.length)];
-  return 1 + Math.floor(Math.random() * die.sides);
-}
-
-function maxFace(dieKey) {
-  const die = DICE[dieKey];
-  return die.faces ? Math.max(...die.faces) : die.sides;
+function rollSide(dieKey) {
+  return 1 + Math.floor(Math.random() * DICE[dieKey].sides);
 }
 
 // Collect a unit's own mods plus the mods of every item it holds.
@@ -22,48 +15,64 @@ function allMods(unit) {
   return mods;
 }
 
-// Returns { rolls: [n...], bonus: n, total: n, text: '6+4+1', exploded: bool }
-function rollWithMods(dieKey, mods) {
-  let times = 1;
-  let bonus = 0;
-  let explode = false;
-  for (const m of mods) {
-    if (m.type === 'extraRoll') times += m.count;
-    else if (m.type === 'bonus') bonus += m.value;
-    else if (m.type === 'explode') explode = true;
+function modFlags(unit) {
+  const f = { bonus: 0, advantage: false, explode: false };
+  for (const m of allMods(unit)) {
+    if (m.type === 'bonus') f.bonus += m.value;
+    else if (m.type === 'advantage') f.advantage = true;
+    else if (m.type === 'explode') f.explode = true;
   }
-
-  const rolls = [];
-  let exploded = false;
-  const top = maxFace(dieKey);
-  for (let i = 0; i < times; i++) {
-    let r = rollFace(dieKey);
-    rolls.push(r);
-    let chain = 0;
-    while (explode && r === top && chain < 3) {
-      exploded = true;
-      r = rollFace(dieKey);
-      rolls.push(r);
-      chain++;
-    }
-  }
-
-  const total = rolls.reduce((a, b) => a + b, 0) + bonus;
-  let text = rolls.join('+');
-  if (bonus) text += (bonus > 0 ? '+' : '') + bonus;
-  return { rolls, bonus, total, text, exploded };
+  return f;
 }
 
-// Short label for a unit's dice, e.g. "d6+1", "2×d6", "d6!" (! = explodes)
-function diceLabel(unit) {
-  const mods = allMods(unit);
-  let times = 1, bonus = 0, explode = false;
-  for (const m of mods) {
-    if (m.type === 'extraRoll') times += m.count;
-    else if (m.type === 'bonus') bonus += m.value;
-    else if (m.type === 'explode') explode = true;
+function heroSide(hero, side) {
+  const [action, value] = HERO_DICE[hero.id][side - 1];
+  return { action, value };
+}
+
+// A hero's roll.
+// Returns { thrown: [{side, kept}], action, value, text }
+//   thrown = every physical die that goes in the tray, in order.
+function rollHero(hero) {
+  const f = modFlags(hero);
+  const sides = DICE[hero.die].sides;
+  const first = rollSide(hero.die);
+  const thrown = [{ side: first, kept: true }];
+  let side = first;
+
+  if (f.advantage) {
+    const second = rollSide(hero.die);
+    const better = heroSide(hero, second).value > heroSide(hero, first).value;
+    thrown.push({ side: second, kept: better });
+    thrown[0].kept = !better;
+    side = better ? second : first;
   }
-  let s = (times > 1 ? times + '×' : '') + unit.die + (explode ? '!' : '');
-  if (bonus) s += (bonus > 0 ? '+' : '') + bonus;
+
+  let { action, value } = heroSide(hero, side);
+  const parts = [value];
+  if (f.explode && side === sides && action !== 'Blank') {
+    const extra = rollSide(hero.die);
+    thrown.push({ side: extra, kept: true, bonus: true });
+    const add = heroSide(hero, extra).value;
+    value += add;
+    parts.push(add);
+  }
+  if (action !== 'Blank' && f.bonus) { value += f.bonus; parts.push(f.bonus); }
+
+  return { thrown, side, action, value, text: parts.length > 1 ? parts.join('+') : '' };
+}
+
+// A monster's roll: the number is the damage.
+function rollMonster(m) {
+  const f = modFlags(m);
+  const side = rollSide(m.die);
+  return { thrown: [{ side, kept: true }], side, value: side + f.bonus };
+}
+
+// Short label for a unit's dice, e.g. "d6", "2×d6", "d6!" (! = explodes), "d8+1"
+function diceLabel(unit) {
+  const f = modFlags(unit);
+  let s = (f.advantage ? '2×' : '') + unit.die + (f.explode ? '!' : '');
+  if (f.bonus) s += (f.bonus > 0 ? '+' : '') + f.bonus;
   return s;
 }
