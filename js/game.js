@@ -1136,9 +1136,41 @@ function netHtml(sides, pick, style) {
   if (sides.length === 6) return `<div class="net is-cross">${NET6.map(([n, r, c]) => cell(sides[n - 1], n - 1, r, c)).join('')}</div>`;
   return `<div class="net is-grid">${sides.map((sd, i) => cell(sd, i, 1 + Math.floor(i / 5), 1 + (i % 5))).join('')}</div>`;
 }
+// Swipe the card's 3D die to spin it; it keeps spinning a little after you let go.
+const CubeSpin = { x: -26, y: -30, vx: 0, vy: 0, touched: false, drag: null, raf: 0 };
+function cubeApply() { const c = document.querySelector('.hcard .cube'); if (c) { c.style.animation = 'none'; c.style.transform = `rotateX(${CubeSpin.x}deg) rotateY(${CubeSpin.y}deg)`; } }
+document.addEventListener('pointerdown', e => {
+  const w = e.target.closest('.cube-wrap'); if (!w) return;
+  const c = w.querySelector('.cube');
+  if (!CubeSpin.touched) { // pick up from wherever the idle spin is
+    const m = new DOMMatrix(getComputedStyle(c).transform);
+    CubeSpin.y = Math.atan2(-m.m31, m.m11) * 180 / Math.PI; CubeSpin.x = -26; CubeSpin.touched = true;
+  }
+  cancelAnimationFrame(CubeSpin.raf);
+  CubeSpin.drag = { x: e.clientX, y: e.clientY, t: performance.now() }; CubeSpin.vx = CubeSpin.vy = 0;
+  w.setPointerCapture(e.pointerId); e.preventDefault(); cubeApply();
+});
+document.addEventListener('pointermove', e => {
+  const d = CubeSpin.drag; if (!d) return;
+  const dx = e.clientX - d.x, dy = e.clientY - d.y, dt = Math.max(1, performance.now() - d.t);
+  CubeSpin.y += dx * 0.7; CubeSpin.x -= dy * 0.7;
+  CubeSpin.vy = dx * 0.7 / dt * 16; CubeSpin.vx = -dy * 0.7 / dt * 16;
+  CubeSpin.drag = { x: e.clientX, y: e.clientY, t: performance.now() }; cubeApply();
+});
+const cubeRelease = () => {
+  if (!CubeSpin.drag) return; CubeSpin.drag = null;
+  const coast = () => {
+    CubeSpin.vx *= 0.94; CubeSpin.vy *= 0.94; CubeSpin.x += CubeSpin.vx; CubeSpin.y += CubeSpin.vy; cubeApply();
+    if (Math.abs(CubeSpin.vx) + Math.abs(CubeSpin.vy) > 0.15) CubeSpin.raf = requestAnimationFrame(coast);
+  };
+  coast();
+};
+document.addEventListener('pointerup', cubeRelease); document.addEventListener('pointercancel', cubeRelease);
+
 function cubeHtml(sides, style) {
   const six = sides.length === 6 ? sides : sides.slice(0, 6);
-  return `<div class="cube-wrap" aria-hidden="true"><div class="cube">${six.map((sd, i) => `<div class="cube-f f${i + 1}">${faceHtml(sd, '', '', style)}</div>`).join('')}</div></div>`;
+  const turned = CubeSpin.touched ? ` style="animation:none;transform:rotateX(${CubeSpin.x}deg) rotateY(${CubeSpin.y}deg)"` : '';
+  return `<div class="cube-wrap" aria-hidden="true"><div class="cube"${turned}>${six.map((sd, i) => `<div class="cube-f f${i + 1}">${faceHtml(sd, '', '', style)}</div>`).join('')}</div></div>`;
 }
 function cardHtml() {
   if (!state.ui || !(state.ui.card || state.ui.def)) return '';
@@ -1171,10 +1203,10 @@ function cardHtml() {
     ? `${faceHtml(sd, 'mini', '', def.dieStyle)}<div>${ult && pick === ult.i ? '<b class="ult-tag">Ultimate</b> ' : ''}<b>${sideName(sd)}</b> ${sideHelp(sd)} ${tags}</div>`
     : `<div>${roleHelp ? roleHelp + '<br>' : ''}Tap a face to see what it does.${extra ? ` <span class="muted">${extra}</span>` : ''}</div>`;
   const bg = def.card
-    ? `<div class="hc-bg" style="background-image:url('${art(def.card)}')"></div>`
-    : `<div class="hc-bg is-plain" style="--pc:${def.color}">${portraitHtml(h, true)}</div>`;
+    ? `<div class="hc-bg" data-action="artOnly" style="background-image:url('${art(def.card)}')"></div>`
+    : `<div class="hc-bg is-plain" data-action="artOnly" style="--pc:${def.color}">${portraitHtml(h, true)}</div>`;
   return `<div class="overlay hc-overlay" data-action="closeCard"><div class="hc-stack" data-stop>
-    <div class="hcard" style="--pc:${def.color}">
+    <div class="hcard${state.ui.artOnly ? ' is-art-only' : ''}" style="--pc:${def.color}">
       ${bg}
       <button class="hc-close" data-action="closeCard" aria-label="Close">✕</button>
       <div class="hc-ui">
@@ -1593,6 +1625,7 @@ $app.addEventListener('click', e => {
     case 'roll': return rollParty();
     case 'card': state.ui = { card: id }; return render();
     case 'closeCard': state.ui = null; return render();
+    case 'artOnly': if (state.ui) state.ui.artOnly = !state.ui.artOnly; return render(); // tap the art: just the picture
     case 'side': state.ui = { ...state.ui, side: Number(id) }; return render();
     case 'bag': return openBag();
     case 'closeBag': return closeBag();

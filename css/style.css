@@ -540,7 +540,12 @@ img.px.tiny { width: 14px; height: 14px; vertical-align: -2px; }
 .hc-dice { display: flex; align-items: flex-start; justify-content: space-between; gap: 1cqw; }
 .hc-left { display: grid; gap: 5cqw; justify-items: center; padding-top: 1cqw; width: 30cqw; flex: none; }
 .hc-count { font: 900 5.6cqw/1 var(--font-display); color: #f6e7c4; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
-.cube-wrap { width: 21cqw; height: 21cqw; perspective: 110cqw; }
+.cube-wrap { width: 21cqw; height: 21cqw; perspective: 110cqw; cursor: grab; touch-action: none; }
+.cube-wrap:active { cursor: grabbing; }
+.hc-bg { cursor: zoom-in; }
+.hcard.is-art-only .hc-bg { cursor: zoom-out; }
+.hcard.is-art-only .hc-ui, .hcard.is-art-only .hc-close { display: none; }
+.hc-stack:has(.is-art-only) .hc-caption { visibility: hidden; }
 .cube { position: relative; width: 21cqw; height: 21cqw; transform-style: preserve-3d; animation: cube-spin 9s linear infinite; }
 .cube-f { position: absolute; inset: 0; }
 .cube-f .die { width: 21cqw; height: 21cqw; border-radius: 0; box-shadow: inset 0 0 0 0.5cqw #d9a640; }
