@@ -107,7 +107,10 @@
     return `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }
   window.SPRITES = Object.fromEntries(Object.entries(SPRITE_ROWS).map(([k, rows]) => [k, sprite(rows)]));
-  window.icon = (name, cls = '') => `<img class="px ${cls}" src="${SPRITES[name] || SPRITES.question}" alt="">`;
+  // Icons from the Retro Dice kit (art/icons) win over the drawn sprites.
+  const KIT_ICONS = { heart: 'heart', swords: 'double_sword', sword: 'sword', shield: 'steel_shield', bow: 'bow', recruit: 'recruit', star: 'gold_star', leaf: 'autumn_leaf' };
+  const kit = name => KIT_ICONS[name] && typeof art === 'function' ? art(`art/icons/${KIT_ICONS[name]}.png`) : null;
+  window.icon = (name, cls = '') => `<img class="px ${cls}" src="${kit(name) || SPRITES[name] || SPRITES.question}" alt="">`;
 
   // ---------- painted-in-code pixel scenes ----------
   function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }

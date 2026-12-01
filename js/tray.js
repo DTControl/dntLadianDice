@@ -100,12 +100,30 @@ const Tray = (() => {
   }
 
   // spec: { text, bg, fg, glyph?, mark? }  mark = underline for 6/9
+  const imageCache = new Map();
+  // Warm the kit faces so the first throw already shows them.
+  function preload(urls) { for (const u of urls) if (u && !imageCache.has(u)) imageCache.set(u, Object.assign(new Image(), { src: u })); }
   function faceTexture(spec) {
     const id = JSON.stringify(spec);
     if (textureCache.has(id)) return textureCache.get(id);
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d');
+    if (spec.img) { // a face from the Retro Dice kit: pixel art, keep it crisp
+      const tex = new THREE.CanvasTexture(c);
+      tex.magFilter = THREE.NearestFilter;
+      const paint = im => {
+        g.imageSmoothingEnabled = false;
+        g.drawImage(im, 0, 0, 128, 128);
+        if (spec.tint) { g.globalAlpha = 0.35; g.fillStyle = spec.tint; g.fillRect(0, 0, 128, 128); g.globalAlpha = 1; }
+        tex.needsUpdate = true;
+      };
+      const im = imageCache.get(spec.img) || Object.assign(new Image(), { src: spec.img });
+      imageCache.set(spec.img, im);
+      if (im.complete && im.naturalWidth) paint(im); else im.addEventListener('load', () => { paint(im); draw(); }, { once: true });
+      textureCache.set(id, tex);
+      return tex;
+    }
     g.fillStyle = spec.bg; g.fillRect(0, 0, 128, 128);
     g.fillStyle = spec.fg;
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -460,8 +478,9 @@ const Tray = (() => {
       if (!to.width) return null;
       const chip = document.createElement('div');
       chip.className = 'fly-die';
-      chip.textContent = fl.face.text === '' || fl.face.text == null ? '–' : fl.face.text;
-      Object.assign(chip.style, { background: fl.face.bg, color: fl.face.fg, width: to.width + 'px', height: to.height + 'px', fontSize: Math.round(to.height * 0.5) + 'px' });
+      if (fl.face.img) { chip.classList.add('is-art'); chip.style.backgroundImage = `url("${fl.face.img}")`; }
+      else { chip.textContent = fl.face.text === '' || fl.face.text == null ? '–' : fl.face.text; chip.style.background = fl.face.bg; chip.style.color = fl.face.fg; }
+      Object.assign(chip.style, { width: to.width + 'px', height: to.height + 'px', fontSize: Math.round(to.height * 0.5) + 'px' });
       document.body.appendChild(chip);
       const s0 = fl.size / to.width;
       const x0 = fl.from.x - to.width / 2, y0 = fl.from.y - to.height / 2;
@@ -477,5 +496,5 @@ const Tray = (() => {
 
   function clearDice() { for (const key of [...dice.keys()]) removeDie(key); draw(); }
 
-  return { init, open, close, roll, flyOut, cycleSpeed, speedLabel, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
+  return { init, open, close, roll, flyOut, preload, cycleSpeed, speedLabel, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
 })();

@@ -49,6 +49,7 @@ $app.innerHTML = `
   <div id="screen"></div>
   <div id="overlays"></div>`;
 Tray.init(document.getElementById('tray'));
+Tray.preload(Object.keys(ART_DATA).filter(k => k.startsWith('art/dice/')).map(art));
 let INSTANT = false; // tests: skip all animation
 
 const $ = id => document.getElementById(id);
@@ -401,7 +402,15 @@ function sideFace(side) {
   const a = ACTIONS[side.action];
   const sub = (side.tags || []).map(t => TAGS[t].short).join('');
   const text = side.action === 'Blank' ? '' : NO_NUMBER[side.action] || side.value;
-  return { text, bg: a.color, fg: a.ink, glyph: side.action, sub: side.pool ? side.pool.slice(0, 3).toUpperCase() : sub };
+  return { img: art(faceArt(side)), text, bg: a.color, fg: a.ink, glyph: side.action, sub: side.pool ? side.pool.slice(0, 3).toUpperCase() : sub };
+}
+
+// A die face as HTML: the kit's art when there is a face for it, else the old coloured square.
+function faceHtml(sd, cls = '', extra = '') {
+  const pic = faceArt(sd);
+  if (pic) return `<span class="die face ${cls}" ${extra}><img src="${art(pic)}" alt="${sd.action}${sd.value ? ' ' + sd.value : ''}"></span>`;
+  const a = ACTIONS[sd.action] || ACTIONS.Blank;
+  return `<span class="die ${cls}" ${extra} style="background:${a.color};color:${a.ink}">${sd.action === 'Blank' ? '–' : NO_NUMBER[sd.action] || sd.value}</span>`;
 }
 function heroFaces(h) { return h.sides.map(sideFace); }
 // Faces for the sides with no number.
@@ -409,7 +418,7 @@ const NO_NUMBER = { Untargetable: 'U', Recruit: '+' };
 
 function monsterFaces(m) {
   return Array.from({ length: DICE[m.die].sides }, (_, i) => ({
-    text: i + 1, bg: '#a8342a', fg: '#fbeee6', mark: i + 1 === 6 || i + 1 === 9,
+    img: art(monsterFaceArt(i + 1)), text: i + 1, bg: '#a8342a', fg: '#fbeee6', mark: i + 1 === 6 || i + 1 === 9,
   }));
 }
 
@@ -417,7 +426,7 @@ function throwsFor(u) {
   if (u.intent) return [{ key: `${u.id}:0`, monster: true, dieKey: u.die, value: u.intent.roll.side, label: u.label, faces: monsterFaces(u) }];
   return u.roll.thrown.map((t, i) => ({
     key: `${u.id}:${i}`, dieKey: u.die, value: t.side, label: short(u),
-    faces: heroFaces(u).map(f => (t.bonus ? { ...f, bg: '#d6a23f' } : f)),
+    faces: heroFaces(u).map(f => (t.bonus ? { ...f, bg: '#d6a23f', tint: '#d6a23f' } : f)),
   }));
 }
 
@@ -709,7 +718,9 @@ function monsterHtml(m) {
   else if (!target) intent = 'No one to hit';
   else intent = `Hits <b>${target.name}</b> for <b>${m.intent.roll.value}</b>`;
   const die = shown
-    ? `<div class="die badge m-die" data-die="${m.id}">${m.intent.roll.value}</div>`
+    ? (monsterFaceArt(m.intent.roll.value)
+      ? `<div class="die badge m-die face" data-die="${m.id}"><img src="${art(monsterFaceArt(m.intent.roll.value))}" alt="${m.intent.roll.value}"></div>`
+      : `<div class="die badge m-die" data-die="${m.id}">${m.intent.roll.value}</div>`)
     : `<div class="die badge ${dead ? 'is-empty' : 'is-pending'}" data-die="${m.id}">${state.phase === 'formation' || dead ? '' : '·'}</div>`;
   return `
     <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''}"
@@ -732,9 +743,9 @@ function monsterHtml(m) {
 // Accepts a party member ({hero}) or a plain look ({name, color, portrait, kind}).
 function portraitHtml(u, big) {
   const def = u.hero ? HEROES[u.hero] : u;
-  const art = u.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
-  const inner = art
-    ? `<img src="${art}" alt="">`
+  const pic = u.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
+  const inner = pic
+    ? `<img src="${art(pic)}" alt="">`
     : `<span>${def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0]}</span>`;
   const kind = u.kind || (def.category === 'Special pawn' ? 'is-special' : def.category === 'Pawn' ? 'is-pawn' : 'is-hero');
   return `<div class="portrait ${big ? 'big' : ''} ${kind}" style="--pc:${def.color}">${inner}</div>`;
@@ -750,7 +761,9 @@ function dieBadge(h) {
   const act = ACTIONS[r.action];
   const reach = outOfReach(h) && state.phase === 'assign' ? ' is-noreach' : '';
   const tip = r.action === 'Recruit' ? `Recruit ${r.pool}` : `${r.action}${r.value ? ' ' + r.value : ''}${r.text ? ' (' + r.text + ')' : ''}${isRanged(r) ? ', ranged' : ''}${reach ? ': can\'t reach from the back' : ''}`;
-  return `<div class="die badge${reach}" title="${tip}" data-die="${h.id}" style="background:${r.thrown.some(t => t.bonus) ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : NO_NUMBER[r.action] || r.value}</div>`;
+  const bonus = r.thrown.some(t => t.bonus) ? ' is-bonus' : '';
+  if (faceArt(r)) return `<div class="die badge face${reach}${bonus}" title="${tip}" data-die="${h.id}"><img src="${art(faceArt(r))}" alt=""></div>`;
+  return `<div class="die badge${reach}${bonus}" title="${tip}" data-die="${h.id}" style="background:${bonus ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : NO_NUMBER[r.action] || r.value}</div>`;
 }
 
 function heroHtml(h) {
@@ -826,32 +839,76 @@ function previewMember(key) {
     maxHp: lv.hp, hp: lv.hp, items: [...def.items], row: null, portrait: Array.isArray(def.portrait) ? def.portrait[0] : def.portrait };
 }
 
-// The hero's full card: illustration, level, and every side of their die.
+// The hero's full card, laid out like the Laedina mockup: big art, name banner, level tabs,
+// a spinning die and the die unfolded as a cross. Tap a face to read what it does.
+function sideName(sd) {
+  if (sd.action === 'Recruit') return `Recruit ${sd.pool} member`;
+  if (sd.action === 'Blank') return 'Blank';
+  if (sd.action === 'Untargetable') return 'Untargetable';
+  return `${(sd.tags || []).includes('ranged') ? 'Ranged ' : ''}${sd.action} ${sd.value}`;
+}
+function sideHelp(sd) {
+  if (sd.action === 'Blank') return 'Does nothing.';
+  if (sd.action === 'Untargetable') return SIDE_HELP.Untargetable;
+  if (sd.action === 'Recruit') return SIDE_HELP.Recruit;
+  if (sd.action === 'Damage') return `Hit a monster for ${sd.value}.${(sd.tags || []).includes('ranged') ? ' Ranged: works from the backline and reaches the back row.' : ' Front row only, and only from the frontline.'}`;
+  if (sd.action === 'Shield') return `Give someone ${sd.value} shield until your next turn.`;
+  if (sd.action === 'Heal') return `Heal someone for ${sd.value}.`;
+  return '';
+}
+// Cross net for a d6: one face above, four across, one below (like an unfolded box).
+const NET6 = [[4, 1, 2], [6, 2, 1], [2, 2, 2], [3, 2, 3], [1, 2, 4], [5, 3, 2]]; // [side, row, col]
+function netHtml(sides, pick) {
+  const cell = (sd, i, r, c) => `<button class="net-face ${i === pick ? 'is-on' : ''}" data-action="side" data-id="${i}" style="grid-row:${r};grid-column:${c}" aria-label="Side ${i + 1}: ${sideName(sd)}">${faceHtml(sd, 'net')}</button>`;
+  if (sides.length === 6) return `<div class="net is-cross">${NET6.map(([n, r, c]) => cell(sides[n - 1], n - 1, r, c)).join('')}</div>`;
+  return `<div class="net is-grid">${sides.map((sd, i) => cell(sd, i, 1 + Math.floor(i / 5), 1 + (i % 5))).join('')}</div>`;
+}
+function cubeHtml(sides) {
+  const six = sides.length === 6 ? sides : sides.slice(0, 6);
+  return `<div class="cube-wrap" aria-hidden="true"><div class="cube">${six.map((sd, i) => `<div class="cube-f f${i + 1}">${faceHtml(sd)}</div>`).join('')}</div></div>`;
+}
 function cardHtml() {
   if (!state.ui || !(state.ui.card || state.ui.def)) return '';
   const h = state.ui.card ? hero(state.ui.card) : previewMember(state.ui.def);
   if (!h) return '';
   const def = HEROES[h.hero];
-  const levels = h.pawn ? `<span class="lvl is-on">${h.category}</span>` : [1, 2, 3].map(l => `<span class="lvl ${l === h.level ? 'is-on' : ''} ${def.levels[l] ? '' : 'is-todo'}">L${l}</span>`).join('');
-  const sides = h.sides.map((sd, i) => {
-    const a = ACTIONS[sd.action];
-    const tags = (sd.tags || []).map(t => `<div class="side-tag" title="${TAGS[t].desc}">${TAGS[t].label}: <span class="muted">${TAGS[t].desc}</span></div>`).join('');
-    const name = sd.action === 'Recruit' ? `Recruit ${sd.pool} member` : NO_NUMBER[sd.action] || sd.action === 'Blank' ? sd.action : `${sd.action} ${sd.value}`;
-    return `<li class="side">
-      <div class="side-n">${i + 1}</div>
-      <div class="die mini" style="background:${a.color};color:${a.ink}">${sd.action === 'Blank' ? '–' : NO_NUMBER[sd.action] || sd.value}</div>
-      <div class="side-text"><b>${name}</b>${tags}${SIDE_HELP[sd.action] ? `<div class="side-tag"><span class="muted">${SIDE_HELP[sd.action]}</span></div>` : ''}</div>
-    </li>`;
-  }).join('');
+  const pick = Math.min(state.ui.side || 0, h.sides.length - 1);
+  const sd = h.sides[pick];
+  const levels = h.pawn
+    ? `<span class="lvl-tab is-on">${h.category}</span>`
+    : [1, 2, 3].map(l => `<span class="lvl-tab ${l === h.level ? 'is-on' : ''} ${def.levels[l] ? '' : 'is-todo'}">L${l}</span>`).join('');
+  const emblem = def.emblem
+    ? `<img src="${art(def.emblem)}" alt="">`
+    : `<span>${def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0]}</span>`;
+  const artBox = def.card
+    ? `<div class="hc-art" style="background-image:url('${art(def.card)}')"></div>`
+    : `<div class="hc-art is-plain" style="--pc:${def.color}">${portraitHtml(h, true)}</div>`;
+  const where = h.row ? ` · ${h.row === 'front' ? 'Frontline' : 'Backline'}` : '';
+  const role = h.pawn ? `${h.category} · ${def.pool}` : h.role;
+  const tags = (sd.tags || []).filter(t => t !== 'ranged').map(t => `${TAGS[t].label}: ${TAGS[t].desc}`).join(' ');
   const next = def.levels[h.level + 1];
-  return `<div class="overlay" data-action="closeCard"><div class="panel sheet card" data-stop>
-    <div class="card-art" style="--pc:${def.color}">${portraitHtml(h, true)}</div>
-    <div class="card-title"><h2>${h.name}</h2><div class="levels">${levels}</div></div>
-    <p class="card-meta">${h.pawn ? `${h.category} · pool ${def.pool} · can't reroll` : h.role} · ${h.hp}/${h.maxHp} HP · ${diceLabel(h)}${h.row ? ` · ${h.row}line` : ''}${h.items.length ? ' · ' + h.items.map(i => ITEMS[i].name).join(', ') : ''}</p>
-    <ul class="sides">${sides}</ul>
-    ${def.notes[h.level] ? `<p class="card-next">${def.notes[h.level]}</p>` : ''}
-    ${h.level < 3 && !h.pawn ? `<p class="muted card-next">Level ${h.level + 1}: ${next ? `ready (${next.hp} HP, ${next.die})` : 'not designed yet'}.</p>` : ''}
-    <button class="btn" data-action="closeCard">Close</button>
+  const extra = [
+    h.pawn ? 'Pawns can\'t reroll.' : '',
+    h.items.length ? 'Holds ' + h.items.map(i => `<b>${ITEMS[i].name}</b> (${ITEMS[i].desc})`).join(', ') + '.' : '',
+    modFlags(h).explode ? 'Explodes: the last side throws again and adds.' : '',
+    h.level < 3 && !h.pawn ? `Level ${h.level + 1}: ${next ? `ready (${next.hp} HP, ${next.die})` : 'not designed yet'}.` : '',
+  ].filter(Boolean).join(' ');
+  return `<div class="overlay" data-action="closeCard"><div class="hcard" data-stop style="--pc:${def.color}">
+    ${artBox}
+    <button class="hc-close" data-action="closeCard" aria-label="Close">✕</button>
+    <div class="hc-body">
+      <div class="hc-title"><div class="hc-emblem">${emblem}</div><h2>${h.name}</h2></div>
+      <div class="hc-meta">${role}${where} · ${icon('heart', 'tiny')} ${h.hp}/${h.maxHp} HP · ${icon('die', 'tiny')} ${diceLabel(h)}</div>
+      <div class="hc-levels">${levels}</div>
+      <div class="hc-rule"></div>
+      <div class="hc-dice">
+        <div class="hc-left"><div class="hc-count">${icon('die', 'tiny')} Dice · ${h.sides.length}</div>${cubeHtml(h.sides)}</div>
+        ${netHtml(h.sides, pick)}
+      </div>
+      <div class="hc-side"><b>${sideName(sd)}</b> ${sideHelp(sd)} ${tags}</div>
+      ${extra ? `<p class="hc-extra">${extra}</p>` : ''}
+      ${def.notes[h.level] ? `<p class="hc-extra muted">${def.notes[h.level]}</p>` : ''}
+    </div>
   </div></div>`;
 }
 
@@ -975,7 +1032,7 @@ function overlayHtml() {
   if (state.phase === 'choose') {
     const opts = state.choice.map(k => {
       const d = HEROES[k], lv = d.levels[1];
-      const sides = lv.sides.map(sd => { const a = ACTIONS[sd.action]; return `<span class="die mini" style="background:${a.color};color:${a.ink}">${sd.action === 'Blank' ? '–' : NO_NUMBER[sd.action] || sd.value}</span>`; }).join('');
+      const sides = lv.sides.map(sd => faceHtml(sd, 'mini')).join('');
       return `<button class="pick" data-action="choose" data-id="${k}">
         ${portraitHtml({ hero: k })}
         <div class="pick-text"><b>${d.name}</b> <span class="muted">${d.role} · ${lv.hp} HP · ${lv.die}${d.items.length ? ' · ' + d.items.map(i => ITEMS[i].name).join(', ') : ''}</span>
@@ -1200,6 +1257,7 @@ $app.addEventListener('click', e => {
     case 'roll': return rollParty();
     case 'card': state.ui = { card: id }; return render();
     case 'closeCard': state.ui = null; return render();
+    case 'side': state.ui = { ...state.ui, side: Number(id) }; return render();
     case 'bag': return openBag();
     case 'closeBag': return closeBag();
     case 'useItem': return startUsing(id);
