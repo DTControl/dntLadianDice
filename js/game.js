@@ -52,6 +52,7 @@ $app.innerHTML = `
   <div id="screen"></div>
   <div id="overlays"></div>`;
 Tray.init(document.getElementById('tray'));
+document.getElementById('tray').insertAdjacentHTML('beforeend', '<div class="tray-lineup" id="lineup"></div>');
 Tray.preload(Object.keys(ART_DATA).filter(k => k.startsWith('art/dice/')).map(art));
 let INSTANT = false; // tests: skip all animation
 
@@ -60,20 +61,33 @@ const short = h => h.tag;
 let pawnCount = {};
 
 // A party member: a hero at one level, or a pawn, with their own HP and row.
-// Pawns can appear many times, so they get a number: "SGE Member 2".
+// Pawns can appear many times, so they get a number ("SGE Recruit 2") or, for SGE skirts, a name.
 function makeMember(heroKey, level, row, items = [], pos = null) {
   const def = HEROES[heroKey];
   const lv = def.levels[level];
   const pawn = def.category !== 'Hero';
   const n = pawn ? (pawnCount[heroKey] = (pawnCount[heroKey] || 0) + 1) : 0;
+  const look = def.pics ? sgeLook(def) : null;
   return {
     id: n ? `${heroKey}${n}` : heroKey, hero: heroKey, level, category: def.category, pawn,
-    name: n ? `${def.name} ${n}` : def.name, tag: n ? `${def.tag}${n}` : def.tag, role: def.role,
+    name: look && look.name ? look.name : n ? `${def.name} ${n}` : def.name, nick: look && look.nick || null, tag: n ? `${def.tag}${n}` : def.tag, role: def.role,
     die: lv.die, sides: lv.sides, mods: lv.mods, maxHp: lv.hp, hp: lv.hp, row, items,
     pos: pos ?? freePos(row) ?? 0,
-    portrait: Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
+    portrait: look ? look.img : Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
     dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false,
   };
+}
+
+// SGE summons: a random portrait from the set (one nobody in the party has yet) and a name that fits it.
+function sgeLook(def) {
+  const taken = new Set((state.heroes || []).map(h => h.portrait));
+  const takenNames = new Set((state.heroes || []).map(h => h.name));
+  const free = def.pics.filter(p => !taken.has(p.img));
+  const p = pick(free.length ? free : def.pics);
+  if (!p.title) return { img: p.img };
+  const names = SGE_NAMES[p.sex].filter(nm => !takenNames.has(`${p.title} ${nm}`));
+  const given = pick(names.length ? names : SGE_NAMES[p.sex]);
+  return { img: p.img, name: `${p.title} ${given}`, nick: given };
 }
 
 function log(msg) {
@@ -669,18 +683,68 @@ function tapHero(id) {
   render();
 }
 
-function recruit(h) {
-  snapshot();
+async function recruit(h) {
+  if (state.anim) return;
   const pool = h.roll.pool;
-  if (livingHeroes().length >= PARTY_MAX) log('The party is full. No one joins.');
-  else {
-    const r = makeMember(drawFromPool(pool), 1, 'front');
-    if (!seat(r, newcomerRow(true))) { log('No room on the board. No one joins.'); h.used = true; return afterUse(); }
-    state.heroes.push(r);
-    log(`${h.name} recruits ${r.name}${r.category === 'Special pawn' ? ' (special!)' : ''}. They roll next turn.`);
-  }
   h.used = true;
+  if (livingHeroes().length >= PARTY_MAX) { log('The party is full. No one joins.'); return afterUse(); }
+  const r = makeMember(drawFromPool(pool), 1, 'front');
+  if (!seat(r, newcomerRow(true))) { log('No room on the board. No one joins.'); return afterUse(); }
+  state.selected = null;
+  if (!INSTANT) { state.anim = true; render(); await summonShow(r, h); state.anim = false; }
+  state.heroes.push(r);
+  state.undo = []; // a summon is final: no undoing your way to a better pull
+  log(`${h.name} summons ${r.name}${r.category === 'Special pawn' ? ' (special!)' : ''}. They roll next turn.`);
   afterUse();
+}
+
+// The gacha pull: gold spotlight, the palace flashes, "Help is coming..", then the portrait drops in.
+// Tap anywhere to skip ahead.
+function summonShow(r, by) {
+  const special = r.category === 'Special pawn';
+  const def = HEROES[r.hero];
+  const fast = reduced();
+  return new Promise(done => {
+    const o = document.createElement('div');
+    o.className = `summon${special ? ' is-special' : ''}`;
+    const faces = heroFaces(r).map(f => `<img src="${f.img}" alt="">`).join('');
+    o.innerHTML = `
+      <div class="sm-rays"></div>
+      <img class="sm-palace" src="${art('art/cards/sge_palace.jpg')}" alt="">
+      <div class="sm-beam"></div>
+      <div class="sm-text">Help is coming..</div>
+      <div class="sm-card" style="--pc:${def.color}">
+        <div class="sm-pic"><img src="${art(r.portrait)}" alt=""></div>
+        <div class="sm-tag">${special ? 'SPECIAL PAWN' : 'SGE pawn'}</div>
+        <div class="sm-name">${r.name}</div>
+        <div class="sm-meta">${'<i class="sm-heart"></i>'.repeat(r.maxHp)}</div>
+        <div class="sm-dice">${faces}</div>
+      </div>
+      <div class="sm-skip">tap to continue</div>`;
+    document.body.appendChild(o);
+    let step = 0, timer = null, closed = false;
+    const steps = [
+      () => { o.classList.add('s-spot'); Sfx.summon(); return fast ? 200 : 700; },
+      () => { o.classList.add('s-palace'); return fast ? 200 : 900; },
+      () => { o.classList.add('s-text'); return fast ? 300 : (special ? 1500 : 1100); },
+      () => { o.classList.add('s-reveal'); Sfx.reveal(special); return fast ? 400 : (special ? 2600 : 1900); },
+      () => close(),
+    ];
+    const close = () => {
+      if (closed) return; closed = true; clearTimeout(timer);
+      o.classList.add('s-out');
+      setTimeout(() => { o.remove(); done(); }, fast ? 0 : 260);
+    };
+    const next = () => { if (closed) return; const ms = steps[step++](); if (ms != null) timer = setTimeout(next, ms); };
+    // a tap jumps straight to the reveal; a tap on the reveal closes it
+    o.addEventListener('click', () => {
+      if (step >= 4) return close();
+      clearTimeout(timer);
+      o.classList.add('s-spot', 's-palace', 's-text');
+      step = 3; next();
+    });
+    next();
+  });
 }
 
 function afterUse() {
@@ -885,7 +949,8 @@ function hearts(hp, max) {
   const n = Math.max(0, hp);
   let out = '';
   for (let i = 0; i < max; i++) out += `<i class="ht ${i < n ? 'full' : ''}"></i>`;
-  return `<div class="hearts" title="${n}/${max} HP" aria-label="${n} of ${max} HP">${out}</div>`;
+  const low = n > 0 && n <= Math.max(2, Math.ceil(max / 4));
+  return `<div class="hearts${low ? ' is-low' : ''}${n === 0 ? ' is-zero' : ''}" title="${n}/${max} HP" aria-label="${n} of ${max} HP">${out}<b class="hp-n">${n}</b></div>`;
 }
 
 function hpBar(hp, max) {
@@ -986,7 +1051,7 @@ function heroHtml(h) {
   const cls = [
     'slot', 'hero', kindClass(h),
     h.locked && state.phase === 'rolling' ? 'is-locked' : '',
-    h.used ? 'is-used' : '',
+    h.used && state.phase !== 'enemy' ? 'is-used' : '', // everyone stands back up when the monsters strike
     state.selected === h.id ? 'is-selected' : '',
     state.hits[h.id] ? 'is-hit' : '',
     usingItem || targeting ? 'is-healable' : '',
@@ -1007,7 +1072,7 @@ function heroHtml(h) {
     <div class="${cls}" ${drag} data-unit="${h.id}">
       <button class="h-body" data-action="${action}" data-id="${h.id}" ${enabled ? '' : 'disabled'}
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
-        <div class="h-name">${h.name}</div>
+        <div class="h-name">${h.nick || h.name}</div>
         <div class="pf-wrap">${portraitHtml(h)}${dieBadge(h)}</div>
         ${hearts(h.hp, h.maxHp)}
         ${h.shield || h.untargetable ? `<div class="h-foot">
@@ -1139,6 +1204,20 @@ function partyHtml() {
   return row('front', front, 'Frontline', c.front) + row('back', back, 'Backline', c.back);
 }
 
+// Before the roll the heroes already stand in the tray, waiting, with the big Roll button.
+// (Pawns stay on the board: they're the small fry.) Tap a hero to open their card.
+function lineupHtml() {
+  if (state.phase !== 'intent' || state.rolling || state.using || state.ui) return '';
+  const stars = livingHeroes().filter(h => !h.pawn);
+  const cards = stars.map((h, i) => {
+    const def = HEROES[h.hero];
+    const pic = def.card || h.portrait;
+    return `<button class="lineup-card${def.card ? ' has-card' : ''}" style="--pc:${def.color};--i:${i}" data-action="card" data-id="${h.id}" aria-label="${h.name}'s card">
+      ${pic ? `<img src="${art(pic)}" alt="">` : ''}<b>${h.name}</b></button>`;
+  }).join('');
+  return `<div class="lineup-cards">${cards}</div><button class="roll-big" data-action="roll">${icon('die')}ROLL</button>`;
+}
+
 function itemsBtn(disabled) {
   const n = Object.values(state.bag).reduce((a, b) => a + b, 0);
   return `<button class="btn" data-action="bag" ${disabled ? 'disabled' : ''}>${icon('bag')}Items <span class="pill">${n}</span></button>`;
@@ -1154,8 +1233,8 @@ function controlsHtml() {
   }
   if (state.phase === 'intent' && !state.rolling) {
     return `
-      <p class="hint ${state.warn ? 'warn' : ''}">${state.warn || 'Tap or drag to rearrange, then Roll.'}</p>
-      <div class="btns">${itemsBtn()}<button class="btn primary" data-action="roll">${icon('die')}Roll</button></div>`;
+      <p class="hint ${state.warn ? 'warn' : ''}">${state.warn || 'Tap or drag to rearrange, then hit Roll in the tray.'}</p>
+      <div class="btns">${itemsBtn()}</div>`;
   }
   if (state.using) {
     return `
@@ -1324,12 +1403,19 @@ function render() {
     $('party').innerHTML = partyHtml();
     $('controls').innerHTML = controlsHtml();
   }
+  const lu = state.screen === 'battle' ? lineupHtml() : '';
+  if ($('lineup')._html !== lu) { $('lineup').innerHTML = lu; $('lineup')._html = lu; } // don't replay the pop-in on every tap
   $('screen').innerHTML = screenHtml();
   $('overlays').innerHTML = overlayHtml() + bagHtml() + cardHtml();
   if (state.screen === 'battle') drawAims(); else $('aims').innerHTML = '';
 }
 
 // ---------- screens: title, map, heroes, collection, settings ----------
+
+// All SGE pawns sit behind one card (the palace is their placeholder art).
+function sgeGalleryCard() {
+  return `<button class="gallery-card frame-sm" data-action="sge"><img class="group-pic" src="${art('art/cards/sge_palace.jpg')}" alt=""><b>SGE pawns</b><span>Laedina's summons</span></button>`;
+}
 
 function screenHtml() {
   if (state.screen === 'title') {
@@ -1378,14 +1464,33 @@ function screenHtml() {
     </div>`;
   }
   if (state.screen === 'heroes') {
-    const cards = Object.entries(HEROES).filter(([, d]) => d.levels[1]).map(([k, d]) => `
+    const cards = Object.entries(HEROES).filter(([, d]) => d.levels[1] && !d.group).map(([k, d]) => `
       <button class="gallery-card frame-sm" data-action="viewHero" data-id="${k}">${portraitHtml(previewMember(k))}<b>${d.name}</b><span>${d.category === 'Hero' ? d.role : d.category}</span></button>`).join('');
-    return `<div class="sub-screen"><h2 class="sub-title">Heroes</h2><div class="gallery">${cards}</div><button class="btn" data-action="back">Back</button></div>`;
+    return `<div class="sub-screen"><h2 class="sub-title">Heroes</h2><div class="gallery">${cards}${sgeGalleryCard()}</div><button class="btn" data-action="back">Back</button></div>`;
+  }
+  if (state.screen === 'sge') {
+    const members = Object.entries(HEROES).filter(([, d]) => d.group === 'SGE');
+    const total = members.reduce((a, [, d]) => a + ((POOLS.SGE || []).find(p => p.key === keyOf(d.name)) || { chance: 0 }).chance, 0);
+    const rows = members.map(([k, d]) => {
+      const lv = d.levels[1];
+      const chance = ((POOLS.SGE || []).find(p => p.key === k) || { chance: 0 }).chance;
+      const faces = lv.sides.map(sd => `<img src="${art(faceArt(sd, d.dieStyle))}" alt="">`).join('');
+      return `<li class="bag-item"><button class="sge-row" data-action="viewHero" data-id="${k}" style="background:none;border:0;color:inherit;padding:0;cursor:pointer">
+        ${portraitHtml(previewMember(k))}
+        <div class="bag-text"><b>${d.name}</b> <span class="muted">${d.category} · ${lv.hp} HP · ${total ? Math.round(chance / total * 100) : 0}%</span><div class="sge-faces">${faces}</div></div></button></li>`;
+    }).join('');
+    const strip = set => `<div class="sge-strip">${SGE_PORTRAITS[set].replace(/\s/g, '').split('').map((_, i) => `<img src="${art(`art/sge/${set}_${String(i + 1).padStart(2, '0')}.png`)}" alt="">`).join('')}</div>`;
+    return `<div class="sub-screen"><h2 class="sub-title">SGE pawns</h2>
+      <img class="sge-banner" src="${art('art/cards/sge_palace.jpg')}" alt="">
+      <p class="sge-intro">Laedina's summons. 90% a pawn, 10% a special pawn. Each pull gets a random face and a name.</p>
+      <ul class="bag">${rows}</ul>
+      <p class="sge-intro">Recruits</p>${strip('recruit')}<p class="sge-intro">Blue Skirts</p>${strip('blue')}<p class="sge-intro">Red Skirts</p>${strip('red')}
+      <button class="btn" data-action="${state.sgeBack || 'heroes'}">Back</button></div>`;
   }
   if (state.screen === 'collection') {
     const all = [...Object.values(ITEMS).map(i => ({ ...i, kind: 'Equip' })), ...Object.values(CONSUMABLES).map(c => ({ ...c, kind: 'Consumable' }))];
     const rows = all.map(i => `<li class="bag-item">${icon(i.icon, 'big')}<div class="bag-text"><b>${i.name}</b> <span class="muted">${i.kind}</span><br><span class="muted">${i.desc}</span></div></li>`).join('');
-    return `<div class="sub-screen"><h2 class="sub-title">Collection</h2><ul class="bag">${rows}</ul><button class="btn" data-action="back">Back</button></div>`;
+    return `<div class="sub-screen"><h2 class="sub-title">Collection</h2><div class="gallery">${sgeGalleryCard()}</div><ul class="bag">${rows}</ul><button class="btn" data-action="back">Back</button></div>`;
   }
   if (state.screen === 'settings') {
     return `<div class="sub-screen"><h2 class="sub-title">Settings</h2>
@@ -1492,6 +1597,7 @@ $app.addEventListener('click', e => {
     case 'continue': return continueRun();
     case 'title': state.screen = 'title'; state.ui = null; return render();
     case 'heroes': case 'collection': case 'settings': state.screen = el.dataset.action; return render();
+    case 'sge': state.sgeBack = state.screen; state.screen = 'sge'; return render();
     case 'back': state.screen = 'title'; state.ui = null; return render();
     case 'viewHero': state.ui = { def: id }; return render();
     case 'node': return enterNode(id);

@@ -42,5 +42,8 @@ const Sfx = (() => {
     final() { thump(90, 30, 0.9, 0.6); noise(0.9, 300, 0.6, 0.25, 'lowpass', 80); buzz([60, 60, 120]); },
     select() { thump(520, 700, 0.06, 0.12); },
     cancel() { thump(400, 200, 0.12, 0.2); },
+    // summon: a rising shimmer, then a bright chime on the reveal (higher and longer for a special)
+    summon() { noise(1.2, 900, 1.5, 0.18, 'bandpass', 5200); [523, 659, 784].forEach((f, i) => setTimeout(() => thump(f, f * 1.01, 0.5, 0.12), i * 180)); },
+    reveal(special) { const fs = special ? [784, 988, 1175, 1568] : [659, 988]; fs.forEach((f, i) => setTimeout(() => thump(f, f, special ? 0.9 : 0.6, 0.18), i * 90)); thump(110, 40, 0.4, 0.5); buzz(special ? [40, 50, 40, 50, 120] : [30, 40, 60]); },
   };
 })();

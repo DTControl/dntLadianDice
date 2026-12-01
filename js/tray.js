@@ -321,7 +321,10 @@ const Tray = (() => {
 
   // The tray is part of the table and never moves. open/close only set the title and the "rolling" look.
   async function open(title) {
+    titleEl.textContent = '';
+    void titleEl.offsetWidth; // restart the pop-in
     titleEl.textContent = title || '';
+    titleEl.classList.toggle('is-monster', /^monster/i.test(title || ''));
     isOpen = true;
     el.classList.add('is-rolling');
   }

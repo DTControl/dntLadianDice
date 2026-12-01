@@ -24,13 +24,36 @@ const HERO_ROWS = [
 
 // ===== Pawns tab =====
 // Pawns and special pawns: no levels, no rerolls. They come from pools (Starter, SGE, ...).
-// Chance = weight inside the pool: SGE Member 3 vs SGE Special 1 -> 25% of SGE recruits are special.
+// Chance = weight inside the pool, as a percent: the five SGE pawns are 18 each (90%), SGE Special 10%.
 // [Name, Category (Pawn / Special pawn), Pool, Chance, HP, Die, [Side 1 .. Side 6], Notes]
 const PAWN_ROWS = [
-  ['Recruit',     'Pawn',         'Starter', 1, 4, 'd6', ['Blank', 'Blank', 'Damage 1', 'Damage 1', 'Shield 1', 'Damage 2'], 'Placeholder weakling. The run\'s 2 starting pawns are drawn from pool Starter.'],
-  ['SGE Member',  'Pawn',         'SGE',     3, 5, 'd6', ['Blank', 'Damage 1', 'Damage 1', 'Damage 2', 'Shield 1', 'Shield 2'], 'Placeholder. Rename and redesign.'],
-  ['SGE Special', 'Special pawn', 'SGE',     1, 7, 'd6', ['Blank', 'Damage 2', 'Damage 2', 'Shield 2', 'Heal 2', 'Ranged 3 damage'], 'Placeholder special pawn.'],
+  ['Recruit',      'Pawn',         'Starter', 1,  4, 'd6', ['Blank', 'Blank', 'Damage 1', 'Damage 1', 'Shield 1', 'Damage 2'], 'Placeholder weakling. The run\'s 2 starting pawns are drawn from pool Starter.'],
+  ['SGE Recruit',  'Pawn',         'SGE',     18, 3, 'd6', ['Blank', 'Blank', 'Blank', 'Shield 1', 'Shield 1', 'Damage 1'], 'You listed 5 sides; the 6th is a 3rd Blank. Change it here.'],
+  ['Blue Skirt 1', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Damage 1', 'Damage 1', 'Heal 2'], 'Gets a name from SGE_NAMES: "Blue Skirt Elodie".'],
+  ['Blue Skirt 2', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Heal 2', 'Heal 2', 'Heal 2'], 'Gets a name from SGE_NAMES.'],
+  ['Red Skirt 1',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 1', 'Damage 1', 'Heal 5'], 'Gets a name from SGE_NAMES: "Red Skirt Corvin".'],
+  ['Red Skirt 2',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 2', 'Damage 2', 'Heal 3'], 'Gets a name from SGE_NAMES.'],
+  ['SGE Special',  'Special pawn', 'SGE',     10, 7, 'd6', ['Blank', 'Damage 2', 'Damage 2', 'Shield 2', 'Heal 2', 'Ranged 3 damage'], 'Placeholder. Will become a set of named characters with their own dice and abilities.'],
 ];
+
+// ===== SGE names =====
+// Blue Skirts and Red Skirts get "Blue Skirt <name>" / "Red Skirt <name>" when summoned.
+// The name matches the portrait: boys get a name from male, girls from female. Add or remove freely.
+const SGE_NAMES = {
+  female: ['Adela', 'Amalia', 'Brigitte', 'Celestine', 'Dagny', 'Elodie', 'Freya', 'Giselle', 'Helena', 'Ilse', 'Jadwiga', 'Katarina',
+           'Liesel', 'Lucienne', 'Margot', 'Mirela', 'Noemi', 'Odette', 'Petra', 'Rosalind', 'Sabine', 'Seraphine', 'Theodora', 'Ysolde', 'Zofia'],
+  male:   ['Aldric', 'Bastian', 'Casimir', 'Corvin', 'Darian', 'Emeric', 'Florian', 'Gideon', 'Henrik', 'Lorenz', 'Matthias', 'Oren',
+           'Piotr', 'Rafael', 'Soren', 'Tobias', 'Viktor', 'Wendel'],
+};
+// Portraits cut from your three grids into art/sge/ (recruit_01..15, blue_01..30, red_01..15), read left to right, top to bottom.
+// One letter per portrait: F = girl, M = boy. Fix a letter here if I read a face wrong.
+const SGE_PORTRAITS = {
+  recruit: 'FMFFF FMFFM FFFFM',
+  blue:    'FMFFFF FFMFFF MFFMMF MFFMMF MFMFMF',
+  red:     'FMFFF FMMFF MFMMF',
+};
+const sgePics = (set, title) => SGE_PORTRAITS[set].replace(/\s/g, '').split('').map((sex, i) =>
+  ({ img: `art/sge/${set}_${String(i + 1).padStart(2, '0')}.png`, sex: sex === 'M' ? 'male' : 'female', title }));
 
 // ===== Monsters tab =====
 // [Monster, Type, Row, HP min, HP max, Die, Damage bonus, First fight, Notes]
@@ -152,8 +175,13 @@ const HERO_LOOKS = {
   'Hero 4':  { color: '#3f7a52', portrait: null },
   'Hero 5':  { color: '#356f9e', portrait: null },
   'Recruit':     { color: '#5d6670', portrait: ['art/recruit-a.png', 'art/recruit-b.png'] },
-  'SGE Member':  { color: '#4d6b6b', portrait: null },
-  'SGE Special': { color: '#9a7a2a', portrait: null },
+  // SGE: blue-and-white dice. A summon picks one portrait (and a matching name) from its set.
+  'SGE Recruit':  { color: '#2c4a8c', portrait: 'art/sge/recruit_01.png', pics: sgePics('recruit', null), dieStyle: 'sge', group: 'SGE' },
+  'Blue Skirt 1': { color: '#2c4a8c', portrait: 'art/sge/blue_01.png', pics: sgePics('blue', 'Blue Skirt'), dieStyle: 'sge', group: 'SGE' },
+  'Blue Skirt 2': { color: '#2c4a8c', portrait: 'art/sge/blue_08.png', pics: sgePics('blue', 'Blue Skirt'), dieStyle: 'sge', group: 'SGE' },
+  'Red Skirt 1':  { color: '#8c2c2c', portrait: 'art/sge/red_01.png', pics: sgePics('red', 'Red Skirt'), dieStyle: 'sge', group: 'SGE' },
+  'Red Skirt 2':  { color: '#8c2c2c', portrait: 'art/sge/red_02.png', pics: sgePics('red', 'Red Skirt'), dieStyle: 'sge', group: 'SGE' },
+  'SGE Special':  { color: '#9a7a2a', portrait: 'art/cards/sge_palace.jpg', dieStyle: 'sge', group: 'SGE' },
 };
 
 // ===================================================================
@@ -228,7 +256,7 @@ const POOLS = {};
 for (const [name, category, pool, chance, hp, die, sides, notes] of PAWN_ROWS) {
   const key = keyOf(name);
   const looks = HERO_LOOKS[name] || { color: category === 'Special pawn' ? '#8a6a2e' : '#5d6670', portrait: null };
-  HEROES[key] = { name, role: category, category, pool, tag: tagOf(name), color: looks.color, portrait: looks.portrait, card: looks.card || null, emblem: looks.emblem || null, dieStyle: looks.dieStyle || null, start: false, items: [],
+  HEROES[key] = { name, role: category, category, pool, tag: tagOf(name), color: looks.color, portrait: looks.portrait, card: looks.card || null, emblem: looks.emblem || null, dieStyle: looks.dieStyle || null, pics: looks.pics || null, group: looks.group || null, start: false, items: [],
     levels: { 1: { hp, die, mods: [], sides: sides.map(parseSide) }, 2: null, 3: null }, notes: { 1: notes } };
   (POOLS[pool] = POOLS[pool] || []).push({ key, chance: Number(chance) || 1 });
 }

@@ -19,6 +19,18 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Prototype 0.8: SGE summons and polish
+
+- Laedina's summon face is a gacha pull: gold spotlight, the palace flashes, "Help is coming..", then the new pawn's card drops in. Special pawns get pink rays and a shake. Tap to skip. A summon can't be undone.
+- SGE pool (Pawns tab): SGE Recruit, Blue Skirt 1/2, Red Skirt 1/2 at 18% each, SGE Special 10% (placeholder). Blue-and-white dice (`art/dice/sge/`, made with `tools/make_die_style.py <kit> sge white navy`).
+- Portraits: `art/sge/recruit_01..15`, `blue_01..30`, `red_01..15`, cut from the three grids. Each summon picks one nobody in the party has.
+- **Names live in `SGE_NAMES` in `js/data.js`** (girls and boys lists) and in the Pawns tab. `SGE_PORTRAITS` marks each face F or M so boys get boys' names. Skirts show as "Blue Skirt Elodie" on cards and just "Elodie" on the board.
+- Laedina's L1 die uses your custom faces (`art/dice/laedina/` bow_2, bow_3, recruit, untargetable, blank).
+- Hearts are bigger, outlined, glowing, with the HP number; they beat when low and shake when hit.
+- When monsters attack, used heroes stop being greyed out.
+- Roll titles are big and pop in. Before the roll the heroes stand in the tray next to a big ROLL button (moved from the bottom bar).
+- Heroes and Collection pages show all SGE pawns behind one "SGE pawns" card (palace art), which opens a page with every type, its odds, dice and all portraits.
+
 ## Prototype 0.7: game feel
 
 - Dice are floatier and slower (lower gravity, tossed up), and sit still for about 1.5 s after landing so every result can be read. Speed button still goes 1×/2×/4×.

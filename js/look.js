@@ -42,12 +42,16 @@
     return c.toDataURL('image/jpeg', 0.85);
   }
 
-  // 7x6 pixel heart for HP.
-  function heart(fill, shine) {
+  // 7x6 pixel heart for HP, with a 1px dark outline (9x8) so it reads on any background.
+  function heart(fill, shine, line = '#14060a', shade) {
     const rows = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
-    let rects = '';
-    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') rects += `<rect x='${x}' y='${y}' width='1' height='1'/>`; }));
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'><g fill='${fill}'>${rects}</g>${shine ? `<rect x='1' y='1' width='1' height='1' fill='${shine}'/>` : ''}</svg>`;
+    const on = (x, y) => rows[y] && rows[y][x] === 'X';
+    let rects = '', edge = '', low = '';
+    for (let y = -1; y <= 6; y++) for (let x = -1; x <= 7; x++) {
+      if (on(x, y)) { rects += `<rect x='${x + 1}' y='${y + 1}' width='1' height='1'/>`; if (shade && (!on(x, y + 1) || !on(x + 1, y))) low += `<rect x='${x + 1}' y='${y + 1}' width='1' height='1'/>`; continue; }
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => on(x + dx, y + dy))) edge += `<rect x='${x + 1}' y='${y + 1}' width='1' height='1'/>`;
+    }
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'><g fill='${line}'>${edge}</g><g fill='${fill}'>${rects}</g>${shade ? `<g fill='${shade}'>${low}</g>` : ''}${shine ? `<g fill='${shine}'><rect x='2' y='2' width='2' height='1'/><rect x='2' y='3' width='1' height='1'/></g>` : ''}</svg>`;
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
 
@@ -218,8 +222,8 @@
     const root = document.documentElement.style;
     root.setProperty('--wood', `url(${wood()})`);
     root.setProperty('--felt-img', `url(${felt()})`);
-    root.setProperty('--heart-full', heart('#e0443a', '#ffb8a8'));
-    root.setProperty('--heart-empty', heart('#3a2420'));
+    root.setProperty('--heart-full', heart('#ff3b3b', '#ffffff', '#14060a', '#b0141e'));
+    root.setProperty('--heart-empty', heart('#3b2a2e', null, '#0a0305', '#2a1c20'));
     root.setProperty('--stone', `url(${stoneWall()})`);
     root.setProperty('--arena', `url(${arena()})`);
     root.setProperty('--castle', `url(${castleScene()})`);
