@@ -10,7 +10,7 @@ What works now:
 - Five heroes. Each rolls a die: d6, some with a bonus, and **Hero 5 rolls a d10**.
 - Tap dice to keep them, reroll the rest (2 rerolls per turn).
 - Tap **Attack**, then tap a die and a monster to deal that much damage. HP bars drop.
-- Dice physically tumble in 3D and land one after another. A brass badge on the die shows the total when bonuses or extra rolls add to it.
+- **Dice tray**: every die is thrown into a felt tray with real physics (three.js + cannon.js), bounces off the walls and the other dice, and lands in slow motion. d6 are cubes, the d10 is a real 10-sided die. Twin Fang throws two dice; an exploding 6 throws a gold bonus die. Kept dice stay put in the tray on a reroll and the new throw bounces off them.
 - **Items** button opens the bag: 3 Health Potions per run (heal one hero for 5, no die spent), plus a list of equipped items.
 - **End turn**: monsters hit back. Win a fight → next fight with tougher monsters. Lose everyone → new run.
 
@@ -40,5 +40,7 @@ index.html      page shell
 css/style.css   placeholder look
 js/data.js      dice, heroes, items, monsters (edit this to tune the game)
 js/dice.js      roll math
+js/tray.js      physical dice tray (3D + physics)
+lib/            three.js r128 and cannon.js 0.6.2, vendored so it works offline
 js/game.js      turn flow + rendering
 ```

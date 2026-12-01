@@ -1,0 +1,351 @@
+// LadianDice — physical dice tray.
+// Real physics (cannon.js) + 3D rendering (three.js). How it works:
+//   1. The game decides every result first (dice.js), so the rules never depend on the physics.
+//   2. The throw is simulated in one go, invisibly, until every die is at rest.
+//   3. We check which face ended up on top, then relabel the die so that face shows the decided number.
+//   4. The recorded throw is played back in slow motion.
+// If WebGL or the libraries are missing, the tray is skipped and results show instantly.
+
+const Tray = (() => {
+  const SPEED = 0.5;         // playback speed. 1 = real time, lower = slower
+  const GRAVITY = -40;
+  const DEPTH = 5.4;           // tray depth in world units. Width follows the box's aspect ratio
+  const MAX_STEPS = 60 * 8;  // give up simulating after 8s of game time
+
+  let ready = false;
+  let el, labelsEl, renderer, scene, camera, width = 12;
+  const dice = new Map();    // key -> { dieKey, mesh, label, pos, quat, labelEl }
+  const textureCache = new Map();
+
+  // ---------- geometry ----------
+
+  // d6: three.js BoxGeometry face order is +x, -x, +y, -y, +z, -z
+  const D6_NORMALS = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  const D6_LABELS = [1, 6, 2, 5, 3, 4]; // opposite faces add to 7
+
+  // d10: pentagonal trapezohedron. 10 ring vertices zig-zag around the middle, two tips.
+  const D10 = (() => {
+    const e = (1 - Math.cos(Math.PI / 5)) / (1 + Math.cos(Math.PI / 5)); // keeps every kite flat
+    const v = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5;
+      v.push([Math.cos(a), i % 2 ? -e : e, Math.sin(a)]);
+    }
+    v.push([0, 1, 0]);   // 10 top tip
+    v.push([0, -1, 0]);  // 11 bottom tip
+    const faces = [];
+    for (let k = 0; k < 5; k++) {
+      faces.push([10, (2 * k) % 10, (2 * k + 1) % 10, (2 * k + 2) % 10]);      // upper kites
+      faces.push([11, (2 * k + 1) % 10, (2 * k + 2) % 10, (2 * k + 3) % 10]);  // lower kites
+    }
+    const S = 0.78; // size relative to the d6
+    const verts = v.map(p => p.map(c => c * S));
+    // Make every face counter-clockwise from outside (cannon needs that).
+    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const normals = [];
+    for (const f of faces) {
+      const [a, b, c] = f.map(i => verts[i]);
+      let n = cross(sub(b, a), sub(c, a));
+      const centre = f.reduce((s, i) => [s[0]+verts[i][0]/4, s[1]+verts[i][1]/4, s[2]+verts[i][2]/4], [0,0,0]);
+      if (dot(n, centre) < 0) { f.reverse(); n = n.map(x => -x); }
+      const len = Math.hypot(...n);
+      normals.push(n.map(x => x / len));
+    }
+    return { verts, faces, normals, labels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
+  })();
+
+  function faceTexture(text, bg, fg) {
+    const id = text + bg + fg;
+    if (textureCache.has(id)) return textureCache.get(id);
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = fg;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `700 ${String(text).length > 1 ? 64 : 84}px "JetBrains Mono", ui-monospace, monospace`;
+    g.fillText(text, 64, 68);
+    if (text === 6 || text === 9) g.fillRect(42, 106, 44, 7); // tell 6 from 9
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = 4;
+    textureCache.set(id, t);
+    return t;
+  }
+
+  function makeMaterials(labels, colors) {
+    return labels.map(n => new THREE.MeshStandardMaterial({
+      map: faceTexture(n, colors.bg, colors.fg), roughness: 0.45, metalness: 0.05, transparent: true,
+    }));
+  }
+
+  function buildD10Geometry() {
+    const pos = [], uv = [];
+    const g = new THREE.BufferGeometry();
+    D10.faces.forEach((f, fi) => {
+      const p = f.map(i => new THREE.Vector3(...D10.verts[i]));
+      const n = new THREE.Vector3(...D10.normals[fi]);
+      const centre = p.reduce((s, q) => s.add(q.clone()), new THREE.Vector3()).multiplyScalar(0.25);
+      const tipIdx = f.findIndex(i => i >= 10);         // text points toward the die's tip
+      const up = p[tipIdx].clone().sub(centre).projectOnPlane(n).normalize();
+      const right = new THREE.Vector3().crossVectors(up, n).normalize();
+      const scale = 1.15;
+      const toUv = q => {
+        const d = q.clone().sub(centre);
+        // shift the number a bit toward the wide part of the kite
+        return [0.5 + d.dot(right) / scale, 0.42 + d.dot(up) / scale];
+      };
+      const start = pos.length / 3;
+      for (const tri of [[0, 1, 2], [0, 2, 3]]) {
+        for (const k of tri) { pos.push(p[k].x, p[k].y, p[k].z); uv.push(...toUv(p[k])); }
+      }
+      g.addGroup(start, 6, fi);
+    });
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    return g;
+  }
+  let d10Geometry, d6Geometry;
+
+  function makeBody(dieKey, mat, mass = 1) {
+    let shape;
+    if (dieKey === 'd10') {
+      shape = new CANNON.ConvexPolyhedron(D10.verts.map(v => new CANNON.Vec3(...v)), D10.faces.map(f => f.slice()));
+    } else {
+      shape = new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5));
+    }
+    const body = new CANNON.Body({ mass, material: mat });
+    body.addShape(shape);
+    body.linearDamping = 0.1;
+    body.angularDamping = 0.1;
+    return body;
+  }
+
+  function faceNormals(dieKey) { return dieKey === 'd10' ? D10.normals : D6_NORMALS; }
+  function baseLabels(dieKey) { return dieKey === 'd10' ? D10.labels.slice() : D6_LABELS.slice(); }
+
+  function topFace(dieKey, q) {
+    const quat = new THREE.Quaternion(q.x, q.y, q.z, q.w);
+    let best = -1, bestY = -Infinity;
+    faceNormals(dieKey).forEach((n, i) => {
+      const y = new THREE.Vector3(...n).applyQuaternion(quat).y;
+      if (y > bestY) { bestY = y; best = i; }
+    });
+    return best;
+  }
+
+  // ---------- setup ----------
+
+  function init(container) {
+    el = container;
+    if (typeof THREE === 'undefined' || typeof CANNON === 'undefined') return;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch (e) { return; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    el.appendChild(renderer.domElement);
+    labelsEl = document.createElement('div');
+    labelsEl.className = 'tray-labels';
+    el.appendChild(labelsEl);
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(20, 2, 1, 100);
+    camera.position.set(0, 19, 3.5);
+    camera.lookAt(0, 0, 0);
+
+    scene.add(new THREE.HemisphereLight(0xfff4e0, 0x202830, 0.75));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+    sun.position.set(-5, 14, 6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 8, bottom: -8, near: 1, far: 40 });
+    scene.add(sun);
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), new THREE.ShadowMaterial({ opacity: 0.45 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    d6Geometry = new THREE.BoxGeometry(1, 1, 1);
+    d10Geometry = buildD10Geometry();
+
+    new ResizeObserver(resize).observe(el);
+    resize();
+    ready = true;
+  }
+
+  function resize() {
+    const w = el.clientWidth, h = el.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    // Fit the tray floor to the visible area.
+    width = DEPTH * camera.aspect * 0.95;
+    draw();
+  }
+
+  function draw() {
+    if (!ready) return;
+    renderer.render(scene, camera);
+    placeLabels();
+  }
+
+  function placeLabels() {
+    const w = el.clientWidth, h = el.clientHeight;
+    for (const d of dice.values()) {
+      if (!d.labelEl) continue;
+      const p = d.mesh.position.clone().add(new THREE.Vector3(0, 0, 0.75)).project(camera); // just below the die
+      d.labelEl.style.transform = `translate(${(p.x * 0.5 + 0.5) * w}px, ${(-p.y * 0.5 + 0.5) * h}px) translate(-50%, 0)`;
+    }
+  }
+
+  function removeDie(key) {
+    const d = dice.get(key);
+    if (!d) return;
+    scene.remove(d.mesh);
+    d.labelEl && d.labelEl.remove();
+    dice.delete(key);
+  }
+
+  // ---------- throwing ----------
+
+  // throws: [{ key, dieKey, value, label, colors: {bg, fg} }]
+  // keep:   keys of dice that stay where they are (kept/locked dice). Everything else is cleared.
+  function roll(throws, keep = []) {
+    if (!ready) return Promise.resolve();
+    const keepSet = new Set(keep);
+    for (const key of [...dice.keys()]) if (!keepSet.has(key)) removeDie(key);
+
+    const world = new CANNON.World();
+    world.gravity.set(0, GRAVITY, 0);
+    world.broadphase = new CANNON.NaiveBroadphase();
+    world.solver.iterations = 14;
+    world.allowSleep = false;
+    const mat = new CANNON.Material('dice');
+    world.addContactMaterial(new CANNON.ContactMaterial(mat, mat, { friction: 0.28, restitution: 0.35 }));
+
+    // floor + 4 walls (planes face into the tray)
+    const W = width, D = DEPTH;
+    const planes = [
+      [[0, 0, 0], [1, 0, 0], -Math.PI / 2],
+      [[-W / 2, 0, 0], [0, 1, 0], Math.PI / 2],
+      [[W / 2, 0, 0], [0, 1, 0], -Math.PI / 2],
+      [[0, 0, -D / 2], [0, 1, 0], 0],
+      [[0, 0, D / 2], [0, 1, 0], Math.PI],
+    ];
+    for (const [p, axis, angle] of planes) {
+      const b = new CANNON.Body({ mass: 0, material: mat });
+      b.addShape(new CANNON.Plane());
+      b.position.set(...p);
+      b.quaternion.setFromAxisAngle(new CANNON.Vec3(...axis), angle);
+      world.addBody(b);
+    }
+
+    // kept dice are fixed obstacles
+    for (const key of keepSet) {
+      const d = dice.get(key);
+      if (!d) continue;
+      const b = makeBody(d.dieKey, mat, 0);
+      b.position.copy(d.mesh.position);
+      b.quaternion.copy(d.mesh.quaternion);
+      world.addBody(b);
+    }
+
+    // thrown dice start bunched on the left and get flung right
+    const fromLeft = Math.random() < 0.5;
+    const dir = fromLeft ? 1 : -1;
+    const bodies = throws.map((t, i) => {
+      const b = makeBody(t.dieKey, mat);
+      const lane = i % 4, col = Math.floor(i / 4);
+      b.position.set(dir * (-W / 2 + 1 + col * 1.3), 2.2 + (i % 3) * 0.9, -D / 2 + 1 + lane * (D - 2) / 3 + (Math.random() - 0.5) * 0.3);
+      b.quaternion.setFromEuler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
+      b.velocity.set(dir * (9 + Math.random() * 7), -1 - Math.random() * 2, (Math.random() - 0.5) * 6);
+      b.angularVelocity.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
+      world.addBody(b);
+      return b;
+    });
+
+    // simulate the whole throw up front, recording every step
+    const frames = [];
+    let calm = 0;
+    for (let s = 0; s < MAX_STEPS; s++) {
+      world.step(1 / 60);
+      frames.push(bodies.map(b => [b.position.x, b.position.y, b.position.z, b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w]));
+      const moving = bodies.some(b => b.velocity.length() > 0.08 || b.angularVelocity.length() > 0.12);
+      calm = moving ? 0 : calm + 1;
+      if (calm > 20) break;
+    }
+
+    // relabel so the face that landed on top shows the decided value
+    const last = frames[frames.length - 1];
+    throws.forEach((t, i) => {
+      const f = last[i];
+      const top = topFace(t.dieKey, { x: f[3], y: f[4], z: f[5], w: f[6] });
+      const labels = baseLabels(t.dieKey);
+      const j = labels.indexOf(t.value);
+      [labels[top], labels[j]] = [labels[j], labels[top]];
+      const mesh = new THREE.Mesh(t.dieKey === 'd10' ? d10Geometry : d6Geometry, makeMaterials(labels, t.colors));
+      mesh.castShadow = true;
+      scene.add(mesh);
+      const labelEl = document.createElement('div');
+      labelEl.className = 'tray-tag';
+      labelEl.textContent = t.label;
+      labelEl.hidden = true;
+      labelsEl.appendChild(labelEl);
+      dice.set(t.key, { dieKey: t.dieKey, mesh, labelEl });
+    });
+
+    const apply = (idx, a) => {
+      const A = frames[Math.min(idx, frames.length - 1)];
+      const B = frames[Math.min(idx + 1, frames.length - 1)];
+      throws.forEach((t, i) => {
+        const m = dice.get(t.key).mesh;
+        m.position.set(A[i][0] + (B[i][0] - A[i][0]) * a, A[i][1] + (B[i][1] - A[i][1]) * a, A[i][2] + (B[i][2] - A[i][2]) * a);
+        const qa = new THREE.Quaternion(A[i][3], A[i][4], A[i][5], A[i][6]);
+        const qb = new THREE.Quaternion(B[i][3], B[i][4], B[i][5], B[i][6]);
+        m.quaternion.copy(qa.slerp(qb, a));
+      });
+    };
+
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return new Promise(resolve => {
+      const finish = () => {
+        apply(frames.length - 1, 0);
+        for (const t of throws) dice.get(t.key).labelEl.hidden = false;
+        draw();
+        resolve();
+      };
+      if (reduce) return finish();
+      const start = performance.now();
+      const tick = now => {
+        const f = Math.max(0, ((now - start) / 1000) * 60 * SPEED);
+        if (f >= frames.length - 1) return finish();
+        apply(Math.floor(f), f - Math.floor(f));
+        draw();
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  // marks: key -> 'kept' | 'used' | 'selected' | ''
+  function mark(marks) {
+    if (!ready) return;
+    for (const [key, d] of dice) {
+      const m = marks[key] || '';
+      d.labelEl.className = 'tray-tag' + (m ? ' is-' + m : '');
+      for (const mat of d.mesh.material) mat.opacity = m === 'used' ? 0.3 : 1;
+    }
+    draw();
+  }
+
+  function clear() { for (const key of [...dice.keys()]) removeDie(key); draw(); }
+
+  return { init, roll, mark, clear, get ready() { return ready; } };
+})();

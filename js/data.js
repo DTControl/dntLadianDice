@@ -71,6 +71,3 @@ const CONSUMABLES = {
 // What the bag holds at the start of a run.
 const STARTING_BAG = { healthPotion: 3 };
 
-// How long a die tumbles before it lands (ms). Each hero lands a bit after the previous one.
-const ROLL_MS = 900;
-const ROLL_STAGGER_MS = 90;

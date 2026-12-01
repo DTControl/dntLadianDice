@@ -11,6 +11,8 @@
   --brass: #d6a23f;     /* accent: selection, primary button */
   --blood: #cf5440;     /* monsters, damage */
   --life: #5fae6e;      /* hp */
+  --felt: #1f4a3c;      /* dice tray */
+  --rim: #5a3d22;
   --font-display: 'Grenze Gotisch', Georgia, serif;
   --font-body: 'Inter', system-ui, -apple-system, sans-serif;
   --font-num: 'JetBrains Mono', ui-monospace, Menlo, monospace;
@@ -37,7 +39,7 @@ button { font: inherit; color: inherit; }
   padding-block: 10px 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .muted { color: var(--muted); font-weight: 400; }
@@ -56,8 +58,8 @@ button { font: inherit; color: inherit; }
   background: var(--surface);
   border: 2px solid color-mix(in srgb, var(--blood) 45%, var(--line));
   border-radius: 10px;
-  padding: 10px;
-  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 5px;
   min-width: 0;
 }
 .monster:disabled { cursor: default; }
@@ -67,8 +69,8 @@ button { font: inherit; color: inherit; }
   position: absolute; top: 8px; right: 10px;
   font-family: var(--font-display); font-size: 30px; line-height: 1; color: var(--blood);
 }
-.m-name { font-family: var(--font-display); font-size: 20px; line-height: 1.1; }
-.m-intent { font-size: 12px; color: var(--muted); min-height: 2.8em; }
+.m-name { font-family: var(--font-display); font-size: 19px; line-height: 1.1; }
+.m-intent { font-size: 12px; line-height: 1.3; color: var(--muted); }
 .m-intent b { color: var(--fg); }
 .monster .hp-fill { background: var(--blood); }
 
@@ -81,13 +83,13 @@ button { font: inherit; color: inherit; }
 }
 
 /* ---- log ---- */
-.log { list-style: none; margin: 0; padding: 8px 10px; background: color-mix(in srgb, var(--surface) 60%, transparent); border-radius: 8px; min-height: 5.6em; font-size: 12px; }
+.log { list-style: none; margin: 0; padding: 8px 10px; background: color-mix(in srgb, var(--surface) 60%, transparent); border-radius: 8px; min-height: 0; font-size: 12px; padding-block: 4px; }
 .log li { color: var(--muted); }
 .log li:first-child { color: var(--fg); }
 
 /* ---- party ---- */
-.party { display: flex; flex-direction: column; gap: 8px; }
-.row-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 4px; }
+.party { display: flex; flex-direction: column; gap: 6px; }
+.row-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 3px; }
 .row-label .muted { font-family: var(--font-num); letter-spacing: 0; }
 .row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 
@@ -98,63 +100,42 @@ button { font: inherit; color: inherit; }
   padding: 5px 3px 4px;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
 }
-.slot.empty { border: 1px dashed var(--line); min-height: 118px; }
+.slot.empty { border: 1px dashed var(--line); min-height: 104px; }
 .hero { background: var(--surface); border: 2px solid var(--line); cursor: pointer; }
 .hero:disabled { cursor: default; }
 .hero .hp { width: 100%; height: 12px; }
 .h-name { font: 600 11px/1 var(--font-num); color: var(--muted); }
-/* ---- 3D dice ---- */
-.die-scene { position: relative; width: 40px; height: 40px; perspective: 220px; }
-.cube {
-  position: absolute; inset: 0; transform-style: preserve-3d;
-}
-.face {
-  position: absolute; inset: 0; border-radius: 7px;
+.die {
+  width: 40px; height: 40px; border-radius: 8px;
   display: grid; place-items: center;
   background: var(--bone); color: var(--ink);
-  font: 700 22px/1 var(--font-num);
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12), inset 0 -3px 0 rgba(0,0,0,0.14);
-  backface-visibility: hidden;
+  font: 700 20px/1 var(--font-num);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18);
 }
-.f-front  { transform: translateZ(20px); }
-.f-back   { transform: rotateY(180deg) translateZ(20px); }
-.f-right  { transform: rotateY(90deg) translateZ(20px); }
-.f-left   { transform: rotateY(-90deg) translateZ(20px); }
-.f-top    { transform: rotateX(90deg) translateZ(20px); }
-.f-bottom { transform: rotateX(-90deg) translateZ(20px); }
-.die-d10 .face { background: color-mix(in srgb, var(--bone) 75%, var(--brass)); }
-.die-shadow {
-  position: absolute; left: 4px; right: 4px; bottom: -4px; height: 6px; border-radius: 50%;
-  background: rgba(0,0,0,0.45); filter: blur(2px);
+.die-d10 { background: #e2c992; }
+.die.is-pending { background: var(--line); color: var(--muted); animation: pulse 0.8s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: 0.5; } to { opacity: 1; } }
+
+/* ---- dice tray ---- */
+.tray {
+  position: relative; height: 140px; border-radius: 12px; overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--felt) 100%, #fff 6%), var(--felt) 70%);
+  box-shadow: inset 0 0 0 3px var(--rim), inset 0 0 0 5px #0006, inset 0 6px 18px #0008;
 }
-.die-total {
-  position: absolute; top: -7px; right: -9px; z-index: 2;
-  min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px;
-  display: grid; place-items: center;
-  background: var(--brass); color: var(--ink); font: 700 12px/1 var(--font-num);
-  box-shadow: 0 1px 2px rgba(0,0,0,0.5);
+.tray canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tray-labels { position: absolute; inset: 0; pointer-events: none; }
+.tray-tag {
+  position: absolute; left: 0; top: 0;
+  font: 700 10px/1 var(--font-num); color: var(--fg);
+  background: #000a; padding: 2px 4px; border-radius: 4px; white-space: nowrap;
 }
-.is-rolling .cube   { animation: tumble var(--roll-ms, 900ms) cubic-bezier(.2,.7,.3,1) var(--delay) both; }
-.is-rolling .die-shadow { animation: shadow var(--roll-ms, 900ms) ease-out var(--delay) both; }
-.is-rolling .die-total, .h-math.is-pending { animation: reveal var(--roll-ms, 900ms) step-end var(--delay) both; }
-@keyframes tumble {
-  0%   { transform: translateY(-60px) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(40deg); }
-  45%  { transform: translateY(0)     rotateX(calc(var(--rx) * 0.25)) rotateY(calc(var(--ry) * 0.25)) rotateZ(10deg); }
-  60%  { transform: translateY(-12px) rotateX(calc(var(--rx) * 0.08)) rotateY(calc(var(--ry) * 0.08)) rotateZ(4deg); }
-  75%  { transform: translateY(0)     rotateX(0) rotateY(0) rotateZ(0); }
-  83%  { transform: translateY(-3px); }
-  100% { transform: translateY(0); }
-}
-@keyframes shadow {
-  0%   { transform: scale(0.4); opacity: 0.3; }
-  45%  { transform: scale(1);   opacity: 1; }
-  60%  { transform: scale(0.75); }
-  75%, 100% { transform: scale(1); opacity: 1; }
-}
-@keyframes reveal { 0% { visibility: hidden; } 100% { visibility: visible; } }
+.tray-tag.is-kept { background: var(--brass); color: var(--ink); }
+.tray-tag.is-selected { background: var(--fg); color: var(--ink); }
+.tray-tag.is-used { opacity: 0.35; }
 .h-math { font: 10px/1 var(--font-num); color: var(--brass); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .h-dice { font: 10px/1 var(--font-num); color: var(--muted); }
-.h-item { font-size: 9px; line-height: 1.15; color: var(--brass); text-align: center; max-width: 100%; overflow-wrap: anywhere; }
+.h-item { font-size: 9px; line-height: 1.1; color: var(--brass); text-align: center; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lock-tag {
   position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
   background: var(--brass); color: var(--ink); font: 700 9px/1 var(--font-body);
@@ -164,10 +145,10 @@ button { font: inherit; color: inherit; }
 .hero.is-locked { border-color: var(--brass); }
 .hero.is-selected { border-color: var(--brass); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brass) 35%, transparent); transform: translateY(-3px); }
 .hero.is-used { opacity: 0.4; }
-.hero.is-boom .f-front { background: var(--brass); }
+.hero.is-boom .die { background: var(--brass); }
 .hero.is-healable { border-color: var(--life); cursor: pointer; }
 .hero.is-healable.is-used { opacity: 1; }
-.hero.is-dead { background: transparent; border: 1px dashed color-mix(in srgb, var(--blood) 50%, var(--line)); min-height: 118px; justify-content: center; }
+.hero.is-dead { background: transparent; border: 1px dashed color-mix(in srgb, var(--blood) 50%, var(--line)); min-height: 104px; justify-content: center; }
 .tomb { font-size: 26px; color: var(--muted); }
 .h-role { font-size: 10px; color: var(--blood); }
 
@@ -181,16 +162,16 @@ button { font: inherit; color: inherit; }
 @keyframes shake { 0%,100% { translate: 0 } 25% { translate: -4px 0 } 75% { translate: 4px 0 } }
 @keyframes rise { from { opacity: 1; margin-top: 0 } to { opacity: 0; margin-top: -24px } }
 .float.heal { color: var(--life); }
-@media (prefers-reduced-motion: reduce) { .is-hit, .float, .is-rolling .cube, .is-rolling .die-shadow { animation: none; } .float { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .is-hit, .float, .die.is-pending { animation: none; } .float { opacity: 0; } }
 
 /* ---- controls ---- */
 .controls {
   position: sticky; bottom: 0; margin-top: auto;
   background: linear-gradient(transparent, var(--bg) 25%);
-  padding-top: 14px;
+  padding-top: 10px;
   padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
 }
-.hint { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-align: center; }
+.hint { margin: 0 0 6px; font-size: 13px; color: var(--muted); text-align: center; }
 .btns { display: flex; gap: 10px; }
 .btn {
   flex: 1; min-height: 50px; border-radius: 10px; cursor: pointer;

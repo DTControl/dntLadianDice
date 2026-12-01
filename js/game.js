@@ -18,10 +18,20 @@ const state = {
 };
 
 const $app = document.getElementById('app');
+// Static skeleton: the dice tray must never be re-rendered, or its 3D canvas would reset.
+$app.innerHTML = `
+  <header class="top" id="top"></header>
+  <section class="monsters" id="monsters"></section>
+  <section class="tray" id="tray" aria-label="Dice tray"></section>
+  <ol class="log" id="log"></ol>
+  <section class="party" id="party"></section>
+  <footer class="controls" id="controls"></footer>
+  <div id="overlays"></div>`;
+Tray.init(document.getElementById('tray'));
 
 function log(msg) {
   state.log.unshift(msg);
-  state.log.length = Math.min(state.log.length, 4);
+  state.log.length = Math.min(state.log.length, 2);
 }
 
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -68,23 +78,40 @@ function startTurn() {
   state.rerolls = REROLLS_PER_TURN;
   state.selected = null;
   for (const h of state.heroes) { h.locked = false; h.used = false; h.roll = null; }
-  livingHeroes().forEach((h, i) => rollHero(h, i));
+  livingHeroes().forEach(rollHero);
   // Monsters show what they'll do before you act.
   for (const m of livingMonsters()) {
     const t = pickTarget();
     m.intent = { targetId: t.id, roll: rollWithMods(m.die, allMods(m)) };
   }
-  render();
+  throwDice(livingHeroes(), []);
 }
 
-// Roll a hero's die and remember when the tumble started, so re-renders keep the animation going.
-function rollHero(h, order) {
-  h.roll = rollWithMods(h.die, allMods(h));
-  const sides = maxFace(h.die);
-  // Faces you see flying past while it tumbles. The front face is the real result.
-  h.roll.faces = [h.roll.rolls[0], ...Array.from({ length: 5 }, () => 1 + Math.floor(Math.random() * sides))];
-  h.roll.spin = [720 + Math.floor(Math.random() * 360), 540 + Math.floor(Math.random() * 360) * (Math.random() < 0.5 ? -1 : 1)];
-  h.roll.startedAt = performance.now() + order * ROLL_STAGGER_MS;
+function rollHero(h) { h.roll = rollWithMods(h.die, allMods(h)); }
+
+// One physical die per number rolled: Twin Fang throws 2, an exploding die throws an extra one.
+function diceKeys(h) { return h.roll.rolls.map((_, i) => `${h.id}:${i}`); }
+
+const DIE_COLORS = {
+  d6:    { bg: '#efe8d8', fg: '#1b1b1b' },
+  d10:   { bg: '#e2c992', fg: '#1b1b1b' },
+  extra: { bg: '#d6a23f', fg: '#1b1b1b' }, // bonus dice from explode / extra rolls
+};
+
+// Throw the dice of `heroes` into the tray. Dice of `kept` heroes stay where they landed.
+function throwDice(heroes, kept) {
+  const throws = heroes.flatMap(h => h.roll.rolls.map((value, i) => ({
+    key: `${h.id}:${i}`, dieKey: h.die, value,
+    label: h.name.replace('Hero ', 'H'),
+    colors: i > 0 ? DIE_COLORS.extra : DIE_COLORS[h.die] || DIE_COLORS.d6,
+  })));
+  state.rolling = true;
+  render();
+  Tray.roll(throws, kept.flatMap(diceKeys)).then(() => {
+    state.rolling = false;
+    if (state.phase === 'rolling' && state.rerolls === 0) return doneRolling();
+    render();
+  });
 }
 
 // ---------- player actions ----------
@@ -100,10 +127,9 @@ function reroll() {
   if (state.rerolls <= 0) return;
   const toRoll = livingHeroes().filter(h => !h.locked);
   if (!toRoll.length) return;
-  toRoll.forEach((h, i) => rollHero(h, i));
+  toRoll.forEach(rollHero);
   state.rerolls--;
-  if (state.rerolls === 0) return doneRolling();
-  render();
+  throwDice(toRoll, livingHeroes().filter(h => h.locked));
 }
 
 function doneRolling() {
@@ -239,15 +265,17 @@ function heroHtml(h) {
   }
   const r = h.roll;
   const using = !!state.using;
-  const rolling = state.phase === 'rolling' && !using;
-  const assign = state.phase === 'assign' && !using;
+  const busy = state.rolling;
+  const rolling = state.phase === 'rolling' && !using && !busy;
+  const assign = state.phase === 'assign' && !using && !busy;
+  const pending = busy && !h.locked; // die still in the air
   const cls = [
     'slot', 'hero',
-    h.locked && rolling ? 'is-locked' : '',
+    h.locked && state.phase === 'rolling' ? 'is-locked' : '',
     h.used ? 'is-used' : '',
     state.selected === h.id ? 'is-selected' : '',
     state.hits[h.id] ? 'is-hit' : '',
-    r && r.exploded ? 'is-boom' : '',
+    r && r.exploded && !pending ? 'is-boom' : '',
     using ? 'is-healable' : '',
   ].join(' ');
   const action = using ? 'use' : rolling ? 'lock' : assign ? 'select' : '';
@@ -257,37 +285,15 @@ function heroHtml(h) {
     <button class="${cls}" data-action="${action}" data-id="${h.id}" ${enabled ? '' : 'disabled'}
             aria-label="${h.name}, rolled ${r ? r.total : '-'}">
       <div class="h-name">${h.name.replace('Hero ', 'H')}</div>
-      ${r ? dieHtml(h.die, r) : '<div class="die-scene"></div>'}
-      <div class="h-math ${r && performance.now() - r.startedAt < ROLL_MS ? 'is-pending' : ''}" style="${r ? `--delay:${Math.round(r.startedAt - performance.now())}ms` : ''}">${r && (r.rolls.length > 1 || r.bonus) ? r.text : '&nbsp;'}</div>
+      <div class="die die-${h.die} ${pending ? 'is-pending' : ''}">${!r || pending ? '·' : r.total}</div>
+      <div class="h-math">${r && !pending && (r.rolls.length > 1 || r.bonus) ? r.text : '&nbsp;'}</div>
       <div class="h-dice">${diceLabel(h)}</div>
       ${hpBar(h.hp, h.maxHp)}
       ${itemNames.length ? `<div class="h-item" title="${ITEMS[h.items[0]].desc}">◆ ${itemNames.join(', ')}</div>` : ''}
       ${state.hits[h.id] ? `<div class="float">-${state.hits[h.id]}</div>` : ''}
       ${state.heals[h.id] != null ? `<div class="float heal">+${state.heals[h.id]}</div>` : ''}
-      ${h.locked && rolling ? '<div class="lock-tag">kept</div>' : ''}
+      ${h.locked && state.phase === 'rolling' ? '<div class="lock-tag">kept</div>' : ''}
     </button>`;
-}
-
-// A 3D die: a cube whose front face is the real roll. While it tumbles the other faces fly past.
-// The brass badge shows the total when bonuses or extra rolls change it.
-function dieHtml(dieKey, r) {
-  const delay = Math.round(r.startedAt - performance.now()); // negative = already mid-tumble
-  const rolling = -delay < ROLL_MS;
-  const f = r.faces;
-  const showTotal = r.total !== r.rolls[0];
-  return `
-    <div class="die-scene ${rolling ? 'is-rolling' : ''} die-${dieKey}" style="--delay:${delay}ms; --rx:${r.spin[0]}deg; --ry:${r.spin[1]}deg">
-      <div class="die-shadow"></div>
-      <div class="cube">
-        <div class="face f-front">${f[0]}</div>
-        <div class="face f-back">${f[1]}</div>
-        <div class="face f-right">${f[2]}</div>
-        <div class="face f-left">${f[3]}</div>
-        <div class="face f-top">${f[4]}</div>
-        <div class="face f-bottom">${f[5]}</div>
-      </div>
-      ${showTotal ? `<div class="die-total">${r.total}</div>` : ''}
-    </div>`;
 }
 
 function rowHtml(row, label) {
@@ -314,9 +320,14 @@ function controlsHtml() {
       <p class="hint">Tap a hero to use the ${CONSUMABLES[state.using].name}.</p>
       <div class="btns"><button class="btn" data-action="cancel">Cancel</button></div>`;
   }
+  if (state.rolling) {
+    return `
+      <p class="hint">Rolling…</p>
+      <div class="btns"><button class="btn" disabled>Items</button><button class="btn" disabled>Reroll</button><button class="btn primary" disabled>Attack</button></div>`;
+  }
   if (state.phase === 'rolling') {
     return `
-      <p class="hint">Tap dice to keep them, then reroll the rest.</p>
+      <p class="hint">Tap a hero to keep their dice, then reroll the rest.</p>
       <div class="btns">
         ${itemsBtn()}
         <button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>Reroll <span class="pill">${state.rerolls}</span></button>
@@ -379,23 +390,27 @@ function overlayHtml() {
   return '';
 }
 
+const $ = id => document.getElementById(id);
+
 function render() {
   const alive = livingHeroes().length;
-  $app.innerHTML = `
-    <header class="top">
-      <div class="brand">LadianDice</div>
-      <div class="meta">Fight <b>${state.fight}</b> · Turn <b>${state.turn}</b> · Party <b>${alive}/12</b></div>
-    </header>
-    <section class="monsters">${state.monsters.map(monsterHtml).join('')}</section>
-    <ol class="log">${state.log.map(l => `<li>${l}</li>`).join('')}</ol>
-    <section class="party">
-      ${rowHtml('front', 'Frontline')}
-      ${rowHtml('back', 'Backline')}
-    </section>
-    <footer class="controls">${controlsHtml()}</footer>
-    ${overlayHtml()}
-    ${bagHtml()}
-  `;
+  $('top').innerHTML = `
+    <div class="brand">LadianDice</div>
+    <div class="meta">Fight <b>${state.fight}</b> · Turn <b>${state.turn}</b> · Party <b>${alive}/12</b></div>`;
+  $('monsters').innerHTML = state.monsters.map(monsterHtml).join('');
+  $('log').innerHTML = state.log.map(l => `<li>${l}</li>`).join('');
+  $('party').innerHTML = rowHtml('front', 'Frontline') + rowHtml('back', 'Backline');
+  $('controls').innerHTML = controlsHtml();
+  $('overlays').innerHTML = overlayHtml() + bagHtml();
+
+  // Show kept / spent / picked dice in the tray too.
+  const marks = {};
+  for (const h of livingHeroes()) {
+    if (!h.roll) continue;
+    const m = h.used ? 'used' : state.selected === h.id ? 'selected' : h.locked && state.phase === 'rolling' ? 'kept' : '';
+    for (const k of diceKeys(h)) marks[k] = m;
+  }
+  if (!state.rolling) Tray.mark(marks);
 }
 
 $app.addEventListener('click', e => {
