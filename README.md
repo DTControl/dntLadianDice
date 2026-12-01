@@ -1,5 +1,20 @@
 # LadianDice
 
+## Where the game data lives
+
+All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
+**[LadianDice Hero Dice](https://claude.ai/artifact/QFf1pdmX3oUbGV1ShckwDJ)**
+
+| Tab | One row is | Columns |
+|---|---|---|
+| Heroes | one hero at one level | Hero, Level, HP, Die, Side 1..10, Role, In starting party, Item / modifier, Notes |
+| Monsters | one monster | Monster, Type (Grunt/Elite/Boss), HP min, HP max (rolled each fight), Die, Damage bonus, First fight, Notes |
+| Items | one item | Item, Kind (Equip/Consumable), Effect, Value, Starts with, Notes |
+| Rules | one setting | Setting, Value, Notes |
+| Key | — | how to write a side (`Shield 2 +Untargetable`), what every action, tag and modifier does |
+
+`js/data.js` mirrors those tabs row for row (`HERO_ROWS`, `MONSTER_ROWS`, `ITEM_ROWS`, `RULES`), so a change in the sheet is a copy of rows, and a diff of `data.js` shows exactly what changed.
+
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
 ## Prototype 0.1: dice combat

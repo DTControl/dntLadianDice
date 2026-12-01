@@ -75,14 +75,16 @@ function newRun() {
 
 function setupFight() {
   // Dead heroes stay dead. Living heroes heal to full between fights.
-  for (const h of state.heroes) { if (!h.dead) h.hp = h.maxHp; h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; }
+  for (const h of state.heroes) { if (!h.dead && RULES.healBetweenFights) h.hp = h.maxHp; h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; }
 
-  const scale = 1 + 0.2 * (state.fight - 1); // monsters get tougher each fight
-  const pool = [...MONSTERS];
-  state.monsters = ['A', 'B'].map(label => {
-    const m = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-    const maxHp = Math.round(m.maxHp * scale);
-    return { id: 'm' + label, label, name: m.name, die: m.die, mods: m.mods, items: [], maxHp, hp: maxHp, intent: null };
+  const scale = 1 + RULES.monsterHpGrowth * (state.fight - 1); // monsters get tougher each fight
+  const pool = MONSTERS.filter(m => (m.firstFight || 1) <= state.fight);
+  const labels = 'ABCDEF'.slice(0, RULES.monstersPerFight).split('');
+  state.monsters = labels.map(label => {
+    const m = pool.length ? pool.splice(Math.floor(Math.random() * pool.length), 1)[0] : pick(MONSTERS);
+    // Random HP between the sheet's min and max, then grown for later fights.
+    const maxHp = Math.round((m.hpMin + Math.floor(Math.random() * (m.hpMax - m.hpMin + 1))) * scale);
+    return { id: 'm' + label, label, name: m.name, type: m.type, die: m.die, mods: m.mods, items: [], maxHp, hp: maxHp, intent: null };
   });
   state.turn = 1;
   state.phase = 'formation';
@@ -409,7 +411,7 @@ function monsterHtml(m) {
     <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''}"
             data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}">
       <div class="m-label">${m.label}</div>
-      <div class="m-name">${m.name}</div>
+      <div class="m-name">${m.name}${m.type && m.type !== 'Grunt' ? ` <span class="m-type">${m.type}</span>` : ''}</div>
       ${hpBar(m.hp, m.maxHp)}
       <div class="m-intent">${intent}</div>
       ${hit ? `<div class="float">-${hit}</div>` : ''}
@@ -511,7 +513,8 @@ function cardHtml() {
     <div class="card-title"><h2>${h.name}</h2><div class="levels">${levels}</div></div>
     <p class="card-meta">${h.role} · ${h.hp}/${h.maxHp} HP · ${diceLabel(h)} · ${h.row}line${h.items.length ? ' · ' + h.items.map(i => ITEMS[i].name).join(', ') : ''}</p>
     <ul class="sides">${sides}</ul>
-    ${h.level < 3 ? `<p class="muted card-next">Level ${h.level + 1}: ${next ? 'ready' : 'not designed yet'}.</p>` : ''}
+    ${def.notes[h.level] ? `<p class="card-next">${def.notes[h.level]}</p>` : ''}
+    ${h.level < 3 ? `<p class="muted card-next">Level ${h.level + 1}: ${next ? `ready (${next.hp} HP, ${next.die})` : 'not designed yet'}.</p>` : ''}
     <button class="btn" data-action="closeCard">Close</button>
   </div></div>`;
 }

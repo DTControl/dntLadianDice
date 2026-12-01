@@ -253,3 +253,5 @@ button { font: inherit; color: inherit; }
 .bag-text { flex: 1; min-width: 0; font-size: 13px; }
 .btn.small { flex: none; min-height: 38px; padding: 0 16px; font-size: 14px; }
 .bag-icon.equip { color: var(--brass); }
+
+.m-type { font: 700 10px/1 var(--font-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--brass); vertical-align: middle; }
