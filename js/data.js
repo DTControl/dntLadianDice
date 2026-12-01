@@ -16,6 +16,9 @@ const HERO_ROWS = [
   ['Laedina', 1, 8, 'd6', ['Blank', 'Untargetable', 'Untargetable', 'Ranged 2 damage', 'Ranged 3 Damage', 'Recruit SGE member'], 'Ranger / Commander', 'Yes', null, 'Full name Laedina Lolar. Ultimate: Recruit SGE member.'],
   ['Laedina', 2, null, null, [], 'Ranger / Commander', null, null, 'Design me: better dice than level 1'],
   ['Laedina', 3, null, null, [], 'Ranger / Commander', null, null, null],
+  ['Akuma', 1, 10, 'd6', ['Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Rage'], 'Brawler', 'No', null, 'Fire punches leave 1 Burn per hit (stacks). Fire shield also blocks all Fire damage. Ultimate: Rage. HP and role are placeholders.'],
+  ['Akuma', 2, null, null, [], 'Brawler', null, null, 'Design me: better dice than level 1'],
+  ['Akuma', 3, null, null, [], 'Brawler', null, null, null],
   ['Hero 2',  1, 9,  'd6',  ['Blank', 'Damage 1', 'Damage 2', 'Damage 3', 'Damage 3', 'Damage 5'], 'Blade', 'No', 'Twin Fang', 'Placeholder hero, offered as a pick after fight 1'],
   ['Hero 3',  1, 11, 'd6',  ['Damage 1', 'Damage 2', 'Damage 2', 'Damage 3', 'Damage 4', 'Damage 6'], 'Brute', 'No', null, 'Placeholder hero, offered as a pick after fight 1'],
   ['Hero 4',  1, 7,  'd6',  ['Blank', 'Damage 1 +Ranged', 'Damage 2 +Ranged', 'Damage 2 +Ranged', 'Damage 3 +Ranged', 'Damage 3 +Ranged'], 'Archer', 'No', 'Explode', 'Placeholder hero, offered as a pick after fight 1'],
@@ -131,6 +134,7 @@ const ACTIONS = {
   Heal:         { target: 'hero',    color: '#d3ecd5', ink: '#256b35' },
   Untargetable: { target: 'hero',    color: '#e3d6f2', ink: '#5b3a8c' }, // target can't be attacked this turn
   Recruit:      { target: null,      color: '#f2e2b8', ink: '#7a5512' }, // instant: a pawn from the pool joins
+  Rage:         { target: null,      color: '#f4c9a8', ink: '#8a2412' }, // instant: next attack x3 and hits the whole column
   Blank:        { target: null,      color: '#8f979c', ink: '#5a6166' },
 };
 // Which face a side shows. Standard face names: blank, untargetable, recruit, sword_N, bow_N, shield_N, heal_N (N 1-6).
@@ -144,6 +148,7 @@ function faceName(sd) {
     case 'Blank': return 'blank';
     case 'Untargetable': return 'untargetable';
     case 'Recruit': return 'recruit';
+    case 'Rage': return 'rage';
     case 'Damage': return num((sd.tags || []).includes('ranged') ? 'bow' : 'sword');
     case 'Shield': return num('shield');
     case 'Heal': return num('heal');
@@ -163,6 +168,20 @@ const TAGS = {
   untargetable: { label: 'Untargetable', short: 'U', desc: 'Target can\'t be attacked this turn.' },
   ranged:       { label: 'Ranged',       short: 'R', desc: 'Works from the backline and can hit monsters in the back row.' },
 };
+// ===== Elements (Key tab) =====
+// An attack can carry one element, written as a tag: "Damage 4 +Fire". A Shield with an element
+// ("Shield 2 +Fire") also blocks ALL damage of that element until your next turn.
+const ELEMENTS = {
+  Fire:     'Burns. Each Fire hit adds 1 Burn; a burning target takes its Burn as damage every turn, and it stacks.',
+  Air:      'Wind and lightning: fast strikes that push and knock things around.',
+  Water:    'Waves and ice: soaks, slows and washes effects away.',
+  Poison:   'Lingers and weakens, eating at the target over time.',
+  Heavenly: 'Holy light: strong against evil, and it can protect and restore.',
+  Evil:     'Dark, cursed power: drains, frightens and corrupts.',
+  Special:  'Fits no element. Unique tricks that only follow their own rules.',
+};
+for (const [el, desc] of Object.entries(ELEMENTS)) TAGS[el.toLowerCase()] = { label: el, short: el[0], desc, element: true };
+const elementOf = sd => { const t = (sd && sd.tags || []).find(t => TAGS[t] && TAGS[t].element); return t ? TAGS[t].label : null; };
 // Hero modifiers, from the "Item / modifier" column (items carry the same kinds).
 const MODIFIERS = {
   Explode: { type: 'explode' },            // last side throws again and adds that side's number
@@ -181,6 +200,7 @@ const HERO_LOOKS = {
   // Card art is picked up from art/heroes/<name>/art.jpg (9:16, no text): the card draws name, stats and dice on top.
   // fullName: shown on the card. ultimate: the side shown in the emblem next to the name (her signature move).
   'Laedina': { color: '#1f5a32', fullName: 'Laedina Lolar', portrait: 'art/laedina.png', dieStyle: 'laedina', ultimate: 'Recruit SGE member' },
+  'Akuma':   { color: '#8a2412', fullName: 'Akuma', portrait: 'art/akuma.png', dieStyle: 'akuma', ultimate: 'Rage' },
   'Hero 2':  { color: '#a14a3a', portrait: null },
   'Hero 3':  { color: '#8a6a2e', portrait: null },
   'Hero 4':  { color: '#3f7a52', portrait: null },
@@ -254,6 +274,7 @@ function heroArt(key, looks) {
 const ROLES = {
   Ranger:    'Tricky to hit, and can target the backline.',
   Commander: 'Summons and controls units that empower them.',
+  Brawler:   'Fights up close from the frontline, trading heavy hits.',
 };
 
 const HEROES = {};

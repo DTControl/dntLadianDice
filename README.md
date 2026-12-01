@@ -19,6 +19,13 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Prototype 0.9: Akuma, elements, Burn
+
+- Akuma, second hero (pick after fight 1): Fire Punch 4 x3, Fire Shield 2 x2, ultimate Rage. Art in `art/heroes/akuma/art.jpg`, faces in `art/dice/akuma/` (cut from the user's layout, `art/kit/_akuma_*_src.png`).
+- Elements are tags: `Damage 4 +Fire`. Fire, Air, Water, Poison, Heavenly, Evil, Special (`ELEMENTS` in js/data.js, Key tab). A Shield with an element also blocks all damage of that element.
+- Burn: each Fire hit adds 1 Burn to the monster (stacks); it takes its Burn as damage when you end your turn, before it attacks. Flame icon `art/icons/burn.png`.
+- Rage: tap twice; Akuma's next attack is x3 and hits the column (the target plus the monster in the other row at the same place).
+
 ## Making a new hero (card art)
 
 Card standard: full name in the ribbon (in the hero's colour, `fullName` and `color` in `HERO_LOOKS`), roles from `ROLES` in `js/data.js` explained under the card, and the hero's **ultimate** side (`ultimate` in `HERO_LOOKS`) in the emblem next to the name.

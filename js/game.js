@@ -74,7 +74,7 @@ function makeMember(heroKey, level, row, items = [], pos = null) {
     die: lv.die, sides: lv.sides, mods: lv.mods, maxHp: lv.hp, hp: lv.hp, row, items,
     pos: pos ?? freePos(row) ?? 0,
     portrait: look ? look.img : Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
-    dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false,
+    dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false, wards: [], rage: false,
   };
 }
 
@@ -280,7 +280,7 @@ function setupFight() {
   state.fallen.push(...state.heroes.filter(h => h.dead));
   state.heroes = state.heroes.filter(h => !h.dead);
   state.hidden = new Set();
-  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; }
+  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; }
 
   // Monster strength comes from the act (Run tab), plus growth for each fight inside the act.
   const act = ACTS[state.act - 1];
@@ -297,7 +297,7 @@ function setupFight() {
     // Random HP between the sheet's min and max, then scaled.
     const maxHp = Math.max(1, Math.round((m.hpMin + Math.floor(Math.random() * (m.hpMax - m.hpMin + 1))) * scale));
     const mods = act.dmg ? [...m.mods, { type: 'bonus', value: act.dmg }] : m.mods;
-    return { id: 'm' + label, label, name: m.name, type: m.type, row: m.row, die: m.die, mods, items: [], maxHp, hp: maxHp, intent: null };
+    return { id: 'm' + label, label, name: m.name, type: m.type, row: m.row, die: m.die, mods, items: [], maxHp, hp: maxHp, intent: null, burn: 0 };
   });
   state.turn = 1;
   state.phase = 'formation';
@@ -388,7 +388,7 @@ function startTurn() {
   state.rerolls = REROLLS_PER_TURN;
   state.pawnsRolled = false;
   state.selected = null;
-  for (const h of state.heroes) { h.locked = false; h.used = false; h.roll = null; h.shield = 0; h.untargetable = false; }
+  for (const h of state.heroes) { h.locked = false; h.used = false; h.roll = null; h.shield = 0; h.untargetable = false; h.wards = []; }
   for (const m of livingMonsters()) m.intent = { targetId: pickTarget().id, roll: rollMonster(m) };
   animateRoll([{ title: 'Monsters roll', units: livingMonsters() }], () => render());
 }
@@ -603,7 +603,7 @@ function mark(toEl, img) {
 }
 const portraitOf = id => document.querySelector(`[data-unit="${id}"] .portrait`) || document.querySelector(`.monster[data-id="${id}"] .portrait`);
 const ACTION_FX = {
-  Damage: r => art(isRanged(r) ? 'art/icons/bow.png' : 'art/icons/sword.png'),
+  Damage: r => art(elementOf(r) === 'Fire' ? 'art/icons/burn.png' : isRanged(r) ? 'art/icons/bow.png' : 'art/icons/sword.png'),
   Shield: () => art('art/icons/steel_shield.png'),
   Heal: () => art('art/icons/heart.png'),
   Untargetable: () => art('art/dice/untargetable_U.png'),
@@ -641,7 +641,7 @@ function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !
 // Back-row monsters can only be hit by Ranged sides, unless nobody is left in their front row.
 function canReach(h, m) {
   if (!h || !m || m.hp <= 0) return false;
-  if (m.row !== 'back' || isRanged(h.roll)) return true;
+  if (m.row !== 'back' || isRanged(h.roll) || h.rage) return true;
   return !livingMonsters().some(x => x.row !== 'back');
 }
 
@@ -685,9 +685,41 @@ function tapHero(id) {
   const h = hero(id);
   if (!usable(h)) return;
   if (h.roll.action === 'Recruit' && state.selected === id) return recruit(h); // second tap fires it
+  if (h.roll.action === 'Rage' && state.selected === id) return enrage(h);
   state.selected = state.selected === id ? null : id;
   state.selected ? Sfx.select() : Sfx.cancel();
   render();
+}
+
+// Rage (Akuma's ultimate): his next attack deals triple damage and hits the whole column.
+function enrage(h) {
+  if (state.anim) return;
+  snapshot();
+  h.used = true; h.rage = true;
+  state.selected = null;
+  log(`${h.name} is enraged! Next attack: triple damage to a whole column.`);
+  if (!INSTANT) { Sfx.reveal && Sfx.reveal(true); }
+  afterUse();
+  if (!INSTANT) flash(h.id, 'is-raging');
+}
+
+// A column = one front-row monster and the back-row monster lined up behind it (same place in its row).
+function columnOf(m) {
+  const place = x => livingMonsters().filter(y => y.row === x.row).indexOf(x);
+  const other = livingMonsters().filter(y => y.row !== m.row)[place(m)];
+  return other ? [m, other] : [m];
+}
+
+// Burn: each turn the monster takes its Burn as damage, before it attacks.
+function burnOne(m) {
+  m.hp = Math.max(0, m.hp - m.burn);
+  state.hits = { [m.id]: m.burn };
+  log(`${m.label} ${m.name} burns for ${m.burn}.`);
+  if (m.hp === 0) log(`${m.label} ${m.name} burns down.`);
+}
+async function burnTick() {
+  for (const m of livingMonsters().filter(x => x.burn > 0)) { burnOne(m); flash(m.id, 'is-burning'); render(); await pause(650); }
+  state.hits = {};
 }
 
 async function recruit(h) {
@@ -772,13 +804,20 @@ function hitMonster(mid) {
   const m = state.monsters.find(x => x.id === mid);
   if (state.anim || !usable(h) || h.roll.action !== 'Damage' || !canReach(h, m)) return;
   snapshot();
-  const dmg = h.roll.value;
-  h.used = true;
+  const rage = h.rage;
+  const dmg = h.roll.value * (rage ? 3 : 1);
+  const el = elementOf(h.roll);
+  const targets = rage ? columnOf(m) : [m];
+  h.used = true; h.rage = false;
   const land = () => {
-    m.hp = Math.max(0, m.hp - dmg);
-    state.hits = { [m.id]: dmg };
-    log(`${h.name} hits ${m.label} ${m.name} for ${dmg}.`);
-    if (m.hp === 0) log(`${m.label} ${m.name} is down.`);
+    state.hits = {};
+    for (const t of targets) {
+      t.hp = Math.max(0, t.hp - dmg);
+      state.hits[t.id] = dmg;
+      if (el === 'Fire' && t.hp > 0) t.burn = (t.burn || 0) + 1;
+      log(`${h.name} ${rage ? 'RAGES into' : 'hits'} ${t.label} ${t.name} for ${dmg}${el === 'Fire' && t.hp > 0 ? ` and sets it burning (${t.burn})` : ''}.`);
+      if (t.hp === 0) log(`${t.label} ${t.name} is down.`);
+    }
     if (!INSTANT) Sfx.hit();
     afterUse();
   };
@@ -805,7 +844,9 @@ function applyOnHero(h, t) {
   const v = h.roll.value;
   if (h.roll.action === 'Shield') {
     t.shield += v;
-    log(`${h.name} shields ${t === h ? 'themself' : t.name} for ${v}.`);
+    const el = elementOf(h.roll);
+    if (el && !t.wards.includes(el)) t.wards = [...(t.wards || []), el];
+    log(`${h.name} shields ${t === h ? 'themself' : t.name} for ${v}${el ? ` and blocks all ${el} damage` : ''}.`);
   } else if (h.roll.action === 'Heal') {
     const healed = Math.min(v, t.maxHp - t.hp);
     t.hp += healed;
@@ -879,6 +920,8 @@ async function endTurn() {
   state.undo = [];
   state.phase = 'enemy';
   if (!INSTANT) { render(); await pause(250); }
+  if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); state.hits = {}; } else await burnTick();
+  if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); }
   for (const m of livingMonsters()) {
     let target = m.intent.targetId && hero(m.intent.targetId);
     if (target && target.untargetable) {
@@ -896,6 +939,11 @@ async function endTurn() {
       mark(portraitOf(target.id), CLAW);
     }
     const raw = m.intent.roll.value;
+    if (m.element && (target.wards || []).includes(m.element)) { // an element shield blocks it all
+      log(`${target.name}'s ${m.element} shield blocks ${m.label} ${m.name}'s ${m.element} attack.`);
+      if (!INSTANT) { Sfx.block(); render(); await pause(450); }
+      continue;
+    }
     const blocked = Math.min(target.shield, raw);
     target.shield -= blocked;
     const dmg = raw - blocked;
@@ -1003,6 +1051,7 @@ function monsterHtml(m) {
         <div class="m-label">${m.label}</div>
       </div>
       ${hearts(m.hp, m.maxHp)}
+      ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
       <div class="m-intent">${intent}</div>
       ${hit ? `<div class="float">-${hit}</div>` : ''}
     </button>`;
@@ -1084,8 +1133,9 @@ function heroHtml(h) {
         <div class="h-name">${h.nick || h.name}</div>
         <div class="pf-wrap">${portraitHtml(h)}${dieBadge(h)}</div>
         ${hearts(h.hp, h.maxHp)}
-        ${h.shield || h.untargetable ? `<div class="h-foot">
-          ${h.shield ? `<span class="h-shield" title="Shield: blocks ${h.shield} damage">◆${h.shield}</span>` : ''}
+        ${h.shield || h.untargetable || h.rage ? `<div class="h-foot">
+          ${h.rage ? '<span class="h-rage" title="Rage: next attack x3, hits the whole column">RAGE</span>' : ''}
+          ${h.shield ? `<span class="h-shield${(h.wards || []).length ? ' is-warded' : ''}" title="Shield: blocks ${h.shield} damage${(h.wards || []).map(w => `, and all ${w} damage`).join('')}">◆${h.shield}</span>` : ''}
           ${h.untargetable ? '<span class="h-untarget" title="Can\'t be attacked this turn">⊘</span>' : ''}
         </div>` : ''}
       </button>
@@ -1101,6 +1151,7 @@ function heroHtml(h) {
 const SIDE_HELP = {
   Untargetable: 'Pick someone: they can\'t be attacked this turn.',
   Recruit: 'A pawn from this pool joins (sometimes a special one).',
+  Rage: 'Tap twice: the next attack deals triple damage and hits the whole column, so the back row gets hit too.',
   Damage: '',
 };
 
@@ -1118,13 +1169,18 @@ function sideName(sd) {
   if (sd.action === 'Recruit') return `Recruit ${sd.pool} member`;
   if (sd.action === 'Blank') return 'Blank';
   if (sd.action === 'Untargetable') return 'Untargetable';
-  return `${(sd.tags || []).includes('ranged') ? 'Ranged ' : ''}${sd.action} ${sd.value}`;
+  if (sd.action === 'Rage') return 'Rage';
+  const el = elementOf(sd);
+  return `${(sd.tags || []).includes('ranged') ? 'Ranged ' : ''}${el ? el + ' ' : ''}${sd.action === 'Damage' && el === 'Fire' ? 'Punch' : sd.action} ${sd.value}`;
 }
 function sideHelp(sd) {
   if (sd.action === 'Blank') return 'Does nothing.';
   if (sd.action === 'Untargetable') return SIDE_HELP.Untargetable;
   if (sd.action === 'Recruit') return SIDE_HELP.Recruit;
   if (sd.action === 'Damage') return `Hit a monster for ${sd.value}.${(sd.tags || []).includes('ranged') ? ' Ranged: works from the backline and reaches the back row.' : ' Front row only, and only from the frontline.'}`;
+  if (sd.action === 'Rage') return SIDE_HELP.Rage;
+  if (sd.action === 'Damage' && elementOf(sd) === 'Fire') return `Hit a monster for ${sd.value}, and it Burns: +1 Burn per hit. Burn deals its number as damage every turn and stacks. Front row only, and only from the frontline.`;
+  if (sd.action === 'Shield' && elementOf(sd)) return `Give someone ${sd.value} shield until your next turn. It also blocks all ${elementOf(sd)} damage.`;
   if (sd.action === 'Shield') return `Give someone ${sd.value} shield until your next turn.`;
   if (sd.action === 'Heal') return `Heal someone for ${sd.value}.`;
   return '';

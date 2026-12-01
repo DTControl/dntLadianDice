@@ -815,3 +815,15 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .sge-row { --pf: 56px; }
 .sge-row .portrait { width: 56px; height: 56px; flex: none; }
 .sge-row .bag-text { min-width: 0; flex: 1; }
+
+/* Akuma: Rage, fire shield, Burn */
+.h-rage { font: 900 10px/1 var(--font-body); letter-spacing: .5px; color: #fff3c4; background: linear-gradient(#e0461a, #8a2412); border-radius: 2px; padding: 2px 4px; box-shadow: 0 0 6px #ff6a1a; animation: rage-pulse .9s ease-in-out infinite alternate; }
+@keyframes rage-pulse { from { box-shadow: 0 0 3px #ff6a1a; } to { box-shadow: 0 0 10px #ffb02a; } }
+.h-shield.is-warded { background: linear-gradient(#e0461a, #9a2a10); box-shadow: inset 0 0 0 1px #ffc24a; }
+.m-burn { position: absolute; right: 9px; bottom: 8px; display: flex; align-items: center; gap: 2px; font: 900 14px/1 var(--font-num); color: #ffd24a; text-shadow: 0 1px 0 #3a0805, 1px 0 0 #3a0805, -1px 0 0 #3a0805, 0 -1px 0 #3a0805; }
+.m-burn img { width: 20px; height: 23px; image-rendering: pixelated; animation: burn-flicker .5s steps(2) infinite; }
+@keyframes burn-flicker { 50% { transform: scaleX(-1) translateY(-1px); } }
+.monster.is-burning { animation: burning .65s ease-out; }
+@keyframes burning { 0% { box-shadow: inset 0 0 0 0 #ff6a1a; } 30% { box-shadow: inset 0 0 26px 4px #ff6a1a; } 100% { box-shadow: inset 0 0 0 0 #ff6a1a; } }
+.slot.is-raging .portrait { animation: raging .9s ease-out; }
+@keyframes raging { 0% { filter: none; transform: scale(1); } 30% { filter: brightness(1.8) saturate(2) drop-shadow(0 0 8px #ff6a1a); transform: scale(1.15); } 100% { filter: none; transform: scale(1); } }
