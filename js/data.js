@@ -178,10 +178,8 @@ const DICE = { d6: { sides: 6 }, d8: { sides: 8 }, d10: { sides: 10 } };
 // Looks only (not in the sheet): portrait color and image per hero. Drop images in art/.
 // Stand-in art cut from the mockup: art/laedina.png, art/recruit-a.png, art/recruit-b.png.
 const HERO_LOOKS = {
-  // Hero card art is picked up automatically from art/heroes/<name>/ (see README "Making a new hero"):
-  //   art.jpg (9:16, no text), emblem.png (hex next to the name), badge.png (small square), die.png (die icon).
-  // cardStyle: the die faces drawn on the card's net (art/dice/<cardStyle>/); dieStyle: the faces in the tray.
-  'Laedina': { color: '#6d4fa3', portrait: 'art/laedina.png', dieStyle: 'laedina', cardStyle: 'laedina_card' },
+  // Card art is picked up from art/heroes/<name>/art.jpg (9:16, no text): the card draws name, stats and dice on top.
+  'Laedina': { color: '#6d4fa3', portrait: 'art/laedina.png', emblem: 'art/dice/unique_L.png', dieStyle: 'laedina' },
   'Hero 2':  { color: '#a14a3a', portrait: null },
   'Hero 3':  { color: '#8a6a2e', portrait: null },
   'Hero 4':  { color: '#3f7a52', portrait: null },

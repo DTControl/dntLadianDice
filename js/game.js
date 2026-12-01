@@ -1163,40 +1163,27 @@ function cardHtml() {
   ].filter(Boolean).join(' ');
   const tags = sd ? (sd.tags || []).filter(t => t !== 'ranged').map(t => `${TAGS[t].label}: ${TAGS[t].desc}`).join(' ') : '';
   const caption = sd
-    ? `${faceHtml(sd, 'mini', '', def.cardStyle || def.dieStyle)}<div><b>${sideName(sd)}</b> ${sideHelp(sd)} ${tags}</div>`
+    ? `${faceHtml(sd, 'mini', '', def.dieStyle)}<div><b>${sideName(sd)}</b> ${sideHelp(sd)} ${tags}</div>`
     : `<div>Tap a face to see what it does.${extra ? ` <span class="muted">${extra}</span>` : ''}</div>`;
   const bg = def.card
     ? `<div class="hc-bg" style="background-image:url('${art(def.card)}')"></div>`
     : `<div class="hc-bg is-plain" style="--pc:${def.color}">${portraitHtml(h, true)}</div>`;
-  const ui = f => art(`art/ui/${f}.png`);
-  const emblem = def.emblem ? `<img class="hc-emblem" src="${art(def.emblem)}" alt="">` : `<div class="hc-hex"><span>${letter}</span></div>`;
-  const badge = def.badge ? `<img class="hc-badge-img" src="${art(def.badge)}" alt="">` : `<div class="hc-badge"><span>${letter}</span></div>`;
-  const style = def.cardStyle || def.dieStyle;
   return `<div class="overlay hc-overlay" data-action="closeCard"><div class="hc-stack" data-stop>
-    <div class="hcard" style="--pc:${def.color};--plate:url('${ui('plate_wide')}');--plate-m:url('${ui('plate_mid')}');--plate-s:url('${ui('plate_small')}');--tab-on:url('${ui('tab_on')}');--tab-off:url('${ui('tab_off')}');--dot:url('${ui('dot')}')">
+    <div class="hcard" style="--pc:${def.color}">
       ${bg}
-      <img class="hc-frame" src="${ui('card_frame')}" alt="">
-      <div class="hc-top"><img src="${ui('banner_ld')}" alt=""><img class="hc-plaque" src="${ui('plaque_title')}" alt="LadianDice"><img src="${ui('banner_ld')}" alt=""></div>
       <button class="hc-close" data-action="closeCard" aria-label="Close">✕</button>
       <div class="hc-ui">
         <div class="hc-title">
-          ${emblem}
-          <div class="hc-ribbon" style="background-image:url('${ui('ribbon')}')"><h2 style="font-size:${Math.min(8.6, 64 / Math.max(1, h.name.length) * 1.25).toFixed(2)}cqw">${h.name}</h2></div>
-          ${badge}
+          <div class="hc-hex"><span>${letter}</span></div>
+          <div class="hc-ribbon"><h2>${h.name}</h2></div>
+          <div class="hc-badge">${def.emblem ? `<img src="${art(def.emblem)}" alt="">` : `<span>${letter}</span>`}</div>
         </div>
-        <div class="hc-meta">
-          <span class="hc-plate">${role}${where}</span>
-          <img class="hc-ico" src="${ui('heart')}" alt=""><span class="hc-plate is-m">${h.hp}/${h.maxHp} HP</span>
-          <img class="hc-ico" src="${ui('die_icon')}" alt=""><span class="hc-plate is-s">${diceLabel(h)}</span>
-        </div>
+        <div class="hc-meta">${role}${where} <span class="sep">·</span> ${icon('heart', 'tiny')} ${h.hp}/${h.maxHp} HP <span class="sep">·</span> ${icon('die', 'tiny')} ${diceLabel(h)}</div>
         <div class="hc-levels">${levels}</div>
-        <img class="hc-divider" src="${ui('divider')}" alt="">
+        <div class="hc-rule"><i></i></div>
         <div class="hc-dice">
-          <div class="hc-left">
-            <div class="hc-count" style="background-image:url('${ui('dice_plate')}')"><span>Dice <i>·</i> ${h.sides.length}</span></div>
-            ${def.cardDie ? `<img class="hc-die" src="${art(def.cardDie)}" alt="">` : cubeHtml(h.sides, style)}
-          </div>
-          ${netHtml(h.sides, pick, style)}
+          <div class="hc-left"><div class="hc-count">${icon('die', 'tiny')} Dice <span class="sep">·</span> ${h.sides.length}</div>${cubeHtml(h.sides, def.dieStyle)}</div>
+          ${netHtml(h.sides, pick, def.dieStyle)}
         </div>
       </div>
     </div>
