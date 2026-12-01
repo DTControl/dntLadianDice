@@ -725,12 +725,12 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .s-glare .sm-palace, .s-reveal .sm-palace { animation: sm-fadeout 0.4s steps(4) both; }
 @keyframes sm-fadeout { from { opacity: 1; } to { opacity: 0.15; } }
 .sm-text {
-  position: relative; z-index: 3; opacity: 0; padding: 10px 20px;
-  font: 900 clamp(24px, 7.5vw, 44px)/1 var(--font-display); color: #14246b; letter-spacing: 0.05em;
-  background: #f4efe2; border: 4px solid #f6d27a; box-shadow: 0 0 0 4px #0b0705, 6px 6px 0 4px rgba(0, 0, 0, 0.6);
+  position: relative; z-index: 3; opacity: 0; translate: 0 calc(min(94vw, 720px) * 0.28 + 44px);
+  font: 900 clamp(26px, 8vw, 46px)/1 var(--font-display); color: #1a2f8a; letter-spacing: 0.05em; text-align: center;
+  text-shadow: 2px 0 0 #fff4d0, -2px 0 0 #fff4d0, 0 2px 0 #fff4d0, 0 -2px 0 #fff4d0, 2px 2px 0 #fff4d0, -2px -2px 0 #fff4d0, 2px -2px 0 #fff4d0, -2px 2px 0 #fff4d0, 4px 4px 0 #b8862a;
 }
 .s-text .sm-text { animation: sm-drop 0.4s steps(5) both; }
-@keyframes sm-drop { 0% { opacity: 0; transform: translateY(-80px); } 60% { opacity: 1; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
+@keyframes sm-drop { 0% { opacity: 0; transform: translateY(24px); } 50% { opacity: 0.5; } 100% { opacity: 1; transform: none; } }
 .s-glare .sm-text, .s-reveal .sm-text { animation: sm-out 0.2s steps(2) both; }
 /* the glare: a white flash plus a pixel star that grows and blinks out */
 .sm-glare { position: absolute; z-index: 4; width: 0; height: 0; opacity: 0; }
@@ -749,8 +749,15 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
   z-index: 3; width: min(70vw, 300px); padding: 12px 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px;
   background: #16245a; border: 4px solid #f6d27a; box-shadow: 0 0 0 4px #0b0705, 8px 8px 0 4px rgba(0, 0, 0, 0.6);
 }
-.s-reveal .sm-card { animation: sm-slide-r 0.6s steps(6) both; }
-.s-reveal .sm-card .sm-shine { animation: sm-sweep 0.6s steps(8) 0.6s both; }
+.s-reveal .sm-card { animation: sm-slide-r 0.6s steps(6) both; background: transparent; border-color: transparent; box-shadow: none; }
+.s-reveal:not(.s-info) .sm-pic { box-shadow: 0 0 0 4px #0b0705, 0 0 0 8px #f6d27a, 8px 8px 0 8px rgba(0, 0, 0, 0.6); }
+.sm-card > :not(.sm-pic) { display: none; }
+.s-info .sm-card { background: #16245a; border-color: #f6d27a; box-shadow: 0 0 0 4px #0b0705, 8px 8px 0 4px rgba(0, 0, 0, 0.6); }
+.s-info .sm-card > :not(.sm-pic) { display: flex; justify-content: center; animation: sm-in 0.3s steps(3) both; }
+.s-info .sm-card > .sm-skip { display: none; }
+@keyframes sm-in { from { opacity: 0; } to { opacity: 1; } }
+.s-reveal .sm-pic .sm-shine { animation: sm-sweep 0.6s steps(8) 0.6s both; }
+.sm-pic { position: relative; }
 @keyframes sm-slide-r { 0% { opacity: 0; transform: translateX(60%); } 35% { opacity: 0.3; } 70% { opacity: 0.7; } 100% { opacity: 1; transform: none; } }
 .sm-pic { width: 100%; aspect-ratio: 1; border: 3px solid #f6d27a; overflow: hidden; background: #e8eef8; }
 .sm-pic img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
@@ -761,7 +768,7 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .sm-dice { display: flex; gap: 4px; }
 .sm-dice img { width: 38px; height: 38px; image-rendering: pixelated; box-shadow: 0 0 0 2px #0b0705; }
 .sm-skip { position: absolute; bottom: 18px; font: 700 11px/1 var(--font-body); color: rgba(255, 255, 255, 0.45); letter-spacing: 0.2em; text-transform: uppercase; }
-.summon.is-special .sm-card { border-color: #fff; background: #3a1a5a; }
+.summon.is-special.s-info .sm-card { border-color: #fff; background: #3a1a5a; }
 .summon.is-special .sm-glare i { background: #ffe0ff; box-shadow: 0 0 0 4px #ff7ad0; }
 .summon.is-special .sm-tag { color: #ffd76a; font-size: 15px; animation: heart-beat 0.8s steps(4) infinite; }
 .summon.is-special.s-reveal { animation: special-shake 0.5s steps(6) 1; }
@@ -776,7 +783,7 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .sge-row .sge-faces img { width: 26px; height: 26px; image-rendering: pixelated; }
 .sge-strip { display: flex; gap: 3px; overflow-x: auto; padding: 4px 0; }
 .sge-strip img { width: 44px; height: 44px; image-rendering: pixelated; border: 1px solid #2c4a8c; flex: none; }
-@media (prefers-reduced-motion: reduce) { .summon, .summon *, .summon::after, .tray-title, .lineup-card, .roll-big { animation: none !important; } .s-palace .sm-palace, .s-reveal .sm-card, .s-text .sm-text { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .summon, .summon *, .summon::after, .tray-title, .lineup-card, .roll-big { animation: none !important; } .s-palace .sm-palace, .s-reveal .sm-card, .s-text .sm-text, .s-info .sm-card > * { opacity: 1; } }
 .sge-row { --pf: 56px; }
 .sge-row .portrait { width: 56px; height: 56px; flex: none; }
 .sge-row .bag-text { min-width: 0; flex: 1; }
