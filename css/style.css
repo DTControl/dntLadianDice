@@ -794,7 +794,13 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .sge-row .sge-faces { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 4px; }
 .sge-row .sge-faces img { width: 26px; height: 26px; image-rendering: pixelated; }
 .sge-strip { display: flex; gap: 3px; overflow-x: auto; padding: 4px 0; }
-.sge-strip img { width: 44px; height: 44px; image-rendering: pixelated; border: 1px solid #2c4a8c; flex: none; }
+.sge-strip { flex-wrap: wrap; overflow: visible; justify-content: center; }
+.sge-face { position: relative; flex: none; outline: none; }
+.sge-face img { display: block; width: 52px; height: 52px; image-rendering: pixelated; border: 1px solid #2c4a8c; }
+.sge-face b { position: absolute; left: 50%; bottom: calc(100% + 4px); translate: -50% 0; z-index: 5; display: none; white-space: nowrap; padding: 3px 7px;
+  font: 700 12px/1 var(--font-display); color: #fff; background: #14246b; border: 2px solid #f6d27a; box-shadow: 0 0 0 2px #0b0705; pointer-events: none; }
+.sge-face:hover b, .sge-face:focus b { display: block; }
+.sge-face:hover img, .sge-face:focus img { border-color: #f6d27a; transform: scale(1.12); }
 @media (prefers-reduced-motion: reduce) { .summon, .summon *, .summon::after, .tray-title, .lineup-card, .roll-big { animation: none !important; } .s-palace .sm-palace, .s-reveal .sm-card, .s-text .sm-text, .s-info .sm-card > * { opacity: 1; } }
 .sge-row { --pf: 56px; }
 .sge-row .portrait { width: 56px; height: 56px; flex: none; }

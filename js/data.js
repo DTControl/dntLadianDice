@@ -29,31 +29,39 @@ const HERO_ROWS = [
 const PAWN_ROWS = [
   ['Recruit',      'Pawn',         'Starter', 1,  4, 'd6', ['Blank', 'Blank', 'Damage 1', 'Damage 1', 'Shield 1', 'Damage 2'], 'Placeholder weakling. The run\'s 2 starting pawns are drawn from pool Starter.'],
   ['SGE Recruit',  'Pawn',         'SGE',     18, 3, 'd6', ['Blank', 'Blank', 'Blank', 'Shield 1', 'Shield 1', 'Damage 1'], 'You listed 5 sides; the 6th is a 3rd Blank. Change it here.'],
-  ['Blue Skirt 1', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Damage 1', 'Damage 1', 'Heal 2'], 'Gets a name from SGE_NAMES: "Blue Skirt Elodie".'],
-  ['Blue Skirt 2', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Heal 2', 'Heal 2', 'Heal 2'], 'Gets a name from SGE_NAMES.'],
-  ['Red Skirt 1',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 1', 'Damage 1', 'Heal 5'], 'Gets a name from SGE_NAMES: "Red Skirt Corvin".'],
-  ['Red Skirt 2',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 2', 'Damage 2', 'Heal 3'], 'Gets a name from SGE_NAMES.'],
+  ['Blue Skirt 1', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Damage 1', 'Damage 1', 'Heal 2'], 'Name comes with the portrait (SGE_PORTRAITS).'],
+  ['Blue Skirt 2', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Heal 2', 'Heal 2', 'Heal 2'], 'Name comes with the portrait.'],
+  ['Red Skirt 1',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 1', 'Damage 1', 'Heal 5'], 'Name comes with the portrait (SGE_PORTRAITS).'],
+  ['Red Skirt 2',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 2', 'Damage 2', 'Heal 3'], 'Name comes with the portrait.'],
   ['SGE Special',  'Special pawn', 'SGE',     10, 7, 'd6', ['Blank', 'Damage 2', 'Damage 2', 'Shield 2', 'Heal 2', 'Ranged 3 damage'], 'Placeholder. Will become a set of named characters with their own dice and abilities.'],
 ];
 
 // ===== SGE names =====
-// Blue Skirts and Red Skirts get "Blue Skirt <name>" / "Red Skirt <name>" when summoned.
-// The name matches the portrait: boys get a name from male, girls from female. Add or remove freely.
-const SGE_NAMES = {
-  female: ['Adela', 'Amalia', 'Brigitte', 'Celestine', 'Dagny', 'Elodie', 'Freya', 'Giselle', 'Helena', 'Ilse', 'Jadwiga', 'Katarina',
-           'Liesel', 'Lucienne', 'Margot', 'Mirela', 'Noemi', 'Odette', 'Petra', 'Rosalind', 'Sabine', 'Seraphine', 'Theodora', 'Ysolde', 'Zofia'],
-  male:   ['Aldric', 'Bastian', 'Casimir', 'Corvin', 'Darian', 'Emeric', 'Florian', 'Gideon', 'Henrik', 'Lorenz', 'Matthias', 'Oren',
-           'Piotr', 'Rafael', 'Soren', 'Tobias', 'Viktor', 'Wendel'],
-};
-// Portraits cut from your three grids into art/sge/ (recruit_01..15, blue_01..30, red_01..15), read left to right, top to bottom.
-// One letter per portrait: F = girl, M = boy. Fix a letter here if I read a face wrong.
+// Every portrait has its own fixed name. Grids are cut into art/sge/ (recruit_01..15, blue_01..30, red_01..15)
+// and read left to right, top to bottom, one line per grid row. Boys have boys' names. Rename freely.
+// In game: "Blue Skirt Elodie" / "Red Skirt Corvin" / "Recruit Adela" on cards, just "Elodie" on the board.
 const SGE_PORTRAITS = {
-  recruit: 'FMFFF FMFFM FFFFM',
-  blue:    'FMFFFF FFMFFF MFFMMF MFFMMF MFMFMF',
-  red:     'FMFFF FMMFF MFMMF',
+  recruit: [
+    'Elodie', 'Matthias', 'Linnea', 'Liesel', 'Rosalind',
+    'Mirela', 'Leopold', 'Jadwiga', 'Fiora', 'Piotr',
+    'Seraphine', 'Helena', 'Katarina', 'Vesna', 'Casimir',
+  ],
+  blue: [
+    'Adela', 'Soren', 'Dorota', 'Margot', 'Rosamund', 'Petra',
+    'Theodora', 'Greta', 'Darian', 'Clementine', 'Zofia', 'Odette',
+    'Jarek', 'Ingrid', 'Giselle', 'Gideon', 'Tobias', 'Beatrix',
+    'Rafael', 'Ottilie', 'Lucienne', 'Aldric', 'Lorenz', 'Brigitte',
+    'Bastian', 'Amalia', 'Viktor', 'Juliette', 'Henrik', 'Noemi',
+  ],
+  red: [
+    'Estelle', 'Anselm', 'Marisol', 'Ysolde', 'Freya',
+    'Dagny', 'Oren', 'Florian', 'Celestine', 'Annika',
+    'Corvin', 'Ilse', 'Emeric', 'Wendel', 'Sabine',
+  ],
 };
-const sgePics = (set, title) => SGE_PORTRAITS[set].replace(/\s/g, '').split('').map((sex, i) =>
-  ({ img: `art/sge/${set}_${String(i + 1).padStart(2, '0')}.png`, sex: sex === 'M' ? 'male' : 'female', title }));
+const SGE_TITLES = { recruit: 'Recruit', blue: 'Blue Skirt', red: 'Red Skirt' };
+const sgePics = set => SGE_PORTRAITS[set].map((name, i) =>
+  ({ img: `art/sge/${set}_${String(i + 1).padStart(2, '0')}.png`, name, title: SGE_TITLES[set] }));
 
 // ===== Monsters tab =====
 // [Monster, Type, Row, HP min, HP max, Die, Damage bonus, First fight, Notes]
@@ -176,11 +184,11 @@ const HERO_LOOKS = {
   'Hero 5':  { color: '#356f9e', portrait: null },
   'Recruit':     { color: '#5d6670', portrait: ['art/recruit-a.png', 'art/recruit-b.png'] },
   // SGE: blue-and-white dice. A summon picks one portrait (and a matching name) from its set.
-  'SGE Recruit':  { color: '#2c4a8c', portrait: 'art/sge/recruit_01.png', pics: sgePics('recruit', null), dieStyle: 'sge', group: 'SGE' },
-  'Blue Skirt 1': { color: '#2c4a8c', portrait: 'art/sge/blue_01.png', pics: sgePics('blue', 'Blue Skirt'), dieStyle: 'sge', group: 'SGE' },
-  'Blue Skirt 2': { color: '#2c4a8c', portrait: 'art/sge/blue_08.png', pics: sgePics('blue', 'Blue Skirt'), dieStyle: 'sge', group: 'SGE' },
-  'Red Skirt 1':  { color: '#8c2c2c', portrait: 'art/sge/red_01.png', pics: sgePics('red', 'Red Skirt'), dieStyle: 'sge', group: 'SGE' },
-  'Red Skirt 2':  { color: '#8c2c2c', portrait: 'art/sge/red_02.png', pics: sgePics('red', 'Red Skirt'), dieStyle: 'sge', group: 'SGE' },
+  'SGE Recruit':  { color: '#2c4a8c', portrait: 'art/sge/recruit_01.png', pics: sgePics('recruit'), dieStyle: 'sge', group: 'SGE' },
+  'Blue Skirt 1': { color: '#2c4a8c', portrait: 'art/sge/blue_01.png', pics: sgePics('blue'), dieStyle: 'sge', group: 'SGE' },
+  'Blue Skirt 2': { color: '#2c4a8c', portrait: 'art/sge/blue_08.png', pics: sgePics('blue'), dieStyle: 'sge', group: 'SGE' },
+  'Red Skirt 1':  { color: '#8c2c2c', portrait: 'art/sge/red_01.png', pics: sgePics('red'), dieStyle: 'sge', group: 'SGE' },
+  'Red Skirt 2':  { color: '#8c2c2c', portrait: 'art/sge/red_02.png', pics: sgePics('red'), dieStyle: 'sge', group: 'SGE' },
   'SGE Special':  { color: '#9a7a2a', portrait: 'art/cards/sge_palace.jpg', dieStyle: 'sge', group: 'SGE' },
 };
 

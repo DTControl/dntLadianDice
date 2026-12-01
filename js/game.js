@@ -78,16 +78,12 @@ function makeMember(heroKey, level, row, items = [], pos = null) {
   };
 }
 
-// SGE summons: a random portrait from the set (one nobody in the party has yet) and a name that fits it.
+// SGE summons: a random portrait nobody in the party has yet. Each portrait carries its own name.
 function sgeLook(def) {
   const taken = new Set((state.heroes || []).map(h => h.portrait));
-  const takenNames = new Set((state.heroes || []).map(h => h.name));
   const free = def.pics.filter(p => !taken.has(p.img));
   const p = pick(free.length ? free : def.pics);
-  if (!p.title) return { img: p.img };
-  const names = SGE_NAMES[p.sex].filter(nm => !takenNames.has(`${p.title} ${nm}`));
-  const given = pick(names.length ? names : SGE_NAMES[p.sex]);
-  return { img: p.img, name: `${p.title} ${given}`, nick: given };
+  return { img: p.img, name: `${p.title} ${p.name}`, nick: p.name };
 }
 
 function log(msg) {
@@ -1494,7 +1490,7 @@ function screenHtml() {
         ${portraitHtml(previewMember(k))}
         <div class="bag-text"><b>${d.name}</b> <span class="muted">${d.category} · ${lv.hp} HP · ${total ? Math.round(chance / total * 100) : 0}%</span><div class="sge-faces">${faces}</div></div></button></li>`;
     }).join('');
-    const strip = set => `<div class="sge-strip">${SGE_PORTRAITS[set].replace(/\s/g, '').split('').map((_, i) => `<img src="${art(`art/sge/${set}_${String(i + 1).padStart(2, '0')}.png`)}" alt="">`).join('')}</div>`;
+    const strip = set => `<div class="sge-strip">${sgePics(set).map(p => `<span class="sge-face" data-name="${p.name}" title="${p.title} ${p.name}" tabindex="0"><img src="${art(p.img)}" alt="${p.title} ${p.name}"><b>${p.name}</b></span>`).join('')}</div>`;
     return `<div class="sub-screen"><h2 class="sub-title">SGE pawns</h2>
       <img class="sge-banner" src="${art('art/cards/sge_palace.jpg')}" alt="">
       <p class="sge-intro">Laedina's summons. 90% a pawn, 10% a special pawn. Each pull gets a random face and a name.</p>

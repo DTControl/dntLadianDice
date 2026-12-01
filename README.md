@@ -24,7 +24,7 @@ A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no i
 - Laedina's summon face is a gacha pull, retro and stepped: the palace slides in going from see-through to solid with a gold shine sweep, "Help is coming.." appears under it (no box), the screen flashes white, the pulled portrait slides into the centre with its own shine and sits for a second, then the card (name, hearts, dice) forms around it. Special pawns get a pink glare and a shake. Tap to skip. A summon can't be undone.
 - SGE pool (Pawns tab): SGE Recruit, Blue Skirt 1/2, Red Skirt 1/2 at 18% each, SGE Special 10% (placeholder). Blue-and-white dice (`art/dice/sge/`, made with `tools/make_die_style.py <kit> sge white navy`).
 - Portraits: `art/sge/recruit_01..15`, `blue_01..30`, `red_01..15`, cut from the three grids. Each summon picks one nobody in the party has.
-- **Names live in `SGE_NAMES` in `js/data.js`** (girls and boys lists) and in the Pawns tab. `SGE_PORTRAITS` marks each face F or M so boys get boys' names. Skirts show as "Blue Skirt Elodie" on cards and just "Elodie" on the board.
+- **Names live in `SGE_PORTRAITS` in `js/data.js`** and in the Pawns tab: every portrait has its own fixed name, listed in grid order (boys have boys' names). Hover a face on the SGE pawns page to see it. Summons show as "Blue Skirt Elodie" on cards and just "Elodie" on the board.
 - Laedina's L1 die uses your custom faces (`art/dice/laedina/` bow_2, bow_3, recruit, untargetable, blank).
 - Hearts are bigger, outlined, glowing, with the HP number; they beat when low and shake when hit.
 - When monsters attack, used heroes stop being greyed out.
