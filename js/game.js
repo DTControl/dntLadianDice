@@ -1180,7 +1180,7 @@ function cardHtml() {
       <div class="hc-ui">
         <div class="hc-title">
           <div class="hc-hex${ult ? ' has-ult' : ''}" ${ult ? `data-action="side" data-id="${ult.i}" title="Ultimate: ${sideName(ult.sd)}"` : ''}>${ult ? faceHtml(ult.sd, 'ult', '', def.dieStyle) : `<span>${letter}</span>`}</div>
-          <div class="hc-ribbon"><h2 style="font-size:${Math.min(8.4, 70 / Math.max(1, cardName.length) * 1.25).toFixed(2)}cqw">${cardName}</h2></div>
+          <div class="hc-ribbon"><h2 style="font-size:${Math.min(10, 70 / Math.max(1, cardName.length) * 1.5).toFixed(2)}cqw">${cardName}</h2></div>
         </div>
         <div class="hc-meta">${role}${where} <span class="sep">·</span> ${icon('heart', 'tiny')} ${h.hp}/${h.maxHp} HP</div>
         <div class="hc-levels">${levels}</div>
