@@ -9,11 +9,12 @@
 // If WebGL or the libraries are missing, the tray is skipped and results show instantly.
 
 const Tray = (() => {
-  const BASE_SPEED = 1;       // 1x playback. 1 = real time (slow motion made the dice feel weightless)
+  const BASE_SPEED = 0.8;     // 1x playback runs a touch slower than real time
   const SPEEDS = [1, 2, 4];
-  const GRAVITY = -75;        // heavy dice: fall fast, bounce low
+  const GRAVITY = -30;        // floaty: dice are tossed up and hang in the air before they land
+  const SETTLE_MS = 1500;     // dice sit still this long after landing, so you can read every roll
   const DEPTH = 5.4;          // tray depth in world units. Width follows the box's aspect ratio
-  const MAX_STEPS = 60 * 5;   // give up simulating after 5s of game time
+  const MAX_STEPS = 60 * 8;   // give up simulating after 8s of game time
 
   let ready = false;
   let el, labelsEl, titleEl, speedBtn, renderer, scene, camera, width = 12;
@@ -332,6 +333,7 @@ const Tray = (() => {
 
   // A small jolt of the whole tray when a die slams down.
   function thud(strength) {
+    Sfx.knock(Math.min(1, strength / 30));
     if (reduceMotion() || !el.animate) return;
     const d = Math.min(3, strength / 12);
     el.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${d}px)` }, { transform: 'translateY(0)' }], { duration: 110, easing: 'ease-out' });
@@ -341,7 +343,8 @@ const Tray = (() => {
 
   // throws: [{ key, dieKey, value (side number that must land on top), label, faces: [spec for side 1, side 2...] }]
   // Clears the tray, throws these dice, and resolves when they have landed.
-  function roll(throws) {
+  // opts.slow: dramatic slow motion (the final reroll).
+  function roll(throws, opts = {}) {
     if (!ready) return Promise.resolve();
     clearDice();
     skip = false;
@@ -352,7 +355,7 @@ const Tray = (() => {
     world.solver.iterations = 14;
     world.allowSleep = false;
     const mat = new CANNON.Material('dice');
-    world.addContactMaterial(new CANNON.ContactMaterial(mat, mat, { friction: 0.45, restitution: 0.2 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(mat, mat, { friction: 0.4, restitution: 0.32 }));
 
     // floor + 4 walls (planes face into the tray)
     const W = width, D = DEPTH;
@@ -376,13 +379,13 @@ const Tray = (() => {
     const lanes = Math.max(1, Math.min(4, Math.floor(D - 1.4)));
     const bodies = throws.map((t, i) => {
       const b = makeBody(t.dieKey, mat);
-      b.linearDamping = 0.02;
-      b.angularDamping = 0.06;
+      b.linearDamping = 0.08;
+      b.angularDamping = 0.12;
       const lane = i % lanes, col = Math.floor(i / lanes);
-      b.position.set(dir * (-W / 2 + 0.8 + Math.min(col * 1.1, W / 3)), 3 + (i % 3) * 0.9, -D / 2 + 1 + lane * (D - 2) / Math.max(1, lanes - 1) + (Math.random() - 0.5) * 0.3);
+      b.position.set(dir * (-W / 2 + 0.8 + Math.min(col * 1.1, W / 3)), 2.4 + (i % 3) * 0.8, -D / 2 + 1 + lane * (D - 2) / Math.max(1, lanes - 1) + (Math.random() - 0.5) * 0.3);
       b.quaternion.setFromEuler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
-      b.velocity.set(dir * (W * 1.3 + Math.random() * 6), -4 - Math.random() * 3, (Math.random() - 0.5) * 6);
-      b.angularVelocity.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
+      b.velocity.set(dir * (W * 0.75 + Math.random() * 3), 7 + Math.random() * 4, (Math.random() - 0.5) * 4); // tossed up
+      b.angularVelocity.set((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18);
       world.addBody(b);
       return b;
     });
@@ -394,7 +397,7 @@ const Tray = (() => {
       const before = bodies.map(b => b.velocity.y);
       world.step(1 / 60);
       // a hard landing = a big downward speed that suddenly stops
-      const hit = Math.max(0, ...bodies.map((b, k) => (before[k] < -8 && b.velocity.y - before[k] > 8 ? -before[k] : 0)));
+      const hit = Math.max(0, ...bodies.map((b, k) => (before[k] < -5 && b.velocity.y - before[k] > 5 ? -before[k] * 1.6 : 0)));
       if (hit) impacts.push({ frame: s, strength: hit });
       frames.push(bodies.map(b => [b.position.x, b.position.y, b.position.z, b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w]));
       const moving = bodies.some(b => b.velocity.length() > 0.15 || b.angularVelocity.length() > 0.2);
@@ -434,17 +437,25 @@ const Tray = (() => {
     };
 
     return new Promise(resolve => {
-      const finish = () => {
+      const finish = async () => {
         apply(frames.length - 1, 0);
         for (const t of throws) dice.get(t.key).labelEl.hidden = false;
         draw();
+        el.classList.add('is-settled');
+        if (!skip && !reduceMotion()) {
+          // let them sit: every result is readable before anything moves
+          const until = performance.now() + SETTLE_MS / Math.sqrt(SPEEDS[speedIdx]);
+          while (!skip && performance.now() < until) await wait(40);
+        }
+        el.classList.remove('is-settled');
         resolve();
       };
       if (reduceMotion()) return finish();
+      const slow = opts.slow ? 0.42 : 1;
       // Time is accumulated per frame so the speed button works mid-throw.
       let f = 0, prev = performance.now(), nextImpact = 0;
       const tick = now => {
-        f += Math.max(0, Math.min(now - prev, 50)) / 1000 * 60 * BASE_SPEED * SPEEDS[speedIdx];
+        f += Math.max(0, Math.min(now - prev, 50)) / 1000 * 60 * BASE_SPEED * SPEEDS[speedIdx] * slow;
         prev = now;
         while (nextImpact < impacts.length && impacts[nextImpact].frame <= f) thud(impacts[nextImpact++].strength);
         if (skip || f >= frames.length - 1) return finish();
@@ -496,5 +507,5 @@ const Tray = (() => {
 
   function clearDice() { for (const key of [...dice.keys()]) removeDie(key); draw(); }
 
-  return { init, open, close, roll, flyOut, preload, cycleSpeed, speedLabel, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
+  return { get speed() { return SPEEDS[speedIdx]; }, init, open, close, roll, flyOut, preload, cycleSpeed, speedLabel, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
 })();

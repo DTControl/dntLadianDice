@@ -33,6 +33,9 @@ const state = {
   bag: {},            // consumable id -> count
   ui: null,           // null | 'bag' | { card: heroId }
   using: null,        // consumable id waiting for a target
+  spot: null,         // Set of unit ids whose dice are being thrown right now (they flash)
+  undo: [],           // snapshots taken before each action this turn (Undo)
+  anim: false,        // an attack is flying: ignore taps until it lands
   log: [],
 };
 
@@ -355,11 +358,11 @@ function pickTarget() {
   return pick(front.length ? front : open) || null;
 }
 
-// Monsters aiming at someone who died or became untargetable pick someone else, right away, so you see it.
+// Monsters aiming at someone who died pick someone else. (Untargetable cancels the attack instead.)
 function retarget() {
   for (const m of livingMonsters()) {
     const t = hero(m.intent.targetId);
-    if (!t || t.dead || t.untargetable) {
+    if (!t || t.dead) {
       const n = pickTarget();
       m.intent.targetId = n ? n.id : null;
       if (n) log(`${m.label} ${m.name} turns to ${n.name}.`);
@@ -381,6 +384,9 @@ function startTurn() {
 
 // Your roll comes in phases: pawns first, then heroes (heroes can reroll after).
 function rollParty() {
+  if (state.rolling) return;
+  feelRoll();
+  state.undo = [];
   state.phase = 'rolling';
   state.warn = null;
   for (const h of livingHeroes()) h.roll = rollHero(h);
@@ -398,21 +404,22 @@ function afterRoll() {
 
 // ---------- the tray ----------
 
-function sideFace(side) {
+function dieStyleOf(h) { const d = h && HEROES[h.hero || h]; return d ? d.dieStyle : null; }
+function sideFace(side, style) {
   const a = ACTIONS[side.action];
   const sub = (side.tags || []).map(t => TAGS[t].short).join('');
   const text = side.action === 'Blank' ? '' : NO_NUMBER[side.action] || side.value;
-  return { img: art(faceArt(side)), text, bg: a.color, fg: a.ink, glyph: side.action, sub: side.pool ? side.pool.slice(0, 3).toUpperCase() : sub };
+  return { img: art(faceArt(side, style)), text, bg: a.color, fg: a.ink, glyph: side.action, sub: side.pool ? side.pool.slice(0, 3).toUpperCase() : sub };
 }
 
 // A die face as HTML: the kit's art when there is a face for it, else the old coloured square.
-function faceHtml(sd, cls = '', extra = '') {
-  const pic = faceArt(sd);
+function faceHtml(sd, cls = '', extra = '', style = null) {
+  const pic = faceArt(sd, style);
   if (pic) return `<span class="die face ${cls}" ${extra}><img src="${art(pic)}" alt="${sd.action}${sd.value ? ' ' + sd.value : ''}"></span>`;
   const a = ACTIONS[sd.action] || ACTIONS.Blank;
   return `<span class="die ${cls}" ${extra} style="background:${a.color};color:${a.ink}">${sd.action === 'Blank' ? '–' : NO_NUMBER[sd.action] || sd.value}</span>`;
 }
-function heroFaces(h) { return h.sides.map(sideFace); }
+function heroFaces(h) { const st = dieStyleOf(h); return h.sides.map(sd => sideFace(sd, st)); }
 // Faces for the sides with no number.
 const NO_NUMBER = { Untargetable: 'U', Recruit: '+' };
 
@@ -430,28 +437,156 @@ function throwsFor(u) {
   }));
 }
 
-// Zoom the tray in, throw each phase's dice, fly each die to its owner, zoom back out. Then `after`.
-function animateRoll(phases, after) {
+// Throw each phase's dice: whoever is rolling flashes (heroes grow into their full card), the dice land
+// and sit still so you can read them, then each die flies to its owner. Then `after`.
+function animateRoll(phases, after, opts = {}) {
   phases = phases.filter(p => p.units.length);
   state.rolling = true;
   state.hidden = new Set(phases.flatMap(p => p.units.map(u => u.id)));
-  if (INSTANT || !phases.length) { state.hidden.clear(); state.rolling = false; return after(); }
+  if (INSTANT || !phases.length) { state.hidden.clear(); state.rolling = false; state.spot = null; return after(); }
   render();
   (async () => {
+    if (opts.final) await finalBanner();
     for (let i = 0; i < phases.length; i++) {
       const { title, units } = phases[i];
+      state.spot = new Set(units.map(u => u.id));
+      render();
+      const stars = units.filter(u => !u.intent && !u.pawn);
+      const spot = stars.length ? await Spot.show(stars) : null;
       await Tray.open(title);
-      await Tray.roll(units.flatMap(throwsFor));
+      await Tray.roll(units.flatMap(throwsFor), { slow: opts.final });
+      if (spot) await Spot.hide(spot);
       const targets = {};
       for (const u of units) for (const t of throwsFor(u)) targets[t.key] = document.querySelector(`[data-die="${u.id}"]`);
       await Tray.flyOut(targets, i < phases.length - 1);
       for (const u of units) state.hidden.delete(u.id);
+      state.spot = null;
       render();
     }
     state.rolling = false;
     after();
   })();
 }
+
+// ---------- feel: shakes, banners, flying attacks ----------
+
+const pause = ms => new Promise(r => setTimeout(r, ms / Math.sqrt(Tray.speed || 1)));
+const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const centre = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r }; };
+
+// Pressing Roll should land: a thump, a buzz on phones, the table jolts and the tray flashes.
+function feelRoll(big) {
+  if (INSTANT) return;
+  big ? Sfx.final() : Sfx.roll();
+  if (reduced()) return;
+  $app.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-3px,2px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(-2px,1px)' }, { transform: 'translate(0,0)' }],
+    { duration: big ? 420 : 260, easing: 'ease-out' });
+  const tray = $('tray');
+  tray.classList.remove('is-flash'); void tray.offsetWidth; tray.classList.add('is-flash');
+}
+
+// The last reroll of the turn: big words, then the dice go in slow motion.
+async function finalBanner() {
+  if (reduced()) return;
+  const b = document.createElement('div');
+  b.className = 'final-banner';
+  b.innerHTML = '<span>Final reroll</span>';
+  document.body.appendChild(b);
+  document.body.classList.add('is-final');
+  await pause(900);
+  setTimeout(() => { b.remove(); document.body.classList.remove('is-final'); }, 2600);
+}
+
+// Heroes rolling: their portrait grows into their full card over the table while the dice fly.
+const Spot = {
+  async show(units) {
+    if (reduced()) return null;
+    const tray = $('tray').getBoundingClientRect();
+    const top = Math.min(tray.bottom + 8, innerHeight * 0.55), bottom = innerHeight - 8;
+    const h = Math.max(160, bottom - top), n = units.length;
+    let ch = h, cw = ch * 0.78; // the top of the card art: the character
+    const maxW = Math.min(innerWidth, $app.clientWidth) - 24;
+    if (cw * n + 12 * (n - 1) > maxW) { cw = (maxW - 12 * (n - 1)) / n; ch = cw / 0.78; }
+    const left0 = innerWidth / 2 - (cw * n + 12 * (n - 1)) / 2;
+    const layer = document.createElement('div');
+    layer.className = 'spot-layer';
+    layer.style.top = top - 8 + 'px';
+    document.body.appendChild(layer);
+    const cards = units.map((u, i) => {
+      const def = HEROES[u.hero];
+      const pic = def.card || u.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
+      const el = document.createElement('div');
+      el.className = 'spot-card' + (def.card ? ' has-card' : '');
+      el.style.setProperty('--pc', def.color);
+      el.innerHTML = `${pic ? `<img src="${art(pic)}" alt="">` : `<span>${def.name[0]}</span>`}<b>${u.name}</b>`;
+      Object.assign(el.style, { left: left0 + i * (cw + 12) + 'px', top: top + (h - ch) / 2 + 'px', width: cw + 'px', height: ch + 'px' });
+      document.body.appendChild(el);
+      const from = document.querySelector(`[data-unit="${u.id}"] .portrait`);
+      el._from = from ? from.getBoundingClientRect() : null;
+      return el;
+    });
+    const grow = cards.map(el => {
+      const to = el.getBoundingClientRect(), f = el._from || to;
+      return el.animate([
+        { transform: `translate(${f.left - to.left}px, ${f.top - to.top}px) scale(${f.width / to.width}, ${f.height / to.height})`, opacity: 0.4 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1.15)', fill: 'both' }).finished;
+    });
+    layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'both' });
+    Promise.all(grow).catch(() => {});
+    return { layer, cards };
+  },
+  async hide(spot) {
+    const anims = spot.cards.map(el => {
+      const to = el.getBoundingClientRect(), f = el._from || to;
+      return el.animate([
+        { transform: 'none', opacity: 1 },
+        { transform: `translate(${f.left - to.left}px, ${f.top - to.top}px) scale(${f.width / to.width}, ${f.height / to.height})`, opacity: 0.2 },
+      ], { duration: 320, easing: 'ease-in', fill: 'forwards' }).finished;
+    });
+    spot.layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' });
+    await Promise.all(anims).catch(() => {});
+    spot.cards.forEach(el => el.remove());
+    spot.layer.remove();
+  },
+};
+
+// Something flies from one card to another (a sword, a bow, a claw...).
+const CLAW = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'><g fill='#ff3b2a' stroke='#3a0805' stroke-width='1'><path d='M6 4 L10 4 L14 26 L11 28 Z'/><path d='M14 2 L18 2 L20 28 L16 30 Z'/><path d='M22 4 L26 4 L24 26 L20 28 Z'/></g><g fill='#ffd0c0'><rect x='8' y='6' width='1' height='6'/><rect x='16' y='4' width='1' height='6'/><rect x='24' y='6' width='1' height='6'/></g></svg>`);
+function fly(fromEl, toEl, img, { size = 44, spin = 0, aim = false } = {}) {
+  if (INSTANT || reduced() || !fromEl || !toEl) return Promise.resolve();
+  const a = centre(fromEl), b = centre(toEl);
+  const el = document.createElement('img');
+  el.className = 'fly-fx'; el.src = img;
+  Object.assign(el.style, { width: size + 'px', height: size + 'px', left: -size / 2 + 'px', top: -size / 2 + 'px' });
+  document.body.appendChild(el);
+  const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 45; // kit swords point up-right
+  const rot0 = aim ? ang : 0, rot1 = aim ? ang : spin;
+  const mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - 50;
+  Sfx.whoosh();
+  return el.animate([
+    { transform: `translate(${a.x}px, ${a.y}px) rotate(${rot0}deg) scale(0.6)` },
+    { transform: `translate(${mx}px, ${my}px) rotate(${(rot0 + rot1) / 2}deg) scale(1.25)`, offset: 0.5 },
+    { transform: `translate(${b.x}px, ${b.y}px) rotate(${rot1}deg) scale(1)` },
+  ], { duration: 420 / Math.sqrt(Tray.speed || 1), easing: 'cubic-bezier(.4,0,.6,1)' }).finished.then(() => el.remove(), () => el.remove());
+}
+// A mark left on a card (claw scratches) that fades out.
+function mark(toEl, img) {
+  if (INSTANT || reduced() || !toEl) return;
+  const r = toEl.getBoundingClientRect();
+  const el = document.createElement('img');
+  el.className = 'mark-fx'; el.src = img;
+  Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  document.body.appendChild(el);
+  el.animate([{ opacity: 0, transform: 'scale(1.4)' }, { opacity: 1, transform: 'scale(1)', offset: 0.15 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 1100 }).finished.then(() => el.remove(), () => el.remove());
+}
+const portraitOf = id => document.querySelector(`[data-unit="${id}"] .portrait`) || document.querySelector(`.monster[data-id="${id}"] .portrait`);
+const ACTION_FX = {
+  Damage: r => art(isRanged(r) ? 'art/icons/bow.png' : 'art/icons/sword.png'),
+  Shield: () => art('art/icons/steel_shield.png'),
+  Heal: () => art('art/icons/heart.png'),
+  Untargetable: () => art('art/dice/untargetable_U.png'),
+};
 
 // ---------- player actions ----------
 
@@ -469,7 +604,9 @@ function reroll() {
   if (!toRoll.length) return;
   for (const h of toRoll) h.roll = rollHero(h);
   state.rerolls--;
-  animateRoll([{ title: 'Reroll', units: toRoll }], afterRoll);
+  const final = state.rerolls === 0; // the last throw of the turn: make it count
+  feelRoll(final);
+  animateRoll([{ title: final ? 'Final reroll' : 'Reroll', units: toRoll }], afterRoll, { final });
 }
 
 function sideTags(r) { return r.tags || []; }
@@ -487,9 +624,18 @@ function canReach(h, m) {
   return !livingMonsters().some(x => x.row !== 'back');
 }
 
-function selectNext() {
-  const next = livingHeroes().find(usable);
-  state.selected = next ? next.id : null;
+// Undo: a snapshot of the board before each action this turn.
+function snapshot() { state.undo.push(JSON.stringify({ heroes: state.heroes, monsters: state.monsters, bag: state.bag, pawnCount })); }
+function undo() {
+  if (state.anim) return;
+  if (state.selected) { state.selected = null; Sfx.cancel(); return render(); }
+  const last = state.undo.pop();
+  if (!last) return;
+  const snap = JSON.parse(last);
+  state.heroes = snap.heroes; state.monsters = snap.monsters; state.bag = snap.bag; pawnCount = snap.pawnCount;
+  state.hits = {}; state.heals = {};
+  Sfx.cancel();
+  render();
 }
 
 function doneRolling() {
@@ -500,8 +646,9 @@ function doneRolling() {
     if (h.roll.action === 'Blank') h.used = true;
     else if (outOfReach(h)) { h.used = true; log(`${h.name} can't reach from the backline.`); }
   }
-  selectNext();
-  if (!state.selected) return endTurn();
+  state.selected = null;
+  state.undo = [];
+  if (!livingHeroes().some(usable)) return endTurn(); // nothing to use at all
   render();
 }
 
@@ -516,12 +663,14 @@ function tapHero(id) {
   if (a && a.target === 'hero') return useOnHero(id);
   const h = hero(id);
   if (!usable(h)) return;
-  if (h.roll.action === 'Recruit') return recruit(h); // no target: fires right away
+  if (h.roll.action === 'Recruit' && state.selected === id) return recruit(h); // second tap fires it
   state.selected = state.selected === id ? null : id;
+  state.selected ? Sfx.select() : Sfx.cancel();
   render();
 }
 
 function recruit(h) {
+  snapshot();
   const pool = h.roll.pool;
   if (livingHeroes().length >= PARTY_MAX) log('The party is full. No one joins.');
   else {
@@ -541,28 +690,45 @@ function afterUse() {
     log(`Fight ${state.fight} won.`);
     return render();
   }
-  selectNext();
-  if (!state.selected) return endTurn();
+  state.selected = null;
   render();
 }
 
 function hitMonster(mid) {
   const h = hero(state.selected);
   const m = state.monsters.find(x => x.id === mid);
-  if (!usable(h) || h.roll.action !== 'Damage' || !canReach(h, m)) return;
+  if (state.anim || !usable(h) || h.roll.action !== 'Damage' || !canReach(h, m)) return;
+  snapshot();
   const dmg = h.roll.value;
-  m.hp = Math.max(0, m.hp - dmg);
   h.used = true;
-  state.hits = { [m.id]: dmg };
-  log(`${h.name} hits ${m.label} ${m.name} for ${dmg}.`);
-  if (m.hp === 0) log(`${m.label} ${m.name} is down.`);
-  afterUse();
+  const land = () => {
+    m.hp = Math.max(0, m.hp - dmg);
+    state.hits = { [m.id]: dmg };
+    log(`${h.name} hits ${m.label} ${m.name} for ${dmg}.`);
+    if (m.hp === 0) log(`${m.label} ${m.name} is down.`);
+    if (!INSTANT) Sfx.hit();
+    afterUse();
+  };
+  if (INSTANT) return land();
+  state.anim = true;
+  fly(portraitOf(h.id), portraitOf(m.id), ACTION_FX.Damage(h.roll), { size: 52, aim: !isRanged(h.roll), spin: isRanged(h.roll) ? 0 : 0 })
+    .then(() => { state.anim = false; land(); });
 }
 
 function useOnHero(targetId) {
   const h = hero(state.selected);
   const t = hero(targetId);
-  if (!usable(h) || !t || t.dead) return;
+  if (state.anim || !usable(h) || !t || t.dead) return;
+  snapshot();
+  if (!INSTANT && ACTION_FX[h.roll.action]) {
+    state.anim = true;
+    h.used = true; // looks spent while the effect flies
+    return fly(portraitOf(h.id), portraitOf(t.id), ACTION_FX[h.roll.action](h.roll), { size: 46, spin: 360 })
+      .then(() => { state.anim = false; h.used = false; applyOnHero(h, t); });
+  }
+  applyOnHero(h, t);
+}
+function applyOnHero(h, t) {
   const v = h.roll.value;
   if (h.roll.action === 'Shield') {
     t.shield += v;
@@ -575,8 +741,7 @@ function useOnHero(targetId) {
   }
   if (h.roll.action === 'Untargetable' || sideTags(h.roll).includes('untargetable')) {
     t.untargetable = true;
-    log(`${t.name} can't be targeted this turn.`);
-    retarget();
+    log(`${t.name} can't be targeted this turn. Attacks on them are cancelled.`);
   }
   h.used = true;
   afterUse();
@@ -615,6 +780,7 @@ function useItemOn(heroId) {
   const c = CONSUMABLES[state.using];
   const h = hero(heroId);
   if (!c || !h || h.dead) return;
+  if (state.phase === 'assign') snapshot();
   if (c.effect.type === 'heal') {
     const healed = Math.min(c.effect.value, h.maxHp - h.hp);
     h.hp += healed;
@@ -631,26 +797,46 @@ function useItemOn(heroId) {
   render();
 }
 
-function endTurn() {
+// Monsters attack one by one: the card blinks, a claw flies at its target and scratches it.
+// A target made untargetable this turn makes that attack fizzle (no switching targets).
+async function endTurn() {
+  if (state.anim || state.phase === 'enemy') return;
   state.hits = {};
   state.selected = null;
+  state.undo = [];
+  state.phase = 'enemy';
+  if (!INSTANT) { render(); await pause(250); }
   for (const m of livingMonsters()) {
     let target = m.intent.targetId && hero(m.intent.targetId);
-    if (!target || target.dead || target.untargetable) target = pickTarget(); // swing at someone else
+    if (target && target.untargetable) {
+      log(`${m.label} ${m.name}'s attack on ${target.name} is cancelled.`);
+      if (!INSTANT) { flash(m.id, 'is-fizzle'); Sfx.block(); await pause(600); }
+      continue;
+    }
+    if (!target || target.dead) target = pickTarget(); // whoever it aimed at is gone
     if (!target) { log(`${m.label} ${m.name} finds no one to hit.`); continue; }
+    if (!INSTANT) {
+      flash(m.id, 'is-attacking');
+      await pause(450);
+      await fly(portraitOf(m.id), portraitOf(target.id), CLAW, { size: 48 });
+      Sfx.claw();
+      mark(portraitOf(target.id), CLAW);
+    }
     const raw = m.intent.roll.value;
     const blocked = Math.min(target.shield, raw);
     target.shield -= blocked;
     const dmg = raw - blocked;
     target.hp = Math.max(0, target.hp - dmg);
-    state.hits[target.id] = (state.hits[target.id] || 0) + dmg;
+    state.hits = { [target.id]: dmg };
     log(`${m.label} ${m.name} hits ${target.name} for ${dmg}${blocked ? ` (${blocked} blocked)` : ''}.`);
     if (target.hp === 0) {
       target.dead = true;
       log(`${target.name} died. Dead stays dead.`);
     }
+    if (!INSTANT) { render(); await pause(550); }
     if (!livingHeroes().length) break;
   }
+  state.hits = {};
   if (!livingHeroes().length) {
     state.phase = 'lost';
     clearSave();
@@ -661,6 +847,13 @@ function endTurn() {
   fixFormationAfterDeaths();
   state.turn++;
   startTurn();
+}
+// Briefly add a class to a monster or hero card (blink before an attack, fizzle when cancelled).
+function flash(id, cls) {
+  const el = document.querySelector(`.monster[data-id="${id}"]`) || document.querySelector(`[data-unit="${id}"]`);
+  if (!el) return;
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), 900);
 }
 
 function fixFormationAfterDeaths() {
@@ -700,7 +893,8 @@ function hpBar(hp, max) {
   return `<div class="hp"><div class="hp-fill" style="width:${pct}%"></div><span class="hp-num">${hp}/${max}</span></div>`;
 }
 
-function aimVisible(m) { return m.hp > 0 && m.intent && !state.hidden.has(m.id) && state.phase !== 'formation'; }
+function aimVisible(m) { const t = m.intent && hero(m.intent.targetId); return m.hp > 0 && m.intent && !state.hidden.has(m.id) && state.phase !== 'formation' && !(t && t.untargetable); }
+function cancelled(m) { const t = m.intent && hero(m.intent.targetId); return !!(m.hp > 0 && t && t.untargetable && !state.hidden.has(m.id)); }
 
 const MONSTER_COLORS = { Grunt: '#7a4a32', Elite: '#9a6a1c', Boss: '#8a1f1f' };
 
@@ -714,19 +908,20 @@ function monsterHtml(m) {
   let intent = '';
   if (dead) intent = 'Defeated';
   else if (state.phase === 'formation') intent = `Hits with ${diceLabel(m)}`;
+  else if (cancelled(m)) intent = `<s>Hits ${hero(m.intent.targetId).name}</s> <b>Cancelled</b>`;
   else if (!shown) intent = 'Rolling…';
   else if (!target) intent = 'No one to hit';
   else intent = `Hits <b>${target.name}</b> for <b>${m.intent.roll.value}</b>`;
-  const die = shown
+  const die = shown || cancelled(m)
     ? (monsterFaceArt(m.intent.roll.value)
       ? `<div class="die badge m-die face" data-die="${m.id}"><img src="${art(monsterFaceArt(m.intent.roll.value))}" alt="${m.intent.roll.value}"></div>`
       : `<div class="die badge m-die" data-die="${m.id}">${m.intent.roll.value}</div>`)
     : `<div class="die badge ${dead ? 'is-empty' : 'is-pending'}" data-die="${m.id}">${state.phase === 'formation' || dead ? '' : '·'}</div>`;
   return `
-    <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''}"
+    <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}">
       <div class="m-top">
-        <div class="pf-wrap">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster' })}${die}</div>
+        <div class="pf-wrap">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}${die}</div>
         <div class="m-info">
           <div class="m-row">${m.row === 'back' ? 'Back row' : 'Front row'}${m.type && m.type !== 'Grunt' ? ` · <span class="m-type">${m.type}</span>` : ''}</div>
           <div class="m-name">${m.name}</div>
@@ -762,7 +957,8 @@ function dieBadge(h) {
   const reach = outOfReach(h) && state.phase === 'assign' ? ' is-noreach' : '';
   const tip = r.action === 'Recruit' ? `Recruit ${r.pool}` : `${r.action}${r.value ? ' ' + r.value : ''}${r.text ? ' (' + r.text + ')' : ''}${isRanged(r) ? ', ranged' : ''}${reach ? ': can\'t reach from the back' : ''}`;
   const bonus = r.thrown.some(t => t.bonus) ? ' is-bonus' : '';
-  if (faceArt(r)) return `<div class="die badge face${reach}${bonus}" title="${tip}" data-die="${h.id}"><img src="${art(faceArt(r))}" alt=""></div>`;
+  const pic = faceArt(r, dieStyleOf(h));
+  if (pic) return `<div class="die badge face${reach}${bonus}" title="${tip}" data-die="${h.id}"><img src="${art(pic)}" alt=""></div>`;
   return `<div class="die badge${reach}${bonus}" title="${tip}" data-die="${h.id}" style="background:${bonus ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : NO_NUMBER[r.action] || r.value}</div>`;
 }
 
@@ -797,6 +993,9 @@ function heroHtml(h) {
     canMove ? 'is-movable' : '',
     h.untargetable ? 'is-untargetable' : '',
     aimers.length ? 'is-aimed' : '',
+    state.spot && state.spot.has(h.id) ? 'is-rolling-now' : '',
+    assign && !state.selected && usable(h) ? 'is-ready' : '',
+    assign && state.selected && state.selected !== h.id && !targeting ? 'is-faded' : '',
   ].join(' ');
   let action = '', enabled = false;
   if (canMove) { action = 'swap'; enabled = true; }
@@ -858,14 +1057,14 @@ function sideHelp(sd) {
 }
 // Cross net for a d6: one face above, four across, one below (like an unfolded box).
 const NET6 = [[4, 1, 2], [6, 2, 1], [2, 2, 2], [3, 2, 3], [1, 2, 4], [5, 3, 2]]; // [side, row, col]
-function netHtml(sides, pick) {
-  const cell = (sd, i, r, c) => `<button class="net-face ${i === pick ? 'is-on' : ''}" data-action="side" data-id="${i}" style="grid-row:${r};grid-column:${c}" aria-label="Side ${i + 1}: ${sideName(sd)}">${faceHtml(sd, 'net')}</button>`;
+function netHtml(sides, pick, style) {
+  const cell = (sd, i, r, c) => `<button class="net-face ${i === pick ? 'is-on' : ''}" data-action="side" data-id="${i}" style="grid-row:${r};grid-column:${c}" aria-label="Side ${i + 1}: ${sideName(sd)}">${faceHtml(sd, 'net', '', style)}</button>`;
   if (sides.length === 6) return `<div class="net is-cross">${NET6.map(([n, r, c]) => cell(sides[n - 1], n - 1, r, c)).join('')}</div>`;
   return `<div class="net is-grid">${sides.map((sd, i) => cell(sd, i, 1 + Math.floor(i / 5), 1 + (i % 5))).join('')}</div>`;
 }
-function cubeHtml(sides) {
+function cubeHtml(sides, style) {
   const six = sides.length === 6 ? sides : sides.slice(0, 6);
-  return `<div class="cube-wrap" aria-hidden="true"><div class="cube">${six.map((sd, i) => `<div class="cube-f f${i + 1}">${faceHtml(sd)}</div>`).join('')}</div></div>`;
+  return `<div class="cube-wrap" aria-hidden="true"><div class="cube">${six.map((sd, i) => `<div class="cube-f f${i + 1}">${faceHtml(sd, '', '', style)}</div>`).join('')}</div></div>`;
 }
 function cardHtml() {
   if (!state.ui || !(state.ui.card || state.ui.def)) return '';
@@ -890,7 +1089,7 @@ function cardHtml() {
   ].filter(Boolean).join(' ');
   const tags = sd ? (sd.tags || []).filter(t => t !== 'ranged').map(t => `${TAGS[t].label}: ${TAGS[t].desc}`).join(' ') : '';
   const caption = sd
-    ? `${faceHtml(sd, 'mini')}<div><b>${sideName(sd)}</b> ${sideHelp(sd)} ${tags}</div>`
+    ? `${faceHtml(sd, 'mini', '', def.dieStyle)}<div><b>${sideName(sd)}</b> ${sideHelp(sd)} ${tags}</div>`
     : `<div>Tap a face to see what it does.${extra ? ` <span class="muted">${extra}</span>` : ''}</div>`;
   const bg = def.card
     ? `<div class="hc-bg" style="background-image:url('${art(def.card)}')"></div>`
@@ -909,8 +1108,8 @@ function cardHtml() {
         <div class="hc-levels">${levels}</div>
         <div class="hc-rule"><i></i></div>
         <div class="hc-dice">
-          <div class="hc-left"><div class="hc-count">${icon('die', 'tiny')} Dice <span class="sep">·</span> ${h.sides.length}</div>${cubeHtml(h.sides)}</div>
-          ${netHtml(h.sides, pick)}
+          <div class="hc-left"><div class="hc-count">${icon('die', 'tiny')} Dice <span class="sep">·</span> ${h.sides.length}</div>${cubeHtml(h.sides, def.dieStyle)}</div>
+          ${netHtml(h.sides, pick, def.dieStyle)}
         </div>
       </div>
     </div>
@@ -977,6 +1176,11 @@ function controlsHtml() {
         <button class="btn primary" data-action="done">${icon('swords')}Use dice</button>
       </div>`;
   }
+  if (state.phase === 'enemy') {
+    return `
+      <p class="hint warn">Monsters attack!</p>
+      <div class="btns">${itemsBtn(true)}<button class="btn" disabled>↶ Undo</button><button class="btn primary" disabled>${icon('swords')}End turn</button></div>`;
+  }
   if (state.phase === 'assign') {
     const h = hero(state.selected);
     const left = livingHeroes().filter(usable).length;
@@ -988,15 +1192,17 @@ function controlsHtml() {
         Heal: `Tap someone to heal them for ${h.roll.value}.`,
         Untargetable: 'Tap someone: monsters can\'t attack them this turn.',
         Recruit: `Tap ${h.name} again to recruit from ${h.roll.pool}.`,
+        Blank: '',
       };
-      hint = `${short(h)}: ${verb[h.roll.action]}`;
+      hint = `<b class="hint-who">${h.name}</b> ${verb[h.roll.action]}`;
     }
+    if (!h) hint = left ? 'Pick anyone with a die to use it, in any order.' : 'All dice used. End the turn when you\'re ready.';
     return `
-      <p class="hint">${hint} <span class="muted">${left} left.</span></p>
+      <p class="hint">${hint}${h ? '' : ` <span class="muted">${left} left.</span>`}</p>
       <div class="btns">
         ${itemsBtn()}
-        ${h ? '<button class="btn" data-action="deselect">Pick another</button>' : ''}
-        <button class="btn primary" data-action="end">${icon('swords')}End turn</button>
+        <button class="btn" data-action="undo" ${h || state.undo.length ? '' : 'disabled'}>↶ Undo</button>
+        <button class="btn primary ${left ? '' : 'is-pulse'}" data-action="end">${icon('swords')}End turn</button>
       </div>`;
   }
   return '';
@@ -1038,7 +1244,7 @@ function overlayHtml() {
   if (state.phase === 'choose') {
     const opts = state.choice.map(k => {
       const d = HEROES[k], lv = d.levels[1];
-      const sides = lv.sides.map(sd => faceHtml(sd, 'mini')).join('');
+      const sides = lv.sides.map(sd => faceHtml(sd, 'mini', '', d.dieStyle)).join('');
       return `<button class="pick" data-action="choose" data-id="${k}">
         ${portraitHtml({ hero: k })}
         <div class="pick-text"><b>${d.name}</b> <span class="muted">${d.role} · ${lv.hp} HP · ${lv.die}${d.items.length ? ' · ' + d.items.map(i => ITEMS[i].name).join(', ') : ''}</span>
@@ -1106,6 +1312,8 @@ const D20 = `<svg class="d20" viewBox="0 0 32 32" aria-hidden="true"><g fill="no
 
 function render() {
   document.body.dataset.screen = state.screen;
+  document.body.classList.toggle('spot-on', !!state.spot);
+  document.body.classList.toggle('has-pick', state.phase === 'assign' && !!state.selected);
   if (state.screen === 'battle') {
     const alive = livingHeroes().length;
     $('top').innerHTML = `
@@ -1182,6 +1390,7 @@ function screenHtml() {
   if (state.screen === 'settings') {
     return `<div class="sub-screen"><h2 class="sub-title">Settings</h2>
       <div class="setting frame-sm"><span>Dice speed</span><button class="btn small" data-action="speed">${Tray.speedLabel()}</button></div>
+      <div class="setting frame-sm"><span>Sound</span><button class="btn small" data-action="sound">${Sfx.on ? 'On' : 'Off'}</button></div>
       <div class="setting frame-sm"><span>Saved run</span><button class="btn small" data-action="erase" ${hasSave() ? '' : 'disabled'}>Erase</button></div>
       <button class="btn" data-action="back">Back</button></div>`;
   }
@@ -1256,6 +1465,7 @@ $app.addEventListener('click', e => {
   const el = e.target.closest('[data-action], [data-stop]');
   if (!el || el.disabled || el.hasAttribute('data-stop')) return; // taps inside the bag panel don't close it
   const id = el.dataset.id;
+  if (state.anim || state.phase === 'enemy') { if (!['card', 'closeCard', 'side', 'title'].includes(el.dataset.action)) return; }
   state.hits = {}; state.heals = {}; // old damage numbers shouldn't replay on every tap
   switch (el.dataset.action) {
     case 'swap': return swapRow(id);
@@ -1274,6 +1484,8 @@ $app.addEventListener('click', e => {
     case 'done': return doneRolling();
     case 'tap': return tapHero(id);
     case 'deselect': return cancelSelect();
+    case 'undo': return undo();
+    case 'sound': Sfx.toggle(); return render();
     case 'hit': return hitMonster(id);
     case 'end': return endTurn();
     case 'next': return afterWin();

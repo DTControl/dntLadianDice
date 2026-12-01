@@ -102,20 +102,28 @@ const ACTIONS = {
   Recruit:      { target: null,      color: '#f2e2b8', ink: '#7a5512' }, // instant: a pawn from the pool joins
   Blank:        { target: null,      color: '#8f979c', ink: '#5a6166' },
 };
-// Which face from the Retro Dice kit (art/dice) a side shows. No match = the old drawn face.
-function faceArt(sd) {
+// Which face a side shows. Standard face names: blank, untargetable, recruit, sword_N, bow_N, shield_N, heal_N (N 1-6).
+// A hero with a dieStyle (HERO_LOOKS) uses art/dice/<style>/<name>.png when it exists; everyone else
+// (and any face a style lacks) uses the plain Retro Dice kit faces in art/dice/. No match = the old drawn face.
+const KIT_FACE = { blank: 'blank', untargetable: 'untargetable_U', recruit: 'recruit' };
+function faceName(sd) {
   if (!sd) return null;
-  const n = sd.value;
-  const num = base => (n >= 1 && n <= 6 ? `art/dice/${base}_${n}.png` : null);
+  const n = sd.value, num = base => (n >= 1 && n <= 6 ? `${base}_${n}` : null);
   switch (sd.action) {
-    case 'Blank': return 'art/dice/blank.png';
-    case 'Untargetable': return 'art/dice/untargetable_U.png';
-    case 'Recruit': return 'art/dice/recruit.png';
+    case 'Blank': return 'blank';
+    case 'Untargetable': return 'untargetable';
+    case 'Recruit': return 'recruit';
     case 'Damage': return num((sd.tags || []).includes('ranged') ? 'bow' : 'sword');
     case 'Shield': return num('shield');
     case 'Heal': return num('heal');
   }
   return null;
+}
+function faceArt(sd, style) {
+  const name = faceName(sd);
+  if (!name) return null;
+  if (style && typeof ART_DATA !== 'undefined' && ART_DATA[`art/dice/${style}/${name}.png`]) return `art/dice/${style}/${name}.png`;
+  return `art/dice/${KIT_FACE[name] || name}.png`;
 }
 // Monster dice: plain numbered faces (the number is the damage).
 function monsterFaceArt(n) { return n >= 1 && n <= 6 ? `art/dice/damage_${n}.png` : null; }
@@ -138,7 +146,7 @@ const DICE = { d6: { sides: 6 }, d8: { sides: 8 }, d10: { sides: 10 } };
 // Looks only (not in the sheet): portrait color and image per hero. Drop images in art/.
 // Stand-in art cut from the mockup: art/laedina.png, art/recruit-a.png, art/recruit-b.png.
 const HERO_LOOKS = {
-  'Laedina': { color: '#6d4fa3', portrait: 'art/laedina.png', card: 'art/cards/laedina.jpg', emblem: 'art/dice/unique_L.png' },
+  'Laedina': { color: '#6d4fa3', portrait: 'art/laedina.png', card: 'art/cards/laedina.jpg', emblem: 'art/dice/unique_L.png', dieStyle: 'laedina' },
   'Hero 2':  { color: '#a14a3a', portrait: null },
   'Hero 3':  { color: '#8a6a2e', portrait: null },
   'Hero 4':  { color: '#3f7a52', portrait: null },
@@ -201,7 +209,7 @@ const HEROES = {};
 for (const [name, level, hp, die, sides, role, start, mod, notes] of HERO_ROWS) {
   const key = keyOf(name);
   const looks = HERO_LOOKS[name] || { color: '#5d6670', portrait: null };
-  HEROES[key] = HEROES[key] || { name, role, category: 'Hero', tag: tagOf(name), color: looks.color, portrait: looks.portrait, card: looks.card || null, emblem: looks.emblem || null, start: false, items: [], levels: { 1: null, 2: null, 3: null }, notes: {} };
+  HEROES[key] = HEROES[key] || { name, role, category: 'Hero', tag: tagOf(name), color: looks.color, portrait: looks.portrait, card: looks.card || null, emblem: looks.emblem || null, dieStyle: looks.dieStyle || null, start: false, items: [], levels: { 1: null, 2: null, 3: null }, notes: {} };
   const h = HEROES[key];
   h.notes[level] = notes;
   if (!hp || !die || !sides.length) continue; // not designed yet
@@ -220,7 +228,7 @@ const POOLS = {};
 for (const [name, category, pool, chance, hp, die, sides, notes] of PAWN_ROWS) {
   const key = keyOf(name);
   const looks = HERO_LOOKS[name] || { color: category === 'Special pawn' ? '#8a6a2e' : '#5d6670', portrait: null };
-  HEROES[key] = { name, role: category, category, pool, tag: tagOf(name), color: looks.color, portrait: looks.portrait, card: looks.card || null, emblem: looks.emblem || null, start: false, items: [],
+  HEROES[key] = { name, role: category, category, pool, tag: tagOf(name), color: looks.color, portrait: looks.portrait, card: looks.card || null, emblem: looks.emblem || null, dieStyle: looks.dieStyle || null, start: false, items: [],
     levels: { 1: { hp, die, mods: [], sides: sides.map(parseSide) }, 2: null, 3: null }, notes: { 1: notes } };
   (POOLS[pool] = POOLS[pool] || []).push({ key, chance: Number(chance) || 1 });
 }

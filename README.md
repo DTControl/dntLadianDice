@@ -19,6 +19,18 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Prototype 0.7: game feel
+
+- Dice are floatier and slower (lower gravity, tossed up), and sit still for about 1.5 s after landing so every result can be read. Speed button still goes 1×/2×/4×.
+- Pressing Roll jolts the table, flashes the tray, plays a thump (synthesized in `js/sfx.js`, no audio files) and buzzes phones. Sound can be turned off in Settings.
+- Whoever is rolling flashes (monsters red, party gold) and everyone else dims. When heroes roll, their portrait grows into their full card over the table, then shrinks back as the dice fly to them.
+- The last reroll of the turn shows FINAL REROLL and runs in slow motion.
+- Monsters have pixel portraits (`MONSTER_ROWS` in `js/look.js`).
+- After rolling, pick anyone in any order. Ready dice breathe, the chosen hero lifts and glows, the rest fade. **Undo** (was "Pick another") clears the pick, or takes back the last action this turn.
+- Attacks fly: a sword (melee) or bow (ranged) from the hero to the monster; shield/heart/U for the support sides. Monsters blink, then a claw flies at their target and scratches it.
+- Untargetable cancels the attack on that character (it no longer switches targets).
+- Die styles: a hero can have their own die look. `tools/make_die_style.py <kit> <name> <material> <border>` makes every standard face (`blank, untargetable, recruit, sword_N, bow_N, shield_N, heal_N`) into `art/dice/<name>/`; set `dieStyle` in `HERO_LOOKS`. Laedina's is `laedina`: moss green with gold borders.
+
 ## Prototype 0.6: Retro Dice kit
 
 - Every die face (in the tray, on the badges, in the hero picker) now uses the Retro Dice Texture Kit in `art/dice`. Sword = melee damage, bow = ranged damage, shield, heart = heal, U = untargetable, person+ = recruit, red X = blank. Monsters roll the numbered faces.

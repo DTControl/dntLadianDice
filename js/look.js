@@ -82,6 +82,18 @@
     k: '#1a0f08', W: '#f2ead8', w: '#d9c7a0', g: '#8a8f96', G: '#5a6068', R: '#c8322a', r: '#ff8a70',
     y: '#e8b84a', Y: '#fff0a0', o: '#e0702a', b: '#8a5a2a', B: '#4e2e14', p: '#e8d6a8', P: '#b8a07a',
     v: '#7a5ab8', t: '#3d8a5a', u: '#4a78c0',
+    // monsters
+    M: '#7fae48', m: '#4e7a2c', e: '#ff3b2a', f: '#8a7a68', F: '#5a4c3e', h: '#6a3a8a', H: '#3e1f56', n: '#241826',
+    s: '#4fc0a0', S: '#b8f5e0', q: '#9aa04a', Q: '#6a7030', c: '#c8b48a',
+  };
+  // Monster portraits (16x16). Names match the Monsters tab.
+  const MONSTER_ROWS = {
+    goblin: ['................', '....kkkkkkkk....', 'k..kMMMMMMMMk..k', 'Mk.kMMMMMMMMk.kM', 'kMkMMMMMMMMMMkMk', '.kMMkkMMMMkkMMk.', '..kMeYMMMMeYMk..', '..kMMMMmmMMMMk..', '..kMMMMkkMMMMk..', '...kMMMMMMMMk...', '...kMkWkkWkMk...', '....kMMMMMMk....', '...kkkkkkkkkk...', '..kBBBBBBBBBBk..', '.kBBbBBBBBBbBBk.', '.kBBBBBBBBBBBBk.'],
+    skeleton: ['................', '.....kkkkkk.....', '....kWWWWWWk....', '...kWWWWWWWWk...', '...kWWWWWWWWk...', '...kWkkWWkkWk...', '...kWkeWWekWk...', '...kWWWkkWWWk...', '....kWWkkWWk....', '....kWkWkWkk....', '.....kWWWWk.....', '......kkkk......', '....kgkWWkgk....', '...kWkkWWkkWk...', '...kgWkWWkWgk...', '..kWWkkWWkkWWk..'],
+    wolf: ['................', '..kk........kk..', '.kFfk......kfFk.', '.kFffkkkkkkffFk.', '.kfffffffffffFk.', 'kffffffffffffffk', 'kffkkffffffkkffk', 'kffeYkffffkeYffk', '.kffffffffffffk.', '..kfffkkkkfffk..', '..kffkWkkWkffk..', '...kffkWWkffk...', '...kfffkkfffk...', '....kffffffk....', '.....kkkkkk.....', '................'],
+    cultist: ['......kkkk......', '.....kHhhHk.....', '....kHhhhhHk....', '...kHhhhhhhHk...', '...kHhkkkkhHk...', '..kHhknnnnkhHk..', '..kHhkneenkhHk..', '..kHhknnnnkhHk..', '..kHhhknnkhhHk..', '.kHhhhhkkhhhhHk.', '.kHhhhhhhhhhhHk.', 'kHhhhyhhhhyhhhHk', 'kHhhhhyhhyhhhhHk', 'kHhhhhhyyhhhhhHk', 'kHhhhhhhhhhhhhHk', 'kkkkkkkkkkkkkkkk'],
+    slime: ['................', '................', '.......kk.......', '......kSsk......', '.....kSsssk.....', '....kSssssskk...', '...kSssssssssk..', '..kSsskssskssk..', '..ksskWksskWksk.', '.ksssskssssksssk', '.ksssssssssssssk', 'ksssssskkssssssk', 'kssssssssssssssk', '.kssssssssssssk.', '..kkkkkkkkkkkk..', '................'],
+    ogre: ['................', '....kkkkkkkk....', '...kqqqqqqqqk...', '..kqqqqqqqqqqk..', '..kqQkkqqkkQqk..', '..kqqeYqqeYqqk..', '.kqqqqqkkqqqqqk.', '.kqqqqqqqqqqqqk.', '.kqqkWkqqkWkqqk.', '.kqqkWkkkkWkqqk.', '..kqqqqqqqqqqk..', '...kkqqqqqqkk...', '..kbbkkkkkkbbk..', '.kbBbbbbbbbbBbk.', 'kbbBbbbbbbbbBbbk', 'kbbbbbbbbbbbbbbk'],
   };
   const SPRITE_ROWS = {
     potion: ['....kkkk....', '....kwwk....', '.....kk.....', '....kRRk....', '...kRRRRk...', '..kRrRRRRk..', '.kRrRRRRRRk.', '.kRRRRRRRRk.', '.kRRRRRRRRk.', '..kRRRRRRk..', '...kkkkkk...', '............'],
@@ -101,12 +113,14 @@
     camp:   ['.....o......', '....oyo.....', '...oyYyo....', '...oyYyo....', '....oyo.....', 'bB.bBbb.bBb.', '.bbBb.bBbb..', '..bBbbbBb...', '.bb.....bb..', '............', '............', '............'],
   };
   function sprite(rows) {
+    const N = rows.length;
     let rects = '';
     rows.forEach((row, y) => [...row].forEach((ch, x) => { if (PAL[ch]) rects += `<rect x='${x}' y='${y}' width='1.02' height='1.02' fill='${PAL[ch]}'/>`; }));
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'>${rects}</svg>`;
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${N} ${N}' shape-rendering='crispEdges'>${rects}</svg>`;
     return `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }
   window.SPRITES = Object.fromEntries(Object.entries(SPRITE_ROWS).map(([k, rows]) => [k, sprite(rows)]));
+  window.MONSTER_ART = Object.fromEntries(Object.entries(MONSTER_ROWS).map(([k, rows]) => [k, sprite(rows.map(r => r.padEnd(16, '.').slice(0, 16)))]));
   // Icons from the Retro Dice kit (art/icons) win over the drawn sprites.
   const KIT_ICONS = { heart: 'heart', swords: 'double_sword', sword: 'sword', shield: 'steel_shield', bow: 'bow', recruit: 'recruit', star: 'gold_star', leaf: 'autumn_leaf' };
   const kit = name => KIT_ICONS[name] && typeof art === 'function' ? art(`art/icons/${KIT_ICONS[name]}.png`) : null;
