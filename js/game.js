@@ -1973,6 +1973,7 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const D20 = `<svg class="d20" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M16 2 29 9.5v13L16 30 3 22.5v-13z"/><path d="M16 2 9 12h14zM9 12l-6 10.5M23 12l6 10.5M9 12l7 11 7-11M16 23v7M3 22.5 16 23l13-.5"/></g></svg>`;
 
 function render() {
+  if (!(drag && drag.ghost)) dropGhosts(); // a dragged card can never outlive its drag
   document.body.dataset.screen = state.screen;
   document.body.dataset.bg = (actNow() || {}).bg || '';
   document.body.classList.toggle('spot-on', !!state.spot);
@@ -2201,13 +2202,19 @@ function drawAims() {
 window.addEventListener('resize', () => drawAims());
 
 // ---------- drag and drop (formation) ----------
-let drag = null, dragEndAt = 0;
+var drag = null, dragEndAt = 0; // var: render() reads it and can run before this line
 $app.addEventListener('pointerdown', e => {
   const canMove = state.phase === 'formation' || (state.phase === 'intent' && !state.rolling && !state.using);
   if (!canMove || e.target.closest('.info-btn, .item-gem')) return;
   const el = e.target.closest('[data-drag]');
-  if (el) drag = { id: el.dataset.drag, el, x: e.clientX, y: e.clientY, ghost: null };
+  if (el) { dropGhosts(); drag = { id: el.dataset.drag, el, x: e.clientX, y: e.clientY, ghost: null }; }
 });
+// a drag the browser cancelled (touch scroll, finger left the page, tab switch) must never leave its card floating
+function dropGhosts() { document.querySelectorAll('.drag-ghost').forEach(g => g.remove()); document.querySelectorAll('.is-over').forEach(c => c.classList.remove('is-over')); }
+function cancelDrag() { if (!drag) return; const had = !!drag.ghost; drag = null; dropGhosts(); if (had) render(); }
+window.addEventListener('pointercancel', cancelDrag);
+window.addEventListener('blur', cancelDrag);
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDrag(); });
 window.addEventListener('pointermove', e => {
   if (!drag) return;
   if (!drag.ghost) {
@@ -2233,7 +2240,7 @@ window.addEventListener('pointerup', () => {
   const d = drag;
   drag = null;
   if (!d.ghost) return; // just a tap: the click handler does it
-  d.ghost.remove();
+  dropGhosts();
   dragEndAt = performance.now();
   if (d.cell) { const [row, pos] = d.cell.split(':'); moveTo(d.id, row, pos === 'any' ? 'any' : Number(pos)); }
   else render();
