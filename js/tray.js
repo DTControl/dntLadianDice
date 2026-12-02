@@ -13,7 +13,7 @@ const Tray = (() => {
   const SPEEDS = [1, 2, 4];
   const GRAVITY = -30;        // floaty: dice are tossed up and hang in the air before they land
   const SETTLE_MS = 1500;     // dice sit still this long after landing, so you can read every roll
-  const DEPTH = 3.4;          // tray depth in world units. Width follows the box's aspect ratio
+  const DEPTH = 3.0;          // smaller = bigger dice (the camera frames exactly this depth)          // tray depth in world units. Width follows the box's aspect ratio
   const MAX_STEPS = 60 * 8;   // give up simulating after 8s of game time
 
   let ready = false;
@@ -244,7 +244,8 @@ const Tray = (() => {
 
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(20, 2, 1, 100);
-    camera.position.set(0, 19, 3.5);
+    const camY = DEPTH * 1.1 / (2 * Math.tan(10 * Math.PI / 180)); // fov 20: frame the tray's depth, so dice fill it
+    camera.position.set(0, camY, camY * 0.184);
     camera.lookAt(0, 0, 0);
 
     scene.add(new THREE.HemisphereLight(0xfff4e0, 0x202830, 0.75));
@@ -427,9 +428,9 @@ const Tray = (() => {
       b.linearDamping = 0.08;
       b.angularDamping = 0.12;
       const lane = i % lanes, col = Math.floor(i / lanes);
-      b.position.set(dir * (-W / 2 + 0.8 + Math.min(col * 1.1, W / 3)), 2.4 + (i % 3) * 0.8, -D / 2 + 1 + lane * (D - 2) / Math.max(1, lanes - 1) + (Math.random() - 0.5) * 0.3);
+      b.position.set(dir * (-W / 2 + 0.8 + Math.min(col * 1.1, W / 3)), 1.8 + (i % 3) * 0.6, -D / 2 + 1 + lane * (D - 2) / Math.max(1, lanes - 1) + (Math.random() - 0.5) * 0.3);
       b.quaternion.setFromEuler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
-      b.velocity.set(dir * (W * 0.75 + Math.random() * 3), 7 + Math.random() * 4, (Math.random() - 0.5) * 4); // tossed up
+      b.velocity.set(dir * (W * 0.75 + Math.random() * 3), 5 + Math.random() * 3, (Math.random() - 0.5) * 3); // tossed up (lower now that the camera is closer)
       b.angularVelocity.set((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18);
       world.addBody(b);
       return b;

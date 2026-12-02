@@ -1430,3 +1430,12 @@ body[data-bg="town"] .wall .window { display: none; }
 .tray-tag.is-locked { background: var(--gold); color: #2a1606; box-shadow: 0 0 10px #ffd24acc; }
 .tray:not(.is-rolling) canvas { cursor: pointer; }
 .field { --fit: calc((100dvh - clamp(112px, 33vw, 176px) - clamp(156px, 23vh, 280px) - 120px) * 0.62); }
+/* v0.18b: bigger hero beside the tray, face lower (cut off at the tray's bottom edge) */
+.side-hero.is-on { flex-basis: 46%; }
+.side-hero { clip-path: inset(-300% -40% 0 -60%); }
+.sh-fig { height: 205%; bottom: -62%; width: calc(100% / var(--n) + 40%); right: calc((var(--n) - 1 - var(--i)) * (100% / var(--n)) - 12%); }
+.sh-fig img { object-position: 50% 6%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 80%, transparent), linear-gradient(180deg, transparent, #000 8%);
+  mask-image: linear-gradient(90deg, transparent, #000 22%, #000 80%, transparent), linear-gradient(180deg, transparent, #000 8%); }
+.sh-fig b { bottom: calc(62% / 2.05 + 10px); }
+.side-hero:not([data-n="1"]):not([data-n="2"]) .sh-fig b { display: none; }

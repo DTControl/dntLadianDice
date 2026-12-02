@@ -2003,6 +2003,7 @@ function sideHeroUpdate() {
     }).join('');
   }
   el.classList.toggle('is-on', stars.length > 0);
+  el.dataset.n = stars.length;
 }
 Tray.onPick = key => {
   if (state.screen !== 'battle' || state.phase !== 'rolling' || state.rolling || state.using) return;
