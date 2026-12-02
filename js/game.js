@@ -168,7 +168,7 @@ function pickStarter(key) {
   Sfx.reveal(true);
   if (INSTANT) return startAct();
   render();
-  setTimeout(() => Cine.book(() => startAct()), 550);
+  setTimeout(() => Cine.book(() => startAct()), 1900); // let the pick animation play
 }
 
 // ---------- the act route ----------
@@ -2100,16 +2100,22 @@ function stopPopupHtml() {
   </div></div>`;
 }
 
+// New run: the screen splits three ways, one hero per slanted panel. Picking one sweeps the other two away
+// and the chosen one fills the screen with a flash, then the book opens.
 function startHtml() {
-  const cards = (state.startChoice || []).map(k => {
+  const cards = (state.startChoice || []).map((k, i) => {
     const d = HEROES[k], lv = d.levels[1], pic = d.card || (Array.isArray(d.portrait) ? d.portrait[0] : d.portrait);
-    return `<button class="start-pick ${state.picked === k ? 'is-chosen' : ''}" style="--hc:${d.color}" data-action="pickStarter" data-id="${k}">
-      ${pic ? `<img class="art" src="${art(pic)}" alt="">` : ''}
-      <div class="info"><b>${d.fullName || d.name}</b><span>${d.role}</span><em>♥ ${lv.hp} · ${lv.die}</em></div>
+    const cls = state.picked ? (state.picked === k ? 'is-chosen' : 'is-gone') : '';
+    return `<button class="start-pick ${cls}" style="--hc:${d.color};--i:${i}" data-action="pickStarter" data-id="${k}" ${state.picked ? 'disabled' : ''}>
+      <span class="sp-in">${pic ? `<img class="art" src="${art(pic)}" alt="">` : ''}</span>
+      <div class="info"><b>${d.fullName || d.name}</b><span>${d.role}</span><em>♥${lv.hp} · ${lv.die}</em></div>
     </button>`;
   }).join('');
-  return `<div class="start-screen"><h2>Choose your hero</h2><p>Two recruits follow whoever you pick.</p><div class="start-picks">${cards}</div>
-    <button class="btn small" data-action="title">Back</button></div>`;
+  return `<div class="start-screen ${state.picked ? 'has-pick' : ''}">
+    <h2>Choose your hero</h2><p>Two recruits follow whoever you pick.</p>
+    <div class="start-picks">${cards}</div>
+    <button class="sp-back" data-action="title">◂ Back</button>
+    ${state.picked ? '<div class="sp-flash"></div>' : ''}</div>`;
 }
 
 function screenHtml() {
