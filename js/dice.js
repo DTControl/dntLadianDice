@@ -35,11 +35,13 @@ function heroSide(hero, side) {
 function rollHero(hero) {
   const f = modFlags(hero);
   const sides = DICE[hero.die].sides;
-  const first = rollSide(hero.die);
+  const forced = hero.forced; // Roll Picker: this throw lands where the player chose
+  if (forced) delete hero.forced;
+  const first = forced || rollSide(hero.die);
   const thrown = [{ side: first, kept: true }];
   let side = first;
 
-  if (f.advantage) {
+  if (f.advantage && !forced) {
     const second = rollSide(hero.die);
     const better = heroSide(hero, second).value > heroSide(hero, first).value;
     thrown.push({ side: second, kept: better });

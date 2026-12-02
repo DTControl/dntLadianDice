@@ -115,6 +115,12 @@
     gear:   ['....kkkk....', '..kkggggkk..', '..kggggggk..', '.kgggkkgggk.', 'kgggk..kgggk', 'kggk....kggk', 'kggk....kggk', 'kgggk..kgggk', '.kgggkkgggk.', '..kggggggk..', '..kkggggkk..', '....kkkk....'],
     play:   ['..kk........', '..kYkk......', '..kyYYkk....', '..kyyyYYkk..', '..kyyyyyyYk.', '..kyyyyyyyyk', '..kyyyyyyyyk', '..kyyyyyyYk.', '..kyyyYYkk..', '..kyYYkk....', '..kYkk......', '..kk........'],
     fang:   ['..........kk', '.........kWk', '........kWk.', '.......kWk..', '......kWk...', '.....kWk....', '..k.kWk.....', '..kkWk......', '...kyk......', '..kykk......', '.kyk........', 'kk..........'],
+    coin:   ['....kkkk....', '..kkyyyykk..', '.kyyYYYYyyk.', '.kyYyyyyByk.', 'kyYyykkyyByk', 'kyYykyyyyByk', 'kyYyykkyyByk', 'kyYyyyykyByk', 'kyYykkkyyByk', '.kyByyyyBBk.', '..kkBBBBkk..', '....kkkk....'],
+    crown:  ['............', 'k....k....k.', 'kyk.kyk.kyk.', 'kyykyyykyyk.', 'kyyyyRyyyyk.', 'kyyyRrRyyyk.', 'kyyyyRyyyyk.', 'kYYYYYYYYYk.', 'kyyyyyyyyyk.', 'kBBBBBBBBBk.', '.kkkkkkkkk..', '............'],
+    eye:    ['............', '....kkkk....', '..kkWWWWkk..', '.kWWWuuWWWk.', 'kWWWuukuWWWk', 'kWWuukkkuWWk', 'kWWWuukuWWWk', '.kWWWuuWWWk.', '..kkWWWWkk..', '....kkkk....', '............', '............'],
+    bread:  ['............', '............', '...kkkkkk...', '..kbyybyyk..', '.kbyyyyyybk.', 'kbybyyybyybk', 'kbyyyyyyyybk', 'kBbbbbbbbbBk', '.kBBBBBBBBk.', '..kkkkkkkk..', '............', '............'],
+    lint:   ['............', '............', '....k.k.....', '...kgkgk.k..', '..kgggggkgk.', '.kgGgggGggk.', '.kggggGgggk.', '..kgGggggk..', '...kggkgk...', '....kk.k....', '............', '............'],
+    feather:['..........kk', '........kkok', '.......kooyk', '......kooyk.', '.....kRoyk..', '....kRRok...', '...kRRok....', '..kRRok.....', '..kRok......', '.kBkk.......', 'kBk.........', 'k...........'],
     camp:   ['.....o......', '....oyo.....', '...oyYyo....', '...oyYyo....', '....oyo.....', 'bB.bBbb.bBb.', '.bbBb.bBbb..', '..bBbbbBb...', '.bb.....bb..', '............', '............', '............'],
   };
   function sprite(rows) {
@@ -124,8 +130,55 @@
     const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${N} ${N}' shape-rendering='crispEdges'>${rects}</svg>`;
     return `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }
+  // Humanoid stand-ins for the LadTown cast (until real art arrives): one template, recoloured per character.
+  // A = outfit, a = outfit shade, s = skin, h = hair/hat, x = accent (weapon, trim), e = eyes.
+  const FOLK = {
+    hood: ['................', '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '...khhkkkkhhk...', '...khkssssskhk..', '...khkesseskhk..', '...khksssssk.k..', '....kkksssskk...', '...kAAAkkkAAAk..', '..kAAAAxxAAAAAk.', '..kAaAAxxAAAaAk.', '..kAaAAAAAAAaAk.', '..kskAAAAAAAksk.', '...kkAaaaaaAkk..', '....kkkkkkkkk...'],
+    cap:  ['................', '................', '....kkkkkkkk....', '...khhhhhhhhk...', '..khhhhhhhhhhk..', '...kkssssssk....', '...kseesseesk...', '...kssssssssk...', '....ksskkssk....', '.....kssssk.....', '...kkAAxxAAkk...', '..kAAAAxxAAAAk..', '..kAaAAxxAAaAk..', '..kskAAAAAAksk..', '...kkAaaaaAkk...', '....kkkkkkkk....'],
+    helm: ['................', '.....kkkkkk.....', '....kxxxxxxk....', '...kxhhhhhhxk...', '...khhkkkkhhk...', '...khkesseskhk..', '...khksssssk.k..', '...kxhkkkkhxk...', '....kxxxxxxk....', '..kkAAAxxAAAkk..', '.kAAAAAxxAAAAAk.', '.kAaAAAxxAAAaAk.', '.kAaAAAAAAAAaAk.', '.kxkAAAAAAAAkxk.', '..kkAaaaaaaAkk..', '...kkkkkkkkkk...'],
+    long: ['................', '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '..khhssssssshk..', '..khseesseeshk..', '..khsssssssshk..', '..khhsskkssshk..', '..khhkssssk.hk..', '..khkAAxxAAkhk..', '..kkAAAxxAAAkk..', '..kAAaAxxAaAAk..', '..kAaAAAAAAaAk..', '..kskAAAAAAksk..', '...kkAaaaaAkk...', '....kkkkkkkk....'],
+  };
+  // Build a sprite with its own colours (so we don't need palette letters for every character).
+  function folkSprite(shape, c) {
+    const pal = { A: c[0], a: c[1], s: c[2] || '#d8a070', h: c[3], x: c[4] || '#c8c8d0', e: c[5] || '#1a0f08', k: '#1a0f08' };
+    const rows = FOLK[shape];
+    let rects = '';
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (pal[ch]) rects += `<rect x='${x}' y='${y}' width='1.02' height='1.02' fill='${pal[ch]}'/>`; }));
+    return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'>${rects}</svg>`)}`;
+  }
+  const CAST = {
+    'criminal (ranger)':    ['hood', ['#4a5a3a', '#2e3a24', null, '#3a3226', '#a07a3a']],
+    'criminal (knight)':    ['helm', ['#5a5a62', '#3a3a42', null, '#2a2a30', '#8a8a96', '#e03a2a']],
+    'criminal (caster)':    ['hood', ['#5a3a6a', '#3a2446', null, '#2e1e3a', '#b07ad8', '#e8b84a']],
+    'corrupted guard':      ['helm', ['#2e5a8a', '#1e3a5a', null, '#1e2a3a', '#d6a23f', '#e03a2a']],
+    'thief':                ['cap',  ['#3a3226', '#241e16', null, '#1a1a1a', '#c8c8d0']],
+    'luke simitar':         ['long', ['#8a2a2a', '#5a1a1a', null, '#2a1a10', '#e8e8f0']],
+    'jet set':              ['cap',  ['#1a1a2a', '#0e0e18', null, '#e8e8f0', '#e8b84a']],
+    'penumbra':             ['hood', ['#2a2232', '#16121c', '#9a8aa8', '#0e0a12', '#7a5ab8', '#b07ad8']],
+    'aelita braum':         ['long', ['#7a2a5a', '#4a1a3a', null, '#e8c060', '#e8b84a']],
+    'aelita braum grunt 1': ['helm', ['#7a2a5a', '#4a1a3a', null, '#3a2a30', '#a0a0aa']],
+    'aelita braum grunt 2': ['cap',  ['#7a2a5a', '#4a1a3a', null, '#3a2a30', '#a0a0aa']],
+    'geopolitical':         ['helm', ['#2a6a4a', '#1a4a32', null, '#1a2a22', '#e8b84a', '#e03a2a']],
+    'stratosphere':         ['long', ['#3a7ac0', '#24508a', null, '#e8f0ff', '#e8f0ff', '#3a7ac0']],
+    'rogues':               ['cap',  ['#5a4a3a', '#3a2e24', null, '#2a2a2a', '#c8c8d0']],
+    'infinite':             ['hood', ['#1a1a1a', '#0a0a0a', '#c8c0d8', '#e8b84a', '#e8b84a', '#4fc0e0']],
+    'regicide':             ['helm', ['#6a1a1a', '#3a0a0a', null, '#1a0a0a', '#e8b84a', '#ff3b2a']],
+    'stentor dog':          ['cap',  ['#8a6a3a', '#5a4424', '#b08a5a', '#5a4424', '#3a2a1a']],
+    'zaza':                 ['long', ['#3a8a3a', '#245a24', null, '#1a1a1a', '#e8e040']],
+    'zaza goon':            ['cap',  ['#3a8a3a', '#245a24', null, '#1a1a1a', '#e8e040']],
+  };
+  window.NPC_ART = {
+    sena:   folkSprite('long', ['#2c4a8c', '#1e3466', null, '#e8c060', '#ffffff']),
+    snoopo: folkSprite('cap',  ['#d6a23f', '#a07a2a', null, '#3a2a1a', '#8a2a1a']),
+    euler:  folkSprite('long', ['#1f5a32', '#123a20', null, '#8a8a8a', '#e8b84a']),
+    wuscas: folkSprite('cap',  ['#6a2a2a', '#3a1a1a', null, '#1a1a1a', '#e8b84a']),
+    lucia:  folkSprite('long', ['#a04a8a', '#6a2a5a', null, '#c8642a', '#f0e0f0']),
+  };
   window.SPRITES = Object.fromEntries(Object.entries(SPRITE_ROWS).map(([k, rows]) => [k, sprite(rows)]));
   window.MONSTER_ART = Object.fromEntries(Object.entries(MONSTER_ROWS).map(([k, rows]) => [k, sprite(rows.map(r => r.padEnd(16, '.').slice(0, 16)))]));
+  for (const [k, [shape, c]] of Object.entries(CAST)) MONSTER_ART[k] = folkSprite(shape, c);
+  // The Divination Horse gets its own head.
+  NPC_ART.horse = sprite(['................', '.......kk.......', '......kffk......', '.....kffffkk....', '....kfffffffk...', '...kffeYffffFk..', '...kffffffffFFk.', '..kfffffffffFFk.', '..kffffkkfffFk..', '..kfffk..kffFk..', '...kkk...kfFFk..', '.........kfFFk..', '.........kfFk...', '........kffFk...', '........kfFFk...', '........kkkkk...']);
   // Icons from the Retro Dice kit (art/icons) win over the drawn sprites.
   const KIT_ICONS = { heart: 'heart', swords: 'double_sword', sword: 'sword', shield: 'steel_shield', bow: 'bow', recruit: 'recruit', star: 'gold_star', leaf: 'autumn_leaf' };
   const kit = name => KIT_ICONS[name] && typeof art === 'function' ? art(`art/icons/${KIT_ICONS[name]}.png`) : null;
@@ -219,6 +272,48 @@
     return c.toDataURL();
   }
 
+  // LadTown: dusk over a street of houses with green roofs (the Green Tops), lit windows, cobbles.
+  function townWall() {
+    const [c, g] = canvas(240, 120);
+    const sky = ['#1e1a3a', '#2a2048', '#3a2a56', '#563058', '#7a3a52', '#a04a46'];
+    sky.forEach((col, i) => px(g, 0, i * 10, 240, 10, col));
+    for (let i = 1; i < sky.length; i++) for (let x = 0; x < 240; x += 2) px(g, x + (i % 2), i * 10 - 1, 1, 1, sky[i]);
+    for (let n = 0; n < 40; n++) px(g, Math.floor(rnd(0, 240)), Math.floor(rnd(0, 30)), 1, 1, '#e8dcff');
+    // far rooftops
+    g.fillStyle = '#241a30';
+    for (let x = 0; x < 240; x += 14) { const h = rnd(18, 34); g.fillRect(x, 70 - h, 13, h + 50); g.beginPath(); g.moveTo(x - 1, 70 - h); g.lineTo(x + 6.5, 62 - h); g.lineTo(x + 14, 70 - h); g.fill(); }
+    // near houses with green tops
+    const walls = ['#8a6a4a', '#9a7a52', '#7a5a3e', '#a08060'];
+    for (let x = -6, i = 0; x < 240; x += 40, i++) {
+      const w = 36, top = 58 + (i % 2) * 6;
+      px(g, x, top, w, 120 - top, walls[i % walls.length]);
+      for (let y = top + 4; y < 120; y += 5) px(g, x, y, w, 1, 'rgba(0,0,0,0.12)');
+      px(g, x + w - 3, top, 3, 120 - top, 'rgba(0,0,0,0.25)');
+      g.fillStyle = '#1f6a32'; g.beginPath(); g.moveTo(x - 4, top + 1); g.lineTo(x + w / 2, top - 20); g.lineTo(x + w + 4, top + 1); g.fill();
+      g.fillStyle = '#2f8a44'; g.beginPath(); g.moveTo(x - 2, top - 1); g.lineTo(x + w / 2, top - 18); g.lineTo(x + w / 2, top - 1); g.fill();
+      for (let k = 0; k < 6; k++) px(g, x + 2 + k * 6, top - 2 - (k < 3 ? k * 5 : (5 - k) * 5), 5, 1, '#123a1c');
+      for (const wx of [6, 22]) { px(g, x + wx, top + 12, 8, 9, '#2a1a0e'); px(g, x + wx + 1, top + 13, 6, 7, Math.random() < 0.7 ? '#f8c060' : '#3a2a1a'); px(g, x + wx + 4, top + 13, 1, 7, '#2a1a0e'); }
+      px(g, x + 14, 102, 9, 18, '#3a2414');
+    }
+    // street
+    px(g, 0, 112, 240, 8, '#4a4450');
+    for (let x = 0; x < 240; x += 6) px(g, x + (x % 12 ? 0 : 3), 114, 4, 2, '#5e5866');
+    return c.toDataURL();
+  }
+  // LadTown map: cobbled streets between green-roofed blocks.
+  function townMap() {
+    const [c, g] = canvas(120, 100);
+    px(g, 0, 0, 120, 100, '#5a5560');
+    for (let n = 0; n < 700; n++) px(g, Math.floor(rnd(0, 120)), Math.floor(rnd(0, 100)), 1, 1, ['#646070', '#4e4a56', '#6e6a78'][n % 3]);
+    for (let n = 0; n < 22; n++) {
+      const x = Math.floor(rnd(0, 112)), y = Math.floor(rnd(0, 92)), w = Math.floor(rnd(8, 14)), h = Math.floor(rnd(6, 10));
+      px(g, x + 1, y + 1, w, h, 'rgba(0,0,0,0.35)');
+      px(g, x, y, w, h, '#2f7a40'); px(g, x, y, w, 1, '#4aa060'); px(g, x, y + Math.floor(h / 2), w, 1, '#1f5a2c');
+    }
+    for (let n = 0; n < 14; n++) { const x = rnd(0, 120), y = rnd(0, 100); g.fillStyle = '#2a4e22'; g.beginPath(); g.arc(x, y, 2.5, 0, 6.3); g.fill(); }
+    return c.toDataURL();
+  }
+
   try {
     const root = document.documentElement.style;
     root.setProperty('--wood', `url(${wood()})`);
@@ -229,6 +324,8 @@
     root.setProperty('--arena', `url(${arena()})`);
     root.setProperty('--castle', `url(${castleScene()})`);
     root.setProperty('--mapbg', `url(${mapScene()})`);
+    root.setProperty('--town', `url(${townWall()})`);
+    root.setProperty('--townmap', `url(${townMap()})`);
     for (const [k, v] of Object.entries(SPRITES)) root.setProperty(`--sp-${k}`, `url("${v}")`);
   } catch (e) { /* plain colors are the fallback */ }
 })();

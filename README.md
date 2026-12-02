@@ -19,6 +19,16 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Prototype 0.13: Act 1, LadTown
+
+- The Broken March is gone. Act 1 is **LadTown, Fight for Green Tops**: an intro card (Act I, area, subtitle) plays, then a dusk town background with green roofs.
+- Route per act: 3 fights + 1 event + 1 shop in random order (always opens with a fight), then the mid boss, 2 fights, and the final boss. Boss fights are fixed groups; small fights are random from the act's monsters (Run tab, ENCOUNTER_ROWS).
+- New enemies (Monsters tab: Act, Role, Group columns), mid boss fight (Geopolitical, Stratosphere, Rogues), final boss fight (Infinite, Regicide, Stentor Dog), Team Zaza event fight.
+- Gold per run, a shop (4 items, priced by rarity), item rarity with coloured borders (Garbage, Decent, Good, Legendary).
+- Standard event card with 6 events (Events tab). Roll Picker consumable.
+- Collection is now an encyclopedia: Enemies, Items, Events tabs.
+- Permanent rules: the sheet's Bible tab. Enemy and event art are pixel stand-ins; drop real art at `art/events/<id>.png` (event window).
+
 ## Prototype 0.12: Balasar
 
 - Balasar (Healer / Knight, d6, HP 10 placeholder): Divine Heal 6 (ultimate: heal 6 + Regen 3; Regen heals at the start of each next turn and drops by 1), Heal 2 x2, Colossus 5 (hammer: can only hit the enemy with the most HP, any row, from the frontline), Blank x2. Faces in `art/dice/balasar/`.

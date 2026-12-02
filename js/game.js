@@ -2,17 +2,22 @@
 // Fight: formation -> turns until someone wins.
 // Turn: monsters throw and declare who they'll hit -> you roll -> keep/reroll (2 rerolls, heroes only)
 //       -> use each side in any order -> end turn -> monsters hit.
-// Run: title -> act map (pick a path of fights, ? events, camps, a boss) -> next act. 3 acts.
+// Run: title -> act intro -> the act's route (3 fights + event + shop, mid boss, 2 fights, final boss) -> next act.
+// Act 1 = LadTown. Gold buys items in the shop; events are cards with choices (Events tab).
 // Start = Laedina + 2 starter pawns. After each won fight: pick 1 of 3 rewards.
 // The party ("heroes" in the code) holds heroes, special pawns and pawns.
 
 const state = {
   screen: 'title',    // title | map | battle | heroes | collection | settings
-  node: null,         // map node you're on (null = start of the act)
-  visited: [],        // node ids visited this act
+  route: [],          // this act's nodes in order: Fight | Event | Shop | Mid boss | Boss
+  step: 0,            // index of the next node on the route
+  gold: 0,
+  shop: null,         // [{ key, sold }] while in a shop
+  event: null,        // { id, stage: card | pick | sell, items } while on an event card
+  intro: null,        // act number whose intro card is showing
+  skipMid: false,     // the Snoopo Brothers' ride: skip this act's mid boss
   reward: [],         // consumable keys offered after a fight
   notice: null,       // { title, text, icon, then } a message on the map
-  camp: false,        // camp choice open
   boss: false,        // this fight is the act's boss
   chosen: {},         // "act:fight" -> hero choice already made
   fight: 1,           // fights in the whole run (drives monster scaling)
@@ -145,74 +150,96 @@ function newRun() {
   state.ui = null;
   state.using = null;
   state.fight = 0; state.fightInAct = 0;
-  state.node = null; state.visited = []; state.chosen = {};
+  state.chosen = {}; state.sold = []; state.seenEvents = [];
+  state.gold = GOLD.start;
   state.monsters = [];
+  startAct();
+}
+
+// ---------- the act route ----------
+// Every act walks the same route (ACT_ROUTE in the Run tab): 3 fights, 1 event and 1 shop in a random order
+// (always opening with a fight), then the mid boss, 2 more fights and the act's final boss.
+// Small fights are random (ENCOUNTERS). Mid boss and final boss are fixed groups, never random.
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function buildRoute() {
+  const rest = [...ACT_ROUTE.before];
+  rest.splice(rest.indexOf('Fight'), 1);
+  return ['Fight', ...shuffle(rest), ...ACT_ROUTE.after];
+}
+const NODE_LOOK = {
+  'Fight':    { icon: 'swords',   name: 'Fight',    cls: 'fight' },
+  'Event':    { icon: 'question', name: 'Event',    cls: 'event' },
+  'Shop':     { icon: 'coin',     name: 'Shop',     cls: 'shop' },
+  'Mid boss': { icon: 'skull',    name: 'Mid boss', cls: 'mid' },
+  'Boss':     { icon: 'crown',    name: 'Final boss', cls: 'boss' },
+};
+const actNow = () => ACTS[state.act - 1] || ACTS[0];
+
+function startAct() {
+  state.route = buildRoute();
+  state.step = 0;
+  state.skipMid = false;
+  state.fightInAct = 0; state.smallFight = 0;
+  state.intro = state.act; // the act's title card plays first
   toMap();
 }
-
-// ---------- the act map ----------
-
-function mapNodes() { return MAPS[state.act] || MAPS[1]; }
-function nextNodes() {
-  const nodes = mapNodes();
-  return state.node ? nodes[state.node].to : Object.values(nodes).filter(n => n.step === 1).map(n => n.id);
-}
+function closeIntro() { state.intro = null; render(); }
 
 function toMap() {
   state.screen = 'map';
   state.phase = 'map';
   state.monsters = [];
+  state.event = null; state.shop = null;
   Tray.clear();
   saveRun();
   render();
 }
 
-function enterNode(id) {
-  if (!nextNodes().includes(id)) return;
-  state.node = id;
-  state.visited.push(id);
-  const type = mapNodes()[id].type;
-  if (type === 'fight') return startBattle(false);
-  if (type === 'boss') return startBattle(true);
-  if (type === 'camp') { state.camp = true; return render(); }
-  // ? event: an ambush, a find, or a shrine
-  const r = Math.random();
-  if (r < 0.45) return notice('Ambush!', 'Monsters jump out of the bushes.', 'swords', () => startBattle(false));
-  if (r < 0.8) return notice('A forgotten cache', 'Something useful lies among the stones.', 'bag', () => offerReward());
-  for (const h of livingHeroes()) h.hp = Math.min(h.maxHp, h.hp + 3);
-  return notice('A quiet shrine', 'Everyone heals 3.', 'question', () => toMap());
+// Tap the next node on the route.
+function enterNode(i) {
+  i = Number(i);
+  if (i !== state.step) return;
+  const type = state.route[i];
+  if (type === 'Fight') return startBattle('fight');
+  if (type === 'Mid boss') return startBattle('mid');
+  if (type === 'Boss') return startBattle('boss');
+  if (type === 'Event') return openEvent();
+  if (type === 'Shop') return openShop();
 }
 
 function notice(title, text, icon, then) { state.notice = { title, text, icon, then }; render(); }
 function closeNotice() { const n = state.notice; state.notice = null; n && n.then ? n.then() : render(); }
 
-function campChoice(kind) {
-  state.camp = false;
-  if (kind === 'rest') {
-    for (const h of livingHeroes()) { h.maxHp += 2; h.hp = h.maxHp; }
-    return notice('Rested', 'Everyone gains 2 max HP for the run.', 'camp', () => toMap());
-  }
-  const r = makeMember(drawFromPool('Starter'), 1, 'front');
-  if (livingHeroes().length < PARTY_MAX && seat(r, newcomerRow(false))) { state.heroes.push(r); return notice('A new face', `${r.name} joins by the fire.`, 'people', () => toMap()); }
-  return notice('No room', 'The party is full.', 'people', () => toMap());
-}
-
-function startBattle(boss) {
-  state.boss = boss;
+// kind: fight | mid | boss | zaza (Blue Skirt Sena's event fight)
+function startBattle(kind) {
+  state.fightKind = kind;
+  state.boss = kind === 'mid' || kind === 'boss';
   state.fight++;
   state.fightInAct++;
+  if (kind === 'fight') state.smallFight++;
   state.screen = 'battle';
   setupFight();
 }
 
-// After a won fight: hero choice (if this is the spot for it), then a reward, then back to the map.
+// ---------- gold ----------
+function addGold(n, why) { state.gold = (state.gold || 0) + n; if (why) log(`+${n} gold (${why}).`); }
+function fightGold() {
+  const k = state.fightKind;
+  if (k === 'mid') return GOLD.midBoss;
+  if (k === 'boss') return GOLD.boss;
+  const [lo, hi] = GOLD.fight;
+  return lo + Math.floor(Math.random() * (hi - lo + 1)) + GOLD.elite * state.monsters.filter(m => m.type === 'Elite').length;
+}
+
+// After a won fight: gold, then the hero choice (if this is the spot for it), then a reward, then the map.
 function afterWin() {
   if (state.testMode) return openTest(); // test fights go back to the setup
   const key = `${state.act}:${state.fightInAct}`;
   const ev = EVENTS.find(e => e.act === state.act && e.afterFight === state.fightInAct);
   if (ev && /choose a hero/i.test(ev.event) && !state.chosen[key]) {
     state.chosen[key] = true;
-    const have = new Set([...state.heroes, ...state.fallen].map(h => h.hero));
+    const have = new Set([...state.heroes, ...state.fallen, ...(state.sold || [])].map(h => h.hero));
     const offer = HERO_POOL.filter(k => !have.has(k));
     state.choice = [];
     while (state.choice.length < 3 && offer.length) state.choice.push(offer.splice(Math.floor(Math.random() * offer.length), 1)[0]);
@@ -221,10 +248,22 @@ function afterWin() {
   offerReward();
 }
 
+// Draw n consumables, weighted by rarity (Garbage rarely shows up as a reward; Legendary is rare).
+const RARITY_WEIGHT = { Garbage: 0.5, Decent: 4, Good: 3, Legendary: 0.4 };
+function drawItems(n, filter = () => true, weight = RARITY_WEIGHT) {
+  const keys = Object.keys(CONSUMABLES).filter(k => filter(CONSUMABLES[k]));
+  const out = [];
+  while (out.length < n && keys.length) {
+    let r = Math.random() * keys.reduce((a, k) => a + (weight[CONSUMABLES[k].rarity] || 1), 0);
+    let i = keys.findIndex(k => (r -= (weight[CONSUMABLES[k].rarity] || 1)) < 0);
+    if (i < 0) i = keys.length - 1;
+    out.push(keys.splice(i, 1)[0]);
+  }
+  return out;
+}
+
 function offerReward() {
-  const keys = Object.keys(CONSUMABLES);
-  state.reward = [];
-  while (state.reward.length < 3 && keys.length) state.reward.push(keys.splice(Math.floor(Math.random() * keys.length), 1)[0]);
+  state.reward = drawItems(3);
   state.phase = 'reward';
   render();
 }
@@ -235,20 +274,104 @@ function takeReward(key) {
   finishNode();
 }
 
-// Leaving a node. Beating the boss opens the next act.
+// Leaving a node: the route moves one step. The mid boss is skipped if the Snoopo Brothers gave you a ride.
+// Beating the final boss ends the act (and the run, while there is only Act 1).
 function finishNode() {
   // the dead leave the board; the living heal between fights
   state.fallen.push(...state.heroes.filter(h => h.dead));
   state.heroes = state.heroes.filter(h => !h.dead);
   if (RULES.healBetweenFights) for (const h of state.heroes) h.hp = h.maxHp;
-  if (state.node && mapNodes()[state.node].type === 'boss') {
+  const wasBoss = state.fightKind === 'boss' && state.route[state.step] === 'Boss';
+  state.fightKind = null;
+  if (state.fromEvent) state.fromEvent = false; // the event fight belonged to the event node
+  state.step++;
+  if (state.skipMid && state.route[state.step] === 'Mid boss') { state.step++; log('The Snoopo Brothers drive you past the mid boss.'); }
+  if (wasBoss) {
     state.act++;
-    state.fightInAct = 0;
-    state.node = null;
-    state.visited = [];
     if (state.act > ACTS.length) { state.screen = 'map'; state.phase = 'victory'; clearSave(); return render(); }
+    return startAct();
   }
   toMap();
+}
+
+// ---------- shop ----------
+// 4 random items (any rarity). Price = the rarity's price (Items tab).
+function openShop() {
+  state.shop = drawItems(4, () => true, { Garbage: 1.5, Decent: 4, Good: 3, Legendary: 1 }).map(key => ({ key, sold: false }));
+  state.screen = 'map'; state.phase = 'shop';
+  render();
+}
+const priceOf = key => RARITY[CONSUMABLES[key].rarity].price;
+function buy(i) {
+  const s = state.shop && state.shop[Number(i)];
+  if (!s || s.sold || state.gold < priceOf(s.key)) return;
+  state.gold -= priceOf(s.key);
+  state.bag[s.key] = (state.bag[s.key] || 0) + 1;
+  s.sold = true;
+  Sfx.block && Sfx.block();
+  render();
+}
+function leaveShop() { state.shop = null; finishNode(); }
+
+// ---------- events ----------
+// One event card per Event node: drawn from the act's events, never the same one twice in a run.
+function openEvent() {
+  const seen = state.seenEvents || (state.seenEvents = []);
+  let pool = EVENT_DEFS.filter(e => e.act === state.act && !seen.includes(e.id));
+  if (!pool.length) pool = EVENT_DEFS.filter(e => e.act === state.act);
+  const ev = pick(pool);
+  seen.push(ev.id);
+  state.event = { id: ev.id, stage: 'card' };
+  state.phase = 'event';
+  render();
+}
+const eventDef = () => state.event && EVENT_DEFS.find(e => e.id === state.event.id);
+function eventDone(title, text, icon) {
+  state.event = null;
+  if (title) return notice(title, text, icon || 'question', () => finishNode());
+  finishNode();
+}
+// Choice 0 = the first button (A), 1 = the second (B, usually "leave").
+function eventChoice(c) {
+  const ev = eventDef();
+  if (!ev) return;
+  c = Number(c);
+  if (c === 1) return eventDone(); // walk away
+  switch (ev.id) {
+    case 'sena':
+      state.event = null; state.fromEvent = true;
+      return startBattle('zaza');
+    case 'snoopo':
+      state.skipMid = true;
+      return eventDone('Hop in', 'The Snoopo Brothers will drive you past the mid boss.', 'boot');
+    case 'euler':
+      state.event = { ...state.event, stage: 'pick', items: drawItems(3, i => i.rarity === 'Decent' || i.rarity === 'Good', { Decent: 1, Good: 1 }) };
+      return render();
+    case 'lucia':
+      state.event = { ...state.event, stage: 'pick', items: drawItems(3, i => i.rarity === 'Garbage', { Garbage: 1 }) };
+      return render();
+    case 'wuscas':
+      if (livingHeroes().length < 2) return eventDone('No deal', 'You can\'t sell your last party member.', 'people');
+      state.event = { ...state.event, stage: 'sell' };
+      return render();
+    case 'horse':
+      state.bag.rollpicker = (state.bag.rollpicker || 0) + 1;
+      return eventDone('A prophecy', 'You got a Roll Picker. Use it in a fight to choose where one hero\'s die lands.', 'eye');
+  }
+  eventDone();
+}
+function eventPick(key) {
+  state.bag[key] = (state.bag[key] || 0) + 1;
+  eventDone('Got it', `${CONSUMABLES[key].name} goes in the bag.`, CONSUMABLES[key].icon);
+}
+function sellHero(id) {
+  const h = hero(id);
+  if (!h || livingHeroes().length < 2) return;
+  state.heroes = state.heroes.filter(x => x !== h);
+  (state.sold = state.sold || []).push(h);
+  addGold(50, `sold ${h.name}`);
+  fixFormationAfterDeaths();
+  eventDone('Sold', `Wuscas Muscas walks off with ${h.name}. +50 gold.`, 'coin');
 }
 
 // ---------- save / continue ----------
@@ -257,7 +380,7 @@ const SAVE_KEY = 'ladiandice-run';
 // ---------- test mode: build any fight from the main menu ----------
 // Pick heroes/pawns (level 1) and monsters, then fight. Nothing here touches the saved campaign.
 function testDefaults() {
-  return { party: ['laedina', 'akuma', 'gideon', 'stinger'].filter(k => HEROES[k]), monsters: ['Goblin', 'Cultist'], hpX: 1, level: 1 };
+  return { party: ['laedina', 'akuma', 'gideon', 'stinger'].filter(k => HEROES[k]), monsters: ['Criminal (Knight)', 'Criminal (Ranger)'], hpX: 1, level: 1 };
 }
 function openTest() {
   state.test = state.test || testDefaults();
@@ -286,19 +409,17 @@ function startTest() {
   state.testMode = true;
   pawnCount = {}; state.heroes = []; state.fallen = []; state.log = [];
   state.bag = { ...STARTING_BAG }; state.ui = null; state.using = null;
-  state.act = 1; state.fight = 0; state.fightInAct = 0; state.node = null; state.visited = []; state.chosen = {};
+  state.act = 1; state.fight = 0; state.fightInAct = 0; state.chosen = {};
   const isMelee = k => HEROES[k].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
   for (const k of [...t.party].sort((a, b) => isMelee(b) - isMelee(a))) { // melee first, so ranged can go behind them
     const lv = HEROES[k].levels[t.level] ? t.level : 1; // undesigned levels fall back to L1
     const h = makeMember(k, lv, 'front', [...(HEROES[k].items || [])]);
     if (seat(h, newcomerRow(!isMelee(k)))) state.heroes.push(h);
   }
-  startBattle(false);
-  const labels = 'ABCDEF';
+  startBattle('test');
   state.monsters = t.monsters.map((name, i) => {
     const m = MONSTERS.find(x => x.name === name);
-    const maxHp = Math.max(1, Math.round((m.hpMin + m.hpMax) / 2 * t.hpX));
-    return { id: 'm' + labels[i], label: labels[i], name: m.name, type: m.type, row: m.row, die: m.die, mods: m.mods, items: [], maxHp, hp: maxHp, intent: null, burn: 0 };
+    return makeMonster(m, i, Math.max(1, Math.round((m.hpMin + m.hpMax) / 2 * t.hpX)));
   });
   state.log = [`Test fight: ${state.monsters.map(m => m.label + ' ' + m.name).join(', ')}.`];
   render();
@@ -308,7 +429,7 @@ function saveRun() {
   if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, node: state.node, visited: state.visited, fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount }));
   } catch (e) { /* private mode: no save */ }
 }
 function loadRun() {
@@ -319,7 +440,8 @@ function loadRun() {
     const fresh = h => { const lv = HEROES[h.hero] && HEROES[h.hero].levels[h.level]; return lv ? { ...h, sides: lv.sides, mods: lv.mods, roll: null } : null; };
     state.heroes = d.heroes.map(fresh).filter(Boolean);
     state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
-    Object.assign(state, { bag: d.bag || {}, act: d.act, node: d.node, visited: d.visited || [], fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {} });
+    if (!d.route) return false; // a save from before LadTown
+    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {} });
     pawnCount = d.pawnCount || {};
     return true;
   } catch (e) { return false; }
@@ -336,6 +458,31 @@ function continueRun() {
   newRun();
 }
 
+// One monster on the board. HP is random between the sheet's min and max (no scaling: the sheet is the truth).
+function makeMonster(m, i, hp) {
+  const label = 'ABCDEF'[i];
+  const maxHp = hp || m.hpMin + Math.floor(Math.random() * (m.hpMax - m.hpMin + 1));
+  return { id: 'm' + label, label, name: m.name, type: m.type, role: m.role, row: m.row, die: m.die, mods: m.mods, items: [], maxHp, hp: maxHp, intent: null, burn: 0 };
+}
+// Who you fight. Boss fights are fixed groups; small fights are random from the act's monsters (ENCOUNTERS).
+function pickMonsters() {
+  const act = actNow();
+  if (state.fightKind === 'mid') return monstersInGroup(act.midBoss);
+  if (state.fightKind === 'boss') return monstersInGroup(act.boss);
+  if (state.fightKind === 'zaza') return monstersInGroup('Team Zaza');
+  const enc = ENCOUNTERS.filter(e => e.act === act.act).find(e => e.fight === state.smallFight) || ENCOUNTERS.filter(e => e.act === act.act).slice(-1)[0];
+  const mine = MONSTERS.filter(m => m.act === act.act);
+  // a whole non-boss group (e.g. Aelita Braum and her grunts)
+  const groups = [...new Set(mine.map(m => m.group).filter(g => g && g !== act.midBoss && g !== act.boss && g !== 'Team Zaza'))];
+  if (groups.length && Math.random() < enc.group) return monstersInGroup(pick(groups));
+  const grunts = mine.filter(m => !m.group && m.type === 'Grunt'), elites = mine.filter(m => !m.group && m.type === 'Elite');
+  const count = enc.min + Math.floor(Math.random() * (enc.max - enc.min + 1));
+  const out = [];
+  if (elites.length && Math.random() < enc.elite) out.push(pick(elites)); // at most one elite
+  while (out.length < count) out.push(pick(grunts));
+  return out;
+}
+
 function setupFight() {
   // Dead stay dead and leave the board. The living heal to full between fights.
   state.fallen.push(...state.heroes.filter(h => h.dead));
@@ -343,28 +490,13 @@ function setupFight() {
   state.hidden = new Set();
   for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; h.reflect = 0; h.regen = 0; }
 
-  // Monster strength comes from the act (Run tab), plus growth for each fight inside the act.
-  const act = ACTS[state.act - 1];
-  // Boss node: the toughest monster type there is (Boss, else Elite) plus a grunt, with 40% more HP.
-  const scale = act.hpX * (1 + RULES.monsterHpGrowth * (state.fightInAct - 1)) * (state.boss ? 1.4 : 1);
-  const pool = MONSTERS.filter(m => (m.firstFight || 1) <= state.fight && m.type === 'Grunt');
-  const bossPool = MONSTERS.filter(m => m.type === 'Boss').length ? MONSTERS.filter(m => m.type === 'Boss') : MONSTERS.filter(m => m.type === 'Elite');
-  const elites = MONSTERS.filter(m => m.type === 'Elite' && (m.firstFight || 1) <= state.fight);
-  if (!state.boss) pool.push(...elites);
-  const count = state.boss ? 2 : act.monsters(state.fightInAct - 1);
-  const labels = 'ABCDEF'.slice(0, count).split('');
-  state.monsters = labels.map((label, i) => {
-    const m = state.boss && i === 0 ? pick(bossPool) : pool.length ? pool.splice(Math.floor(Math.random() * pool.length), 1)[0] : pick(MONSTERS);
-    // Random HP between the sheet's min and max, then scaled.
-    const maxHp = Math.max(1, Math.round((m.hpMin + Math.floor(Math.random() * (m.hpMax - m.hpMin + 1))) * scale));
-    const mods = act.dmg ? [...m.mods, { type: 'bonus', value: act.dmg }] : m.mods;
-    return { id: 'm' + label, label, name: m.name, type: m.type, row: m.row, die: m.die, mods, items: [], maxHp, hp: maxHp, intent: null, burn: 0 };
-  });
+  state.monsters = pickMonsters().slice(0, 6).map((m, i) => makeMonster(m, i));
   state.turn = 1;
   state.phase = 'formation';
   state.hits = {}; state.heals = {};
   Tray.clear();
-  log(`${state.boss ? 'Boss! ' : ''}Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
+  const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ' }[state.fightKind] || '';
+  log(`${title}Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
   render();
 }
 
@@ -906,6 +1038,8 @@ function afterUse() {
     state.phase = 'won';
     state.selected = null;
     log(`Fight ${state.fight} won.`);
+    state.wonGold = state.testMode ? 0 : fightGold();
+    if (state.wonGold) addGold(state.wonGold);
     return render();
   }
   state.selected = null;
@@ -1041,7 +1175,29 @@ function startUsing(cid) {
     log(`${c.name}: +${c.effect.value} reroll.`);
     return render();
   }
+  if (c.effect.type === 'nothing') {
+    state.bag[cid]--;
+    log(`${c.name}: nothing happens. Of course.`);
+    return render();
+  }
   state.using = cid;
+  render();
+}
+
+// Roll Picker: choose a hero, then a side. If their die is already out (and unused) it turns to that side now;
+// otherwise their next roll lands there. Pawns too.
+function pickSide(n) {
+  const h = hero(state.picking);
+  state.picking = null;
+  if (!h || h.dead) return render();
+  n = Number(n);
+  state.bag.rollpicker = Math.max(0, (state.bag.rollpicker || 0) - 1);
+  h.forced = n;
+  if (h.roll && !h.used && (state.phase === 'rolling' || state.phase === 'assign')) {
+    h.roll = rollHero(h);
+    h.locked = true;
+    log(`Roll Picker: ${h.name}'s die turns to ${sideName(h.roll)}.`);
+  } else log(`Roll Picker: ${h.name}'s next die will land on ${sideName(h.sides[n - 1])}.`);
   render();
 }
 
@@ -1057,6 +1213,10 @@ function useItemOn(heroId) {
     h.hp += healed;
     state.heals = { [h.id]: healed };
     log(`${h.name} drinks a ${c.name}: +${healed} HP.`);
+  } else if (c.effect.type === 'pick') {
+    if (h.used) return;
+    state.using = null; state.picking = h.id; // the side is chosen next; the item is spent then
+    return render();
   } else if (c.effect.type === 'boost') {
     if (!h.roll || h.used || !['Damage', 'Shield', 'Heal'].includes(h.roll.action)) return;
     h.roll.value += c.effect.value;
@@ -1194,7 +1354,7 @@ function hpBar(hp, max) {
 function aimVisible(m) { const t = m.intent && hero(m.intent.targetId); return m.hp > 0 && m.intent && !state.hidden.has(m.id) && state.phase !== 'formation' && !(t && t.untargetable); }
 function cancelled(m) { const t = m.intent && hero(m.intent.targetId); return !!(m.hp > 0 && t && t.untargetable && !state.hidden.has(m.id)); }
 
-const MONSTER_COLORS = { Grunt: '#7a4a32', Elite: '#9a6a1c', Boss: '#8a1f1f' };
+const MONSTER_COLORS = { Grunt: '#7a4a32', Elite: '#9a6a1c', 'Mid boss': '#6a2a7a', Boss: '#8a1f1f' };
 
 function monsterHtml(m) {
   const dead = m.hp <= 0;
@@ -1223,7 +1383,7 @@ function monsterHtml(m) {
         <div class="pf-wrap">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}${die}</div>
         <div class="m-info">
           <div class="m-row">${m.row === 'back' ? 'Back row' : 'Front row'}${m.type && m.type !== 'Grunt' ? ` · <span class="m-type">${m.type}</span>` : ''}</div>
-          <div class="m-name">${m.name}</div>
+          <div class="m-name${m.name.length > 9 ? " is-long" : ""}">${m.name}</div>
         </div>
         <div class="m-label">${m.label}</div>
       </div>
@@ -1618,23 +1778,56 @@ function bagHtml() {
   if (state.ui !== 'bag') return '';
   const consumables = Object.entries(CONSUMABLES).map(([id, c]) => {
     const n = state.bag[id] || 0;
-    return `<li class="bag-item">
+    if (!n) return '';
+    return `<li class="bag-item rar" style="--rar:${RARITY[c.rarity].color}">
       <div class="bag-icon">${icon(c.icon)}</div>
       <div class="bag-text"><b>${c.name}</b> <span class="muted">×${n}</span><br><span class="muted">${c.desc}</span></div>
       <button class="btn small primary" data-action="useItem" data-id="${id}" ${n && itemUsable(id) ? '' : 'disabled'}>Use</button>
     </li>`;
   }).join('');
   const equipped = state.heroes.filter(h => h.items.length).map(h => h.items.map(i => `
-    <li class="bag-item">
+    <li class="bag-item rar" style="--rar:${RARITY[ITEMS[i].rarity].color}">
       <div class="bag-icon equip">${icon(ITEMS[i].icon)}</div>
       <div class="bag-text"><b>${ITEMS[i].name}</b> <span class="muted">on ${h.name}${h.dead ? ' (dead)' : ''}</span><br><span class="muted">${ITEMS[i].desc}</span></div>
     </li>`).join('')).join('');
   return `<div class="overlay" data-action="closeBag"><div class="panel sheet" data-stop>
     <h2>Items</h2>
     <div class="bag-label">Bag</div>
-    <ul class="bag">${consumables}</ul>
+    <ul class="bag">${consumables || '<li class="muted">Empty.</li>'}</ul>
     ${equipped ? `<div class="bag-label">Equipped</div><ul class="bag">${equipped}</ul>` : ''}
     <button class="btn" data-action="closeBag">Close</button>
+  </div></div>`;
+}
+
+// One item as a card with a rarity border (reward, shop, event picks).
+function itemCard(key, action, id, disabled = false, foot = '') {
+  const c = CONSUMABLES[key] || ITEMS[key];
+  return `<button class="reward rar" style="--rar:${RARITY[c.rarity].color}" data-action="${action}" data-id="${id}" ${disabled ? 'disabled' : ''}>
+    ${icon(c.icon, 'big')}
+    <b>${c.name}</b>
+    <i class="rar-tag">${c.rarity}</i>
+    <span>${c.desc}</span>
+    ${foot ? `<em class="price">${foot}</em>` : ''}
+  </button>`;
+}
+// The standard event card: image window, who, title, text, choices.
+function eventPic(id) {
+  const file = `art/events/${id}.png`;
+  return typeof ART_DATA !== 'undefined' && ART_DATA[file] ? `<img src="${art(file)}" alt="">` : `<img class="px" src="${NPC_ART[id] || SPRITES.question}" alt="">`;
+}
+function eventHtml() {
+  const ev = eventDef(), st = state.event.stage;
+  let body;
+  if (st === 'pick') body = `<p class="muted">Pick one:</p><div class="rewards">${state.event.items.map(k => itemCard(k, 'eventPick', k)).join('')}</div>`;
+  else if (st === 'sell') body = `<p class="muted">Who goes? (+50 gold)</p><div class="sell-list">${livingHeroes().map(h => `<button class="sell-pick" data-action="sell" data-id="${h.id}">${portraitHtml(h)}<b>${h.name}</b></button>`).join('')}</div>
+      <button class="btn" data-action="eventChoice" data-id="1">Never mind</button>`;
+  else body = `<p class="event-text">${ev.text}</p>
+      <div class="event-choices">${ev.choices.map((c, i) => `<button class="btn ${i ? '' : 'primary'}" data-action="eventChoice" data-id="${i}">${c}</button>`).join('')}</div>`;
+  return `<div class="overlay"><div class="panel ornate event-card">
+    <div class="event-pic">${eventPic(ev.id)}</div>
+    <div class="event-who">${ev.who}</div>
+    <h2>${ev.title}</h2>
+    ${body}
   </div></div>`;
 }
 
@@ -1642,7 +1835,8 @@ function overlayHtml() {
   if (state.phase === 'won') {
     const fallen = state.heroes.filter(h => h.dead).length;
     return `<div class="overlay"><div class="panel">
-      <h2>${state.boss ? 'Boss defeated' : 'Victory'}</h2>
+      <h2>${{ mid: 'Mid boss defeated', boss: 'Final boss defeated' }[state.fightKind] || 'Victory'}</h2>
+      ${state.wonGold ? `<p class="gold-win">${icon('coin')} +${state.wonGold} gold</p>` : ''}
       <p>${state.testMode ? 'Test fight won.' : `${fallen ? `${fallen} fallen stay dead. ` : ''}The rest heal to full.`}</p>
       <button class="btn primary" data-action="next">${state.testMode ? 'Back to test setup' : 'Continue'}</button>
     </div></div>`;
@@ -1664,26 +1858,43 @@ function overlayHtml() {
     </div></div>`;
   }
   if (state.phase === 'reward') {
-    const cards = state.reward.map(k => { const c = CONSUMABLES[k]; return `
-      <button class="reward" data-action="reward" data-id="${k}">
-        ${icon(c.icon, 'big')}
-        <b>${c.name}</b>
-        <span>${c.desc}</span>
-      </button>`; }).join('');
+    const cards = state.reward.map(k => itemCard(k, 'reward', k)).join('');
     return `<div class="overlay"><div class="panel ornate reward-panel">
       <h2>Reward</h2>
       <p>Choose one:</p>
       <div class="rewards">${cards}</div>
     </div></div>`;
   }
-  if (state.camp) {
+  if (state.intro) {
+    const act = ACTS[state.intro - 1];
+    return `<div class="overlay act-intro" data-action="intro"><div class="intro-card">
+      <div class="intro-act">Act ${ROMAN[act.act] || act.act}</div>
+      <div class="intro-area">${act.area}</div>
+      <div class="intro-sub">${act.subtitle}</div>
+      <div class="intro-tap">Tap to begin</div>
+    </div></div>`;
+  }
+  if (state.phase === 'shop' && state.shop) {
+    const wares = state.shop.map((w, i) => {
+      const c = CONSUMABLES[w.key], price = priceOf(w.key), broke = state.gold < price;
+      return itemCard(w.key, 'buy', i, w.sold || broke, w.sold ? 'Sold' : `${icon('coin')}${price}`);
+    }).join('');
+    return `<div class="overlay"><div class="panel ornate shop-panel">
+      <h2>Shop</h2>
+      <p class="gold-line">${icon('coin')} <b>${state.gold}</b> gold</p>
+      <div class="rewards four">${wares}</div>
+      <button class="btn primary" data-action="leaveShop">Leave</button>
+    </div></div>`;
+  }
+  if (state.phase === 'event' && state.event) return eventHtml();
+  if (state.picking) {
+    const h = hero(state.picking);
+    const faces = h.sides.map((sd, i) => `<button class="pick-side" data-action="pickSide" data-id="${i + 1}">${faceHtml(sd, 'big', '', dieStyleOf(h))}<span>${sideName(sd)}</span></button>`).join('');
     return `<div class="overlay"><div class="panel ornate">
-      ${icon('fire', 'big')}
-      <h2>Campfire</h2>
-      <div class="rewards two">
-        <button class="reward" data-action="camp" data-id="rest">${icon('camp', 'big')}<b>Rest</b><span>Everyone heals and gains 2 max HP.</span></button>
-        <button class="reward" data-action="camp" data-id="recruit">${icon('people', 'big')}<b>Recruit</b><span>A pawn joins by the fire.</span></button>
-      </div>
+      ${icon('eye', 'big')}<h2>Roll Picker</h2>
+      <p>Where does ${h.name}'s die land?</p>
+      <div class="pick-sides-grid">${faces}</div>
+      <button class="btn" data-action="cancelPick">Cancel</button>
     </div></div>`;
   }
   if (state.notice) {
@@ -1697,7 +1908,7 @@ function overlayHtml() {
   if (state.phase === 'victory') {
     return `<div class="overlay"><div class="panel">
       <h2>Run complete</h2>
-      <p>All ${ACTS.length} acts cleared with ${livingHeroes().length} still standing.</p>
+      <p>${ACTS.length === 1 ? `${ACTS[0].area} is yours: the Green Tops are safe` : `All ${ACTS.length} acts cleared`}, with ${livingHeroes().length} still standing and ${state.gold} gold.</p>
       <button class="btn primary" data-action="restart">New run</button>
       <button class="btn" data-action="title">Title</button>
     </div></div>`;
@@ -1718,13 +1929,14 @@ const D20 = `<svg class="d20" viewBox="0 0 32 32" aria-hidden="true"><g fill="no
 
 function render() {
   document.body.dataset.screen = state.screen;
+  document.body.dataset.bg = (actNow() || {}).bg || '';
   document.body.classList.toggle('spot-on', !!state.spot);
   document.body.classList.toggle('has-pick', state.phase === 'assign' && !!state.selected);
   if (state.screen === 'battle') {
     const alive = livingHeroes().length;
     $('top').innerHTML = `
       <div class="brand">${D20}<span>LadianDice</span></div>
-      <div class="meta frame-sm">Act <b>${ROMAN[state.act] || state.act}</b> · ${state.boss ? '<b>Boss</b>' : `Fight <b>${state.fightInAct}</b>`} · Turn <b>${state.turn}</b> · <b>${alive}/${PARTY_MAX}</b></div>
+      <div class="meta frame-sm">Act <b>${ROMAN[state.act] || state.act}</b> · ${{ mid: '<b>Mid</b>', boss: '<b>Boss</b>' }[state.fightKind] || `Fight <b>${state.fightInAct}</b>`} · T<b>${state.turn}</b>${state.testMode ? '' : ` · ${icon('coin')}<b>${state.gold}</b>`}</div>
       <button class="menu-btn" data-action="title" aria-label="Menu">${icon('gear')}</button>`;
     $('monsters').innerHTML = state.monsters.map(monsterHtml).join('');
     $('party').innerHTML = partyHtml();
@@ -1765,31 +1977,31 @@ function screenHtml() {
     </div>`;
   }
   if (state.screen === 'map') {
-    const nodes = Object.values(mapNodes());
-    const steps = Math.max(...nodes.map(n => n.step));
-    const at = n => ({ x: 12 + ((n.step - 1) / Math.max(1, steps - 1)) * 76, y: [0, 24, 50, 76][n.lane] || 50 });
-    const open = nextNodes();
-    const paths = nodes.flatMap(n => n.to.map(t => { const a = at(n), b = at(mapNodes()[t]); const walked = state.visited.includes(n.id) && state.visited.includes(t); return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${walked ? 'walked' : ''}"/>`; })).join('');
-    const ICON = { fight: 'swords', event: 'question', camp: 'fire', boss: 'skull' };
-    const NAME = { fight: 'Fight', event: 'Unknown', camp: 'Campfire', boss: 'Boss' };
-    const btns = nodes.map(n => {
-      const p = at(n), avail = open.includes(n.id), seen = state.visited.includes(n.id), here = state.node === n.id;
-      return `<button class="node is-${n.type} ${avail ? 'is-open' : ''} ${seen ? 'is-seen' : ''} ${here ? 'is-here' : ''}" style="left:${p.x}%;top:${p.y}%"
-        data-action="node" data-id="${n.id}" ${avail ? '' : 'disabled'} aria-label="${NAME[n.type]}">${icon(ICON[n.type])}</button>`;
+    // The route snakes across the map: 3 rows of nodes, left to right, then back.
+    const route = state.route || [], per = Math.ceil(route.length / 3);
+    const at = i => { const r = Math.floor(i / per), c = i % per, x = 14 + c * (72 / Math.max(1, per - 1)); return { x: r % 2 ? 100 - x : x, y: 17 + r * 33 }; };
+    const paths = route.slice(1).map((_, i) => { const a = at(i), b = at(i + 1); return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${i + 1 <= state.step ? 'walked' : ''}"/>`; }).join('');
+    const btns = route.map((type, i) => {
+      const L = NODE_LOOK[type], p = at(i), avail = i === state.step && state.phase === 'map', seen = i < state.step;
+      const skipped = type === 'Mid boss' && state.skipMid;
+      return `<button class="node is-${L.cls} ${avail ? 'is-open' : ''} ${seen ? 'is-seen' : ''} ${skipped ? 'is-skipped' : ''}" style="left:${p.x}%;top:${p.y}%"
+        data-action="node" data-id="${i}" ${avail ? '' : 'disabled'} aria-label="${L.name}">${icon(L.icon)}<span class="node-name">${L.name}</span></button>`;
     }).join('');
     const party = livingHeroes().map(h => `<div class="mini-unit" title="${h.name}">${portraitHtml(h)}${hearts(h.hp, h.maxHp)}</div>`).join('');
     const items = Object.values(state.bag).reduce((a, b) => a + b, 0);
+    const act = actNow();
     return `<div class="map-screen">
       <header class="top"><div class="brand">${D20}<span>LadianDice</span></div>
+        <div class="meta frame-sm">${icon('coin')} <b>${state.gold}</b> gold</div>
         <button class="menu-btn" data-action="title" aria-label="Menu">${icon('gear')}</button></header>
       <div class="map-frame frame">
-        <div class="act-banner"><b>Act ${ROMAN[state.act] || state.act}</b><span>${ACTS[state.act - 1] ? ACTS[state.act - 1].area : ''}</span></div>
-        <div class="map-area">
+        <div class="act-banner"><b>Act ${ROMAN[state.act] || state.act} · ${act.area}</b><span>${act.subtitle}</span></div>
+        <div class="map-area is-${act.bg}">
           <svg class="map-paths" viewBox="0 0 100 100" preserveAspectRatio="none">${paths}</svg>
           ${btns}
         </div>
       </div>
-      <p class="hint">${state.phase === 'victory' ? '' : 'Pick where to go next.'}</p>
+      <p class="hint">${state.phase === 'victory' ? '' : state.skipMid && route.includes('Mid boss') ? 'Pick your next stop. (The Snoopo Brothers drive you past the mid boss.)' : 'Tap the glowing stop.'}</p>
       <div class="map-party frame">${party}</div>
       <div class="map-bag">${icon('bag')} ${items} items</div>
     </div>`;
@@ -1842,11 +2054,7 @@ function screenHtml() {
       <p class="sge-intro">Recruits</p>${strip('recruit')}<p class="sge-intro">Blue Skirts</p>${strip('blue')}<p class="sge-intro">Red Skirts</p>${strip('red')}
       <button class="btn" data-action="${state.sgeBack || 'heroes'}">Back</button></div>`;
   }
-  if (state.screen === 'collection') {
-    const all = [...Object.values(ITEMS).map(i => ({ ...i, kind: 'Equip' })), ...Object.values(CONSUMABLES).map(c => ({ ...c, kind: 'Consumable' }))];
-    const rows = all.map(i => `<li class="bag-item">${icon(i.icon, 'big')}<div class="bag-text"><b>${i.name}</b> <span class="muted">${i.kind}</span><br><span class="muted">${i.desc}</span></div></li>`).join('');
-    return `<div class="sub-screen"><h2 class="sub-title">Collection</h2><div class="gallery">${sgeGalleryCard()}</div><ul class="bag">${rows}</ul><button class="btn" data-action="back">Back</button></div>`;
-  }
+  if (state.screen === 'collection') return collectionHtml();
   if (state.screen === 'settings') {
     return `<div class="sub-screen"><h2 class="sub-title">Settings</h2>
       <div class="setting frame-sm"><span>Dice speed</span><button class="btn small" data-action="speed">${Tray.speedLabel()}</button></div>
@@ -1855,6 +2063,43 @@ function screenHtml() {
       <button class="btn" data-action="back">Back</button></div>`;
   }
   return '';
+}
+
+// The encyclopedia: every enemy, item and event, grouped. Tabs: Enemies | Items | Events | SGE.
+function collectionHtml() {
+  const tab = state.colTab || 'enemies';
+  const tabs = ['enemies', 'items', 'events'].map(t => `<button class="col-tab ${t === tab ? 'is-on' : ''}" data-action="colTab" data-id="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('');
+  let body = '';
+  if (tab === 'enemies') {
+    const sections = [];
+    for (const act of ACTS) {
+      const mine = MONSTERS.filter(m => m.act === act.act);
+      const groups = [
+        ['Small enemies (random fights)', mine.filter(m => !m.group || (m.group !== act.midBoss && m.group !== act.boss && m.group !== 'Team Zaza'))],
+        ['Mid boss fight', monstersInGroup(act.midBoss)],
+        ['Final boss fight', monstersInGroup(act.boss)],
+        ['Event fight: Team Zaza', monstersInGroup('Team Zaza')],
+      ];
+      sections.push(`<h3 class="col-h">Act ${ROMAN[act.act]} · ${act.area}</h3>` + groups.filter(g => g[1].length).map(([t, list]) => `<div class="bag-label">${t}</div><ul class="bag">${list.map(enemyRow).join('')}</ul>`).join(''));
+    }
+    const old = MONSTERS.filter(m => m.act === '-');
+    if (old.length) sections.push(`<details><summary class="bag-label">Old test monsters</summary><ul class="bag">${old.map(enemyRow).join('')}</ul></details>`);
+    body = sections.join('');
+  }
+  if (tab === 'items') {
+    const all = [...Object.values(ITEMS).map(i => ({ ...i, kind: 'Equip' })), ...Object.values(CONSUMABLES).map(c => ({ ...c, kind: 'Consumable' }))];
+    body = Object.keys(RARITY).map(r => `<div class="bag-label" style="color:${RARITY[r].color}">${r} · ${RARITY[r].price} gold</div><ul class="bag">${all.filter(i => i.rarity === r).map(i => `<li class="bag-item rar" style="--rar:${RARITY[r].color}"><div class="bag-icon">${icon(i.icon)}</div><div class="bag-text"><b>${i.name}</b> <span class="muted">${i.kind}</span><br><span class="muted">${i.desc}</span></div></li>`).join('')}</ul>`).join('');
+  }
+  if (tab === 'events') {
+    body = ACTS.map(act => `<h3 class="col-h">Act ${ROMAN[act.act]} · ${act.area}</h3><ul class="bag">${EVENT_DEFS.filter(e => e.act === act.act).map(e => `<li class="bag-item event-row"><div class="event-thumb">${eventPic(e.id)}</div><div class="bag-text"><b>${e.who}</b> <span class="muted">${e.title}</span><br><span class="muted">${e.text}</span><br><span class="choice-list">${e.choices.map(c => `▸ ${c}`).join('<br>')}</span></div></li>`).join('')}</ul>`).join('');
+  }
+  return `<div class="sub-screen"><h2 class="sub-title">Collection</h2><nav class="col-tabs">${tabs}</nav>${body}<div class="gallery">${sgeGalleryCard()}</div><button class="btn" data-action="back">Back</button></div>`;
+}
+function enemyRow(m) {
+  const pic = portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null });
+  const bonus = m.mods.length ? (m.mods[0].value > 0 ? '+' : '') + m.mods[0].value : '';
+  return `<li class="bag-item enemy-row">${pic}<div class="bag-text"><b>${m.name}</b> <span class="type-tag t-${keyOf(m.type)}">${m.type}</span><br>
+    <span class="muted">${m.role ? m.role + ' · ' : ''}${m.row} row · ${m.hpMin}-${m.hpMax} HP · ${m.die}${bonus}</span><br><span class="muted">${m.notes || ''}</span></div></li>`;
 }
 
 // Dotted line from each monster to whoever it's going to hit.
@@ -1963,7 +2208,15 @@ $app.addEventListener('click', e => {
     case 'back': state.screen = 'title'; state.ui = null; return render();
     case 'viewHero': state.ui = { def: id }; return render();
     case 'node': return enterNode(id);
-    case 'camp': return campChoice(id);
+    case 'intro': return closeIntro();
+    case 'buy': return buy(id);
+    case 'leaveShop': return leaveShop();
+    case 'eventChoice': return eventChoice(id);
+    case 'eventPick': return eventPick(id);
+    case 'sell': return sellHero(id);
+    case 'pickSide': return pickSide(id);
+    case 'cancelPick': state.picking = null; return render();
+    case 'colTab': state.colTab = id; return render();
     case 'notice': return closeNotice();
     case 'reward': return takeReward(id);
     case 'speed': Tray.cycleSpeed(); return render();

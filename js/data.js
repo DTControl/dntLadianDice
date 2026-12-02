@@ -76,57 +76,112 @@ const sgePics = set => SGE_PORTRAITS[set].map((name, i) =>
   ({ img: `art/sge/${set}_${String(i + 1).padStart(2, '0')}.png`, name, title: SGE_TITLES[set] }));
 
 // ===== Monsters tab =====
-// [Monster, Type, Row, HP min, HP max, Die, Damage bonus, First fight, Notes]
-// HP is rolled between min and max each time the monster shows up.
+// [Monster, Type, Row, HP min, HP max, Die, Damage bonus, Act, Role, Group, Notes]
+//   Type: Grunt / Elite / Mid boss / Boss.   Act: the act whose pool it belongs to ('-' = in no act, test mode only).
+//   Role: same words as hero roles (flavour for now; monster abilities come later).
+//   Group: monsters that always show up together (a group fight). Bosses are always group fights.
+// HP is rolled between min and max each time. A monster hits for its die roll + Damage bonus (never below 0).
 // Row: Back-row monsters can only be hit by Ranged sides (unless the front row is empty).
 const MONSTER_ROWS = [
-  ['Goblin',   'Grunt', 'Front', 12, 16, 'd6', 0, 1, null],
-  ['Skeleton', 'Grunt', 'Front', 14, 18, 'd6', 1, 1, null],
-  ['Wolf',     'Grunt', 'Front', 11, 15, 'd6', 1, 1, null],
-  ['Cultist',  'Grunt', 'Back',  10, 14, 'd8', 0, 1, null],
-  ['Slime',    'Grunt', 'Front', 17, 23, 'd6', 0, 1, null],
-  ['Ogre',     'Elite', 'Front', 22, 28, 'd8', 1, 3, 'Only shows up from fight 3'],
+  // --- Act 1, LadTown: small enemies (random fights) ---
+  ['Criminal (Ranger)',   'Grunt', 'Back',   6,  8, 'd6', -1, 1, 'Ranger',    null, 'Street criminal with a crossbow.'],
+  ['Criminal (Knight)',   'Grunt', 'Front',  9, 11, 'd6', -2, 1, 'Knight',    null, 'Street criminal in stolen armour.'],
+  ['Criminal (Caster)',   'Grunt', 'Back',   5,  7, 'd6', -1, 1, 'Caster',    null, 'Street criminal with cheap spells.'],
+  ['Corrupted Guard',     'Grunt', 'Front', 10, 12, 'd6', -1, 1, 'Knight',    null, 'A town guard on the take.'],
+  ['Thief',               'Grunt', 'Front',  6,  8, 'd6',  0, 1, 'Rogue',     null, 'Quick hands, quick knife.'],
+  ['Luke Simitar',        'Elite', 'Front', 13, 15, 'd6',  0, 1, 'Blade',     null, 'Unique to Act 1.'],
+  ['Jet Set',             'Elite', 'Back',   9, 11, 'd8', -1, 1, 'Ranger',    null, 'Unique to Act 1.'],
+  ['Penumbra',            'Elite', 'Back',  11, 13, 'd8', -1, 1, 'Caster',    null, 'Unique to Act 1.'],
+  ['Aelita Braum',        'Elite', 'Back',  12, 14, 'd6',  0, 1, 'Commander', 'Aelita', 'Unique to Act 1. Always brings her two grunts.'],
+  ['Aelita Braum grunt 1','Grunt', 'Front',  6,  8, 'd6', -1, 1, 'Knight',    'Aelita', 'Unique to Act 1. Only with Aelita Braum.'],
+  ['Aelita Braum grunt 2','Grunt', 'Front',  6,  8, 'd6', -1, 1, 'Rogue',     'Aelita', 'Unique to Act 1. Only with Aelita Braum.'],
+  // --- Act 1 mid boss fight ---
+  ['Geopolitical',        'Mid boss', 'Front', 14, 16, 'd6',  0, 1, 'Knight', 'Act 1 mid boss', 'Mid boss duo with Stratosphere.'],
+  ['Stratosphere',        'Mid boss', 'Back',  11, 13, 'd6', -1, 1, 'Caster', 'Act 1 mid boss', 'Mid boss duo with Geopolitical.'],
+  ['Rogues',              'Grunt',    'Front',  7,  9, 'd6', -2, 1, 'Rogue',  'Act 1 mid boss', 'The duo\'s crew.'],
+  // --- Act 1 final boss fight ---
+  ['Infinite',            'Boss',  'Back',  22, 26, 'd8', -1, 1, 'Commander', 'Act 1 boss', 'Final boss of Act 1. A Commander.'],
+  ['Regicide',            'Elite', 'Front', 12, 14, 'd6',  0, 1, 'Blade',     'Act 1 boss', 'Fights beside Infinite.'],
+  ['Stentor Dog',         'Elite', 'Front', 10, 12, 'd6', -1, 1, 'Brawler',   'Act 1 boss', 'Fights beside Infinite.'],
+  // --- Event fight (Blue Skirt Sena) ---
+  ['Zaza',                'Elite', 'Back',  12, 14, 'd6',  0, 1, 'Commander', 'Team Zaza', 'Placeholder: leader of Team Zaza (event fight only).'],
+  ['Zaza Goon',           'Grunt', 'Front',  8, 10, 'd6', -1, 1, 'Brawler',   'Team Zaza', 'Placeholder: Team Zaza muscle.'],
+  // --- Old test monsters (in no act) ---
+  ['Goblin',   'Grunt', 'Front', 12, 16, 'd6', 0, '-', null, null, 'Old prototype monster. Test mode only.'],
+  ['Skeleton', 'Grunt', 'Front', 14, 18, 'd6', 1, '-', null, null, 'Old prototype monster. Test mode only.'],
+  ['Wolf',     'Grunt', 'Front', 11, 15, 'd6', 1, '-', null, null, 'Old prototype monster. Test mode only.'],
+  ['Cultist',  'Grunt', 'Back',  10, 14, 'd8', 0, '-', null, null, 'Old prototype monster. Test mode only.'],
+  ['Slime',    'Grunt', 'Front', 17, 23, 'd6', 0, '-', null, null, 'Old prototype monster. Test mode only.'],
+  ['Ogre',     'Elite', 'Front', 22, 28, 'd8', 1, '-', null, null, 'Old prototype monster. Test mode only.'],
 ];
 
 // ===== Run tab =====
-// Acts: [Act, Area, Fights (unused now, the map decides), Monsters per fight (one number, or one per fight in the act), Monster HP x, Monster damage +]
-// Events: [Act, After fight, Event].
+// Acts: [Act, Area, Subtitle, Background, Music, Mid boss group, Final boss group]
+// Every act follows ACT_ROUTE. Small fights are random (ENCOUNTERS); boss fights are fixed groups.
 const ACT_ROWS = [
-  [1, 'The Broken March', 4, '1,2,2,2', 0.5, -1],
-  [2, 'TBD',              4, '2',       1.0,  0],
-  [3, 'TBD',              4, '2',       1.3,  1],
+  [1, 'LadTown', 'Fight for Green Tops', 'town', null, 'Act 1 mid boss', 'Act 1 boss'],
 ];
-// Map: [Act, Node, Step (left to right), Lane (1 top .. 3 bottom), Type (Fight / Event / Camp / Boss), Goes to]
-// You start at step 1 and pick a node linked from where you are. Beating the Boss ends the act.
-const MAP_ROWS = [
-  [1, 'A', 1, 2, 'Fight', 'B,C'], [1, 'B', 2, 1, 'Fight', 'D'], [1, 'C', 2, 3, 'Event', 'D,E'],
-  [1, 'D', 3, 1, 'Camp', 'F'],    [1, 'E', 3, 3, 'Fight', 'F'], [1, 'F', 4, 2, 'Boss', ''],
-  [2, 'A', 1, 2, 'Fight', 'B,C'], [2, 'B', 2, 1, 'Event', 'D'], [2, 'C', 2, 3, 'Fight', 'D,E'],
-  [2, 'D', 3, 1, 'Fight', 'F'],   [2, 'E', 3, 3, 'Camp', 'F'],  [2, 'F', 4, 2, 'Boss', ''],
-  [3, 'A', 1, 2, 'Fight', 'B,C'], [3, 'B', 2, 1, 'Fight', 'D'], [3, 'C', 2, 3, 'Event', 'D,E'],
-  [3, 'D', 3, 1, 'Camp', 'F'],    [3, 'E', 3, 3, 'Fight', 'F'], [3, 'F', 4, 2, 'Boss', ''],
+// The route of every act, left to right. The first five steps (3 fights, 1 event, 1 shop) are shuffled each run,
+// except that it always opens with a fight. Then the mid boss, 2 fights, and the act's final boss.
+// (Optional extra fight vs another area's mid boss: comes when there is a second area.)
+const ACT_ROUTE = { before: ['Fight', 'Fight', 'Fight', 'Event', 'Shop'], after: ['Mid boss', 'Fight', 'Fight', 'Boss'] };
+// Random small fights per act: [Act, Fight (1 = first of the act), Enemies min, Enemies max, Elite chance, Group chance]
+// Elites = the act's Elite monsters with no group. Group chance = a whole non-boss group fight (e.g. Aelita Braum + grunts).
+const ENCOUNTER_ROWS = [
+  [1, 1, 1, 1, 0,    0],
+  [1, 2, 2, 2, 0.25, 0],
+  [1, 3, 2, 2, 0.35, 0.15],
+  [1, 4, 2, 3, 0.4,  0.3],   // after the mid boss
+  [1, 5, 2, 3, 0.5,  0.35],
 ];
+// Gold: what fights pay. Prices in the shop come from ITEM rarity.
+const GOLD = { start: 20, fight: [8, 14], elite: 5, midBoss: 40, boss: 60 };
+// After which fight of the act you choose a new hero (1 of 3).
 const EVENT_ROWS = [
   [1, 1, 'Choose a hero (1 of 3)'],
 ];
 
-// ===== Items tab =====
-// [Item, Kind, Effect, Value, Starts with, Notes]
-//   Equip: "Starts with" = the hero who holds it.   Consumable: "Starts with" = how many in the bag.
-const ITEM_ROWS = [
-  ['Twin Fang',     'Equip',      'Advantage', null, 'Hero 2', 'Throw 2 dice, keep the better side'],
-  ['Health Potion', 'Consumable', 'Heal',      5,    3,        null],
-  ['Healing Salve', 'Consumable', 'Heal',      3,    0,        'Heal 3 to a hero.'],
-  ['Steel Die',     'Consumable', 'Boost',     1,    0,        '+1 to one rolled die.'],
-  ['Tactical Plan', 'Consumable', 'Reroll',    1,    0,        'Reroll 1 extra time this turn.'],
+// ===== Events tab =====
+// Event cards: an image window, text, and choices. One is drawn at random at each Event step (no repeats in a run).
+// [Act, Id, Who, Title, Text, Choice A, Choice B]
+const EVENT_CARDS = [
+  [1, 'sena',    'Blue Skirt Sena',   'Illegal business',  'Blue Skirt Sena pulls you aside: the Snoopo Brothers are running something illegal. She can take you there, but Team Zaza guards it.', 'Go fight Team Zaza', 'Stay out of it'],
+  [1, 'snoopo',  'The Snoopo Brothers','A ride across town','The Snoopo Brothers pull up in their cart. "Hop in, we know a shortcut." It would take you right past the mid boss.', 'Take the ride (skip the mid boss)', 'Walk'],
+  [1, 'euler',   'Euler Lolar',       'A gift',            'Euler Lolar opens a battered chest. "Take one. You\'ll need it more than me."', 'Pick 1 of 3 items', null],
+  [1, 'wuscas',  'Wuscas Muscas',     'An offer',          'Wuscas Muscas eyes your party. "That one. I\'ll pay 50 gold, no questions."', 'Sell a hero (+50 gold)', 'No deal'],
+  [1, 'horse',   'Divination Horse',  'The future',        'A horse stares into your soul and neighs a prophecy. Somehow you understand. You get a Roll Picker.', 'Take the Roll Picker', null],
+  [1, 'lucia',   'Lucia Nancia',      'Useful information','Lucia Nancia tells you a lot of things. None of it is useful. She insists you take something.', 'Pick 1 of 3 junk items', null],
 ];
+
+// ===== Items tab =====
+// [Item, Kind, Rarity, Effect, Value, Starts with, Notes]
+//   Rarity: Garbage / Decent / Good / Legendary (border colour on every item; also sets the shop price).
+//   Equip: "Starts with" = the hero who holds it.   Consumable: "Starts with" = how many in the bag.
+//   Effects: Heal N, Boost N (+N to one rolled die), Reroll N, Pick (Roll Picker), Nothing.
+const ITEM_ROWS = [
+  ['Twin Fang',       'Equip',      'Good',      'Advantage', null, 'Hero 2', 'Throw 2 dice, keep the better side'],
+  ['Stale Bread',     'Consumable', 'Garbage',   'Heal',      1,    0, 'Heal 1. It was bread once.'],
+  ['Weak Tea',        'Consumable', 'Garbage',   'Heal',      2,    0, 'Heal 2. Mostly water.'],
+  ['Pocket Lint',     'Consumable', 'Garbage',   'Nothing',   null, 0, 'Does nothing. Truly useless.'],
+  ['Healing Salve',   'Consumable', 'Decent',    'Heal',      3,    0, 'Heal 3 to a hero.'],
+  ['Steel Die',       'Consumable', 'Decent',    'Boost',     1,    0, '+1 to one rolled die.'],
+  ['Tactical Plan',   'Consumable', 'Decent',    'Reroll',    1,    0, 'Reroll 1 extra time this turn.'],
+  ['Health Potion',   'Consumable', 'Good',      'Heal',      5,    3, null],
+  ['Iron Die',        'Consumable', 'Good',      'Boost',     2,    0, '+2 to one rolled die.'],
+  ['Roll Picker',     'Consumable', 'Good',      'Pick',      null, 0, 'Once: choose the side one hero\'s die lands on (their next roll, or their current die).'],
+  ['Phoenix Feather', 'Consumable', 'Legendary', 'Heal',      99,   0, 'Heal one hero to full.'],
+];
+const RARITY = {
+  Garbage:   { color: '#8b8b86', price: 5 },
+  Decent:    { color: '#4caf5c', price: 15 },
+  Good:      { color: '#3f86e0', price: 30 },
+  Legendary: { color: '#f0a020', price: 60 },
+};
 // Rewards after a won fight: pick 1 of 3 consumables.
 
 // ===== Rules tab =====
 const RULES = {
   rerollsPerTurn: 2,
-  monstersPerFight: 2,
-  monsterHpGrowth: 0.20,     // per fight after the first one of each act (on top of the act's HP x)
   maxParty: 9,
   maxPerRow: 3,              // 3x3 grid: Frontline, Midline, Backline. No row can have more people than the frontline
   healBetweenFights: true,
@@ -212,7 +267,7 @@ const MODIFIERS = {
 };
 
 // Item icons (pixel sprites from js/look.js).
-const ITEM_LOOKS = { 'Health Potion': 'potion', 'Healing Salve': 'salve', 'Steel Die': 'die', 'Tactical Plan': 'scroll', 'Twin Fang': 'fang' };
+const ITEM_LOOKS = { 'Health Potion': 'potion', 'Healing Salve': 'salve', 'Steel Die': 'die', 'Iron Die': 'die', 'Tactical Plan': 'scroll', 'Twin Fang': 'fang', 'Stale Bread': 'bread', 'Weak Tea': 'salve', 'Pocket Lint': 'lint', 'Roll Picker': 'eye', 'Phoenix Feather': 'feather' };
 
 // Dice shapes the tray can throw.
 const DICE = { d6: { sides: 6 }, d8: { sides: 8 }, d10: { sides: 10 } };
@@ -279,12 +334,12 @@ function poolName(s) {
 const ITEMS = {};
 const CONSUMABLES = {};
 const STARTING_BAG = {};
-for (const [name, kind, effect, value, starts, notes] of ITEM_ROWS) {
+for (const [name, kind, rarity, effect, value, starts, notes] of ITEM_ROWS) {
   const key = keyOf(name);
   if (kind === 'Equip') {
-    ITEMS[key] = { name, icon: ITEM_LOOKS[name] || 'fang', desc: notes || effect, mods: MODIFIERS[effect] ? [MODIFIERS[effect]] : [], holder: starts };
+    ITEMS[key] = { name, rarity, icon: ITEM_LOOKS[name] || 'fang', desc: notes || effect, mods: MODIFIERS[effect] ? [MODIFIERS[effect]] : [], holder: starts };
   } else {
-    CONSUMABLES[key] = { name, desc: notes || `${effect} ${value ?? ''}`.trim(), icon: ITEM_LOOKS[name] || 'potion', target: effect === 'Reroll' ? null : 'hero', effect: { type: effect.toLowerCase(), value } };
+    CONSUMABLES[key] = { name, rarity, desc: notes || `${effect} ${value ?? ''}`.trim(), icon: ITEM_LOOKS[name] || 'potion', target: ['Reroll', 'Nothing'].includes(effect) ? null : 'hero', effect: { type: effect.toLowerCase(), value } };
     if (effect === 'Heal' && !notes) CONSUMABLES[key].desc = `Heal one hero for ${value} HP. Can't bring back the dead.`;
     STARTING_BAG[key] = Number(starts) || 0;
   }
@@ -348,19 +403,15 @@ const isPawn = key => HEROES[key] && HEROES[key].category !== 'Hero';
 // Heroes you can be offered in the "choose a hero" event: designed at level 1, not the starter.
 const HERO_POOL = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && HEROES[k].name !== RULES.startingHero);
 
-const ACTS = ACT_ROWS.map(([act, area, fights, perFight, hpX, dmg]) => {
-  const n = String(perFight || RULES.monstersPerFight).split(',').map(Number);
-  return { act, area, fights, monsters: i => n[Math.min(i, n.length - 1)], hpX: hpX ?? 1, dmg: dmg || 0 };
-});
+const ACTS = ACT_ROWS.map(([act, area, subtitle, bg, music, midBoss, boss]) => ({ act, area, subtitle, bg, music, midBoss, boss }));
 const EVENTS = EVENT_ROWS.map(([act, afterFight, event]) => ({ act, afterFight, event }));
-const MAPS = {};
-for (const [act, id, step, lane, type, to] of MAP_ROWS) {
-  (MAPS[act] = MAPS[act] || {})[id] = { id, step, lane, type: type.toLowerCase(), to: String(to || '').split(',').map(t => t.trim()).filter(Boolean) };
-}
+const ENCOUNTERS = ENCOUNTER_ROWS.map(([act, fight, min, max, elite, group]) => ({ act, fight, min, max, elite, group }));
+const EVENT_DEFS = EVENT_CARDS.map(([act, id, who, title, text, a, b]) => ({ act, id, who, title, text, choices: [a, b].filter(Boolean) }));
 
-const MONSTERS = MONSTER_ROWS.map(([name, type, row, hpMin, hpMax, die, bonus, firstFight, notes]) => ({
-  name, type, row: String(row || 'Front').toLowerCase(), hpMin, hpMax, die, firstFight, notes, mods: bonus ? [{ type: 'bonus', value: bonus }] : [],
+const MONSTERS = MONSTER_ROWS.map(([name, type, row, hpMin, hpMax, die, bonus, act, role, group, notes]) => ({
+  name, type, row: String(row || 'Front').toLowerCase(), hpMin, hpMax, die, act, role, group, notes, mods: bonus ? [{ type: 'bonus', value: bonus }] : [],
 }));
+const monstersInGroup = g => MONSTERS.filter(m => m.group === g);
 
 const REROLLS_PER_TURN = RULES.rerollsPerTurn;
 const ROW_SIZE = RULES.maxPerRow;

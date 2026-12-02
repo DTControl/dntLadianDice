@@ -879,3 +879,73 @@ button.slot.empty.cell.is-move-target { background: #f2c25a14; border: 0; }
 .test-opts { flex-direction: row; }
 .test-opts .btn { min-height: 42px; font-size: 13px; }
 .h-regen { font: 900 11px/1 var(--font-num); color: #fff; background: linear-gradient(#3fa05a, #1f5a32); border-radius: 2px; padding: 2px 4px; }
+
+/* ===== Act 1: LadTown ===== */
+/* Each act's background (ACT_ROWS bg) swaps the wall behind the monsters and the map ground. */
+body[data-bg="town"] #app > .wall { background: linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.5) 90%, #2a160a 100%), var(--town) center bottom / cover; image-rendering: pixelated; }
+body[data-bg="town"] .wall .window { display: none; }
+.map-area.is-town { background: var(--townmap) center / cover; height: 300px; }
+.node { flex-direction: column; }
+.node-name { position: absolute; top: 100%; margin-top: 4px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 700 10px/1 var(--font-display); color: #fff3d6; text-shadow: 0 1px 0 #000, 0 0 3px #000; pointer-events: none; }
+.node.is-shop { background: linear-gradient(180deg, #e0b84a, #9a7420); }
+.node.is-mid { width: 52px; height: 52px; background: linear-gradient(180deg, #6a2a7a, #34103e); }
+.node.is-boss img.px, .node.is-mid img.px { width: 34px; height: 34px; }
+.node.is-skipped { opacity: 0.35; filter: grayscale(1); }
+.node.is-skipped .node-name { text-decoration: line-through; }
+.top .meta img.px, .meta img.px { width: 14px; height: 14px; vertical-align: -2px; }
+
+/* Rarity: a small border in the rarity colour on every item, everywhere. */
+.rar { border-color: var(--rar) !important; box-shadow: 0 0 0 2px #0b0705, inset 0 0 0 1px var(--rar), inset 0 0 12px rgba(0,0,0,0.6); }
+.bag-item.rar { border-width: 2px; }
+.rar-tag { font: 700 9px/1 var(--font-display); font-style: normal; text-transform: uppercase; letter-spacing: 0.08em; color: var(--rar); }
+.reward .price { font-style: normal; font: 700 14px/1 var(--font-display); color: var(--gold); display: flex; align-items: center; gap: 4px; margin-top: auto; }
+.reward .price img.px { width: 16px; height: 16px; }
+.reward:disabled { opacity: 0.5; cursor: default; transform: none; }
+.rewards.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gold-line, .gold-win { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--gold) !important; font: 700 16px/1 var(--font-display); }
+.gold-line img.px, .gold-win img.px { width: 20px; height: 20px; }
+
+/* The standard event card: image window, who, title, text, choices. */
+.event-card { width: min(380px, 100%); }
+.event-pic { align-self: center; width: 70%; aspect-ratio: 4 / 3; display: grid; place-items: center; border: 3px solid var(--gold-dark); box-shadow: 0 0 0 2px #0b0705, inset 0 0 20px #000; border-radius: 3px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #3a3050, #120e1a); }
+.event-pic img { width: 100%; height: 100%; object-fit: cover; }
+.event-pic img.px { width: 62%; height: auto; image-rendering: pixelated; object-fit: contain; }
+.event-who { font: 700 12px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: -6px; }
+.event-text { font-size: 14px; line-height: 1.45; color: var(--fg) !important; }
+.event-choices { display: flex; flex-direction: column; gap: 8px; }
+.sell-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sell-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; --pf: 44px; padding: 8px 4px; cursor: pointer; background: rgba(0,0,0,0.35); border: 2px solid var(--gold-dark); border-radius: 3px; color: var(--fg); font-size: 11px; }
+.pick-sides-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pick-side { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; cursor: pointer; background: rgba(0,0,0,0.35); border: 2px solid var(--gold-dark); border-radius: 3px; color: var(--fg); font-size: 11px; }
+.pick-side .die.big { width: 48px; height: 48px; }
+
+/* Act intro: the title card slides in over the map, tap to start. */
+.act-intro { background: radial-gradient(ellipse at 50% 45%, rgba(20,40,24,0.92), rgba(0,0,0,0.97)); cursor: pointer; }
+.intro-card { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.intro-act { font: 700 18px/1 var(--font-display); letter-spacing: 0.5em; color: var(--muted); opacity: 0; animation: introIn 0.6s 0.1s ease-out forwards; }
+.intro-area { font: 900 clamp(40px, 13vw, 64px)/1 var(--font-display); color: #7fd88a; text-shadow: 0 3px 0 #0b2a12, 0 0 24px rgba(90,200,110,0.45); opacity: 0; animation: introZoom 0.9s 0.5s cubic-bezier(.2,1.4,.4,1) forwards; }
+.intro-sub { font: 700 16px/1.2 var(--font-display); color: var(--gold); opacity: 0; animation: introIn 0.6s 1.3s ease-out forwards; }
+.intro-sub::before, .intro-sub::after { content: ''; display: inline-block; width: 28px; height: 2px; background: var(--gold-dark); vertical-align: middle; margin: 0 10px; }
+.intro-tap { margin-top: 30px; font-size: 12px; color: var(--muted); opacity: 0; animation: introIn 0.5s 2.1s forwards, blinkTap 1.2s 2.6s ease-in-out infinite alternate; }
+@keyframes introIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes introZoom { from { opacity: 0; transform: scale(1.8); letter-spacing: 0.3em; } to { opacity: 1; transform: none; letter-spacing: 0.02em; } }
+@keyframes blinkTap { from { opacity: 1; } to { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .intro-act, .intro-area, .intro-sub, .intro-tap { animation: none; opacity: 1; } }
+
+/* Collection: tabs and the encyclopedia rows */
+.col-tabs { display: flex; gap: 6px; justify-content: center; }
+.col-tab { flex: 1; padding: 8px 4px; font: 700 13px/1 var(--font-display); color: var(--muted); background: rgba(0,0,0,0.4); border: 2px solid var(--gold-dark); border-radius: 3px; cursor: pointer; }
+.col-tab.is-on { color: var(--gold); border-color: var(--gold-hi); background: linear-gradient(180deg, #3a2a1e, #1a120c); }
+.col-h { font: 700 18px/1.1 var(--font-display); color: var(--gold); margin: 6px 0 0; text-align: center; }
+.enemy-row { --pf: 44px; }
+.enemy-row .portrait, .enemy-row .pf-wrap { flex: none; width: 44px; height: 44px; }
+.type-tag { font: 700 9px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 5px; border-radius: 2px; background: #7a4a32; color: #fff; vertical-align: 1px; }
+.type-tag.t-elite { background: #9a6a1c; } .type-tag.t-midboss { background: #6a2a7a; } .type-tag.t-boss { background: #8a1f1f; }
+.event-thumb { flex: none; width: 52px; height: 52px; display: grid; place-items: center; background: #120e1a; border: 1px solid var(--gold-dark); border-radius: 3px; }
+.event-thumb img { width: 40px; height: 40px; image-rendering: pixelated; }
+.choice-list { font-size: 12px; color: var(--gold); }
+/* Long LadTown names ("Criminal (Ranger)") wrap to two lines instead of being cut. */
+.m-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 14px; line-height: 1.1; }
+.m-name.is-long { font-size: 12px; letter-spacing: -0.02em; }
+.top .meta.frame-sm { font-size: 9.5px; padding: 4px 6px; }
