@@ -53,6 +53,10 @@ const Sfx = (() => {
     select() { thump(520, 700, 0.06, 0.12); },
     cancel() { thump(400, 200, 0.12, 0.2); },
     // ---- intro cinematics (book burst, act comic) ----
+    voidDrone() { tone(41, 4.5, 0.32, 'sine', 39); tone(61.5, 4.5, 0.12, 'sawtooth', 58); tone(82, 4, 0.05, 'triangle', 92, 1.2); noise(4, 180, 0.7, 0.08, 'lowpass', 90); },
+    heartbeat() { thump(70, 35, 0.22, 0.6); setTimeout(() => thump(60, 30, 0.28, 0.45), 230); buzz([40, 180, 50]); },
+    rumble() { noise(1.1, 120, 0.6, 0.35, 'lowpass', 400); tone(46, 1.1, 0.25, 'sawtooth', 92); noise(1.1, 900, 1.5, 0.12, 'bandpass', 4200); },
+    typeBlip() { tone(520 + Math.random() * 60, 0.035, 0.05, 'square'); },
     bookRise() { noise(1.4, 400, 1.2, 0.16, 'bandpass', 4200); tone(110, 1.6, 0.12, 'sawtooth', 220); tone(165, 1.6, 0.06, 'triangle', 330); },
     bookShake() { for (let i = 0; i < 6; i++) setTimeout(() => thump(90 + i * 20, 50, 0.08, 0.15 + i * 0.04), i * 90); },
     bookBurst() { thump(120, 28, 1.1, 0.8); noise(1.2, 1800, 0.5, 0.45, 'lowpass', 200); noise(1.6, 3500, 2.5, 0.22, 'bandpass', 1500); buzz([80, 40, 140]); },

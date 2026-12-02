@@ -148,7 +148,7 @@ function newRun() {
   state.chosen = {}; state.sold = []; state.seenEvents = [];
   state.gold = GOLD.start;
   state.monsters = [];
-  const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1]);
+  const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && !/^Hero \d/.test(HEROES[k].name)); // placeholder "Hero N" rows are not offered
   state.startChoice = shuffle(pool).slice(0, 3);
   state.screen = 'start'; state.phase = 'start'; state.picked = null;
   Tray.clear();

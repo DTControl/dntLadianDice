@@ -401,7 +401,7 @@ function drawFromPool(pool) {
 const isPawn = key => HEROES[key] && HEROES[key].category !== 'Hero';
 
 // Heroes you can be offered in the "choose a hero" event: designed at level 1, not the starter.
-const HERO_POOL = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1]);
+const HERO_POOL = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && !/^Hero \d/.test(HEROES[k].name));
 
 const ACTS = ACT_ROWS.map(([act, area, subtitle, bg, music, midBoss, boss]) => ({ act, area, subtitle, bg, music, midBoss, boss }));
 const EVENTS = EVENT_ROWS.map(([act, afterFight, event]) => ({ act, afterFight, event }));

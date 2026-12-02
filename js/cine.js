@@ -1,7 +1,7 @@
 // LadianDice — intro cinematics, 90s retro anime style.
 // Rules: smooth motion only (Web Animations at the screen's own frame rate, never stepped or low-fps
-// effects), sounds from Sfx, tap anywhere to skip. Whole intro (book + act comic) stays under 15 seconds.
-//   Cine.book(done)   the book flies out of the void and bursts into pages: "What even happened?"
+// effects), sounds from Sfx, tap anywhere to skip. The book is about 10 s and the act comic about 9 s.
+//   Cine.book(done)   the book rises out of the void, glows, bursts into pages; the narrator: "...What even happened?"
 //   Cine.act(n, done) the act's comic strip, panel by panel, then a white fade with the act title.
 
 const Cine = (() => {
@@ -23,59 +23,83 @@ const Cine = (() => {
   }
   function close() { timers.forEach(clearTimeout); timers = []; if (root) root.remove(); root = null; }
   // Run a scene; finish early if the player taps.
-  async function play(scene, done) {
+  // toBlack: end on black (another scene follows) instead of fading out to the game.
+  async function play(scene, done, toBlack = false) {
     const skip = open();
     await Promise.race([scene(), skip]);
     const r = root;
-    if (r && !skipped) { await r.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).finished; }
+    if (r && !skipped) {
+      if (toBlack) { const k = el('cine-black'); await k.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: 'forwards' }).finished; }
+      else await r.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).finished;
+    }
     close();
     done && done();
   }
 
   // ---------- the book ----------
+  // Ominous: the book drifts up out of the void, dark at first, its glow slowly waking like a heartbeat.
+  // It lingers, trembles, then bursts. After the pages settle, the narrator asks himself what happened.
   function book(done) {
     play(async () => {
       root.classList.add('is-void');
       root.style.backgroundImage = `url(${art('art/intro/void.jpg')})`;
-      const rays = el('cine-rays');
+      const dim = el('cine-dim');
+      const glow = el('cine-glow');
       const bk = el('cine-book', `<img src="${art('art/intro/book.png')}" alt="">`);
-      snd('bookRise');
-      anim(rays, [{ opacity: 0, transform: 'scale(.4) rotate(0deg)' }, { opacity: .9, transform: 'scale(1.1) rotate(40deg)' }], { duration: 1500 });
-      anim(bk, [{ transform: 'translate(-50%,-50%) scale(.05) rotate(-25deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.05) rotate(4deg)', opacity: 1, offset: .75 }, { transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 1 }], { duration: 1000 });
-      await wait(1000);
-      // it shakes harder and harder, glowing
-      snd('bookShake');
+      snd('voidDrone');
+      anim(dim, [{ opacity: 0 }, { opacity: 1 }], { duration: 1200, easing: 'ease-in-out' });
+      // out of the dark: tiny, black, slowly coming closer
+      anim(bk, [
+        { transform: 'translate(-50%,-50%) scale(.08) rotate(-6deg)', opacity: 0, filter: 'brightness(0) blur(3px)' },
+        { transform: 'translate(-50%,-50%) scale(.45) rotate(-3deg)', opacity: 1, filter: 'brightness(.15) blur(1px)', offset: .45 },
+        { transform: 'translate(-50%,-50%) scale(.9) rotate(0deg)', opacity: 1, filter: 'brightness(.75) drop-shadow(0 0 18px #7a2ac0)' },
+      ], { duration: 2600, easing: 'cubic-bezier(.35,0,.25,1)' });
+      // a slow float while it hangs there
+      bk.firstChild.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-8px)' }], { duration: 1400, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+      await wait(2600);
+      // it lingers: the glow beats twice, stronger each time
+      for (const k of [1, 2]) {
+        snd('heartbeat');
+        anim(glow, [{ opacity: .15 * k, transform: 'translate(-50%,-50%) scale(.8)' }, { opacity: .55 * k, transform: 'translate(-50%,-50%) scale(1.05)', offset: .25 }, { opacity: .2 * k, transform: 'translate(-50%,-50%) scale(.95)' }], { duration: 900, easing: 'ease-out' });
+        anim(bk, [{ transform: 'translate(-50%,-50%) scale(.9)', filter: `brightness(${.7 + k * .1}) drop-shadow(0 0 18px #7a2ac0)` }, { transform: 'translate(-50%,-50%) scale(.93)', filter: `brightness(${1 + k * .15}) drop-shadow(0 0 ${30 + k * 15}px #b04aff)`, offset: .25 }, { transform: 'translate(-50%,-50%) scale(.92)', filter: `brightness(${.85 + k * .1}) drop-shadow(0 0 ${22 + k * 8}px #9a3aea)` }], { duration: 900, easing: 'ease-out' });
+        await wait(900);
+      }
+      // trembling, the light leaks out
+      snd('rumble');
       const sh = [];
-      for (let i = 0; i <= 10; i++) { const a = (i / 10) * 7; sh.push({ transform: `translate(calc(-50% + ${(i % 2 ? 1 : -1) * a}px), calc(-50% + ${(i % 3 - 1) * a * .6}px)) scale(${1 + i * .02}) rotate(${(i % 2 ? 1 : -1) * a * .6}deg)`, filter: `brightness(${1 + i * .08}) drop-shadow(0 0 ${10 + i * 4}px #d070ff)` }); }
-      anim(bk, sh, { duration: 650, easing: 'linear' });
-      await wait(650);
-      // BOOM: white flash, the book is gone, pages everywhere
+      for (let i = 0; i <= 16; i++) { const a = (i / 16) * 6; sh.push({ transform: `translate(calc(-50% + ${(i % 2 ? 1 : -1) * a}px), calc(-50% + ${((i % 3) - 1) * a * .5}px)) scale(${.92 + i * .012}) rotate(${(i % 2 ? 1 : -1) * a * .4}deg)`, filter: `brightness(${1 + i * .1}) drop-shadow(0 0 ${30 + i * 4}px #d070ff)` }); }
+      anim(bk, sh, { duration: 1100, easing: 'ease-in' });
+      anim(glow, [{ opacity: .4, transform: 'translate(-50%,-50%) scale(.95)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.6)' }], { duration: 1100, easing: 'ease-in' });
+      await wait(1100);
+      // it bursts: a flash, a shake, the pages
       snd('bookBurst'); snd('paper');
       const flash = el('cine-flash');
-      anim(flash, [{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: 'ease-out' });
-      anim(bk, [{ opacity: 1, transform: 'translate(-50%,-50%) scale(1.2)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.8)' }], { duration: 250 });
-      anim(root, [{ transform: 'translate(0,0)' }, { transform: 'translate(-8px,6px)' }, { transform: 'translate(7px,-5px)' }, { transform: 'translate(-4px,3px)' }, { transform: 'translate(0,0)' }], { duration: 400, easing: 'ease-out', fill: 'none' });
+      anim(flash, [{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' });
+      anim(bk, [{ opacity: 1, transform: 'translate(-50%,-50%) scale(1.15)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.6)' }], { duration: 220 });
+      anim(glow, [{ opacity: 1 }, { opacity: 0 }], { duration: 1400 });
+      anim(root, [{ transform: 'translate(0,0)' }, { transform: 'translate(-9px,6px)' }, { transform: 'translate(8px,-5px)' }, { transform: 'translate(-4px,3px)' }, { transform: 'translate(0,0)' }], { duration: 450, easing: 'ease-out', fill: 'none' });
       const burst = el('cine-burst', `<img src="${art('art/intro/pages.png')}" alt="">`);
-      anim(burst, [{ transform: 'translate(-50%,-50%) scale(.3) rotate(-30deg)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.25) rotate(10deg)', opacity: 1, offset: .4 }, { transform: 'translate(-50%,-50%) scale(1.6) rotate(25deg)', opacity: 0 }], { duration: 1500, easing: 'cubic-bezier(.1,.9,.3,1)' });
-      for (let i = 0; i < 14; i++) { // single pages flutter outwards
+      anim(burst, [{ transform: 'translate(-50%,-50%) scale(.3) rotate(-25deg)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.15) rotate(6deg)', opacity: 1, offset: .35 }, { transform: 'translate(-50%,-50%) scale(1.45) rotate(18deg)', opacity: 0 }], { duration: 2200, easing: 'cubic-bezier(.1,.9,.3,1)' });
+      for (let i = 0; i < 12; i++) { // single pages drift away and fall
         const p = el('cine-page');
-        const ang = (i / 14) * Math.PI * 2 + Math.random() * .4, dist = 150 + Math.random() * 200;
-        const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist + 60, r = (Math.random() - .5) * 720;
+        const ang = (i / 12) * Math.PI * 2 + Math.random() * .4, dist = 140 + Math.random() * 180;
+        const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist, r = (Math.random() - .5) * 540;
         anim(p, [{ transform: 'translate(-50%,-50%) scale(.3) rotate(0deg)', opacity: 1 },
-          { transform: `translate(calc(-50% + ${dx * .7}px), calc(-50% + ${dy * .6}px)) scale(1) rotate(${r * .6}deg)`, opacity: 1, offset: .45 },
-          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + 120}px)) scale(.9) rotate(${r}deg)`, opacity: 0 }], { duration: 2000 + Math.random() * 600, easing: 'cubic-bezier(.15,.85,.4,1)' });
+          { transform: `translate(calc(-50% + ${dx * .75}px), calc(-50% + ${dy * .65}px)) scale(1) rotate(${r * .5}deg)`, opacity: 1, offset: .4 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + 220}px)) scale(.85) rotate(${r}deg)`, opacity: 0 }], { duration: 2600 + Math.random() * 700, easing: 'cubic-bezier(.15,.85,.4,1)' });
       }
-      await wait(450);
-      // "What even happened?!" slams in over speed lines
-      const lines = el('cine-speed');
-      anim(lines, [{ opacity: 0 }, { opacity: .85 }], { duration: 250 });
-      const txt = el('cine-what', '<span>What even</span><span>happened?!</span>');
-      snd('huh');
-      anim(txt, [{ transform: 'translate(-50%,-50%) scale(2.6) rotate(-8deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.95) rotate(-4deg)', opacity: 1, offset: .55 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-4deg)', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,1.3,.4,1)' });
-      await wait(1400);
-      anim(txt, [{ transform: 'translate(-50%,-50%) scale(1) rotate(-4deg)' }, { transform: 'translate(-50%,-50%) scale(1.06) rotate(-4deg)' }], { duration: 400 });
-      await wait(250);
-    }, done);
+      await wait(1900);
+      // the narrator, quietly, in a comic caption box: typed out letter by letter
+      const box = el('cine-narrator', '<p></p>');
+      anim(box, [{ opacity: 0, transform: 'translate(-50%,-50%) translateY(8px)' }, { opacity: 1, transform: 'translate(-50%,-50%)' }], { duration: 400 });
+      const p = box.firstChild, line = '...What even happened?';
+      for (let i = 1; i <= line.length && !skipped; i++) {
+        p.textContent = line.slice(0, i);
+        if (line[i - 1] !== '.' && line[i - 1] !== ' ') snd('typeBlip');
+        await wait(line[i - 1] === '.' ? 180 : 55);
+      }
+      await wait(1600);
+    }, done, true);
   }
 
   // ---------- the act comic ----------
