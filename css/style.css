@@ -386,7 +386,7 @@ img.px.big { width: 44px; height: 44px; }
 
 /* ---- screens (title, map, heroes, collection, settings) ---- */
 #screen:empty { display: none; }
-body:not([data-screen="battle"]) #app > :is(.wall, .top, .monsters, .tray, .party, .controls) { display: none; }
+body:not([data-screen="battle"]) #app > :is(.wall, .top, .monsters, .tray, .board, .hint-bar) { display: none; }
 #screen { flex: 1; display: flex; flex-direction: column; }
 
 .title-screen {
@@ -861,3 +861,20 @@ button.slot.empty.cell.is-move-target { background: #f2c25a14; border: 0; }
 .net.is-kites .net-face.is-on { filter: brightness(1.45); z-index: 2; }
 .die.face.is-kite { background: none; border-color: transparent; box-shadow: none; overflow: visible; }
 .die.face.is-kite img { image-rendering: auto; filter: drop-shadow(0 1px 2px #000c); }
+.h-reflect { font: 900 11px/1 var(--font-num); color: #fff; background: linear-gradient(#8d8880, #4a4642); border-radius: 2px; padding: 2px 4px; box-shadow: 0 0 6px #e8e2d8aa; }
+
+/* ===== test mode ===== */
+.test-box { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.test-box h3 { margin: 0; font: 700 14px/1 var(--font-display); color: var(--gold); letter-spacing: .06em; text-transform: uppercase; }
+.test-chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; align-items: center; }
+.test-chip { font: 600 12px/1 var(--font-body); color: var(--fg); background: #2a1a10; border: 1px solid #b8862e; border-radius: 3px; padding: 6px 8px; cursor: pointer; }
+.test-chip b { color: var(--blood); margin-left: 4px; }
+.test-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.test-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; cursor: pointer; background: #1c120ccc; border: 1px solid #6b4a22; border-radius: 3px; color: var(--fg); --pf: 44px; }
+.test-pick .portrait { width: 44px; height: 44px; }
+.test-pick b { font: 700 12px/1.1 var(--font-display); text-align: center; }
+.test-pick span { font-size: 10px; color: var(--muted); text-align: center; }
+.test-pick:disabled { opacity: .45; cursor: default; }
+.test-box details summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.test-opts { flex-direction: row; }
+.test-opts .btn { min-height: 42px; font-size: 13px; }

@@ -19,6 +19,11 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Prototype 0.11: Stinger, Test Mode
+
+- Stinger (grey Barbarian / Knight, 12 HP, d6): Retribution (ultimate: for 2 turns he reflects the damage he takes back at the attacker), Shield 3 x2, Sword 2 x2, Taunt (a monster must attack him). Faces in `art/dice/stinger/`, laid out like the user's die image.
+- Test Mode (title menu): pick any heroes/pawns (L1-3), any monsters (up to 6) and a monster HP multiplier, then fight. Monsters use the sheet's average HP with no act scaling. Win or lose goes back to the setup; the saved campaign is never touched.
+
 ## Prototype 0.10: Gideon, 3x3 grid, Move
 
 - Gideon Starlight (purple Caster, d10): Confuse (ultimate: that monster's next attack hits itself), Evil Orb 2 x3 (ranged), Empower +1 x4 (+1 to an ally's unused attack die), Blank x2. Faces cut from the user's kite net into `art/dice/gideon/` (transparent kites, `KITE_STYLES` in data.js); d10 heroes get a real 3D die on their card (`Tray.drawDie`).

@@ -78,7 +78,7 @@ function makeMember(heroKey, level, row, items = [], pos = null) {
     die: lv.die, sides: lv.sides, mods: lv.mods, maxHp: lv.hp, hp: lv.hp, row, items,
     pos: pos ?? freePos(row) ?? 0,
     portrait: look ? look.img : Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
-    dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false, wards: [], rage: false,
+    dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false, wards: [], rage: false, reflect: 0,
   };
 }
 
@@ -129,6 +129,7 @@ function newcomerRow(preferBack) {
 // ---------- setup ----------
 
 function newRun() {
+  state.testMode = false;
   state.fight = 1;
   state.act = 1;
   state.fightInAct = 1;
@@ -206,6 +207,7 @@ function startBattle(boss) {
 
 // After a won fight: hero choice (if this is the spot for it), then a reward, then back to the map.
 function afterWin() {
+  if (state.testMode) return openTest(); // test fights go back to the setup
   const key = `${state.act}:${state.fightInAct}`;
   const ev = EVENTS.find(e => e.act === state.act && e.afterFight === state.fightInAct);
   if (ev && /choose a hero/i.test(ev.event) && !state.chosen[key]) {
@@ -252,7 +254,58 @@ function finishNode() {
 // ---------- save / continue ----------
 
 const SAVE_KEY = 'ladiandice-run';
+// ---------- test mode: build any fight from the main menu ----------
+// Pick heroes/pawns (level 1) and monsters, then fight. Nothing here touches the saved campaign.
+function testDefaults() {
+  return { party: ['laedina', 'akuma', 'gideon', 'stinger'].filter(k => HEROES[k]), monsters: ['Goblin', 'Cultist'], hpX: 1, level: 1 };
+}
+function openTest() {
+  state.test = state.test || testDefaults();
+  if (state.testMode) { state.heroes = []; state.monsters = []; state.phase = 'map'; Tray.clear(); }
+  state.screen = 'test'; state.ui = null;
+  render();
+}
+function leaveTest() { // back to the title without leaving the test party behind as a "run"
+  state.testMode = false; state.heroes = []; state.monsters = []; state.phase = 'map'; Tray.clear();
+  state.screen = 'title'; state.ui = null; render();
+}
+function testEdit(what, id) {
+  const t = state.test;
+  if (what === 'addUnit' && t.party.length < PARTY_MAX) t.party.push(id);
+  if (what === 'delUnit') t.party.splice(Number(id), 1);
+  if (what === 'addMon' && t.monsters.length < 6) t.monsters.push(id);
+  if (what === 'delMon') t.monsters.splice(Number(id), 1);
+  if (what === 'hp') { const opts = [0.5, 1, 1.5, 2, 3]; t.hpX = opts[(opts.indexOf(t.hpX) + 1) % opts.length]; }
+  if (what === 'level') t.level = t.level % 3 + 1;
+  if (what === 'reset') state.test = testDefaults();
+  render();
+}
+function startTest() {
+  const t = state.test;
+  if (!t.party.length || !t.monsters.length) return;
+  state.testMode = true;
+  pawnCount = {}; state.heroes = []; state.fallen = []; state.log = [];
+  state.bag = { ...STARTING_BAG }; state.ui = null; state.using = null;
+  state.act = 1; state.fight = 0; state.fightInAct = 0; state.node = null; state.visited = []; state.chosen = {};
+  const isMelee = k => HEROES[k].levels[1].sides.some(sd => sd.action === 'Damage' && !sd.tags.includes('ranged'));
+  for (const k of [...t.party].sort((a, b) => isMelee(b) - isMelee(a))) { // melee first, so ranged can go behind them
+    const lv = HEROES[k].levels[t.level] ? t.level : 1; // undesigned levels fall back to L1
+    const h = makeMember(k, lv, 'front', [...(HEROES[k].items || [])]);
+    if (seat(h, newcomerRow(!isMelee(k)))) state.heroes.push(h);
+  }
+  startBattle(false);
+  const labels = 'ABCDEF';
+  state.monsters = t.monsters.map((name, i) => {
+    const m = MONSTERS.find(x => x.name === name);
+    const maxHp = Math.max(1, Math.round((m.hpMin + m.hpMax) / 2 * t.hpX));
+    return { id: 'm' + labels[i], label: labels[i], name: m.name, type: m.type, row: m.row, die: m.die, mods: m.mods, items: [], maxHp, hp: maxHp, intent: null, burn: 0 };
+  });
+  state.log = [`Test fight: ${state.monsters.map(m => m.label + ' ' + m.name).join(', ')}.`];
+  render();
+}
+
 function saveRun() {
+  if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
     localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, node: state.node, visited: state.visited, fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount }));
@@ -288,7 +341,7 @@ function setupFight() {
   state.fallen.push(...state.heroes.filter(h => h.dead));
   state.heroes = state.heroes.filter(h => !h.dead);
   state.hidden = new Set();
-  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; }
+  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; h.reflect = 0; }
 
   // Monster strength comes from the act (Run tab), plus growth for each fight inside the act.
   const act = ACTS[state.act - 1];
@@ -618,6 +671,7 @@ const ACTION_FX = {
   Untargetable: () => art('art/dice/untargetable_U.png'),
   Empower: () => art('art/dice/gideon/empower_1.png'),
   Confuse: () => art('art/dice/gideon/confuse.png'),
+  Taunt: () => art('art/dice/stinger/taunt.png'),
 };
 
 // ---------- player actions ----------
@@ -652,7 +706,7 @@ function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !
 // Back-row monsters can only be hit by Ranged sides, unless nobody is left in their front row.
 function canReach(h, m) {
   if (!h || !m || m.hp <= 0) return false;
-  if (h.roll.action === 'Confuse') return true; // magic: any monster
+  if (h.roll.action === 'Confuse' || h.roll.action === 'Taunt') return true; // any monster
   if (m.row !== 'back' || isRanged(h.roll) || h.rage) return true;
   return !livingMonsters().some(x => x.row !== 'back');
 }
@@ -733,6 +787,7 @@ function tapHero(id) {
   }
   if (h.roll.action === 'Recruit' && state.selected === id) return recruit(h); // second tap fires it
   if (h.roll.action === 'Rage' && state.selected === id) return enrage(h);
+  if (h.roll.action === 'Retribution' && state.selected === id) return retribution(h);
   state.selected = state.selected === id ? null : id;
   state.selected ? Sfx.select() : Sfx.cancel();
   render();
@@ -851,6 +906,7 @@ function hitMonster(mid) {
   const m = state.monsters.find(x => x.id === mid);
   if (state.anim || !usable(h) || !canReach(h, m)) return;
   if (h.roll.action === 'Confuse') return confuseMonster(h, m);
+  if (h.roll.action === 'Taunt') return tauntMonster(h, m);
   if (h.roll.action !== 'Damage') return;
   snapshot();
   const rage = h.rage;
@@ -884,6 +940,25 @@ function confuseMonster(h, m) {
   if (INSTANT) return land();
   state.anim = true;
   fly(portraitOf(h.id), portraitOf(m.id), ACTION_FX.Confuse(h.roll), { size: 52, spin: 720 }).then(() => { state.anim = false; land(); flash(m.id, 'is-confused'); });
+}
+// Retribution (Stinger's ultimate): for 2 turns, whatever hits him takes that damage back.
+function retribution(h) {
+  if (state.anim) return;
+  snapshot();
+  h.used = true; h.reflect = 2;
+  state.selected = null;
+  log(`${h.name} braces: for 2 turns, damage he takes is reflected back.`);
+  afterUse();
+  if (!INSTANT) flash(h.id, 'is-raging');
+}
+// Taunt: that monster must attack the taunter this turn.
+function tauntMonster(h, m) {
+  snapshot();
+  h.used = true;
+  m.intent.targetId = h.id;
+  log(`${h.name} taunts ${m.label} ${m.name}. It turns on ${h.name}.`);
+  if (!INSTANT) { Sfx.select(); flash(m.id, 'is-attacking'); }
+  afterUse();
 }
 // Empower only lands on an ally whose die is an unused attack.
 function empowerable(t, h) { return t && !t.dead && t !== h && !t.used && t.roll && t.roll.action === 'Damage'; }
@@ -1027,6 +1102,12 @@ async function endTurn() {
     target.hp = Math.max(0, target.hp - dmg);
     state.hits = { [target.id]: dmg };
     log(`${m.label} ${m.name} hits ${target.name} for ${dmg}${blocked ? ` (${blocked} blocked)` : ''}.`);
+    if (target.reflect > 0 && raw > 0) { // Retribution: the attacker takes the hit back
+      m.hp = Math.max(0, m.hp - raw);
+      state.hits[m.id] = raw;
+      log(`${target.name} reflects ${raw} back at ${m.label} ${m.name}.`);
+      if (m.hp === 0) log(`${m.label} ${m.name} is down.`);
+    }
     if (target.hp === 0) {
       target.dead = true;
       log(`${target.name} died. Dead stays dead.`);
@@ -1038,12 +1119,13 @@ async function endTurn() {
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); } // they beat themselves
   if (!livingHeroes().length) {
     state.phase = 'lost';
-    clearSave();
+    if (!state.testMode) clearSave();
     render();
     return;
   }
   // A row that empties out: the backline steps up so it never outnumbers the front.
   fixFormationAfterDeaths();
+  for (const h of state.heroes) if (h.reflect > 0) h.reflect--;
   state.turn++;
   startTurn();
 }
@@ -1215,8 +1297,9 @@ function heroHtml(h) {
         <div class="h-name">${h.nick || h.name}</div>
         <div class="pf-wrap">${portraitHtml(h)}${dieBadge(h)}</div>
         ${hearts(h.hp, h.maxHp)}
-        ${h.shield || h.untargetable || h.rage ? `<div class="h-foot">
+        ${h.shield || h.untargetable || h.rage || h.reflect ? `<div class="h-foot">
           ${h.rage ? '<span class="h-rage" title="Rage: next attack x3, hits the whole column">RAGE</span>' : ''}
+          ${h.reflect ? `<span class="h-reflect" title="Retribution: reflects damage for ${h.reflect} more turn(s)">⟲${h.reflect}</span>` : ''}
           ${h.shield ? `<span class="h-shield${(h.wards || []).length ? ' is-warded' : ''}" title="Shield: blocks ${h.shield} damage${(h.wards || []).map(w => `, and all ${w} damage`).join('')}">◆${h.shield}</span>` : ''}
           ${h.untargetable ? '<span class="h-untarget" title="Can\'t be attacked this turn">⊘</span>' : ''}
         </div>` : ''}
@@ -1253,6 +1336,8 @@ function sideName(sd) {
   if (sd.action === 'Untargetable') return 'Untargetable';
   if (sd.action === 'Rage') return 'Rage';
   if (sd.action === 'Confuse') return 'Confuse';
+  if (sd.action === 'Retribution') return 'Retribution';
+  if (sd.action === 'Taunt') return 'Taunt';
   if (sd.action === 'Empower') return `Empower +${sd.value}`;
   const el = elementOf(sd);
   return `${(sd.tags || []).includes('ranged') ? 'Ranged ' : ''}${el ? el + ' ' : ''}${sd.action === 'Damage' && el === 'Fire' ? 'Punch' : sd.action} ${sd.value}`;
@@ -1263,6 +1348,8 @@ function sideHelp(sd) {
   if (sd.action === 'Recruit') return SIDE_HELP.Recruit;
   if (sd.action === 'Damage') return `Hit a monster for ${sd.value}.${(sd.tags || []).includes('ranged') ? ' Ranged: works from the backline and reaches the back row.' : ' Front row only, and only from the frontline.'}`;
   if (sd.action === 'Rage') return SIDE_HELP.Rage;
+  if (sd.action === 'Retribution') return 'Tap twice: for 2 turns, any damage he takes is dealt back to the attacker.';
+  if (sd.action === 'Taunt') return 'Tap a monster in any row: it must attack him this turn.';
   if (sd.action === 'Confuse') return 'Tap a monster in any row: its next attack hits itself instead.';
   if (sd.action === 'Empower') return `Tap an ally with an unused attack die: +${sd.value} damage to it.`;
   if (sd.action === 'Damage' && elementOf(sd) && (sd.tags || []).includes('ranged')) return `A ${elementOf(sd)} magic attack: hit a monster for ${sd.value}. Ranged: works from any row and reaches the back row.`;
@@ -1483,6 +1570,8 @@ function controlsHtml() {
         Rage: `Tap ${h.name} again to Rage: next attack x3 on a whole column.`,
         Empower: `Tap an ally with an attack die to give it +${h.roll.value}.`,
         Confuse: 'Tap a monster: its next attack hits itself.',
+        Retribution: `Tap ${h.name} again: he reflects damage for 2 turns.`,
+        Taunt: `Tap a monster: it must attack ${h.name}.`,
         Blank: 'Blank die: nothing to use, but they can Move.',
       };
       hint = `<b class="hint-who">${h.name}</b> ${usable(h) ? verb[h.roll.action] || '' : outOfReach(h) ? 'can\'t reach from here, but can Move.' : verb.Blank}${usable(h) ? ' <span class="muted">Or Move instead.</span>' : ''}`;
@@ -1531,8 +1620,8 @@ function overlayHtml() {
     const fallen = state.heroes.filter(h => h.dead).length;
     return `<div class="overlay"><div class="panel">
       <h2>${state.boss ? 'Boss defeated' : 'Victory'}</h2>
-      <p>${fallen ? `${fallen} fallen stay dead. ` : ''}The rest heal to full.</p>
-      <button class="btn primary" data-action="next">Continue</button>
+      <p>${state.testMode ? 'Test fight won.' : `${fallen ? `${fallen} fallen stay dead. ` : ''}The rest heal to full.`}</p>
+      <button class="btn primary" data-action="next">${state.testMode ? 'Back to test setup' : 'Continue'}</button>
     </div></div>`;
   }
   if (state.phase === 'choose') {
@@ -1593,8 +1682,8 @@ function overlayHtml() {
   if (state.phase === 'lost') {
     return `<div class="overlay"><div class="panel">
       <h2>Party wiped</h2>
-      <p>You made it to act ${state.act}, fight ${state.fightInAct}.</p>
-      <button class="btn primary" data-action="restart">New run</button>
+      <p>${state.testMode ? 'Test fight lost.' : `You made it to act ${state.act}, fight ${state.fightInAct}.`}</p>
+      ${state.testMode ? '<button class="btn primary" data-action="test">Back to test setup</button>' : '<button class="btn primary" data-action="restart">New run</button>'}
       <button class="btn" data-action="title">Title</button>
     </div></div>`;
   }
@@ -1647,6 +1736,7 @@ function screenHtml() {
         ${item('restart', 'swords', 'New Run')}
         ${item('heroes', 'people', 'Heroes')}
         ${item('collection', 'book', 'Collection')}
+        ${item('test', 'die', 'Test Mode')}
         ${item('settings', 'gear', 'Settings')}
       </nav>
     </div>`;
@@ -1679,6 +1769,30 @@ function screenHtml() {
       <p class="hint">${state.phase === 'victory' ? '' : 'Pick where to go next.'}</p>
       <div class="map-party frame">${party}</div>
       <div class="map-bag">${icon('bag')} ${items} items</div>
+    </div>`;
+  }
+  if (state.screen === 'test') {
+    const t = state.test;
+    const units = Object.entries(HEROES).filter(([, d]) => d.levels[1]);
+    const unitBtn = ([k, d]) => `<button class="test-pick" data-action="testEdit" data-id="addUnit:${k}" ${t.party.length >= PARTY_MAX ? 'disabled' : ''}>${portraitHtml(previewMember(k))}<b>${d.name}</b><span>${d.category === 'Hero' ? d.role : d.category}</span></button>`;
+    const chip = (label, action) => `<button class="test-chip" data-action="testEdit" data-id="${action}">${label} <b>✕</b></button>`;
+    const party = t.party.map((k, i) => chip(HEROES[k].name, `delUnit:${i}`)).join('') || '<span class="muted">Nobody yet. Tap below to add.</span>';
+    const mons = t.monsters.map((n, i) => chip(n, `delMon:${i}`)).join('') || '<span class="muted">No monsters yet.</span>';
+    const monBtns = MONSTERS.map(m => `<button class="test-pick is-mon" data-action="testEdit" data-id="addMon:${m.name}" ${t.monsters.length >= 6 ? 'disabled' : ''}>${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}<b>${m.name}</b><span>${m.type} · ${m.row} · ${m.die}</span></button>`).join('');
+    return `<div class="sub-screen test-screen">
+      <h2 class="sub-title">Test Mode</h2>
+      <p class="muted" style="text-align:center;margin:0">Build any fight. Nothing here touches your saved run.</p>
+      <section class="test-box frame-sm"><h3>Party <span class="muted">${t.party.length}/${PARTY_MAX}</span></h3><div class="test-chips">${party}</div>
+        <div class="test-grid">${units.filter(([, d]) => d.category === 'Hero').map(unitBtn).join('')}</div>
+        <details><summary>Pawns</summary><div class="test-grid">${units.filter(([, d]) => d.category !== 'Hero').map(unitBtn).join('')}</div></details></section>
+      <section class="test-box frame-sm"><h3>Monsters <span class="muted">${t.monsters.length}/6</span></h3><div class="test-chips">${mons}</div><div class="test-grid">${monBtns}</div></section>
+      <section class="test-box frame-sm test-opts">
+        <button class="btn" data-action="testEdit" data-id="level">Hero level: L${t.level}</button>
+        <button class="btn" data-action="testEdit" data-id="hp">Monster HP ×${t.hpX}</button>
+        <button class="btn" data-action="testEdit" data-id="reset">Reset</button>
+      </section>
+      <button class="btn primary" data-action="startTest" ${t.party.length && t.monsters.length ? '' : 'disabled'}>${icon('swords')}Start test fight</button>
+      <button class="btn" data-action="leaveTest">Back</button>
     </div>`;
   }
   if (state.screen === 'heroes') {
@@ -1816,7 +1930,11 @@ $app.addEventListener('click', e => {
     case 'end': return endTurn();
     case 'next': return afterWin();
     case 'continue': return continueRun();
-    case 'title': state.screen = 'title'; state.ui = null; return render();
+    case 'title': if (state.testMode) return leaveTest(); state.screen = 'title'; state.ui = null; return render();
+    case 'test': return openTest();
+    case 'leaveTest': return leaveTest();
+    case 'startTest': return startTest();
+    case 'testEdit': { const [w, ...rest] = id.split(':'); return testEdit(w, rest.join(':')); }
     case 'heroes': case 'collection': case 'settings': state.screen = el.dataset.action; return render();
     case 'sge': state.sgeBack = state.screen; state.screen = 'sge'; return render();
     case 'back': state.screen = 'title'; state.ui = null; return render();

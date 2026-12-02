@@ -22,6 +22,9 @@ const HERO_ROWS = [
   ['Gideon', 1, 7, 'd10', ['Confuse', 'Ranged 2 damage +Evil', 'Ranged 2 damage +Evil', 'Ranged 2 damage +Evil', 'Empower 1', 'Empower 1', 'Empower 1', 'Empower 1', 'Blank', 'Blank'], 'Caster', 'No', null, 'Full name Gideon Starlight. Ultimate: Confuse. Evil orb = ranged magic attack. Empower = +1 to an ally\'s attack die. HP 7 is a placeholder.'],
   ['Gideon', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
   ['Gideon', 3, null, null, [], 'Caster', null, null, null],
+  ['Stinger', 1, 12, 'd6', ['Damage 2', 'Shield 3', 'Shield 3', 'Retribution', 'Damage 2', 'Taunt'], 'Barbarian / Knight', 'No', null, 'Ultimate: Retribution (reflects the damage he takes back at the attacker for 2 turns). Taunt: a monster must attack him. Sides placed to match the user\'s die layout.'],
+  ['Stinger', 2, null, null, [], 'Barbarian / Knight', null, null, 'Design me: better dice than level 1'],
+  ['Stinger', 3, null, null, [], 'Barbarian / Knight', null, null, null],
   ['Hero 2',  1, 9,  'd6',  ['Blank', 'Damage 1', 'Damage 2', 'Damage 3', 'Damage 3', 'Damage 5'], 'Blade', 'No', 'Twin Fang', 'Placeholder hero, offered as a pick after fight 1'],
   ['Hero 3',  1, 11, 'd6',  ['Damage 1', 'Damage 2', 'Damage 2', 'Damage 3', 'Damage 4', 'Damage 6'], 'Brute', 'No', null, 'Placeholder hero, offered as a pick after fight 1'],
   ['Hero 4',  1, 7,  'd6',  ['Blank', 'Damage 1 +Ranged', 'Damage 2 +Ranged', 'Damage 2 +Ranged', 'Damage 3 +Ranged', 'Damage 3 +Ranged'], 'Archer', 'No', 'Explode', 'Placeholder hero, offered as a pick after fight 1'],
@@ -139,6 +142,8 @@ const ACTIONS = {
   Recruit:      { target: null,      color: '#f2e2b8', ink: '#7a5512' }, // instant: a pawn from the pool joins
   Empower:      { target: 'hero',    color: '#f2dfa8', ink: '#8a5a12' }, // +N to an ally's unused attack die
   Confuse:      { target: 'monster', color: '#e7c8f2', ink: '#5b2a86' }, // that monster's next attack hits itself
+  Retribution:  { target: null,      color: '#d8d4cc', ink: '#5a1a14' }, // instant: reflect the damage he takes for 2 turns
+  Taunt:        { target: 'monster', color: '#e8c8c0', ink: '#7a1a14' }, // that monster must attack him
   Rage:         { target: null,      color: '#f4c9a8', ink: '#8a2412' }, // instant: next attack x3 and hits the whole column
   Blank:        { target: null,      color: '#8f979c', ink: '#5a6166' },
 };
@@ -155,6 +160,8 @@ function faceName(sd) {
     case 'Recruit': return 'recruit';
     case 'Rage': return 'rage';
     case 'Confuse': return 'confuse';
+    case 'Retribution': return 'retribution';
+    case 'Taunt': return 'taunt';
     case 'Empower': return num('empower');
     case 'Damage': return num((sd.tags || []).includes('ranged') ? 'bow' : 'sword');
     case 'Shield': return num('shield');
@@ -211,6 +218,7 @@ const HERO_LOOKS = {
   'Laedina': { color: '#1f5a32', fullName: 'Laedina Lolar', portrait: 'art/laedina.png', dieStyle: 'laedina', ultimate: 'Recruit SGE member' },
   'Akuma':   { color: '#8a2412', fullName: 'Akuma', portrait: 'art/akuma.png', dieStyle: 'akuma', ultimate: 'Rage' },
   'Gideon':  { color: '#5b2a86', fullName: 'Gideon Starlight', portrait: 'art/gideon.png', dieStyle: 'gideon', ultimate: 'Confuse' },
+  'Stinger': { color: '#5f5c57', fullName: 'Stinger', portrait: 'art/stinger.png', dieStyle: 'stinger', ultimate: 'Retribution' },
   'Hero 2':  { color: '#a14a3a', portrait: null },
   'Hero 3':  { color: '#8a6a2e', portrait: null },
   'Hero 4':  { color: '#3f7a52', portrait: null },
@@ -285,6 +293,8 @@ const ROLES = {
   Ranger:    'Tricky to hit, and can target the backline.',
   Commander: 'Summons and controls units that empower them.',
   Brawler:   'Fights up close from the frontline, trading heavy hits.',
+  Barbarian: 'Raw fury on the frontline: hits back hard and shrugs off pain.',
+  Knight:    'A protector: shields the party and draws enemy attacks onto himself.',
   Caster:    'Casts magic from any row: spells, curses and boosts for allies.',
   'Fire Elemental': 'Wields fire: their attacks carry the Fire element and leave enemies burning.',
 };
