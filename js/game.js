@@ -2080,7 +2080,7 @@ function enemyBoardHtml() {
 let walkTimer = 0;
 function walkOn() {
   clearTimeout(walkTimer);
-  if (INSTANT || state.screen !== 'map' || state.phase !== 'map' || state.intro || state.cine) return;
+  if (INSTANT || state.choosing || state.screen !== 'map' || state.phase !== 'map' || state.intro || state.cine) return; // choosing: the popup is up, don't re-open it every 250 ms
   const opts = nextOptions(), step = state.step;
   const wait = Math.max(0, (state.walkUntil || 0) - performance.now());
   walkTimer = setTimeout(() => {
