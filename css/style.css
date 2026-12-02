@@ -1262,3 +1262,43 @@ body[data-bg="town"] .wall .window { display: none; }
 .field { --fit: calc((100dvh - clamp(112px, 33vw, 176px) - clamp(124px, 19vh, 230px) - 120px) * 0.62); }
 .field > .monsters, .field > .party { width: max(min(100%, 240px), min(100%, var(--fit))); margin-inline: auto; }
 .field > .tray { width: 100%; }
+
+/* ===== v0.16: big dice, small faces; the heroes stand in the tray before the roll; buttons at thumb height ===== */
+/* token: the die is the big thing (bottom-right), the face is a small badge (top-left) */
+.monster .pf-wrap, .board .party .pf-wrap { --pf: 68cqw; }
+.monster .pf-wrap > .portrait, .board .party .pf-wrap > .portrait { position: absolute; left: 0; top: 0; width: 50%; height: 50%; z-index: 2; font-size: 14cqw; }
+.monster .pf-wrap .die.badge, .board .party .pf-wrap .die.badge {
+  width: 76%; height: 76%; right: 0; bottom: 0; z-index: 1; border-radius: 5px;
+  font-size: clamp(11px, 22cqw, 26px); box-shadow: 0 0 0 2px #0b0705, 0 0 0 3.5px var(--gold-dark), 0 4px 6px 2px #0008;
+}
+.monster .pf-wrap .die.badge.face img, .board .party .pf-wrap .die.badge.face img { width: 100%; height: 100%; image-rendering: pixelated; }
+.monster .pf-wrap .die.badge.is-empty, .board .party .pf-wrap .die.badge.is-empty { font-size: clamp(9px, 13cqw, 16px); background: #2a221c; color: #b5a488; }
+.tk-label { left: auto; right: -6%; top: -8%; width: 26%; height: 26%; z-index: 3; }
+.board .party .tomb { font-size: 30cqw; z-index: 3; }
+
+/* before the roll: heroes as tall cut-outs fading into the grass, the Roll button over their feet */
+.tray-lineup { display: block; padding: 0; }
+.tray-lineup .lineup-cards { position: absolute; inset: 0; height: 100%; display: flex; gap: 0; padding: 0 4%; }
+.tray-lineup .lineup-card {
+  flex: 1 1 0; min-width: 0; height: 100% !important; aspect-ratio: auto; margin: 0 -5%; border-radius: 0;
+  background: none; box-shadow: none; overflow: visible;
+  animation: cutout-in .7s cubic-bezier(.2, 1, .3, 1) both; animation-delay: calc(var(--i) * 120ms);
+}
+.tray-lineup .lineup-card img {
+  object-fit: cover; object-position: 50% 14%; opacity: .92;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent), linear-gradient(180deg, #000 50%, transparent 92%);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent), linear-gradient(180deg, #000 50%, transparent 92%); mask-composite: intersect;
+  filter: drop-shadow(0 0 10px #000);
+}
+.tray-lineup .lineup-card:not(.has-card) img { object-position: 50% 30%; }
+.tray-lineup .lineup-card b { top: 6px; bottom: auto; padding: 0 4px; background: none; font-size: clamp(11px, 6cqw, 18px); text-shadow: 0 2px 0 #000, 0 0 6px #000; }
+.tray-lineup .roll-big { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: clamp(15px, 8cqw, 22px); padding: 8px 16px; z-index: 2; }
+.tray-lineup .roll-big:active { transform: translateX(-50%) translateY(3px); }
+@keyframes cutout-in { from { opacity: 0; transform: translateY(12%); } to { opacity: 1; transform: none; } }
+
+/* buttons sit at the bottom of the column, where the thumb is */
+.board .controls { display: flex; flex-direction: column; justify-content: flex-end; }
+.board .controls .btns { margin-top: auto; }
+.tray-lineup .lineup-cards { justify-content: center; }
+.tray-lineup .lineup-card { flex: 0 1 auto; width: min(calc(96cqw / var(--n, 1) + 8cqw), 95cqh); }
+.tray-lineup .lineup-card img { object-position: 50% 26%; }
