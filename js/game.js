@@ -67,6 +67,11 @@ Tray.preload(Object.keys(ART_DATA).filter(k => k.startsWith('art/dice/')).map(ar
 let INSTANT = false; // tests: skip all animation
 
 const $ = id => document.getElementById(id);
+// Real portraits for monsters that have art (the rest keep their pixel stand-ins).
+Object.assign(MONSTER_ART, {
+  'thief': 'art/monsters/thief.jpg', 'criminal (knight)': 'art/monsters/criminal_knight.jpg', 'criminal (ranger)': 'art/monsters/criminal_ranger.jpg',
+  'criminal (caster)': 'art/monsters/criminal_caster.jpg', 'corrupted guard': 'art/monsters/corrupted_guard.jpg',
+});
 const short = h => h.tag;
 let pawnCount = {};
 
@@ -146,7 +151,7 @@ function newRun() {
   state.ui = null;
   state.using = null;
   state.fight = 0; state.fightInAct = 0;
-  state.chosen = {}; state.sold = []; state.seenEvents = [];
+  state.chosen = {}; state.sold = []; state.seenEvents = []; state.met = {};
   state.gold = GOLD.start;
   state.monsters = [];
   const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && !/^Hero \d/.test(HEROES[k].name)); // placeholder "Hero N" rows are not offered
@@ -502,7 +507,7 @@ function saveRun() {
   if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {} }));
   } catch (e) { /* private mode: no save */ }
 }
 function loadRun() {
@@ -514,7 +519,7 @@ function loadRun() {
     state.heroes = d.heroes.map(fresh).filter(Boolean);
     state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
     if (!d.route) return false; // a save from before LadTown
-    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {} });
+    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {} });
     pawnCount = d.pawnCount || {};
     return true;
   } catch (e) { return false; }
@@ -532,11 +537,15 @@ function continueRun() {
 }
 
 // One monster on the board. HP is random between the sheet's min and max (no scaling: the sheet is the truth).
-function makeMonster(m, i, hp) {
+function makeMonster(m, i, hp, rank = 1) {
   const label = 'ABCDEF'[i];
-  const maxHp = hp || m.hpMin + Math.floor(Math.random() * (m.hpMax - m.hpMin + 1));
-  return { id: 'm' + label, label, name: m.name, type: m.type, role: m.role, row: m.row, die: m.die, mods: m.mods, items: [], maxHp, hp: maxHp, intent: null, burn: 0 };
+  const R = MONSTER_RANKS[rank] || MONSTER_RANKS[1];
+  const maxHp = hp || Math.round((m.hpMin + Math.floor(Math.random() * (m.hpMax - m.hpMin + 1))) * R.hp);
+  return { id: 'm' + label, label, name: m.name, type: m.type, role: m.role, row: m.row, die: m.die, mods: m.mods, items: [], maxHp, hp: maxHp, intent: null, burn: 0, shield: 0, rank, sides: foeSides(m.name, rank) };
 }
+// How many times this run has already met this kind of monster (each fight counts once).
+const metCount = name => (state.met || {})[name] || 0;
+const rankFor = name => Math.min(3, metCount(name) + 1);
 // Who you fight. Boss fights are fixed groups; small fights are random from the act's monsters (ENCOUNTERS).
 function pickMonsters() {
   const act = actNow();
@@ -545,6 +554,16 @@ function pickMonsters() {
   if (state.fightKind === 'zaza') return monstersInGroup('Team Zaza');
   const enc = ENCOUNTERS.filter(e => e.act === act.act).find(e => e.fight === state.smallFight) || ENCOUNTERS.filter(e => e.act === act.act).slice(-1)[0];
   const mine = MONSTERS.filter(m => m.act === act.act);
+  // A crew that fits this fight, made only of kinds you haven't already beaten 3 times.
+  const fresh = n => metCount(n) < 3;
+  const crews = SQUADS.filter(q => q.act === act.act && state.smallFight >= q.from && state.smallFight <= q.to && q.members.every(fresh));
+  if (crews.length && !(Math.random() < enc.group && mine.some(m => m.group && m.group !== act.midBoss && m.group !== act.boss && m.group !== 'Team Zaza'))) {
+    const crew = pick(crews);
+    const out = crew.members.map(n => MONSTERS.find(m => m.name === n));
+    const elites = mine.filter(m => !m.group && m.type === 'Elite' && fresh(m.name));
+    if (elites.length && (out.length <= 2 || state.smallFight >= 4) && out.length < 6 && Math.random() < enc.elite) out.push(pick(elites)); // sometimes a named elite tags along
+    return out;
+  }
   // a whole non-boss group (e.g. Aelita Braum and her grunts)
   const groups = [...new Set(mine.map(m => m.group).filter(g => g && g !== act.midBoss && g !== act.boss && g !== 'Team Zaza'))];
   if (groups.length && Math.random() < enc.group) return monstersInGroup(pick(groups));
@@ -565,7 +584,10 @@ function setupFight() {
 
   const type = { fight: 'Fight', mid: 'Mid boss', boss: 'Boss' }[state.fightKind];
   const shown = type && state.previews && state.previews[type] && state.previews.key === `${state.act}:${state.step}` ? state.previews[type] : null;
-  state.monsters = (shown || pickMonsters()).slice(0, 6).map((m, i) => makeMonster(m, i));
+  const list = (shown || pickMonsters()).slice(0, 6);
+  state.monsters = list.map((m, i) => makeMonster(m, i, null, rankFor(m.name)));
+  state.met = state.met || {};
+  for (const n of new Set(list.map(m => m.name))) state.met[n] = (state.met[n] || 0) + 1;
   state.previews = null;
   state.turn = 1;
   state.phase = 'formation';
@@ -638,12 +660,47 @@ function pickTarget() {
   return null;
 }
 
+// Who a monster's side goes for. Melee: the front row first. Bow: the back row first. Fire: anyone.
+// Backstab: the weakest hero, any row. Wave: the front row (all of it; the line points at one of them).
+function aimFor(m, roll) {
+  const open = livingHeroes().filter(h => !h.untargetable);
+  if (!open.length) return null;
+  const a = roll && roll.action;
+  if (a === 'Bow') { for (const r of [...ROWS].reverse()) { const inRow = open.filter(h => h.row === r); if (inRow.length) return pick(inRow); } }
+  if (a === 'Fire') return pick(open);
+  if (a === 'Backstab') { const low = Math.min(...open.map(h => h.hp)); return pick(open.filter(h => h.hp === low)); }
+  return pickTarget();
+}
+const foeAct = roll => FOE_ACTIONS[(roll && roll.action) || 'Hit'] || FOE_ACTIONS.Hit;
+const isFoeAttack = roll => foeAct(roll).attack;
+// Rally: other monsters' attacks this turn get +N (from every rallying monster still standing).
+function rallyFor(m) {
+  return livingMonsters().filter(x => x !== m && x.intent && x.intent.roll.action === 'Rally' && !x.confused && !willFlee(x) && !state.hidden.has(x.id))
+    .reduce((a, x) => a + x.intent.roll.value, 0);
+}
+// What a monster's attack will do: one entry per hero it hits.
+function hitsOf(m) {
+  const roll = m.intent && m.intent.roll;
+  if (!roll || !isFoeAttack(roll) || m.confused || willFlee(m)) return [];
+  const t = hero(m.intent.targetId);
+  if (t && t.untargetable) return [];
+  const dmg = roll.value + rallyFor(m);
+  const el = foeAct(roll).element || m.element;
+  const who = foeAct(roll).row ? livingHeroes().filter(h => h.row === (t ? t.row : 'front') && !h.untargetable) : t && !t.dead ? [t] : [];
+  return who.map(h => ({ hero: h, dmg, pierce: !!foeAct(roll).pierce, el }));
+}
+// Shield: goes to the most hurt monster (by share of HP), itself included.
+function foeShieldTarget(m) {
+  const alive = livingMonsters();
+  return alive.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] || m;
+}
 // Monsters aiming at someone who died pick someone else. (Untargetable cancels the attack instead.)
 function retarget() {
   for (const m of livingMonsters()) {
     const t = hero(m.intent.targetId);
+    if (!isFoeAttack(m.intent.roll)) continue;
     if (!t || t.dead) {
-      const n = pickTarget();
+      const n = aimFor(m, m.intent.roll);
       m.intent.targetId = n ? n.id : null;
       if (n) log(`${m.label} ${m.name} turns to ${n.name}.`);
     }
@@ -665,8 +722,19 @@ function startTurn() {
     if (healed) log(`${h.name} regenerates ${healed}.`);
     h.regen--;
   }
-  for (const m of livingMonsters()) m.intent = { targetId: pickTarget().id, roll: rollMonster(m) };
-  animateRoll([{ title: 'Monsters roll', units: livingMonsters() }], () => render());
+  for (const m of state.monsters) m.shield = 0; // last turn's monster shields fall off
+  for (const m of livingMonsters()) {
+    const roll = rollMonster(m);
+    const t = isFoeAttack(roll) ? aimFor(m, roll) : null;
+    m.intent = { targetId: t ? t.id : null, roll };
+  }
+  const shields = () => { // a rolled Shield goes up at once, so it protects them during your turn
+    for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Shield')) {
+      const to = foeShieldTarget(m); to.shield = (to.shield || 0) + m.intent.roll.value; m.intent.allyId = to.id;
+      log(`${m.label} ${m.name} shields ${to === m ? 'itself' : to.label + ' ' + to.name} for ${m.intent.roll.value}.`);
+    }
+  };
+  animateRoll([{ title: 'Monsters roll', units: livingMonsters() }], () => { shields(); render(); });
 }
 
 // Your roll comes in two presses: Roll throws the pawns, then Roll heroes throws the heroes
@@ -721,6 +789,7 @@ function heroFaces(h) { const st = dieStyleOf(h); return h.sides.map(sd => sideF
 const NO_NUMBER = { Untargetable: 'U', Recruit: '+' };
 
 function monsterFaces(m) {
+  if (m.sides) return m.sides.map(sd => ({ img: art(foeFaceArt(sd)), text: sd.value || '', bg: '#8e2a20', fg: '#fae8be' }));
   return Array.from({ length: DICE[m.die].sides }, (_, i) => ({
     img: art(monsterFaceArt(i + 1)), text: i + 1, bg: '#a8342a', fg: '#fbeee6', mark: i + 1 === 6 || i + 1 === 9,
   }));
@@ -881,6 +950,7 @@ function mark(toEl, img) {
   el.animate([{ opacity: 0, transform: 'scale(1.4)' }, { opacity: 1, transform: 'scale(1)', offset: 0.15 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 1100 }).finished.then(() => el.remove(), () => el.remove());
 }
 const portraitOf = id => document.querySelector(`[data-unit="${id}"] .portrait`) || document.querySelector(`.monster[data-id="${id}"] .portrait`);
+const FOE_FX = { Sword: 'art/dice/foe/sword_3.png', Backstab: 'art/dice/foe/sword_3.png', Hammer: 'art/dice/foe/hammer_3.png', Bow: 'art/icons/bow.png', Fire: 'art/icons/burn.png', Wave: 'art/dice/foe/wave_3.png' };
 const ACTION_FX = {
   Damage: r => r.face === 'chomp' ? art('art/dice/dundee/chomp.png') : art(elementOf(r) === 'Fire' ? 'art/icons/burn.png' : elementOf(r) === 'Evil' ? 'art/dice/gideon/bow_2.png' : isRanged(r) ? 'art/icons/bow.png' : 'art/icons/sword.png'),
   Shield: () => art('art/icons/steel_shield.png'),
@@ -931,7 +1001,8 @@ function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !
 // Back-row monsters can only be hit by Ranged sides, unless nobody is left in their front row.
 function canReach(h, m) {
   if (!h || !m || m.hp <= 0) return false;
-  if (h.roll.action === 'Confuse' || h.roll.action === 'Taunt') return true; // any monster
+  if (h.roll.action === 'Confuse') return true; // any monster
+  if (h.roll.action === 'Taunt') return !!(m.intent && isFoeAttack(m.intent.roll) && !foeAct(m.intent.roll).row); // only something that's about to attack
   if (h.roll.action === 'Colossus') return biggest(m);
   if (colAttack(h)) return true; // a whole column: any of them
   if (m.row !== 'back' || isRanged(h.roll) || h.rage) return true;
@@ -939,14 +1010,14 @@ function canReach(h, m) {
 }
 
 // Undo: a snapshot of the board before each action this turn.
-function snapshot() { state.undo.push(JSON.stringify({ heroes: state.heroes, monsters: state.monsters, bag: state.bag, pawnCount })); }
+function snapshot() { state.undo.push(JSON.stringify({ heroes: state.heroes, monsters: state.monsters, bag: state.bag, pawnCount, zones: state.zones || {}, gold: state.gold })); }
 function undo() {
   if (state.anim) return;
   if (state.selected || state.moving) { state.selected = null; state.moving = null; Sfx.cancel(); return render(); }
   const last = state.undo.pop();
   if (!last) return;
   const snap = JSON.parse(last);
-  state.heroes = snap.heroes; state.monsters = snap.monsters; state.bag = snap.bag; pawnCount = snap.pawnCount;
+  state.heroes = snap.heroes; state.monsters = snap.monsters; state.bag = snap.bag; pawnCount = snap.pawnCount; state.zones = snap.zones || {}; state.gold = snap.gold;
   state.hits = {}; state.heals = {};
   Sfx.cancel();
   render();
@@ -1200,8 +1271,11 @@ function hitMonster(mid, viaLane) {
   const land = () => {
     state.hits = {};
     for (const t of targets) {
-      t.hp = Math.max(0, t.hp - dmg);
-      state.hits[t.id] = dmg;
+      const blocked = Math.min(t.shield || 0, dmg);
+      t.shield = (t.shield || 0) - blocked;
+      t.hp = Math.max(0, t.hp - (dmg - blocked));
+      state.hits[t.id] = dmg - blocked;
+      if (blocked) log(`${t.label} ${t.name}'s shield blocks ${blocked}.`);
       if (el === 'Fire' && t.hp > 0) t.burn = (t.burn || 0) + 1;
       log(`${h.name} ${rage ? 'RAGES into' : 'hits'} ${t.label} ${t.name} for ${dmg}${el === 'Fire' && t.hp > 0 ? ` and sets it burning (${t.burn})` : ''}.`);
       if (t.hp === 0) log(`${t.label} ${t.name} is down.`);
@@ -1312,7 +1386,7 @@ function pullForward(m) {
 function tauntMonster(h, m) {
   snapshot();
   h.used = true;
-  m.intent.targetId = h.id;
+  if (isFoeAttack(m.intent.roll) && !foeAct(m.intent.roll).row) m.intent.targetId = h.id;
   log(`${h.name} taunts ${m.label} ${m.name}. It turns on ${h.name}.`);
   if (!INSTANT) { Sfx.select(); flash(m.id, 'is-attacking'); }
   afterUse();
@@ -1486,6 +1560,7 @@ async function endTurn() {
     }
     if (m.confused) {
       m.confused = false;
+      if (!isFoeAttack(m.intent.roll)) { log(`${m.label} ${m.name} is confused and fumbles its turn.`); continue; }
       const self = m.intent.roll.value;
       if (!INSTANT) { flash(m.id, 'is-attacking'); await pause(450); }
       m.hp = Math.max(0, m.hp - self);
@@ -1495,42 +1570,56 @@ async function endTurn() {
       if (!INSTANT) { Sfx.hit(); render(); await pause(600); }
       continue;
     }
+    const roll = m.intent.roll, act = foeAct(roll);
+    if (!act.attack) { // the monster's tool sides
+      if (roll.action === 'Steal' && !state.testMode) {
+        const took = Math.min(state.gold || 0, roll.value);
+        state.gold -= took;
+        log(took ? `${m.label} ${m.name} steals ${took} gold.` : `${m.label} ${m.name} finds your purse empty.`);
+        if (!INSTANT && took) { flash(m.id, 'is-attacking'); Sfx.claw(); render(); await pause(550); }
+      } else if (roll.action === 'Rally') log(`${m.label} ${m.name} rallies the others: +${roll.value} to their attacks.`);
+      continue;
+    }
     let target = m.intent.targetId && hero(m.intent.targetId);
     if (target && target.untargetable) {
       log(`${m.label} ${m.name}'s attack on ${target.name} is cancelled.`);
       if (!INSTANT) { flash(m.id, 'is-fizzle'); Sfx.block(); await pause(600); }
       continue;
     }
-    if (!target || target.dead) target = pickTarget(); // whoever it aimed at is gone
+    if (!target || target.dead) { target = aimFor(m, roll); m.intent.targetId = target ? target.id : null; } // whoever it aimed at is gone
     if (!target) { log(`${m.label} ${m.name} finds no one to hit.`); continue; }
+    const hits = hitsOf(m);
     if (!INSTANT) {
       flash(m.id, 'is-attacking');
       await pause(450);
-      await fly(portraitOf(m.id), portraitOf(target.id), CLAW, { size: 48 });
-      Sfx.claw();
-      mark(portraitOf(target.id), CLAW);
+      const fx = FOE_FX[roll.action] ? art(FOE_FX[roll.action]) : CLAW;
+      await Promise.all(hits.map(x => fly(portraitOf(m.id), portraitOf(x.hero.id), fx, { size: 48, spin: roll.action === 'Hammer' ? 540 : 0 })));
+      (roll.action === 'Hammer' ? Sfx.hit : Sfx.claw)();
+      for (const x of hits) mark(portraitOf(x.hero.id), CLAW);
     }
-    const raw = m.intent.roll.value;
-    if (m.element && (target.wards || []).includes(m.element)) { // an element shield blocks it all
-      log(`${target.name}'s ${m.element} shield blocks ${m.label} ${m.name}'s ${m.element} attack.`);
-      if (!INSTANT) { Sfx.block(); render(); await pause(450); }
-      continue;
-    }
-    const blocked = Math.min(target.shield, raw);
-    target.shield -= blocked;
-    const dmg = raw - blocked;
-    target.hp = Math.max(0, target.hp - dmg);
-    state.hits = { [target.id]: dmg };
-    log(`${m.label} ${m.name} hits ${target.name} for ${dmg}${blocked ? ` (${blocked} blocked)` : ''}.`);
-    if (target.reflect > 0 && raw > 0) { // Retribution: the attacker takes the hit back
-      m.hp = Math.max(0, m.hp - raw);
-      state.hits[m.id] = raw;
-      log(`${target.name} reflects ${raw} back at ${m.label} ${m.name}.`);
-      if (m.hp === 0) log(`${m.label} ${m.name} is down.`);
-    }
-    if (target.hp === 0) {
-      target.dead = true;
-      log(`${target.name} died. Dead stays dead.`);
+    state.hits = {};
+    for (const { hero: t, dmg: raw, pierce, el } of hits) {
+      if (el && (t.wards || []).includes(el)) { // an element shield blocks it all
+        log(`${t.name}'s ${el} shield blocks ${m.label} ${m.name}'s ${el} attack.`);
+        if (!INSTANT) Sfx.block();
+        continue;
+      }
+      const blocked = pierce ? 0 : Math.min(t.shield, raw);
+      t.shield -= blocked;
+      const dmg = raw - blocked;
+      t.hp = Math.max(0, t.hp - dmg);
+      state.hits[t.id] = dmg;
+      log(`${m.label} ${m.name} ${act.verb.toLowerCase()} ${t.name} for ${dmg}${blocked ? ` (${blocked} blocked)` : pierce && t.shield ? ' (straight through the shield)' : ''}.`);
+      if (t.reflect > 0 && raw > 0) { // Retribution: the attacker takes the hit back
+        m.hp = Math.max(0, m.hp - raw);
+        state.hits[m.id] = raw;
+        log(`${t.name} reflects ${raw} back at ${m.label} ${m.name}.`);
+        if (m.hp === 0) log(`${m.label} ${m.name} is down.`);
+      }
+      if (t.hp === 0) {
+        t.dead = true;
+        log(`${t.name} died. Dead stays dead.`);
+      }
     }
     if (!INSTANT) { render(); await pause(550); }
     if (!livingHeroes().length) break;
@@ -1611,10 +1700,12 @@ function incoming(h) {
   if (h.untargetable || h.dead) return { hp: 0, shield: 0 };
   let sh = h.shield || 0, hp = 0;
   for (const m of state.monsters) {
-    if (!aimVisible(m) || m.confused || willFlee(m) || m.intent.targetId !== h.id) continue;
-    if (m.element && (h.wards || []).includes(m.element)) continue;
-    const raw = m.intent.roll.value || 0, b = Math.min(sh, raw);
-    sh -= b; hp += raw - b;
+    if (!aimVisible(m)) continue;
+    for (const x of hitsOf(m)) {
+      if (x.hero !== h || (x.el && (h.wards || []).includes(x.el))) continue;
+      const b = x.pierce ? 0 : Math.min(sh, x.dmg);
+      sh -= b; hp += x.dmg - b;
+    }
   }
   return { hp: Math.min(hp, h.hp), shield: (h.shield || 0) - sh };
 }
@@ -1627,6 +1718,18 @@ function hpBar(hp, max) {
 function aimVisible(m) { const t = m.intent && hero(m.intent.targetId); return m.hp > 0 && m.intent && !state.hidden.has(m.id) && state.phase !== 'formation' && !(t && t.untargetable); }
 function cancelled(m) { const t = m.intent && hero(m.intent.targetId); return !!(m.hp > 0 && t && t.untargetable && !state.hidden.has(m.id)); }
 
+function foeIntentText(m, target) {
+  const r = m.intent.roll, v = r.value + (isFoeAttack(r) ? rallyFor(m) : 0);
+  const a = r.action || 'Hit';
+  if (a === 'Shield') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Shields <b>${to && to !== m ? to.label + ' ' + to.name : 'itself'}</b> for <b>${r.value}</b>`; }
+  if (a === 'Rally') return `Rallies: the others hit <b>+${r.value}</b>`;
+  if (a === 'Steal') return `Steals <b>${r.value} gold</b> unless you stop it`;
+  if (a === 'Blank') return 'Does nothing';
+  if (!target) return 'No one to hit';
+  if (a === 'Wave') return `Floods your <b>whole ${ROW_NAMES[target.row].toLowerCase()}</b> for <b>${v}</b>`;
+  if (a === 'Hammer') return `Smashes <b>${target.name}</b> for <b>${v}</b>, through shields`;
+  return `${foeAct(r).verb} <b>${target.name}</b> for <b>${v}</b>`;
+}
 const MONSTER_COLORS = { Grunt: '#7a4a32', Elite: '#9a6a1c', 'Mid boss': '#6a2a7a', Boss: '#8a1f1f' };
 
 function monsterHtml(m) {
@@ -1638,24 +1741,25 @@ function monsterHtml(m) {
   const shown = aimVisible(m);
   let intent = '';
   if (dead) intent = 'Defeated';
-  else if (state.phase === 'formation') intent = `Hits with ${diceLabel(m)}`;
-  else if (m.confused && m.intent) intent = `<b class="m-confused">Confused!</b> Hits itself for <b>${m.intent.roll.value}</b>`;
+  else if (state.phase === 'formation') intent = m.sides ? `Rank ${'I'.repeat(m.rank || 1)} ${m.role || ''}` : `Hits with ${diceLabel(m)}`;
+  else if (m.confused && m.intent) intent = isFoeAttack(m.intent.roll) ? `<b class="m-confused">Confused!</b> Hits itself for <b>${m.intent.roll.value}</b>` : '<b class="m-confused">Confused!</b> Fumbles its turn';
   else if (willFlee(m)) intent = `<b>Flees the gas</b> instead of attacking`;
   else if (cancelled(m)) intent = `<s>Hits ${hero(m.intent.targetId).name}</s> <b>Cancelled</b>`;
   else if (!shown) intent = 'Rolling…';
-  else if (!target) intent = 'No one to hit';
-  else intent = `Hits <b>${target.name}</b> for <b>${m.intent.roll.value}</b>`;
+  else intent = foeIntentText(m, target);
+  const fa = m.intent && (m.sides ? foeFaceArt(m.intent.roll) : monsterFaceArt(m.intent.roll.value));
+  const rally = m.intent && isFoeAttack(m.intent.roll) && rallyFor(m);
   const die = shown || cancelled(m)
-    ? (monsterFaceArt(m.intent.roll.value)
-      ? `<div class="die badge m-die face" data-die="${m.id}"><img src="${art(monsterFaceArt(m.intent.roll.value))}" alt="${m.intent.roll.value}"></div>`
+    ? (fa
+      ? `<div class="die badge m-die face${rally ? ' is-rallied' : ''}" data-die="${m.id}"><img src="${art(fa)}" alt="${m.intent.roll.value}">${rally ? `<i class="m-rally">+${rally}</i>` : ''}</div>`
       : `<div class="die badge m-die" data-die="${m.id}">${m.intent.roll.value}</div>`)
     : `<div class="die badge ${dead ? 'is-empty' : 'is-pending'}" data-die="${m.id}">${state.phase === 'formation' || dead ? '' : '·'}</div>`;
   return `
     <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
-      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span></div>
-      ${hearts(m.hp, m.maxHp, { burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m)), m.intent.roll.value || 0) : 0 })}
+      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
+      ${hearts(m.hp, m.maxHp, { shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m)), m.intent.roll.value || 0) : 0 })}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
       ${m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
       ${hit ? `<div class="float">-${hit}</div>` : ''}
@@ -2570,7 +2674,8 @@ function enemyRow(m) {
   const pic = portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null });
   const bonus = m.mods.length ? (m.mods[0].value > 0 ? '+' : '') + m.mods[0].value : '';
   return `<li class="bag-item enemy-row">${pic}<div class="bag-text"><b>${m.name}</b> <span class="type-tag t-${keyOf(m.type)}">${m.type}</span><br>
-    <span class="muted">${m.role ? m.role + ' · ' : ''}${m.row} row · ${m.hpMin}-${m.hpMax} HP · ${m.die}${bonus}</span><br><span class="muted">${m.notes || ''}</span></div></li>`;
+    <span class="muted">${m.role ? m.role + ' · ' : ''}${m.row} row · ${m.hpMin}-${m.hpMax} HP · ${m.die}${MONSTER_DICE[m.name] ? '' : bonus}</span><br><span class="muted">${m.notes || ''}</span>
+    ${MONSTER_DICE[m.name] ? `<div class="foe-dice">${foeSides(m.name).map(sd => `<img src="${art(foeFaceArt(sd))}" alt="${sd.action} ${sd.value || ''}" title="${sd.action}${sd.value ? ' ' + sd.value : ''}">`).join('')}</div>` : ''}</div></li>`;
 }
 
 // Dotted line from each monster to whoever it's going to hit.
@@ -2582,15 +2687,18 @@ function drawAims() {
   if (state.phase === 'formation' || state.phase === 'won' || state.phase === 'lost') { svg.innerHTML = ''; return; }
   const paths = [];
   for (const m of state.monsters) {
-    if (!aimVisible(m)) continue;
+    if (!aimVisible(m) || !isFoeAttack(m.intent.roll)) continue;
     const from = document.querySelector(`[data-die="${m.id}"]`);
-    const to = document.querySelector(`[data-unit="${m.intent.targetId}"] .portrait`);
+    const ids = foeAct(m.intent.roll).row && hitsOf(m).length ? hitsOf(m).map(x => x.hero.id) : [m.intent.targetId];
+    for (const id of ids) {
+    const to = document.querySelector(`[data-unit="${id}"] .portrait`);
     if (!from || !to) continue;
     const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
     const x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top;
     const x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top;
     const bend = (x2 - x1) * 0.25;
     paths.push(`<path d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 4}" />`);
+    }
   }
   svg.innerHTML = `<defs><marker id="aim-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d2483a"/></marker></defs>` +
     `<g class="aim-lines">${paths.join('')}</g>`;

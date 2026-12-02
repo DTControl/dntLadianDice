@@ -67,7 +67,8 @@ function rollHero(hero) {
 function rollMonster(m) {
   const f = modFlags(m);
   const side = rollSide(m.die);
-  return { thrown: [{ side, kept: true }], side, value: Math.max(0, side + f.bonus) };
+  if (m.sides) { const sd = m.sides[side - 1] || { action: 'Blank', value: 0 }; return { thrown: [{ side, kept: true }], side, action: sd.action, value: sd.value }; }
+  return { thrown: [{ side, kept: true }], side, action: 'Hit', value: Math.max(0, side + f.bonus) };
 }
 
 // Short label for a unit's dice, e.g. "d6", "2×d6", "d6!" (! = explodes), "d8+1"

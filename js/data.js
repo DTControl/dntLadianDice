@@ -132,6 +132,76 @@ const MONSTER_ROWS = [
   ['Ogre',     'Elite', 'Front', 22, 28, 'd8', 1, '-', null, null, 'Old prototype monster. Test mode only.'],
 ];
 
+// ===== Monster dice =====
+// Monsters with a row here roll a real die of named sides (like heroes). Others still roll a plain number.
+// Sword N: melee, hits the front row first.            Hammer N: melee, smashes straight through shields.
+// Bow N: ranged, aims at the back row first.             Fire N: ranged Fire bolt at anyone (a Fire shield blocks it).
+// Wave N: a wave of water hits EVERY hero in the front row.  Backstab N: goes for the weakest hero, any row.
+// Shield N: shields the most hurt ally (or itself) right away, for your whole turn.
+// Rally N: every other monster's attack this turn gets +N.   Steal N: takes N gold (kill him first to stop it).
+const MONSTER_DICE = {
+  'Thief':             ['Sword 1', 'Steal 3', 'Backstab 2', 'Sword 1', 'Steal 3', 'Blank'],
+  'Criminal (Knight)': ['Sword 2', 'Shield 2', 'Sword 2', 'Sword 1', 'Shield 2', 'Blank'],
+  'Criminal (Ranger)': ['Bow 2', 'Bow 1', 'Bow 3', 'Bow 2', 'Bow 1', 'Blank'],
+  'Criminal (Caster)': ['Fire 2', 'Wave 1', 'Rally 1', 'Fire 1', 'Wave 1', 'Blank'],
+  'Corrupted Guard':   ['Hammer 2', 'Shield 2', 'Sword 2', 'Sword 1', 'Steal 2', 'Blank'],
+};
+// Meeting the same kind again: they've heard about you. Each kind can be met at most 3 times per run.
+//   Rank I: as above.  Rank II: HP x1.3, every number +1, Blank becomes Sword 1.
+//   Rank III (veteran): HP x1.6, every number +1, Blank becomes Sword 2.
+const MONSTER_RANKS = { 1: { hp: 1, plus: 0, blank: null }, 2: { hp: 1.3, plus: 1, blank: 'Sword 1' }, 3: { hp: 1.6, plus: 1, blank: 'Sword 2' } };
+const FOE_ACTIONS = {
+  Sword:    { attack: true,  verb: 'Slashes' },
+  Hammer:   { attack: true,  verb: 'Smashes', pierce: true },
+  Bow:      { attack: true,  verb: 'Shoots',  ranged: true },
+  Fire:     { attack: true,  verb: 'Burns',   ranged: true, element: 'Fire' },
+  Wave:     { attack: true,  verb: 'Floods',  row: true },
+  Backstab: { attack: true,  verb: 'Backstabs' },
+  Hit:      { attack: true,  verb: 'Hits' }, // old plain-number monsters
+  Shield:   { attack: false, verb: 'Shields' },
+  Rally:    { attack: false, verb: 'Rallies' },
+  Steal:    { attack: false, verb: 'Steals' },
+  Blank:    { attack: false, verb: 'Does nothing' },
+};
+function parseFoeSide(str) {
+  const m = String(str).trim().match(/^(\w+)(?:\s+(\d+))?$/);
+  const action = m && FOE_ACTIONS[m[1]] ? m[1] : 'Blank';
+  return { action, value: m && m[2] ? Number(m[2]) : 0 };
+}
+function foeSides(name, rank = 1) {
+  const base = MONSTER_DICE[name]; if (!base) return null;
+  const r = MONSTER_RANKS[rank] || MONSTER_RANKS[1];
+  return base.map(str => {
+    const sd = parseFoeSide(str === 'Blank' && r.blank ? r.blank : str);
+    if (sd.value) sd.value += r.plus;
+    return sd;
+  });
+}
+function foeFaceArt(sd) {
+  if (!sd || sd.action === 'Blank') return 'art/dice/foe/blank.png';
+  if (sd.action === 'Steal') return 'art/dice/foe/steal.png';
+  if (sd.action === 'Hit') return monsterFaceArt(sd.value);
+  const face = sd.action === 'Backstab' ? 'sword' : sd.action.toLowerCase();
+  return `art/dice/foe/${face}_${Math.max(1, Math.min(5, sd.value))}.png`;
+}
+// Small fights in an act: the crews that can show up at each fight (picked at random among those that fit).
+// [Act, Fights (first-last), Crew name, Members]
+const SQUAD_ROWS = [
+  [1, [1, 1], 'Pickpocket',     ['Thief']],
+  [1, [1, 1], 'Street thug',    ['Criminal (Knight)']],
+  [1, [2, 2], 'Ambush',         ['Criminal (Knight)', 'Criminal (Ranger)']],
+  [1, [2, 2], 'Pickpockets',    ['Thief', 'Thief']],
+  [1, [2, 2], 'Shakedown',      ['Corrupted Guard', 'Thief']],
+  [1, [2, 3], 'Hedge mage',     ['Criminal (Knight)', 'Criminal (Caster)']],
+  [1, [3, 3], 'Back alley',     ['Thief', 'Criminal (Knight)', 'Criminal (Ranger)']],
+  [1, [3, 4], 'Crooked patrol', ['Corrupted Guard', 'Criminal (Knight)', 'Criminal (Caster)']],
+  [1, [3, 4], 'Snipers',        ['Thief', 'Criminal (Ranger)', 'Criminal (Ranger)']],
+  [1, [4, 5], 'The crew',       ['Corrupted Guard', 'Criminal (Knight)', 'Criminal (Ranger)', 'Criminal (Caster)']],
+  [1, [4, 5], 'Gang',           ['Thief', 'Thief', 'Criminal (Ranger)', 'Criminal (Caster)']],
+  [1, [5, 5], 'Iron wall',      ['Corrupted Guard', 'Corrupted Guard', 'Criminal (Caster)', 'Criminal (Ranger)']],
+];
+const SQUADS = SQUAD_ROWS.map(([act, [from, to], name, members]) => ({ act, from, to, name, members }));
+
 // ===== Run tab =====
 // Acts: [Act, Area, Subtitle, Background, Music, Mid boss group, Final boss group]
 // Every act follows ACT_ROUTE. Small fights are random (ENCOUNTERS); boss fights are fixed groups.

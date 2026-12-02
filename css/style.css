@@ -1660,3 +1660,10 @@ img { -webkit-user-drag: none; user-drag: none; }
 .col-sweep { position: fixed; z-index: 46; pointer-events: none; transform-origin: 50% 0; border-radius: 4px;
   background: linear-gradient(180deg, rgba(255, 250, 220, 0.95), rgba(255, 190, 80, 0.6) 60%, rgba(255, 120, 40, 0)); box-shadow: 0 0 24px 6px rgba(255, 200, 100, 0.6); }
 @media (prefers-reduced-motion: reduce) { .eb-cell .gas, .ht.l-b::before, .ht.r-b::after, .eb-lane { animation: none; } }
+
+/* ---- v0.23: monster dice with named sides, ranks, rally ---- */
+.tk-rank { z-index: 6; position: absolute; left: -9%; top: 26%; font: 700 clamp(6px, 8cqw, 10px)/1 var(--font-display); color: #ffd24a; text-shadow: 0 1px 0 #000, 0 0 4px #000; letter-spacing: -1px; }
+.m-die .m-rally { z-index: 6; position: absolute; left: -34%; bottom: -14%; font: 700 clamp(7px, 9cqw, 11px)/1 var(--font-num); color: #fff2b0; background: #b8461a; border: 1px solid #0b0705; border-radius: 2px; padding: 1px 2px; font-style: normal; }
+.m-die.is-rallied { overflow: visible !important; box-shadow: 0 0 0 2px #0b0705, 0 0 8px 2px rgba(255, 190, 80, 0.8); }
+.foe-dice { display: flex; gap: 3px; margin-top: 4px; }
+.foe-dice img { width: 26px; height: 26px; image-rendering: pixelated; }
