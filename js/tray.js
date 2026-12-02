@@ -13,7 +13,7 @@ const Tray = (() => {
   const SPEEDS = [1, 2, 4];
   const GRAVITY = -30;        // floaty: dice are tossed up and hang in the air before they land
   const SETTLE_MS = 1500;     // dice sit still this long after landing, so you can read every roll
-  const DEPTH = 5.4;          // tray depth in world units. Width follows the box's aspect ratio
+  const DEPTH = 3.4;          // tray depth in world units. Width follows the box's aspect ratio
   const MAX_STEPS = 60 * 8;   // give up simulating after 8s of game time
 
   let ready = false;
@@ -226,7 +226,8 @@ const Tray = (() => {
     speedBtn.addEventListener('click', e => { e.stopPropagation(); cycleSpeed(); });
     el.appendChild(speedBtn);
     showSpeed();
-    el.addEventListener('click', () => { if (isOpen) skip = true; }); // tap the tray while dice roll to skip to the landing
+    // tap the tray while dice roll to skip to the landing; once they lie still, a tap picks the die under the finger
+    el.addEventListener('click', e => { if (isOpen) { skip = true; return; } const k = pickAt(e.clientX, e.clientY); if (k && onPick) onPick(k); });
 
     if (typeof THREE === 'undefined' || typeof CANNON === 'undefined') return;
     try {
@@ -301,16 +302,48 @@ const Tray = (() => {
   function placeLabels() {
     const r = el.getBoundingClientRect();
     for (const d of dice.values()) {
+      if (d.ring) d.ring.position.set(d.mesh.position.x, 0.02, d.mesh.position.z);
       if (!d.labelEl) continue;
-      const p = toScreen(d.mesh.position.clone().add(new THREE.Vector3(0, 0, 0.75)));
+      const p = toScreen(d.mesh.position.clone().add(new THREE.Vector3(0, 0, 0.9)));
       d.labelEl.style.transform = `translate(${p.x - r.left}px, ${p.y - r.top}px) translate(-50%, 0)`;
     }
   }
+
+  // Which die is under a screen point: a ray first, else the nearest die within reach of a thumb.
+  function pickAt(x, y) {
+    if (!ready || !dice.size) return null;
+    const r = renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
+    const meshes = [...dice.entries()];
+    const hit = ray.intersectObjects(meshes.map(([, d]) => d.mesh))[0];
+    if (hit) return meshes.find(([, d]) => d.mesh === hit.object)[0];
+    let best = null, bd = 48;
+    for (const [k, d] of meshes) { const p = toScreen(d.mesh.position); const dist = Math.hypot(p.x - x, p.y - y); if (dist < bd) { bd = dist; best = k; } }
+    return best;
+  }
+  // Kept dice glow: a gold ring on the floor under them and a KEPT tag.
+  function setLocked(keys) {
+    if (!ready) return;
+    for (const [k, d] of dice) {
+      const on = keys.has(k);
+      if (on && !d.ring) {
+        d.ring = new THREE.Mesh(new THREE.RingGeometry(0.66, 0.86, 40), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.95 }));
+        d.ring.rotation.x = -Math.PI / 2;
+        scene.add(d.ring);
+      }
+      if (d.ring) d.ring.visible = on;
+      if (d.labelEl) { d.labelEl.classList.toggle('is-locked', on); d.labelEl.textContent = on ? `${d.label} · KEPT` : d.label; }
+    }
+    draw();
+  }
+  let onPick = null;
 
   function removeDie(key) {
     const d = dice.get(key);
     if (!d) return;
     scene.remove(d.mesh);
+    if (d.ring) scene.remove(d.ring);
     d.labelEl && d.labelEl.remove();
     dice.delete(key);
   }
@@ -348,9 +381,11 @@ const Tray = (() => {
   // throws: [{ key, dieKey, value (side number that must land on top), label, faces: [spec for side 1, side 2...] }]
   // Clears the tray, throws these dice, and resolves when they have landed.
   // opts.slow: dramatic slow motion (the final reroll).
+  // opts.keep: keys of dice already in the tray that stay where they lie (kept dice); the new ones bounce off them.
   function roll(throws, opts = {}) {
     if (!ready) return Promise.resolve();
-    clearDice();
+    const keep = new Set(opts.keep || []);
+    for (const key of [...dice.keys()]) if (!keep.has(key) || throws.some(t => t.key === key)) removeDie(key);
     skip = false;
 
     const world = new CANNON.World();
@@ -378,6 +413,12 @@ const Tray = (() => {
       world.addBody(b);
     }
 
+    for (const d of dice.values()) { // kept dice: solid, unmoving
+      const b = makeBody(d.dieKey, mat, 0);
+      b.position.set(d.mesh.position.x, d.mesh.position.y, d.mesh.position.z);
+      b.quaternion.set(d.mesh.quaternion.x, d.mesh.quaternion.y, d.mesh.quaternion.z, d.mesh.quaternion.w);
+      world.addBody(b);
+    }
     // dice start bunched on one side and get flung across
     const dir = Math.random() < 0.5 ? 1 : -1;
     const lanes = Math.max(1, Math.min(4, Math.floor(D - 1.4)));
@@ -425,7 +466,7 @@ const Tray = (() => {
       labelEl.textContent = t.label;
       labelEl.hidden = true;
       labelsEl.appendChild(labelEl);
-      dice.set(t.key, { dieKey: t.dieKey, mesh, labelEl, face: t.faces[t.value - 1] });
+      dice.set(t.key, { dieKey: t.dieKey, mesh, labelEl, label: t.label, face: t.faces[t.value - 1] });
     });
 
     const apply = (idx, a) => {
@@ -443,7 +484,7 @@ const Tray = (() => {
     return new Promise(resolve => {
       const finish = async () => {
         apply(frames.length - 1, 0);
-        for (const t of throws) dice.get(t.key).labelEl.hidden = false;
+        for (const d of dice.values()) if (d.labelEl) d.labelEl.hidden = false;
         draw();
         el.classList.add('is-settled');
         if (!skip && !reduceMotion()) {
@@ -537,5 +578,5 @@ const Tray = (() => {
     const g = canvas.getContext('2d'); g.clearRect(0, 0, w, h); g.drawImage(mini.r.domElement, 0, 0, w, h);
   }
 
-  return { drawDie, get speed() { return SPEEDS[speedIdx]; }, init, open, close, roll, flyOut, preload, cycleSpeed, speedLabel, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
+  return { pickAt, setLocked, set onPick(fn) { onPick = fn; }, get count() { return dice.size; }, drawDie, get speed() { return SPEEDS[speedIdx]; }, init, open, close, roll, flyOut, preload, cycleSpeed, speedLabel, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
 })();

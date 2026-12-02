@@ -52,7 +52,7 @@ $app.innerHTML = `
   <section class="board">
     <div class="field">
       <section class="monsters" id="monsters"></section>
-      <section class="tray" id="tray" aria-label="Dice tray"></section>
+      <section class="tray-box" id="trayBox"><section class="tray" id="tray" aria-label="Dice tray"></section><div class="side-hero" id="sideHero" aria-hidden="true"></div></section>
       <div class="party" id="party"></div>
     </div>
     <footer class="controls" id="controls"></footer>
@@ -663,7 +663,7 @@ function rollParty() {
   for (const h of heroes) h.roll = rollHero(h);
   for (const h of pawns) if (!h.roll) h.roll = rollHero(h); // joined after the pawn roll
   if (!canReroll()) state.rerolls = 0; // pawns can't reroll, so nothing to wait for
-  animateRoll([{ title: 'Heroes roll', units: heroes }], afterRoll);
+  animateRoll([{ title: 'Heroes roll', units: heroes }], afterRoll, { stay: true });
 }
 
 function canReroll() { return livingHeroes().some(h => !h.pawn || RULES.pawnsCanReroll); }
@@ -713,7 +713,8 @@ function throwsFor(u) {
 function animateRoll(phases, after, opts = {}) {
   phases = phases.filter(p => p.units.length);
   state.rolling = true;
-  state.hidden = new Set(phases.flatMap(p => p.units.map(u => u.id)));
+  const ids = phases.flatMap(p => p.units.map(u => u.id));
+  state.hidden = opts.stay ? new Set([...state.hidden, ...ids]) : new Set(ids);
   if (INSTANT || !phases.length) { state.hidden.clear(); state.rolling = false; state.spot = null; return after(); }
   render();
   (async () => {
@@ -722,11 +723,13 @@ function animateRoll(phases, after, opts = {}) {
       const { title, units } = phases[i];
       state.spot = new Set(units.map(u => u.id));
       render();
-      const stars = units.filter(u => !u.intent && !u.pawn);
-      const spot = stars.length ? await Spot.show(stars) : null;
       await Tray.open(title);
-      await Tray.roll(units.flatMap(throwsFor), { slow: opts.final });
-      if (spot) await Spot.hide(spot);
+      await Tray.roll(units.flatMap(throwsFor), { slow: opts.final, keep: opts.keep });
+      if (opts.stay && i === phases.length - 1) { // hero dice stay in the tray: keep some, reroll the rest, then Use dice
+        await Tray.close();
+        state.spot = null;
+        break;
+      }
       const targets = {};
       for (const u of units) for (const t of throwsFor(u)) targets[t.key] = document.querySelector(`[data-die="${u.id}"]`);
       await Tray.flyOut(targets, i < phases.length - 1);
@@ -882,7 +885,8 @@ function reroll() {
   state.rerolls--;
   const final = state.rerolls === 0; // the last throw of the turn: make it count
   feelRoll(final);
-  animateRoll([{ title: final ? 'Final reroll' : 'Reroll', units: toRoll }], afterRoll, { final });
+  const keep = livingHeroes().filter(h => h.locked && h.roll).flatMap(h => throwsFor(h).map(t => t.key));
+  animateRoll([{ title: final ? 'Final reroll' : 'Reroll', units: toRoll }], afterRoll, { final, stay: true, keep });
 }
 
 function sideTags(r) { return r.tags || []; }
@@ -919,6 +923,14 @@ function undo() {
 }
 
 function doneRolling() {
+  if (!INSTANT && Tray.count && !state.rolling) { // the kept dice leave the tray for their owners
+    state.rolling = true; state.phase = 'rolling'; render();
+    const targets = {};
+    for (const u of livingHeroes()) if (u.roll) for (const t of throwsFor(u)) targets[t.key] = document.querySelector(`[data-die="${u.id}"]`);
+    return Tray.flyOut(targets).then(() => { state.rolling = false; state.hidden.clear(); doneRolling(); });
+  }
+  state.hidden.clear();
+  for (const h of state.heroes) h.locked = false;
   state.phase = 'assign';
   // Blank sides and melee out of reach can't be used, but that unit can still skip its die to move.
   state.selected = null; state.moving = null;
@@ -1736,7 +1748,7 @@ function lineupHtml() {
   }).join('');
   const hasPawns = livingHeroes().some(h => h.pawn);
   const label = !stars.length || !hasPawns ? 'ROLL' : state.pawnsRolled ? 'ROLL HEROES' : 'ROLL PAWNS';
-  return `<div class="lineup-cards" style="--n:${Math.max(1, stars.length)}">${cards}</div><button class="roll-big" data-action="roll">${icon('die')}${label}</button>`;
+  return `<button class="roll-big" data-action="roll">${icon('die')}${label}</button>`;
 }
 
 function itemsBtn(disabled) {
@@ -1774,7 +1786,7 @@ function controlsFor() {
   }
   if (state.phase === 'rolling') {
     return `
-      <p class="hint">Tap a hero to keep their die, then reroll the rest.</p>
+      <p class="hint">Tap a die in the tray to keep it (it glows), then reroll the rest.</p>
       <div class="btns">
         ${itemsBtn()}
         <button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>${icon('die')}Reroll <span class="pill">${state.rerolls}</span></button>
@@ -1976,6 +1988,27 @@ function overlayHtml() {
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const D20 = `<svg class="d20" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M16 2 29 9.5v13L16 30 3 22.5v-13z"/><path d="M16 2 9 12h14zM9 12l-6 10.5M23 12l6 10.5M9 12l7 11 7-11M16 23v7M3 22.5 16 23l13-.5"/></g></svg>`;
 
+// The heroes about to roll (and rolling) stand big beside the tray, outside the rolling area. Never pawns.
+function sideHeroUpdate() {
+  const el = $('sideHero'); if (!el) return;
+  const pawnsLeft = livingHeroes().some(h => h.pawn) && !state.pawnsRolled;
+  const on = state.screen === 'battle' && !state.using && ((state.phase === 'intent' && !state.rolling && !pawnsLeft) || state.phase === 'rolling');
+  const stars = on ? livingHeroes().filter(h => !h.pawn) : [];
+  const key = stars.map(h => h.id + (h.locked ? 'k' : '')).join(',');
+  if (el._key !== key) {
+    el._key = key;
+    if (stars.length) el.innerHTML = stars.map((h, i) => {
+      const def = HEROES[h.hero], pic = def.card || h.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
+      return `<button class="sh-fig${def.card ? '' : ' is-px'}${h.locked ? ' is-kept' : ''}" style="--i:${i};--n:${stars.length};--pc:${def.color}" data-action="card" data-id="${h.id}" aria-label="${h.name}'s card">${pic ? `<img src="${art(pic)}" alt="">` : ''}<b>${h.name}</b></button>`;
+    }).join('');
+  }
+  el.classList.toggle('is-on', stars.length > 0);
+}
+Tray.onPick = key => {
+  if (state.screen !== 'battle' || state.phase !== 'rolling' || state.rolling || state.using) return;
+  toggleLock(key.split(':')[0]);
+};
+
 function render() {
   if (!(drag && drag.ghost)) dropGhosts(); // a dragged card can never outlive its drag
   document.body.dataset.screen = state.screen;
@@ -1991,6 +2024,8 @@ function render() {
     $('hint').innerHTML = hm ? hm[0] : '';
     $('controls').innerHTML = hm ? ch.replace(hm[0], '') : ch;
   }
+  sideHeroUpdate();
+  if (state.screen === 'battle' && state.phase === 'rolling' && !state.rolling) Tray.setLocked(new Set(livingHeroes().filter(h => h.locked && h.roll).flatMap(h => throwsFor(h).map(t => t.key))));
   const lu = state.screen === 'battle' ? lineupHtml() : '';
   if ($('lineup')._html !== lu) { $('lineup').innerHTML = lu; $('lineup')._html = lu; } // don't replay the pop-in on every tap
   $('screen').innerHTML = screenHtml();
