@@ -2111,11 +2111,11 @@ function startHtml() {
       <div class="info"><b>${d.fullName || d.name}</b><span>${d.role}</span><em>♥${lv.hp} · ${lv.die}</em></div>
     </button>`;
   }).join('');
-  return `<div class="start-screen ${state.picked ? 'has-pick' : ''}">
+  return `<div class="start-screen ${state.picked ? 'has-pick' : ''}"><div class="sp-phone">
     <h2>Choose your hero</h2><p>Two recruits follow whoever you pick.</p>
     <div class="start-picks">${cards}</div>
     <button class="sp-back" data-action="title">◂ Back</button>
-    ${state.picked ? '<div class="sp-flash"></div>' : ''}</div>`;
+    </div>${state.picked ? '<div class="sp-flash"></div>' : ''}</div>`;
 }
 
 function screenHtml() {
@@ -2365,7 +2365,7 @@ $app.addEventListener('click', e => {
   }
 });
 
-try { document.documentElement.style.setProperty('--void', `url(${art('art/intro/void.jpg')})`); } catch (e) {}
+try { document.documentElement.style.setProperty('--void', `url(${art('art/intro/void.jpg')})`); document.documentElement.style.setProperty('--select-bg', `url(${art('art/intro/select_bg.jpg')})`); } catch (e) {}
 // the battle board art (user's battle layer pack)
 try {
   const R = document.documentElement.style, B = f => `url(${art('art/battle/' + f)})`;
