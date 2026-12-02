@@ -19,6 +19,10 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Prototype 0.12: Balasar
+
+- Balasar (Healer / Knight, d6, HP 10 placeholder): Divine Heal 6 (ultimate: heal 6 + Regen 3; Regen heals at the start of each next turn and drops by 1), Heal 2 x2, Colossus 5 (hammer: can only hit the enemy with the most HP, any row, from the frontline), Blank x2. Faces in `art/dice/balasar/`.
+
 ## Prototype 0.11: Stinger, Test Mode
 
 - Stinger (grey Barbarian / Knight, 12 HP, d6): Retribution (ultimate: for 2 turns he reflects the damage he takes back at the attacker), Shield 3 x2, Sword 2 x2, Taunt (a monster must attack him). Faces in `art/dice/stinger/`, laid out like the user's die image.

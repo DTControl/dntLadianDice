@@ -878,3 +878,4 @@ button.slot.empty.cell.is-move-target { background: #f2c25a14; border: 0; }
 .test-box details summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
 .test-opts { flex-direction: row; }
 .test-opts .btn { min-height: 42px; font-size: 13px; }
+.h-regen { font: 900 11px/1 var(--font-num); color: #fff; background: linear-gradient(#3fa05a, #1f5a32); border-radius: 2px; padding: 2px 4px; }

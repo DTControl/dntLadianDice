@@ -78,7 +78,7 @@ function makeMember(heroKey, level, row, items = [], pos = null) {
     die: lv.die, sides: lv.sides, mods: lv.mods, maxHp: lv.hp, hp: lv.hp, row, items,
     pos: pos ?? freePos(row) ?? 0,
     portrait: look ? look.img : Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
-    dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false, wards: [], rage: false, reflect: 0,
+    dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false, wards: [], rage: false, reflect: 0, regen: 0,
   };
 }
 
@@ -287,7 +287,7 @@ function startTest() {
   pawnCount = {}; state.heroes = []; state.fallen = []; state.log = [];
   state.bag = { ...STARTING_BAG }; state.ui = null; state.using = null;
   state.act = 1; state.fight = 0; state.fightInAct = 0; state.node = null; state.visited = []; state.chosen = {};
-  const isMelee = k => HEROES[k].levels[1].sides.some(sd => sd.action === 'Damage' && !sd.tags.includes('ranged'));
+  const isMelee = k => HEROES[k].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
   for (const k of [...t.party].sort((a, b) => isMelee(b) - isMelee(a))) { // melee first, so ranged can go behind them
     const lv = HEROES[k].levels[t.level] ? t.level : 1; // undesigned levels fall back to L1
     const h = makeMember(k, lv, 'front', [...(HEROES[k].items || [])]);
@@ -341,7 +341,7 @@ function setupFight() {
   state.fallen.push(...state.heroes.filter(h => h.dead));
   state.heroes = state.heroes.filter(h => !h.dead);
   state.hidden = new Set();
-  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; h.reflect = 0; }
+  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; h.reflect = 0; h.regen = 0; }
 
   // Monster strength comes from the act (Run tab), plus growth for each fight inside the act.
   const act = ACTS[state.act - 1];
@@ -451,6 +451,12 @@ function startTurn() {
   state.pawnsRolled = false;
   state.selected = null; state.moving = null;
   for (const h of state.heroes) { h.locked = false; h.used = false; h.roll = null; h.shield = 0; h.untargetable = false; h.wards = []; }
+  for (const h of livingHeroes().filter(x => x.regen > 0)) { // Regen: heal, then it drops by 1
+    const healed = Math.min(h.regen, h.maxHp - h.hp);
+    h.hp += healed; state.heals[h.id] = healed;
+    if (healed) log(`${h.name} regenerates ${healed}.`);
+    h.regen--;
+  }
   for (const m of livingMonsters()) m.intent = { targetId: pickTarget().id, roll: rollMonster(m) };
   animateRoll([{ title: 'Monsters roll', units: livingMonsters() }], () => render());
 }
@@ -672,6 +678,8 @@ const ACTION_FX = {
   Empower: () => art('art/dice/gideon/empower_1.png'),
   Confuse: () => art('art/dice/gideon/confuse.png'),
   Taunt: () => art('art/dice/stinger/taunt.png'),
+  DivineHeal: () => art('art/icons/heart.png'),
+  Colossus: () => art('art/dice/balasar/colossus.png'),
 };
 
 // ---------- player actions ----------
@@ -699,7 +707,9 @@ function sideTags(r) { return r.tags || []; }
 function isRanged(r) { return sideTags(r).includes('ranged'); }
 
 // Melee damage only works from the frontline. Ranged works from anywhere.
-function outOfReach(h) { return h.roll && h.roll.action === 'Damage' && !isRanged(h.roll) && h.row !== 'front'; }
+function outOfReach(h) { return h.roll && (h.roll.action === 'Damage' || h.roll.action === 'Colossus') && !isRanged(h.roll) && h.row !== 'front'; }
+// Colossus can only hit the enemy with the most HP (any row; ties: any of them).
+function biggest(m) { return m.hp > 0 && m.hp === Math.max(...livingMonsters().map(x => x.hp)); }
 
 function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !== 'Blank' && !outOfReach(h); }
 
@@ -707,6 +717,7 @@ function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !
 function canReach(h, m) {
   if (!h || !m || m.hp <= 0) return false;
   if (h.roll.action === 'Confuse' || h.roll.action === 'Taunt') return true; // any monster
+  if (h.roll.action === 'Colossus') return biggest(m);
   if (m.row !== 'back' || isRanged(h.roll) || h.rage) return true;
   return !livingMonsters().some(x => x.row !== 'back');
 }
@@ -907,7 +918,7 @@ function hitMonster(mid) {
   if (state.anim || !usable(h) || !canReach(h, m)) return;
   if (h.roll.action === 'Confuse') return confuseMonster(h, m);
   if (h.roll.action === 'Taunt') return tauntMonster(h, m);
-  if (h.roll.action !== 'Damage') return;
+  if (h.roll.action !== 'Damage' && h.roll.action !== 'Colossus') return;
   snapshot();
   const rage = h.rage;
   const dmg = h.roll.value * (rage ? 3 : 1);
@@ -928,7 +939,7 @@ function hitMonster(mid) {
   };
   if (INSTANT) return land();
   state.anim = true;
-  fly(portraitOf(h.id), portraitOf(m.id), ACTION_FX.Damage(h.roll), { size: 52, aim: !isRanged(h.roll), spin: isRanged(h.roll) ? 0 : 0 })
+  fly(portraitOf(h.id), portraitOf(m.id), (ACTION_FX[h.roll.action] || ACTION_FX.Damage)(h.roll), { size: 52, aim: !isRanged(h.roll), spin: isRanged(h.roll) ? 0 : 0 })
     .then(() => { state.anim = false; land(); });
 }
 
@@ -961,7 +972,7 @@ function tauntMonster(h, m) {
   afterUse();
 }
 // Empower only lands on an ally whose die is an unused attack.
-function empowerable(t, h) { return t && !t.dead && t !== h && !t.used && t.roll && t.roll.action === 'Damage'; }
+function empowerable(t, h) { return t && !t.dead && t !== h && !t.used && t.roll && (t.roll.action === 'Damage' || t.roll.action === 'Colossus'); }
 
 function useOnHero(targetId) {
   const h = hero(state.selected);
@@ -985,6 +996,11 @@ function applyOnHero(h, t) {
     const el = elementOf(h.roll);
     if (el && !t.wards.includes(el)) t.wards = [...(t.wards || []), el];
     log(`${h.name} shields ${t === h ? 'themself' : t.name} for ${v}${el ? ` and blocks all ${el} damage` : ''}.`);
+  } else if (h.roll.action === 'DivineHeal') {
+    const healed = Math.min(v, t.maxHp - t.hp);
+    t.hp += healed; t.regen = (t.regen || 0) + (h.roll.regen || 3);
+    state.heals = { [t.id]: healed };
+    log(`${h.name} calls down a Divine Heal on ${t === h ? 'himself' : t.name}: +${healed} and Regen ${t.regen}.`);
   } else if (h.roll.action === 'Empower') {
     t.roll = { ...t.roll, value: t.roll.value + v, text: `${t.roll.text || t.roll.value}+${v}` };
     log(`${h.name} empowers ${t.name}: their attack is now ${t.roll.value}.`);
@@ -1151,7 +1167,7 @@ function fixFormationAfterDeaths() {
 
 function chooseHero(key) {
   // Melee heroes go in front. Ranged/support heroes go back if the backline has room.
-  const melee = HEROES[key].levels[1].sides.some(sd => sd.action === 'Damage' && !sd.tags.includes('ranged'));
+  const melee = HEROES[key].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
   const h = makeMember(key, 1, 'front', [...HEROES[key].items]);
   if (seat(h, newcomerRow(!melee))) state.heroes.push(h);
   log(`${h.name} joins the party.`);
@@ -1297,8 +1313,9 @@ function heroHtml(h) {
         <div class="h-name">${h.nick || h.name}</div>
         <div class="pf-wrap">${portraitHtml(h)}${dieBadge(h)}</div>
         ${hearts(h.hp, h.maxHp)}
-        ${h.shield || h.untargetable || h.rage || h.reflect ? `<div class="h-foot">
+        ${h.shield || h.untargetable || h.rage || h.reflect || h.regen ? `<div class="h-foot">
           ${h.rage ? '<span class="h-rage" title="Rage: next attack x3, hits the whole column">RAGE</span>' : ''}
+          ${h.regen ? `<span class="h-regen" title="Regen: heals ${h.regen} at the start of next turn, then drops by 1">✚${h.regen}</span>` : ''}
           ${h.reflect ? `<span class="h-reflect" title="Retribution: reflects damage for ${h.reflect} more turn(s)">⟲${h.reflect}</span>` : ''}
           ${h.shield ? `<span class="h-shield${(h.wards || []).length ? ' is-warded' : ''}" title="Shield: blocks ${h.shield} damage${(h.wards || []).map(w => `, and all ${w} damage`).join('')}">◆${h.shield}</span>` : ''}
           ${h.untargetable ? '<span class="h-untarget" title="Can\'t be attacked this turn">⊘</span>' : ''}
@@ -1337,6 +1354,8 @@ function sideName(sd) {
   if (sd.action === 'Rage') return 'Rage';
   if (sd.action === 'Confuse') return 'Confuse';
   if (sd.action === 'Retribution') return 'Retribution';
+  if (sd.action === 'DivineHeal') return `Divine Heal ${sd.value}`;
+  if (sd.action === 'Colossus') return `Colossus ${sd.value}`;
   if (sd.action === 'Taunt') return 'Taunt';
   if (sd.action === 'Empower') return `Empower +${sd.value}`;
   const el = elementOf(sd);
@@ -1348,6 +1367,8 @@ function sideHelp(sd) {
   if (sd.action === 'Recruit') return SIDE_HELP.Recruit;
   if (sd.action === 'Damage') return `Hit a monster for ${sd.value}.${(sd.tags || []).includes('ranged') ? ' Ranged: works from the backline and reaches the back row.' : ' Front row only, and only from the frontline.'}`;
   if (sd.action === 'Rage') return SIDE_HELP.Rage;
+  if (sd.action === 'DivineHeal') return `Heal someone for ${sd.value} and give them Regen ${sd.regen || 3}: they heal ${sd.regen || 3}, then ${(sd.regen || 3) - 1}, then ... at the start of the next turns.`;
+  if (sd.action === 'Colossus') return `A hammer blow for ${sd.value}, but it can only hit the enemy with the most HP (any row). Only from the frontline.`;
   if (sd.action === 'Retribution') return 'Tap twice: for 2 turns, any damage he takes is dealt back to the attacker.';
   if (sd.action === 'Taunt') return 'Tap a monster in any row: it must attack him this turn.';
   if (sd.action === 'Confuse') return 'Tap a monster in any row: its next attack hits itself instead.';
@@ -1570,6 +1591,8 @@ function controlsHtml() {
         Rage: `Tap ${h.name} again to Rage: next attack x3 on a whole column.`,
         Empower: `Tap an ally with an attack die to give it +${h.roll.value}.`,
         Confuse: 'Tap a monster: its next attack hits itself.',
+        DivineHeal: `Tap someone: heal ${h.roll.value} and Regen ${h.roll.regen || 3}.`,
+        Colossus: `Tap the monster with the most HP to hit it for ${h.roll.value}.`,
         Retribution: `Tap ${h.name} again: he reflects damage for 2 turns.`,
         Taunt: `Tap a monster: it must attack ${h.name}.`,
         Blank: 'Blank die: nothing to use, but they can Move.',
