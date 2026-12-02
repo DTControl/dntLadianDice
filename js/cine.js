@@ -6,9 +6,11 @@
 
 const Cine = (() => {
   let root = null, skipped = false, timers = [];
-  const wait = ms => new Promise(r => { if (skipped) return r(); timers.push(setTimeout(r, ms)); });
+  // PACE stretches every beat (holds and motion). Tap-to-skip exists, so we take our time.
+  const PACE = 1.45;
+  const wait = ms => new Promise(r => { if (skipped) return r(); timers.push(setTimeout(r, ms * PACE)); });
   const el = (cls, html = '', parent = root) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; parent.appendChild(e); return e; };
-  const anim = (e, frames, opts) => skipped ? null : e.animate(frames, { fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)', ...opts });
+  const anim = (e, frames, opts) => skipped ? null : e.animate(frames, { fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)', ...opts, duration: (opts.duration || 0) * PACE, delay: (opts.delay || 0) * PACE });
   const snd = name => { if (!skipped && Sfx[name]) Sfx[name](); };
 
   function open() {
@@ -141,7 +143,7 @@ const Cine = (() => {
       const sh = el('comic-shock', shockSvg(), stage);
       sh.style.left = c.shock.x + '%'; sh.style.top = c.shock.y + '%';
       anim(sh, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 300 });
-      sh.querySelector('svg').animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.08)', opacity: .7 }], { duration: 260, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+      sh.querySelector('svg').animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.08)', opacity: .7 }], { duration: 520, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
       anim(panels[1], [{ transform: 'none' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'none' }], { duration: 300, fill: 'none', delay: 0 });
       await wait(1600);
       // 3: the man: "It begins."
@@ -153,17 +155,51 @@ const Cine = (() => {
       anim(b, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.2)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.08)', offset: .7 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 420, easing: 'cubic-bezier(.2,1.4,.4,1)' });
       anim(stage, [{ transform: 'scale(1)' }, { transform: 'scale(1.04)' }], { duration: 2600, easing: 'ease-in-out' });
       await wait(1700);
-      // fade to white, then the act title
+      // fade to white, then the standard act title card comes out of the white
       snd('whiteout');
       const white = el('cine-white');
-      await anim(white, [{ opacity: 0 }, { opacity: 1 }], { duration: 800, easing: 'ease-in' })?.finished;
-      const t = el('cine-act', `<b>Act ${n}</b><span>${a ? a.subtitle : ''}</span>`, white);
-      snd('actTitle');
-      anim(t.firstChild, [{ opacity: 0, letterSpacing: '.8em' }, { opacity: 1, letterSpacing: '.25em' }], { duration: 700 });
-      anim(t.lastChild, [{ opacity: 0, transform: 'scale(1.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 700, delay: 250 });
-      await wait(1800);
+      await anim(white, [{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-in' })?.finished;
+      await titleCard(n, white);
     }, done);
   }
+
+  // ---------- the standard act title card ----------
+  // Same card for every act: a warm, softly lit scene (the act's art, blurred) with a framed parchment card:
+  // gold medallion with the act number, the area name, a ribbon with the subtitle, and a small era line.
+  // Data: ACTS (area, subtitle) + TITLES below (art behind the card, era line). Used after a comic, or alone.
+  const TITLES = { 1: { art: 'art/intro/act1_comic.jpg', era: '539 Human Era' } };
+  async function titleCard(n, cover) {
+    const a = ACTS[n - 1] || { area: '', subtitle: '' }, t = TITLES[n] || {};
+    const scene = el('tc-scene');
+    if (t.art) scene.style.setProperty('--tc-art', `url(${art(t.art)})`);
+    for (let i = 0; i < 18; i++) { // warm motes drifting up
+      const m = el('tc-mote', '', scene);
+      m.style.left = (Math.random() * 100) + '%'; m.style.setProperty('--s', (2 + Math.random() * 3) + 'px');
+      m.animate([{ transform: 'translateY(0)', opacity: 0 }, { opacity: .9, offset: .2 }, { transform: `translate(${(Math.random() - .5) * 60}px, -${40 + Math.random() * 50}vh)`, opacity: 0 }],
+        { duration: 5000 + Math.random() * 4000, delay: Math.random() * 3000, iterations: Infinity, easing: 'ease-in-out' });
+    }
+    const card = el('tc-card', `
+      <div class="tc-medal"><small>Act</small><b>${ROMAN[n] || n}</b></div>
+      <div class="tc-area">${a.area}</div>
+      <div class="tc-rule"><i></i></div>
+      <div class="tc-ribbon"><span>${a.subtitle}</span></div>
+      ${t.era ? `<div class="tc-era">${t.era}</div>` : ''}`, scene);
+    const parts = [...card.children];
+    parts.forEach(p => p.style.opacity = 0);
+    if (cover) { root.appendChild(scene); anim(cover, [{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); }
+    snd('actTitle');
+    anim(scene, [{ opacity: 0 }, { opacity: 1 }], { duration: 700 });
+    anim(card, [{ opacity: 0, transform: 'translateY(24px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.2,.9,.3,1)' });
+    anim(parts[0], [{ opacity: 0, transform: 'translateY(-30px) scale(.6)' }, { opacity: 1, transform: 'translateY(2px) scale(1.04)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 350 });
+    anim(parts[1], [{ opacity: 0, letterSpacing: '.35em', filter: 'blur(4px)' }, { opacity: 1, letterSpacing: '.06em', filter: 'blur(0)' }], { duration: 900, delay: 650 });
+    anim(parts[2], [{ opacity: 0, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)' }], { duration: 600, delay: 1000 });
+    anim(parts[3], [{ opacity: 0, transform: 'scaleX(.4)' }, { opacity: 1, transform: 'scaleX(1)' }], { duration: 700, delay: 1150 });
+    if (parts[4]) anim(parts[4], [{ opacity: 0 }, { opacity: .85 }], { duration: 700, delay: 1500 });
+    setTimeout(() => snd('ribbon'), 1150 * PACE);
+    await wait(3600);
+  }
+  // A title card on its own (acts without a comic).
+  function title(n, done) { play(() => titleCard(n), done); }
   // Radiating "shock" lines (manga emphasis) as an SVG burst.
   function shockSvg() {
     let s = '';
@@ -173,5 +209,5 @@ const Cine = (() => {
     }
     return `<svg viewBox="0 0 100 100">${s}</svg>`;
   }
-  return { book, act, close, has: n => !!COMICS[n] };
+  return { book, act, title, close, has: n => !!COMICS[n] };
 })();

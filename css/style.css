@@ -1021,3 +1021,35 @@ body[data-bg="town"] .wall .window { display: none; }
   background: #f3e7c4; border: 3px solid #120a06; box-shadow: 5px 5px 0 #120a06; padding: 14px 16px; }
 .cine-narrator p { margin: 0; min-height: 1.3em; font: 400 clamp(22px, 6.4vw, 30px)/1.25 'VT323', 'Courier New', monospace; color: #1a0f08; letter-spacing: 0.02em; }
 .cine-black { position: absolute; inset: 0; z-index: 25; background: #050308; opacity: 0; }
+
+/* ===== Standard act title card (js/cine.js titleCard): warm, cosy, the same for every act ===== */
+.tc-scene { position: absolute; inset: 0; z-index: 14; display: grid; place-items: center; overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(255,190,110,0.28), transparent 60%),
+    radial-gradient(ellipse at 50% 50%, transparent 30%, rgba(20,8,2,0.85) 85%),
+    linear-gradient(rgba(60,30,10,0.55), rgba(30,14,4,0.75)),
+    var(--tc-art, none) center / cover, #2a1608; }
+.tc-scene::before { /* the art behind, soft and warm */
+  content: ''; position: absolute; inset: -20px; background: var(--tc-art, none) center / cover; filter: blur(7px) sepia(0.55) saturate(1.2) brightness(0.55); z-index: -1; }
+.tc-mote { position: absolute; bottom: -10px; width: var(--s); height: var(--s); border-radius: 50%; background: #ffd58a; box-shadow: 0 0 8px 2px rgba(255,190,100,0.7); opacity: 0; }
+.tc-card { position: relative; width: min(84vw, 380px); padding: 54px 22px 26px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.35), transparent 60%),
+    linear-gradient(180deg, #f6e8c6, #e8d3a2 70%, #d9bf86);
+  border: 3px solid #6a4416; border-radius: 6px;
+  box-shadow: 0 0 0 2px #2a1606, 0 0 0 7px #c99636, 0 0 0 9px #2a1606, inset 0 0 0 2px rgba(255,255,255,0.4), inset 0 0 28px rgba(120,70,20,0.35), 0 26px 50px rgba(0,0,0,0.7), 0 0 80px rgba(255,170,80,0.25); }
+.tc-card::before, .tc-card::after { /* corner flourishes */
+  content: '❖'; position: absolute; top: 10px; font-size: 16px; color: #9a6a24; }
+.tc-card::before { left: 12px; } .tc-card::after { right: 12px; }
+.tc-medal { position: absolute; top: -38px; left: 50%; margin-left: -38px; width: 76px; height: 76px; border-radius: 50%; display: grid; place-content: center; gap: 2px;
+  background: radial-gradient(circle at 35% 30%, #fff2b8, #e0a83c 45%, #8a5a18 85%); box-shadow: 0 0 0 3px #2a1606, 0 0 0 6px #f2d27a, 0 0 0 8px #2a1606, 0 8px 16px rgba(0,0,0,0.5), 0 0 30px rgba(255,200,100,0.6); }
+.tc-medal small { font: 700 10px/1 var(--font-display); letter-spacing: 0.25em; padding-left: 0.25em; color: #4a2a08; text-transform: uppercase; }
+.tc-medal b { font: 900 30px/1 var(--font-display); color: #3a1e04; text-shadow: 0 1px 0 rgba(255,255,255,0.6); }
+.tc-area { font: 900 clamp(34px, 11vw, 52px)/1 var(--font-display); color: #3a2208; letter-spacing: 0.06em; text-shadow: 0 2px 0 rgba(255,255,255,0.55), 0 0 1px #3a2208; }
+.tc-rule { position: relative; width: 70%; height: 10px; transform-origin: center; }
+.tc-rule::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: linear-gradient(90deg, transparent, #8a5a1c 20%, #8a5a1c 80%, transparent); }
+.tc-rule i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; transform: translate(-50%,-50%) rotate(45deg); background: #c99636; border: 2px solid #5a3a10; }
+.tc-ribbon { position: relative; padding: 9px 28px; transform-origin: center; background: linear-gradient(180deg, #3a9a52, #1f6a32 60%, #164e24); color: #fff6dc;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%); box-shadow: inset 0 2px 0 rgba(255,255,255,0.25); }
+.tc-ribbon span { font: 700 italic clamp(16px, 5vw, 22px)/1 var(--font-display); letter-spacing: 0.04em; text-shadow: 0 2px 0 rgba(0,0,0,0.4); white-space: nowrap; }
+.tc-era { font: 600 12px/1 var(--font-body); letter-spacing: 0.2em; text-transform: uppercase; color: #6a4a22; }

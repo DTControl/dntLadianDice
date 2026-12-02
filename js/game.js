@@ -199,7 +199,7 @@ function startAct() {
   // the act's intro: its comic when it has one, else the plain title card
   if (INSTANT) return;
   if (typeof Cine !== 'undefined' && Cine.has(state.act)) Cine.act(state.act, () => render());
-  else { state.intro = state.act; render(); }
+  else if (typeof Cine !== 'undefined') Cine.title(state.act, () => render());
 }
 function closeIntro() { state.intro = null; render(); }
 

@@ -39,6 +39,15 @@ const Sfx = (() => {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
   }
+  // a deep cinematic hit: sine that falls in pitch plus a short click on top
+  function boom(freq, dur, vol) {
+    const c = ac(); if (!c) return;
+    const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(freq * 2.2, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.08); o.frequency.exponentialRampToValueAtTime(freq * 0.55, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+    thump(240, 80, 0.05, vol * 0.25);
+  }
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
   return {
     get on() { return on; },
@@ -53,20 +62,19 @@ const Sfx = (() => {
     select() { thump(520, 700, 0.06, 0.12); },
     cancel() { thump(400, 200, 0.12, 0.2); },
     // ---- intro cinematics (book burst, act comic) ----
-    voidDrone() { tone(41, 4.5, 0.32, 'sine', 39); tone(61.5, 4.5, 0.12, 'sawtooth', 58); tone(82, 4, 0.05, 'triangle', 92, 1.2); noise(4, 180, 0.7, 0.08, 'lowpass', 90); },
-    heartbeat() { thump(70, 35, 0.22, 0.6); setTimeout(() => thump(60, 30, 0.28, 0.45), 230); buzz([40, 180, 50]); },
-    rumble() { noise(1.1, 120, 0.6, 0.35, 'lowpass', 400); tone(46, 1.1, 0.25, 'sawtooth', 92); noise(1.1, 900, 1.5, 0.12, 'bandpass', 4200); },
-    typeBlip() { tone(520 + Math.random() * 60, 0.035, 0.05, 'square'); },
-    bookRise() { noise(1.4, 400, 1.2, 0.16, 'bandpass', 4200); tone(110, 1.6, 0.12, 'sawtooth', 220); tone(165, 1.6, 0.06, 'triangle', 330); },
-    bookShake() { for (let i = 0; i < 6; i++) setTimeout(() => thump(90 + i * 20, 50, 0.08, 0.15 + i * 0.04), i * 90); },
-    bookBurst() { thump(120, 28, 1.1, 0.8); noise(1.2, 1800, 0.5, 0.45, 'lowpass', 200); noise(1.6, 3500, 2.5, 0.22, 'bandpass', 1500); buzz([80, 40, 140]); },
-    paper() { for (let i = 0; i < 7; i++) setTimeout(() => noise(0.12, 2500 + Math.random() * 2500, 3, 0.1), i * 70 + Math.random() * 40); },
-    huh() { tone(392, 0.16, 0.12, 'square', 520); tone(523, 0.3, 0.12, 'square', 300, 0.16); }, // the "what?!" blip
-    panel() { noise(0.25, 700, 0.8, 0.28, 'bandpass', 3000); thump(180, 60, 0.15, 0.35); },
-    shock() { tone(880, 0.5, 0.1, 'sawtooth', 1320); tone(1320, 0.5, 0.06, 'square', 1760); noise(0.4, 5000, 4, 0.12); },
-    begins() { tone(55, 2.2, 0.35, 'sawtooth', 52); tone(82, 2.2, 0.18, 'triangle'); thump(70, 30, 0.8, 0.6); },
-    whiteout() { noise(1.0, 2000, 1, 0.12, 'highpass'); [523, 659, 784, 1047].forEach((f, i) => tone(f, 1.6, 0.09, 'triangle', null, i * 0.12)); },
-    actTitle() { thump(100, 40, 0.6, 0.5); [262, 392, 523].forEach(f => tone(f, 1.8, 0.1, 'sawtooth')); },
+    // ---- intro cinematics: low, heavy, serious ----
+    voidDrone() { tone(36, 6, 0.4, 'sine', 33); tone(54, 6, 0.14, 'sawtooth', 51); noise(6, 140, 0.7, 0.1, 'lowpass', 70); },
+    heartbeat() { boom(62, 0.5, 0.95); setTimeout(() => boom(52, 0.6, 0.75), 260); buzz([50, 200, 60]); },
+    rumble() { noise(1.8, 110, 0.6, 0.45, 'lowpass', 260); tone(38, 1.8, 0.35, 'sawtooth', 70); },
+    typeBlip() { tone(180 + Math.random() * 20, 0.05, 0.07, 'triangle'); thump(120, 70, 0.04, 0.08); },
+    bookBurst() { boom(80, 2.2, 1); noise(2.2, 900, 0.5, 0.5, 'lowpass', 90); noise(1.5, 2600, 1.5, 0.12, 'bandpass', 700); buzz([100, 50, 180]); },
+    paper() { for (let i = 0; i < 6; i++) setTimeout(() => noise(0.18, 1400 + Math.random() * 1200, 2, 0.08), i * 110 + Math.random() * 60); },
+    panel() { boom(90, 0.7, 0.75); noise(0.35, 300, 0.8, 0.22, 'lowpass', 100); },
+    shock() { boom(70, 0.9, 0.8); tone(73, 1.4, 0.18, 'sawtooth', 69); tone(110, 1.4, 0.1, 'sawtooth', 104); },
+    begins() { boom(48, 3, 1); tone(41, 3.2, 0.3, 'sawtooth', 39); tone(61.7, 3.2, 0.14, 'triangle'); },
+    whiteout() { noise(1.4, 700, 0.7, 0.14, 'lowpass', 4000); tone(98, 1.8, 0.12, 'triangle', 196); },
+    actTitle() { boom(55, 2.2, 0.9); [131, 196, 247, 330].forEach((f, i) => tone(f, 3.2, 0.07, 'triangle', null, 0.15 + i * 0.12)); },
+    ribbon() { noise(0.5, 900, 0.8, 0.12, 'bandpass', 2400); },
     // summon: a rising shimmer, then a bright chime on the reveal (higher and longer for a special)
     summon() { noise(1.2, 900, 1.5, 0.18, 'bandpass', 5200); [523, 659, 784].forEach((f, i) => setTimeout(() => thump(f, f * 1.01, 0.5, 0.12), i * 180)); },
     reveal(special) { const fs = special ? [784, 988, 1175, 1568] : [659, 988]; fs.forEach((f, i) => setTimeout(() => thump(f, f, special ? 0.9 : 0.6, 0.18), i * 90)); thump(110, 40, 0.4, 0.5); buzz(special ? [40, 50, 40, 50, 120] : [30, 40, 60]); },
