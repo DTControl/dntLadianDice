@@ -48,12 +48,13 @@ const state = {
 const $app = document.getElementById('app');
 // Static skeleton: the dice tray must never be re-rendered, or its 3D canvas would reset.
 $app.innerHTML = `
-  <div class="wall" aria-hidden="true"><i class="torch l"></i><i class="window"></i><i class="torch r"></i></div>
-  <header class="top" id="top"></header>
-  <section class="monsters" id="monsters"></section>
-  <section class="tray" id="tray" aria-label="Dice tray"></section>
+  <section class="pano" id="pano"><div class="pano-img" id="panoImg"></div><div class="pano-walker" id="panoWalker"></div><header class="top hud" id="top"></header></section>
   <section class="board">
-    <div class="party" id="party"></div>
+    <div class="field">
+      <section class="monsters" id="monsters"></section>
+      <section class="tray" id="tray" aria-label="Dice tray"></section>
+      <div class="party" id="party"></div>
+    </div>
     <footer class="controls" id="controls"></footer>
   </section>
   <p class="hint-bar" id="hint"></p>
@@ -191,6 +192,7 @@ function nextOptions() {
 function chooseStop(type) {
   if (!nextOptions().includes(type)) return;
   if (!state.route[state.step]) { state.route[state.step] = type; state.pool.splice(state.pool.indexOf(type), 1); }
+  state.choosing = false;
   enterNode(state.step);
 }
 // What a fight stop will throw at you: rolled when the stop is shown, so the card can show the real enemies.
@@ -220,11 +222,13 @@ function startAct() {
   state.step = 0;
   state.skipMid = false;
   state.fightInAct = 0; state.smallFight = 0;
+  state.choosing = false;
+  state.cine = !INSTANT && typeof Cine !== 'undefined'; // no walking on while the act's intro plays
   toMap();
   // the act's intro: its comic when it has one, else the plain title card
-  if (INSTANT) return;
-  if (typeof Cine !== 'undefined' && Cine.has(state.act)) Cine.act(state.act, () => render());
-  else if (typeof Cine !== 'undefined') Cine.title(state.act, () => render());
+  if (!state.cine) return;
+  const done = () => { state.cine = false; render(); };
+  if (Cine.has(state.act)) Cine.act(state.act, done); else Cine.title(state.act, done);
 }
 function closeIntro() { state.intro = null; render(); }
 
@@ -327,6 +331,7 @@ function finishNode() {
   state.fightKind = null;
   if (state.fromEvent) state.fromEvent = false; // the event fight belonged to the event node
   state.step++;
+  state.walkUntil = performance.now() + 2300; // the street slides to the next stop
   if (state.skipMid && state.route[state.step] === 'Mid boss') { state.step++; log('The Snoopo Brothers drive you past the mid boss.'); }
   if (wasBoss) {
     state.act++;
@@ -1423,18 +1428,12 @@ function monsterHtml(m) {
     : `<div class="die badge ${dead ? 'is-empty' : 'is-pending'}" data-die="${m.id}">${state.phase === 'formation' || dead ? '' : '·'}</div>`;
   return `
     <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
-            data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}">
-      <div class="m-top">
-        <div class="pf-wrap">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}${die}</div>
-        <div class="m-info">
-          <div class="m-row">${m.row === 'back' ? 'Back row' : 'Front row'}${m.type && m.type !== 'Grunt' ? ` · <span class="m-type">${m.type}</span>` : ''}</div>
-          <div class="m-name${m.name.length > 9 ? " is-long" : ""}">${m.name}</div>
-        </div>
-        <div class="m-label">${m.label}</div>
-      </div>
+            data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
+      <div class="tk-name">${m.name}</div>
+      <div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span></div>
       ${hearts(m.hp, m.maxHp)}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
-      <div class="m-intent">${intent}</div>
+      ${m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
       ${hit ? `<div class="float">-${hit}</div>` : ''}
     </button>`;
 }
@@ -1709,7 +1708,7 @@ function cardHtml() {
 function partyHtml() {
   const c = rowCounts();
   const moving = moveTargetsOn();
-  const row = name => {
+  const row = (name, ri) => {
     const cells = Array.from({ length: ROW_SIZE }, (_, p) => {
       const h = memberAt(name, p) || state.heroes.find(x => x.dead && x.row === name && x.pos === p);
       if (h) return heroHtml(h);
@@ -1718,7 +1717,7 @@ function partyHtml() {
     return `
     <div class="row-wrap">
       <div class="row-label">${ROW_NAMES[name]} <span class="muted">${c[name]}</span></div>
-      <div class="row" data-cell="${name}:any" style="grid-template-columns: repeat(${ROW_SIZE}, minmax(0, 1fr)); --pf:min(var(--pfmax), 20cqw)">${cells}</div>
+      <div class="row" data-cell="${name}:any" data-g="${ri}" style="grid-template-columns: repeat(${ROW_SIZE}, minmax(0, 1fr)); --pf:min(var(--pfmax), 20cqw)">${cells}</div>
     </div>`;
   };
   return ROWS.map(row).join('');
@@ -1742,16 +1741,21 @@ function lineupHtml() {
 
 function itemsBtn(disabled) {
   const n = Object.values(state.bag).reduce((a, b) => a + b, 0);
-  return `<button class="btn" data-action="bag" ${disabled ? 'disabled' : ''}>${icon('bag')}Items <span class="pill">${n}</span></button>`;
+  return `<button class="btn cb-items" data-action="bag" ${disabled ? 'disabled' : ''} aria-label="Items">${icon('bag')}<span class="cb-t">Items</span> <span class="pill">${n}</span></button>`;
 }
 
+const settingsBtn = () => `<button class="btn cb-settings" data-action="title" aria-label="Settings">${icon('gear')}<span class="cb-t">Settings</span></button>`;
 function controlsHtml() {
+  const out = controlsFor();
+  return out.includes('<div class="btns">') ? out.replace(/<\/div>\s*$/, settingsBtn() + '</div>') : out + `<div class="btns">${state.screen === 'map' ? itemsBtn() : ''}${settingsBtn()}</div>`;
+}
+function controlsFor() {
   if (state.phase === 'formation') {
     const problem = formationProblem();
     const c = rowCounts();
     return `
       <p class="hint ${problem ? 'warn' : ''}">${problem || `Drag anyone to a cell, or tap to send them a row back. Melee only hits from the frontline. Formation ${c.front}-${c.mid}-${c.back}.`}</p>
-      <div class="btns"><button class="btn primary" data-action="fight" ${problem ? 'disabled' : ''}>${icon('swords')}Fight</button></div>`;
+      <div class="btns"><button class="btn primary cb-fight" data-action="fight" ${problem ? 'disabled' : ''} aria-label="Fight">${icon('swords')}<span class="cb-t">Fight</span></button>${itemsBtn()}</div>`;
   }
   if (state.phase === 'intent' && !state.rolling) {
     return `
@@ -1978,13 +1982,10 @@ function render() {
   document.body.dataset.bg = (actNow() || {}).bg || '';
   document.body.classList.toggle('spot-on', !!state.spot);
   document.body.classList.toggle('has-pick', state.phase === 'assign' && !!state.selected);
-  if (state.screen === 'battle') {
-    const alive = livingHeroes().length;
-    $('top').innerHTML = `
-      <div class="brand">${D20}<span>LadianDice</span></div>
-      <div class="meta frame-sm">Act <b>${ROMAN[state.act] || state.act}</b> · ${{ mid: '<b>Mid</b>', boss: '<b>Boss</b>' }[state.fightKind] || `Fight <b>${state.fightInAct}</b>`} · T<b>${state.turn}</b>${state.testMode ? '' : ` · ${icon('coin')}<b>${state.gold}</b>`}</div>
-      <button class="menu-btn" data-action="title" aria-label="Menu">${icon('gear')}</button>`;
-    $('monsters').innerHTML = state.monsters.map(monsterHtml).join('');
+  if (state.screen === 'battle' || state.screen === 'map') {
+    $('top').innerHTML = hudHtml();
+    panoUpdate();
+    $('monsters').innerHTML = enemyBoardHtml();
     $('party').innerHTML = partyHtml();
     const ch = controlsHtml(), hm = ch.match(/<p class="hint[^"]*">[\s\S]*?<\/p>/);
     $('hint').innerHTML = hm ? hm[0] : '';
@@ -1995,6 +1996,7 @@ function render() {
   $('screen').innerHTML = screenHtml();
   $('overlays').innerHTML = overlayHtml() + bagHtml() + cardHtml();
   if (state.screen === 'battle') drawAims(); else $('aims').innerHTML = '';
+  if (state.screen === 'map') walkOn();
   if (document.querySelector('.hcard canvas.poly-die')) polyLoop();
 }
 
@@ -2018,36 +2020,84 @@ function stopCard(type) {
   return `<button class="stop-card is-${L.cls}" data-action="chooseStop" data-id="${type}">
     <div class="sc-head">${icon(L.icon)}<b>${L.name}</b>${note && note !== L.name ? `<small>${note}</small>` : ''}</div>${body}</button>`;
 }
-function journeyHtml() {
-  const route = state.route || [], act = actNow(), n = route.length;
-  const at = i => { const t = i / Math.max(1, n - 1); return { x: 6 + t * 88, y: 72 + Math.sin(t * Math.PI * 2) * 8 }; };
-  const road = route.map((_, i) => at(i)).map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ');
-  const marks = route.map((type, i) => {
-    const p = at(i), L = type ? NODE_LOOK[type] : { icon: 'question', cls: 'open', name: 'Your choice' };
-    const skipped = type === 'Mid boss' && state.skipMid && i >= state.step;
-    return `<span class="jm is-${L.cls} ${i < state.step ? 'is-done' : ''} ${i === state.step ? 'is-now' : ''} ${skipped ? 'is-skipped' : ''}" style="left:${p.x}%;top:${p.y}%" title="${L.name}">${icon(L.icon)}</span>`;
+// ---------- the panorama: the act's street slides along as you go forward ----------
+// Every act has its own wide painting (PANOS). Its scroll position = how far along the act's route you are.
+// Decisions (which stop next) are popups over the board; a fixed next stop is walked into on its own.
+const PANOS = { 1: 'art/pano/act1.jpg' };
+let panoAct = null;
+function routeProgress() {
+  const n = (state.route || []).length;
+  return n > 1 ? Math.min(state.step || 0, n - 1) / (n - 1) : 0;
+}
+function panoUpdate() {
+  const img = $('panoImg'), pano = $('pano');
+  if (!img) return;
+  if (panoAct !== state.act) { // a new act: jump, don't slide across from the last act's street
+    panoAct = state.act;
+    const src = PANOS[state.act];
+    img.style.backgroundImage = src ? `url(${art(src)})` : '';
+    pano.classList.toggle('is-scene', !src);
+    pano.dataset.bg = actNow().bg || '';
+    img.style.transition = 'none';
+    img.style.setProperty('--p', routeProgress());
+    void img.offsetWidth; img.style.transition = '';
+  } else img.style.setProperty('--p', routeProgress());
+  const lead = livingHeroes().find(h => !h.pawn) || livingHeroes()[0];
+  const w = $('panoWalker'), key = lead ? lead.id : '';
+  if (w._key !== key) { w._key = key; w.innerHTML = lead ? portraitHtml(lead) : ''; }
+  pano.classList.toggle('is-walking', performance.now() < (state.walkUntil || 0));
+}
+// The minimalist counter: one pip per stop, the crown is the act's final boss.
+function hudHtml() {
+  const route = state.route || [], n = route.length, act = actNow();
+  const pips = route.map((t, i) => {
+    const k = t === 'Boss' ? 'is-boss' : t === 'Mid boss' ? 'is-mid' : '';
+    const skipped = t === 'Mid boss' && state.skipMid && i >= state.step;
+    return `<i class="pip ${k} ${i < state.step ? 'is-done' : ''} ${i === state.step ? 'is-now' : ''} ${skipped ? 'is-skipped' : ''}"></i>`;
   }).join('');
-  const here = at(Math.min(state.step, n - 1)), lead = livingHeroes().find(h => !h.pawn) || livingHeroes()[0];
-  const opts = state.phase === 'victory' ? [] : nextOptions();
-  const party = livingHeroes().map(h => `<div class="mini-unit" title="${h.name}">${portraitHtml(h)}${hearts(h.hp, h.maxHp)}</div>`).join('');
-  const items = Object.values(state.bag).reduce((a, b) => a + b, 0);
-  return `<div class="journey">
-    <header class="top"><div class="brand">${D20}<span>LadianDice</span></div>
-      <div class="meta frame-sm">${icon('coin')} <b>${state.gold}</b> gold</div>
-      <button class="menu-btn" data-action="title" aria-label="Menu">${icon('gear')}</button></header>
-    <div class="j-street is-${act.bg}">
-      <div class="j-title"><b>Act ${ROMAN[state.act] || state.act} · ${act.area}</b><span>${act.subtitle}</span></div>
-      <svg class="j-road" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${road}"/></svg>
-      ${marks}
-      ${lead ? `<span class="j-party" style="left:${here.x}%;top:${here.y}%">${portraitHtml(lead)}</span>` : ''}
-      <div class="j-progress">Stop ${Math.min(state.step + 1, n)} of ${n}</div>
-    </div>
-    <h3 class="j-next">${opts.length > 1 ? 'Where to next?' : 'Next stop'}</h3>
+  const left = n - 1 - (state.step || 0);
+  const what = state.testMode ? 'Test fight' : left > 0 ? `Boss in ${left}` : 'Final boss';
+  const turn = state.screen === 'battle' && state.phase !== 'formation' ? `<span class="hud-chip">T<b>${state.turn}</b></span>` : '';
+  return `
+    <div class="hud-act"><b>Act ${ROMAN[state.act] || state.act}</b> ${act.area}</div>
+    <div class="hud-right">${turn}${state.testMode ? '' : `<span class="hud-chip">${icon('coin')}<b>${state.gold}</b></span>`}</div>
+    ${state.testMode ? '' : `<div class="hud-route"><div class="pips">${pips}</div><span>${what}</span></div>`}`;
+}
+// Monsters stand on their own grass board: back row on top, front row nearest your party. 3 per row.
+const GRASS = i => `g${[1, 4, 2, 6, 3, 5, 2, 1, 4][i % 9]}`;
+function enemyBoardHtml() {
+  const back = state.monsters.filter(m => m.row === 'back'), front = state.monsters.filter(m => m.row !== 'back');
+  const chunk = list => { const out = []; for (let i = 0; i < list.length; i += 3) out.push(list.slice(i, i + 3)); return out.length ? out : [[]]; };
+  const rows = [...chunk(back), ...chunk(front)];
+  let k = 0;
+  return rows.map(r => `<div class="eb-row">${[0, 1, 2].map(c => {
+    // centre a lone monster, otherwise fill from the left
+    const at = r.length === 1 ? (c === 1 ? r[0] : null) : r.length === 2 ? (c === 2 ? null : r[c]) : r[c];
+    return `<div class="eb-cell ${GRASS(k++)}">${at ? monsterHtml(at) : ''}</div>`;
+  }).join('')}</div>`).join('');
+}
+// Between stops: walk on. A choice gets a popup once the street has slid to the new stop.
+let walkTimer = 0;
+function walkOn() {
+  clearTimeout(walkTimer);
+  if (INSTANT || state.screen !== 'map' || state.phase !== 'map' || state.intro || state.cine) return;
+  const opts = nextOptions(), step = state.step;
+  const wait = Math.max(0, (state.walkUntil || 0) - performance.now());
+  walkTimer = setTimeout(() => {
+    if (state.screen !== 'map' || state.phase !== 'map' || state.step !== step) return;
+    $('pano').classList.remove('is-walking');
+    if (opts.length === 1) return chooseStop(opts[0]);
+    state.choosing = true; render();
+  }, wait + 250);
+}
+function stopPopupHtml() {
+  if (state.screen !== 'map' || state.phase !== 'map' || !state.choosing) return '';
+  const opts = nextOptions();
+  return `<div class="stop-pop"><div class="panel ornate">
+    <h3>Where to next?</h3>
     <div class="stop-cards n${opts.length}">${opts.map(stopCard).join('')}</div>
     ${state.skipMid ? '<p class="hint">The Snoopo Brothers will drive you past the mid boss.</p>' : ''}
-    <div class="map-party frame">${party}</div>
-    <div class="map-bag">${icon('bag')} ${items} items</div>
-  </div>`;
+  </div></div>`;
 }
 
 function startHtml() {
@@ -2080,7 +2130,7 @@ function screenHtml() {
       </nav>
     </div>`;
   }
-  if (state.screen === 'map') return journeyHtml();
+  if (state.screen === 'map') return stopPopupHtml();
   if (state.screen === 'test') {
     const t = state.test;
     const units = Object.entries(HEROES).filter(([, d]) => d.levels[1]);
@@ -2310,4 +2360,13 @@ $app.addEventListener('click', e => {
 });
 
 try { document.documentElement.style.setProperty('--void', `url(${art('art/intro/void.jpg')})`); } catch (e) {}
+// the battle board art (user's battle layer pack)
+try {
+  const R = document.documentElement.style, B = f => `url(${art('art/battle/' + f)})`;
+  [['--wood-bg', 'wood_background.jpg'], ['--board-frame', 'board_frame.png'], ['--tray-art', 'dice_tray.png'], ['--palisade', 'palisade.png'],
+   ['--hills', 'backline_hills.png'], ['--btn-blank', 'button_blank.png'], ['--btn-fight', 'fight.png'], ['--btn-items', 'items.png'],
+   ['--btn-settings', 'settings.png'], ['--col-frame', 'column_frame.png'], ['--tok-frame', 'token_frame.png'], ['--die-slot', 'dice_slot_empty.png']]
+    .forEach(([k, f]) => R.setProperty(k, B(f)));
+  for (let i = 1; i <= 6; i++) R.setProperty('--g' + i, B(`grass_tile_${i}.png`));
+} catch (e) {}
 render(); // start on the title screen
