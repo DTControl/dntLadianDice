@@ -19,6 +19,14 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Prototype 0.14: new run intro
+
+- New Game: pick 1 of 3 random heroes over the void (two Starter pawns follow). Laedina is no longer forced as the starter.
+- Then the book intro (js/cine.js): the DnT book flies out, shakes, bursts into pages, "What even happened?!".
+- Then Act 1's comic strip, panel by panel (LadTown 539 Human Era, shock lines on the woman, "It begins."), white fade, "Act 1 · The Battle for Tops".
+- Synth sounds for every beat (js/sfx.js). Under 15 seconds, tap to skip. Smooth motion only: no stepped or low-fps effects, ever.
+- Intro art lives in art/intro/. A new act gets its comic by adding an entry to COMICS in js/cine.js.
+
 ## Prototype 0.13: Act 1, LadTown
 
 - The Broken March is gone. Act 1 is **LadTown, Fight for Green Tops**: an intro card (Act I, area, subtitle) plays, then a dusk town background with green roofs.

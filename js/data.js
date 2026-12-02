@@ -119,7 +119,7 @@ const MONSTER_ROWS = [
 // Acts: [Act, Area, Subtitle, Background, Music, Mid boss group, Final boss group]
 // Every act follows ACT_ROUTE. Small fights are random (ENCOUNTERS); boss fights are fixed groups.
 const ACT_ROWS = [
-  [1, 'LadTown', 'Fight for Green Tops', 'town', null, 'Act 1 mid boss', 'Act 1 boss'],
+  [1, 'LadTown', 'The Battle for Tops', 'town', null, 'Act 1 mid boss', 'Act 1 boss'],
 ];
 // The route of every act, left to right. The first five steps (3 fights, 1 event, 1 shop) are shuffled each run,
 // except that it always opens with a fight. Then the mid boss, 2 fights, and the act's final boss.
@@ -186,7 +186,7 @@ const RULES = {
   maxPerRow: 3,              // 3x3 grid: Frontline, Midline, Backline. No row can have more people than the frontline
   healBetweenFights: true,
   deadStayDead: true,
-  startingHero: 'Laedina',
+  startingHero: null,        // the player picks 1 of 3 heroes at the start of a run
   startingPawns: 2,          // drawn from pool Starter
   pawnsCanReroll: false,
 };
@@ -401,7 +401,7 @@ function drawFromPool(pool) {
 const isPawn = key => HEROES[key] && HEROES[key].category !== 'Hero';
 
 // Heroes you can be offered in the "choose a hero" event: designed at level 1, not the starter.
-const HERO_POOL = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && HEROES[k].name !== RULES.startingHero);
+const HERO_POOL = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1]);
 
 const ACTS = ACT_ROWS.map(([act, area, subtitle, bg, music, midBoss, boss]) => ({ act, area, subtitle, bg, music, midBoss, boss }));
 const EVENTS = EVENT_ROWS.map(([act, afterFight, event]) => ({ act, afterFight, event }));

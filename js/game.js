@@ -133,18 +133,13 @@ function newcomerRow(preferBack) {
 
 // ---------- setup ----------
 
+// New run: pick your first hero (1 of 3) over the void, the book bursts, then Act 1's comic plays.
 function newRun() {
   state.testMode = false;
-  state.fight = 1;
   state.act = 1;
-  state.fightInAct = 1;
   pawnCount = {};
   state.heroes = [];
   state.fallen = [];
-  // Laedina in the back (her damage is Ranged), the starter pawns in front.
-  for (let i = 0; i < RULES.startingPawns; i++) state.heroes.push(makeMember(drawFromPool('Starter'), 1, 'front', [], i));
-  const start = keyOf(RULES.startingHero);
-  state.heroes.push(makeMember(start, 1, 'back', [...HEROES[start].items], 0));
   state.log = [];
   state.bag = { ...STARTING_BAG };
   state.ui = null;
@@ -153,7 +148,26 @@ function newRun() {
   state.chosen = {}; state.sold = []; state.seenEvents = [];
   state.gold = GOLD.start;
   state.monsters = [];
-  startAct();
+  const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1]);
+  state.startChoice = shuffle(pool).slice(0, 3);
+  state.screen = 'start'; state.phase = 'start'; state.picked = null;
+  Tray.clear();
+  render();
+}
+// The chosen hero starts with 2 Starter pawns in front of them (ranged/support heroes go to the back).
+function pickStarter(key) {
+  if (state.picked || !HEROES[key]) return;
+  state.picked = key;
+  for (let i = 0; i < RULES.startingPawns; i++) state.heroes.push(makeMember(drawFromPool('Starter'), 1, 'front', [], i));
+  const melee = HEROES[key].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
+  const h = makeMember(key, 1, 'front', [...HEROES[key].items]);
+  if (!seat(h, newcomerRow(!melee))) seat(h, 'front');
+  state.heroes.push(h);
+  log(`${h.name} starts the run.`);
+  Sfx.reveal(true);
+  if (INSTANT) return startAct();
+  render();
+  setTimeout(() => Cine.book(() => startAct()), 550);
 }
 
 // ---------- the act route ----------
@@ -181,8 +195,11 @@ function startAct() {
   state.step = 0;
   state.skipMid = false;
   state.fightInAct = 0; state.smallFight = 0;
-  state.intro = state.act; // the act's title card plays first
   toMap();
+  // the act's intro: its comic when it has one, else the plain title card
+  if (INSTANT) return;
+  if (typeof Cine !== 'undefined' && Cine.has(state.act)) Cine.act(state.act, () => render());
+  else { state.intro = state.act; render(); }
 }
 function closeIntro() { state.intro = null; render(); }
 
@@ -1959,7 +1976,20 @@ function sgeGalleryCard() {
   return `<button class="gallery-card frame-sm" data-action="sge"><img class="group-pic" src="${art('art/cards/sge_palace.jpg')}" alt=""><b>SGE pawns</b><span>Laedina's summons</span></button>`;
 }
 
+function startHtml() {
+  const cards = (state.startChoice || []).map(k => {
+    const d = HEROES[k], lv = d.levels[1], pic = d.card || (Array.isArray(d.portrait) ? d.portrait[0] : d.portrait);
+    return `<button class="start-pick ${state.picked === k ? 'is-chosen' : ''}" style="--hc:${d.color}" data-action="pickStarter" data-id="${k}">
+      ${pic ? `<img class="art" src="${art(pic)}" alt="">` : ''}
+      <div class="info"><b>${d.fullName || d.name}</b><span>${d.role}</span><em>♥ ${lv.hp} · ${lv.die}</em></div>
+    </button>`;
+  }).join('');
+  return `<div class="start-screen"><h2>Choose your hero</h2><p>Two recruits follow whoever you pick.</p><div class="start-picks">${cards}</div>
+    <button class="btn small" data-action="title">Back</button></div>`;
+}
+
 function screenHtml() {
+  if (state.screen === 'start') return startHtml();
   if (state.screen === 'title') {
     const canContinue = (state.heroes.length && !['lost', 'victory'].includes(state.phase)) || hasSave();
     const item = (action, sprite, label, on = true) => `<button class="menu-item" data-action="${action}" ${on ? '' : 'disabled'}>${icon(sprite)}<span>${label}</span></button>`;
@@ -2209,6 +2239,7 @@ $app.addEventListener('click', e => {
     case 'viewHero': state.ui = { def: id }; return render();
     case 'node': return enterNode(id);
     case 'intro': return closeIntro();
+    case 'pickStarter': return pickStarter(id);
     case 'buy': return buy(id);
     case 'leaveShop': return leaveShop();
     case 'eventChoice': return eventChoice(id);
@@ -2226,4 +2257,5 @@ $app.addEventListener('click', e => {
   }
 });
 
+try { document.documentElement.style.setProperty('--void', `url(${art('art/intro/void.jpg')})`); } catch (e) {}
 render(); // start on the title screen
