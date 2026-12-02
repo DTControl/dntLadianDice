@@ -62,6 +62,7 @@ const PAWN_ROWS = [
   ['Skeleton',     'Pawn',         'Undead',  45, 3, 'd6', ['Blank', 'Blank', 'Damage 1', 'Damage 1', 'Damage 2', 'Shield 1'], 'Mock undead for Edgar\'s Necromancy. Rattly, hits a little.'],
   ['Zombie',       'Pawn',         'Undead',  35, 5, 'd6', ['Blank', 'Damage 1', 'Damage 1', 'Damage 2', 'Shield 1', 'Shield 1'], 'Mock undead. Slow and tough.'],
   ['Ghoul',        'Pawn',         'Undead',  20, 4, 'd6', ['Blank', 'Damage 2', 'Damage 2', 'Damage 3', 'Shield 1', 'Blank'], 'Mock undead. The rare, hungry one.'],
+  ['Luke Simitar', 'Special pawn', 'LadTown', 1, 10, 'd6', ['Damage 3', 'Damage 3', 'Stun 2', 'Heal 3', 'Blank', 'Blank'], 'Fighter of LadTown. Met as an enemy with two thugs; some shops hire him out. Stun: hit, and that monster loses its turn.'],
   ['SGE Special',  'Special pawn', 'SGE',     10, 7, 'd6', ['Blank', 'Damage 2', 'Damage 2', 'Shield 2', 'Heal 2', 'Ranged 3 damage'], 'Placeholder. Will become a set of named characters with their own dice and abilities.'],
 ];
 
@@ -106,7 +107,7 @@ const MONSTER_ROWS = [
   ['Criminal (Caster)',   'Grunt', 'Back',   5,  7, 'd6', -1, 1, 'Caster',    null, 'Street criminal with cheap spells.'],
   ['Corrupted Guard',     'Grunt', 'Front', 10, 12, 'd6', -1, 1, 'Knight',    null, 'A town guard on the take.'],
   ['Thief',               'Grunt', 'Front',  6,  8, 'd6',  0, 1, 'Rogue',     null, 'Quick hands, quick knife.'],
-  ['Luke Simitar',        'Elite', 'Front', 13, 15, 'd6',  0, 1, 'Blade',     null, 'Unique to Act 1.'],
+  ['Luke Simitar',        'Elite', 'Front', 10, 10, 'd6',  0, 1, 'Fighter',   null, 'Unique to Act 1. Always brings two LadTown thugs. Some shops will hire him out.'],
   ['Jet Set',             'Elite', 'Back',   9, 11, 'd8', -1, 1, 'Ranger',    null, 'Unique to Act 1.'],
   ['Penumbra',            'Elite', 'Back',  11, 13, 'd8', -1, 1, 'Caster',    null, 'Unique to Act 1.'],
   ['Aelita Braum',        'Elite', 'Back',  12, 14, 'd6',  0, 1, 'Commander', 'Aelita', 'Unique to Act 1. Always brings her two grunts.'],
@@ -138,6 +139,7 @@ const MONSTER_ROWS = [
 // Bow N: ranged, aims at the back row first.             Fire N: ranged Fire bolt at anyone (a Fire shield blocks it).
 // Wave N: a wave of water hits EVERY hero in the front row.  Backstab N: goes for the weakest hero, any row.
 // Shield N: shields the most hurt ally (or itself) right away, for your whole turn.
+// Stun N: hits like a Sword and that hero doesn't roll next turn.   Heal N: heals the most hurt monster on its turn.
 // Rally N: every other monster's attack this turn gets +N.   Steal N: takes N gold (kill him first to stop it).
 const MONSTER_DICE = {
   'Thief':             ['Sword 1', 'Steal 3', 'Backstab 2', 'Sword 1', 'Steal 3', 'Blank'],
@@ -145,6 +147,7 @@ const MONSTER_DICE = {
   'Criminal (Ranger)': ['Bow 2', 'Bow 1', 'Bow 3', 'Bow 2', 'Bow 1', 'Blank'],
   'Criminal (Caster)': ['Fire 2', 'Wave 1', 'Rally 1', 'Fire 1', 'Wave 1', 'Blank'],
   'Corrupted Guard':   ['Hammer 2', 'Shield 2', 'Sword 2', 'Sword 1', 'Steal 2', 'Blank'],
+  'Luke Simitar':      ['Sword 3', 'Sword 3', 'Stun 2', 'Heal 3', 'Blank', 'Blank'],
 };
 // Meeting the same kind again: they've heard about you. Each kind can be met at most 3 times per run.
 //   Rank I: as above.  Rank II: HP x1.3, every number +1, Blank becomes Sword 1.
@@ -157,7 +160,9 @@ const FOE_ACTIONS = {
   Fire:     { attack: true,  verb: 'Burns',   ranged: true, element: 'Fire' },
   Wave:     { attack: true,  verb: 'Floods',  row: true },
   Backstab: { attack: true,  verb: 'Backstabs' },
+  Stun:     { attack: true,  verb: 'Stuns', stun: true }, // a pommel to the head: that hero doesn't roll next turn
   Hit:      { attack: true,  verb: 'Hits' }, // old plain-number monsters
+  Heal:     { attack: false, verb: 'Heals' },
   Shield:   { attack: false, verb: 'Shields' },
   Rally:    { attack: false, verb: 'Rallies' },
   Steal:    { attack: false, verb: 'Steals' },
@@ -198,6 +203,7 @@ const SQUAD_ROWS = [
   [1, [3, 4], 'Snipers',        ['Thief', 'Criminal (Ranger)', 'Criminal (Ranger)']],
   [1, [4, 5], 'The crew',       ['Corrupted Guard', 'Criminal (Knight)', 'Criminal (Ranger)', 'Criminal (Caster)']],
   [1, [4, 5], 'Gang',           ['Thief', 'Thief', 'Criminal (Ranger)', 'Criminal (Caster)']],
+  [1, [3, 5], 'Luke\'s gang',    ['Luke Simitar', 'Thug', 'Thug']], // Thug = any LadTown criminal grunt
   [1, [5, 5], 'Iron wall',      ['Corrupted Guard', 'Corrupted Guard', 'Criminal (Caster)', 'Criminal (Ranger)']],
 ];
 const SQUADS = SQUAD_ROWS.map(([act, [from, to], name, members]) => ({ act, from, to, name, members }));
@@ -293,6 +299,7 @@ const ACTIONS = {
   Taunt:        { target: 'monster', color: '#e8c8c0', ink: '#7a1a14' }, // that monster must attack him
   Rage:         { target: null,      color: '#f4c9a8', ink: '#8a2412' }, // instant: next attack x3 and hits the whole column
   Dodge:        { target: null,      color: '#e3d6f2', ink: '#5b3a8c' }, // instant: he can't be attacked this turn
+  Stun:         { target: 'monster', color: '#f2d8c8', ink: '#7a2a1a' }, // hit, and the monster loses its turn
   Boost:        { target: 'hero',    color: '#f2dfa8', ink: '#8a5a12' }, // +N to an ally's unused attack, shield or heal die
   Poison:       { target: 'monster', color: '#cfe8b0', ink: '#3a6a12' }, // that square poisons whoever stands on it, every turn
   ThickSkin:    { target: null,      color: '#cfe0c8', ink: '#2f5a22' }, // instant: shield on himself
@@ -320,6 +327,7 @@ function faceName(sd) {
     case 'Dodge': return 'dodge';
     case 'Poison': return 'poison';
     case 'ThickSkin': return num('thickskin');
+    case 'Stun': return num('stun');
     case 'Rewrite': return 'rewrite';
     case 'Boost': return num('boost');
     case 'Empower': return num('empower');
@@ -385,6 +393,7 @@ const HERO_LOOKS = {
   'Edgar':   { color: '#4e2a72', fullName: 'Edgar Poe', portrait: 'art/edgar.png', dieStyle: 'edgar', ultimate: 'Necromancy' },
   'Rodrik':  { color: '#1d5f8e', fullName: 'Rodrik Redwall', portrait: 'art/rodrik.png', dieStyle: 'rodrik', ultimate: 'Tentacle Slam 3' },
   'Kichiro': { color: '#8a6414', fullName: 'Ezume Kichiro', portrait: 'art/kichiro.png', dieStyle: 'kichiro', ultimate: 'Rewrite Fate' },
+  'Luke Simitar': { color: '#8a4a1e', portrait: 'art/lukesimitar.png', dieStyle: 'luke' },
   'Kalius':  { color: '#b8501a', fullName: 'Kalius Rainiac', portrait: 'art/kalius.png', dieStyle: 'kalius', ultimate: 'Poison Vial 4' },
   'Dundee':  { color: '#3a6a22', fullName: 'Dundee', portrait: 'art/dundee.png', dieStyle: 'dundee', ultimate: 'Chomp 7' },
   'Skeleton': { color: '#3a2a4a', portrait: 'art/undead/skeleton.png' },
@@ -427,6 +436,7 @@ function parseSide(text) {
   // named sides: an action with its own face and name
   if (/^necromancy$/i.test(body)) return { action: 'Recruit', value: 0, tags, pool: poolName('Undead'), label: 'Necromancy' };
   if ((m = body.match(/^poison\s+vial\s+(\d+)$/i))) return { action: 'Poison', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])], label: `Poison Vial ${m[1]}` };
+  if ((m = body.match(/^stun\s+(\d+)$/i))) return { action: 'Stun', value: Number(m[1]), tags, label: `Stun ${m[1]}` };
   if ((m = body.match(/^thick\s+skin\s+(\d+)$/i))) return { action: 'ThickSkin', value: Number(m[1]), tags, label: `Thick Skin ${m[1]}` };
   if ((m = body.match(/^chomp\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags, face: 'chomp', label: `Chomp ${m[1]}` };
   if (/^rewrite\s+fate$/i.test(body)) return { action: 'Rewrite', value: 0, tags, label: 'Rewrite Fate' };
