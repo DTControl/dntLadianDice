@@ -852,11 +852,12 @@ button.slot.empty.cell.is-move-target { background: #f2c25a14; border: 0; }
 @keyframes confused { 0%,100% { transform: none; } 25% { transform: rotate(-4deg); filter: hue-rotate(60deg); } 50% { transform: rotate(4deg); } 75% { transform: rotate(-2deg); filter: hue-rotate(-40deg); } }
 .cube-wrap.is-poly { perspective: none; display: grid; place-items: center; }
 .cube-wrap.is-poly canvas { width: 24cqw; height: 24cqw; image-rendering: auto; filter: drop-shadow(0 4px 6px #000a); }
-/* d10 net: 10 kites in two rows of 5, art upright */
-.net.is-kites { --c: 11.4cqw; grid-template-columns: repeat(5, var(--c)); grid-template-rows: calc(var(--c) * 1.27) calc(var(--c) * 1.27); gap: 1cqw 0.6cqw; }
-.net.is-kites .net-face { border: 0; background: none; box-shadow: none; padding: 0; clip-path: polygon(50% 0, 88.9% 80.5%, 50% 100%, 11.1% 80.5%); height: calc(var(--c) * 1.27); width: var(--c); filter: none; }
+/* d10 net: kites tessellated like the user's net. --c = box width, --w = visible kite width, --h = box height. */
+.net.is-kites { --c: 12.5cqw; --w: calc(var(--c) * 0.778); --h: calc(var(--c) * 1.27); display: block; position: relative; width: calc(var(--w) * 5.5); height: calc(var(--h) * 1.805); }
+.net.is-kites .net-face { position: absolute; top: 0; left: calc(var(--k) * var(--w) - var(--c) * 0.111); width: var(--c); height: var(--h); border: 0; background: none; box-shadow: none; padding: 0; border-radius: 0; clip-path: polygon(50% 0, 88.9% 80.5%, 50% 100%, 11.1% 80.5%); }
+.net.is-kites .net-face.is-down { top: calc(var(--h) * 0.805); left: calc((var(--k) + 1) * var(--w) - var(--c) / 2); transform: rotate(180deg); }
 .net.is-kites .net-face::before, .net.is-kites .net-face::after { display: none; }
-.net.is-kites .net-face .die.net { border-radius: 0; border: 0; }
-.net.is-kites .net-face.is-on { filter: brightness(1.35) drop-shadow(0 0 0 #fff); outline: none; }
+.net.is-kites .net-face .die.net { width: 100%; height: 100%; border-radius: 0; border: 0; }
+.net.is-kites .net-face.is-on { filter: brightness(1.45); z-index: 2; }
 .die.face.is-kite { background: none; border-color: transparent; box-shadow: none; overflow: visible; }
 .die.face.is-kite img { image-rendering: auto; filter: drop-shadow(0 1px 2px #000c); }

@@ -1277,7 +1277,10 @@ const NET6 = [[4, 1, 2], [6, 2, 1], [2, 2, 2], [3, 2, 3], [1, 2, 4], [5, 3, 2]];
 function netHtml(sides, pick, style) {
   const cell = (sd, i, r, c) => `<button class="net-face ${i === pick ? 'is-on' : ''}" data-action="side" data-id="${i}" style="grid-row:${r};grid-column:${c}" aria-label="Side ${i + 1}: ${sideName(sd)}">${faceHtml(sd, 'net', '', style)}</button>`;
   if (sides.length === 6) return `<div class="net is-cross">${NET6.map(([n, r, c]) => cell(sides[n - 1], n - 1, r, c)).join('')}</div>`;
-  if (sides.length === 10) return `<div class="net is-kites">${sides.map((sd, i) => cell(sd, i, 1 + Math.floor(i / 5), 1 + (i % 5))).join('')}</div>`; // d10: kites, 1-5 up, 6-10 down
+  if (sides.length === 10) { // d10: kites like the net, 1-5 point up, 6-10 point down slotted between them
+    const kite = (sd, i) => `<button class="net-face${i >= 5 ? ' is-down' : ''} ${i === pick ? 'is-on' : ''}" data-action="side" data-id="${i}" style="--k:${i % 5}" aria-label="Side ${i + 1}: ${sideName(sd)}">${faceHtml(sd, 'net', '', style)}</button>`;
+    return `<div class="net is-kites">${sides.map(kite).join('')}</div>`;
+  }
   return `<div class="net is-grid">${sides.map((sd, i) => cell(sd, i, 1 + Math.floor(i / 5), 1 + (i % 5))).join('')}</div>`;
 }
 // Swipe the card's 3D die to spin it; it keeps spinning a little after you let go.
