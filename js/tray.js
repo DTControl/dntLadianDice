@@ -11,7 +11,7 @@
 const Tray = (() => {
   const BASE_SPEED = 0.8;     // 1x playback runs a touch slower than real time
   const SPEEDS = [1, 2, 4];
-  const GRAVITY = -30;        // floaty: dice are tossed up and hang in the air before they land
+  const GRAVITY = -22;        // light: dice are tossed up, tumble and hang in the air before they land
   const SETTLE_MS = 1500;     // dice sit still this long after landing, so you can read every roll
   const DEPTH = 3.0;          // smaller = bigger dice (the camera frames exactly this depth)          // tray depth in world units. Width follows the box's aspect ratio
   const MAX_STEPS = 60 * 8;   // give up simulating after 8s of game time
@@ -395,7 +395,7 @@ const Tray = (() => {
     world.solver.iterations = 14;
     world.allowSleep = false;
     const mat = new CANNON.Material('dice');
-    world.addContactMaterial(new CANNON.ContactMaterial(mat, mat, { friction: 0.4, restitution: 0.32 }));
+    world.addContactMaterial(new CANNON.ContactMaterial(mat, mat, { friction: 0.3, restitution: 0.46 }));
 
     // floor + 4 walls (planes face into the tray)
     const W = width, D = DEPTH;
@@ -426,12 +426,12 @@ const Tray = (() => {
     const bodies = throws.map((t, i) => {
       const b = makeBody(t.dieKey, mat);
       b.linearDamping = 0.08;
-      b.angularDamping = 0.12;
+      b.angularDamping = 0.04; // keep tumbling
       const lane = i % lanes, col = Math.floor(i / lanes);
       b.position.set(dir * (-W / 2 + 0.8 + Math.min(col * 1.1, W / 3)), 1.8 + (i % 3) * 0.6, -D / 2 + 1 + lane * (D - 2) / Math.max(1, lanes - 1) + (Math.random() - 0.5) * 0.3);
       b.quaternion.setFromEuler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
       b.velocity.set(dir * (W * 0.75 + Math.random() * 3), 5 + Math.random() * 3, (Math.random() - 0.5) * 3); // tossed up (lower now that the camera is closer)
-      b.angularVelocity.set((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18);
+      b.angularVelocity.set((Math.random() - 0.5) * 34, (Math.random() - 0.5) * 34, (Math.random() - 0.5) * 34); // light, chaotic spin
       world.addBody(b);
       return b;
     });

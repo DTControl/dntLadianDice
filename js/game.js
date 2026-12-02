@@ -1786,11 +1786,9 @@ function controlsFor() {
   }
   if (state.phase === 'rolling') {
     return `
-      <p class="hint">Tap a die in the tray to keep it (it glows), then reroll the rest.</p>
+      <p class="hint">Tap a die to keep it (it glows). Reroll the rest, or Stay.</p>
       <div class="btns">
         ${itemsBtn()}
-        <button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>${icon('die')}Reroll <span class="pill">${state.rerolls}</span></button>
-        <button class="btn primary" data-action="done">${icon('swords')}Use dice</button>
       </div>`;
   }
   if (state.phase === 'enemy') {
@@ -1997,13 +1995,17 @@ function sideHeroUpdate() {
   const key = stars.map(h => h.id + (h.locked ? 'k' : '')).join(',');
   if (el._key !== key) {
     el._key = key;
-    if (stars.length) el.innerHTML = stars.map((h, i) => {
+    if (stars.length) el.innerHTML = '<div class="sh-figs">' + stars.map((h, i) => {
       const def = HEROES[h.hero], pic = def.card || h.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
       return `<button class="sh-fig${def.card ? '' : ' is-px'}${h.locked ? ' is-kept' : ''}" style="--i:${i};--n:${stars.length};--pc:${def.color}" data-action="card" data-id="${h.id}" aria-label="${h.name}'s card">${pic ? `<img src="${art(pic)}" alt="">` : ''}<b>${h.name}</b></button>`;
-    }).join('');
+    }).join('') + '</div><div class="sh-acts" id="shActs"></div>';
   }
   el.classList.toggle('is-on', stars.length > 0);
   el.dataset.n = stars.length;
+  // the decision sits right under the heroes: reroll the loose dice, or stay with what landed
+  const acts = $('shActs');
+  if (acts) acts.innerHTML = state.phase === 'rolling' && !state.rolling && !state.using
+    ? `<button class="btn sh-reroll" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>${icon('die')}Reroll <span class="pill">${state.rerolls}</span></button><button class="btn primary sh-stay" data-action="done">${icon('swords')}Stay</button>` : '';
 }
 Tray.onPick = key => {
   if (state.screen !== 'battle' || state.phase !== 'rolling' || state.rolling || state.using) return;
