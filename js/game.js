@@ -577,7 +577,7 @@ function pickMonsters() {
     const ok = crews.filter(q => !(lukeHired && q.members.includes('Luke Simitar')));
     const crew = pick(ok.length ? ok : crews);
     const THUGS = Object.keys(MONSTER_DICE).filter(n => n !== 'Luke Simitar' && fresh(n));
-    const out = crew.members.map(n => MONSTERS.find(m => m.name === (n === 'Thug' ? pick(THUGS.length ? THUGS : ['Thief']) : n)));
+    const out = crew.members.map(n => n === 'Thug' ? pick(THUGS.length ? THUGS : ['Thief']) : n).map(n => MONSTERS.find(m => m.name === n));
     const elites = mine.filter(m => !m.group && m.type === 'Elite' && fresh(m.name) && m.name !== 'Luke Simitar');
     if (elites.length && (out.length <= 2 || state.smallFight >= 4) && out.length < 6 && Math.random() < enc.elite) out.push(pick(elites)); // sometimes a named elite tags along
     return out;
