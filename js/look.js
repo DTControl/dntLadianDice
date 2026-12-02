@@ -43,8 +43,9 @@
   }
 
   // 7x6 pixel heart for HP, with a 1px dark outline (9x8) so it reads on any background.
-  function heart(fill, shine, line = '#14060a', shade) {
-    const rows = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+  const HEART_ROWS = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+  const SHIELD_ROWS = ['XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+  function heart(fill, shine, line = '#14060a', shade, rows = HEART_ROWS) {
     const on = (x, y) => rows[y] && rows[y][x] === 'X';
     let rects = '', edge = '', low = '';
     for (let y = -1; y <= 6; y++) for (let x = -1; x <= 7; x++) {
@@ -320,6 +321,10 @@
     root.setProperty('--felt-img', `url(${felt()})`);
     root.setProperty('--heart-full', heart('#ff3b3b', '#ffffff', '#14060a', '#b0141e'));
     root.setProperty('--heart-empty', heart('#3b2a2e', null, '#0a0305', '#2a1c20'));
+    root.setProperty('--heart-threat', heart('#ffa035', '#fff3c0', '#2a1004', '#d0601a'));
+    root.setProperty('--shield-full', heart('#5a9ae8', '#e8f4ff', '#08142a', '#2a5aa0', SHIELD_ROWS));
+    root.setProperty('--shield-warded', heart('#b070f0', '#f4e8ff', '#160828', '#6a30a8', SHIELD_ROWS));
+    root.setProperty('--shield-threat', heart('#ffa035', '#fff3c0', '#2a1004', '#d0601a', SHIELD_ROWS));
     root.setProperty('--stone', `url(${stoneWall()})`);
     root.setProperty('--arena', `url(${arena()})`);
     root.setProperty('--castle', `url(${castleScene()})`);

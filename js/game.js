@@ -52,7 +52,7 @@ $app.innerHTML = `
   <section class="board">
     <div class="field">
       <section class="monsters" id="monsters"></section>
-      <section class="tray-box" id="trayBox"><section class="tray" id="tray" aria-label="Dice tray"></section><div class="side-hero" id="sideHero" aria-hidden="true"></div></section>
+      <section class="tray-box" id="trayBox"><section class="tray" id="tray" aria-label="Dice tray"></section><div class="side-hero" id="sideHero" aria-hidden="true"></div><div class="tray-acts" id="trayActs"></div></section>
       <div class="party" id="party"></div>
     </div>
     <footer class="controls" id="controls"></footer>
@@ -1399,13 +1399,41 @@ function chooseHero(key) {
 
 // ---------- render ----------
 
-// HP as pixel hearts: one heart per point.
-function hearts(hp, max) {
+// HP as pixel hearts: each heart is 2 HP, so a half heart is 1. No number: the hearts are the number.
+// threat: HP about to be lost to visible enemy intents (those halves glow orange).
+// shield / shieldThreat: shield points, drawn as pixel shields in the same row (2 per pip).
+function hearts(hp, max, o = {}) {
   const n = Math.max(0, hp);
+  const after = Math.max(0, n - (o.threat || 0));
+  const half = p => p > n ? 'e' : p > after ? 't' : 'f'; // HP point p: empty, threatened, full
   let out = '';
-  for (let i = 0; i < max; i++) out += `<i class="ht ${i < n ? 'full' : ''}"></i>`;
+  for (let i = 0; i < Math.ceil(max / 2); i++) {
+    const a = 2 * i + 1, b = 2 * i + 2;
+    out += `<i class="ht l-${half(a)} r-${b > max ? 'x' : half(b)}${b > max ? ' is-half' : ''}"></i>`;
+  }
+  const sh = Math.max(0, o.shield || 0), keep = Math.max(0, sh - (o.shieldThreat || 0));
+  const sHalf = p => p > keep ? 't' : 'f';
+  for (let i = 0; i < Math.ceil(sh / 2); i++) {
+    const a = 2 * i + 1, b = 2 * i + 2;
+    out += `<i class="ht sh l-${sHalf(a)} r-${b > sh ? 'x' : sHalf(b)}${b > sh ? ' is-half' : ''}${o.warded ? ' is-warded' : ''}"></i>`;
+  }
   const low = n > 0 && n <= Math.max(2, Math.ceil(max / 4));
-  return `<div class="hearts${low ? ' is-low' : ''}${n === 0 ? ' is-zero' : ''}" title="${n}/${max} HP" aria-label="${n} of ${max} HP">${out}<b class="hp-n">${n}</b></div>`;
+  const tip = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
+  const width = max / 2 + sh / 2 + (sh ? 0.3 : 0); // in hearts, so the row can size its hearts to fit the token
+  return `<div class="hearts${low ? ' is-low' : ''}${n === 0 ? ' is-zero' : ''}${o.threat ? ' is-threat' : ''}" style="--hn:${Math.max(3, width).toFixed(1)}" title="${tip}" aria-label="${tip}">${out}</div>`;
+}
+
+// What the visible enemy intents will do to this hero: HP lost after shields, and shield used up.
+function incoming(h) {
+  if (h.untargetable || h.dead) return { hp: 0, shield: 0 };
+  let sh = h.shield || 0, hp = 0;
+  for (const m of state.monsters) {
+    if (!aimVisible(m) || m.confused || m.intent.targetId !== h.id) continue;
+    if (m.element && (h.wards || []).includes(m.element)) continue;
+    const raw = m.intent.roll.value || 0, b = Math.min(sh, raw);
+    sh -= b; hp += raw - b;
+  }
+  return { hp: Math.min(hp, h.hp), shield: (h.shield || 0) - sh };
 }
 
 function hpBar(hp, max) {
@@ -1442,8 +1470,8 @@ function monsterHtml(m) {
     <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
-      <div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span></div>
-      ${hearts(m.hp, m.maxHp)}
+      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span></div>
+      ${hearts(m.hp, m.maxHp, { threat: m.confused && m.intent && !dead ? Math.min(m.hp, m.intent.roll.value || 0) : 0 })}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
       ${m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
       ${hit ? `<div class="float">-${hit}</div>` : ''}
@@ -1478,6 +1506,20 @@ function dieBadge(h) {
   return `<div class="die badge${reach}${bonus}" title="${tip}" data-die="${h.id}" style="background:${bonus ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : NO_NUMBER[r.action] || r.value}</div>`;
 }
 
+// Tokens: the face fills the whole token until a die lands, then shrinks to its corner as the die pops in.
+// render() rebuilds the DOM, so remember when each token changed and resume the animation where it was.
+const SHIFT = new Map(), SHIFT_MS = 560;
+function tokenShift(id, bare) {
+  const now = performance.now();
+  let s = SHIFT.get(id);
+  if (!s) SHIFT.set(id, s = { bare, t: -1e9 });
+  else if (s.bare !== bare) { s.bare = bare; s.t = now; }
+  const el = now - s.t;
+  const cls = bare ? ' is-bare' : '';
+  if (el >= SHIFT_MS || INSTANT) return { cls, style: '' };
+  return { cls: cls + (bare ? ' just-cleared' : ' just-rolled'), style: ` style="--shift-t:-${Math.round(el)}ms"` };
+}
+
 function heroHtml(h) {
   const formation = state.phase === 'formation';
   const canMove = formation; // in a fight, moving costs the unit's die (Move button)
@@ -1486,7 +1528,7 @@ function heroHtml(h) {
   if (h.dead) {
     return `<div class="slot hero ${kindClass(h)} is-dead" aria-label="${h.name} dead">
       <div class="h-name">${h.name}</div>
-      <div class="pf-wrap">${portraitHtml(h)}<div class="tomb">✝</div></div>
+      <div class="pf-wrap is-bare">${portraitHtml(h)}<div class="tomb">✝</div></div>
       <div class="h-dead">dead</div>
     </div>`;
   }
@@ -1527,13 +1569,13 @@ function heroHtml(h) {
       <button class="h-body" data-action="${action}" data-id="${action === 'moveHere' ? `${h.row}:${h.pos}` : h.id}" ${enabled ? '' : 'disabled'}
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
         <div class="h-name">${h.nick || h.name}</div>
-        <div class="pf-wrap">${portraitHtml(h)}${dieBadge(h)}</div>
-        ${hearts(h.hp, h.maxHp)}
-        ${h.shield || h.untargetable || h.rage || h.reflect || h.regen ? `<div class="h-foot">
+        ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}</div>`; })()}
+        ${(() => { const inc = incoming(h); return hearts(h.hp, h.maxHp, { threat: inc.hp, shield: h.shield, shieldThreat: inc.shield, warded: (h.wards || []).length > 0 }); })()}
+        ${h.untargetable || h.rage || h.reflect || h.regen || (h.wards || []).length ? `<div class="h-foot">
           ${h.rage ? '<span class="h-rage" title="Rage: next attack x3, hits the whole column">RAGE</span>' : ''}
           ${h.regen ? `<span class="h-regen" title="Regen: heals ${h.regen} at the start of next turn, then drops by 1">✚${h.regen}</span>` : ''}
           ${h.reflect ? `<span class="h-reflect" title="Retribution: reflects damage for ${h.reflect} more turn(s)">⟲${h.reflect}</span>` : ''}
-          ${h.shield ? `<span class="h-shield${(h.wards || []).length ? ' is-warded' : ''}" title="Shield: blocks ${h.shield} damage${(h.wards || []).map(w => `, and all ${w} damage`).join('')}">◆${h.shield}</span>` : ''}
+          ${(h.wards || []).length ? `<span class="h-shield is-warded" title="Blocks all ${h.wards.join(' and ')} damage">${h.wards.join(' ')}</span>` : ''}
           ${h.untargetable ? '<span class="h-untarget" title="Can\'t be attacked this turn">⊘</span>' : ''}
         </div>` : ''}
       </button>
@@ -1786,7 +1828,7 @@ function controlsFor() {
   }
   if (state.phase === 'rolling') {
     return `
-      <p class="hint">Tap a die to keep it (it glows). Reroll the rest, or Stay.</p>
+      <p class="hint">Tap a die or a hero to keep it. Reroll the rest, or Stay.</p>
       <div class="btns">
         ${itemsBtn()}
       </div>`;
@@ -1987,29 +2029,46 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const D20 = `<svg class="d20" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M16 2 29 9.5v13L16 30 3 22.5v-13z"/><path d="M16 2 9 12h14zM9 12l-6 10.5M23 12l6 10.5M9 12l7 11 7-11M16 23v7M3 22.5 16 23l13-.5"/></g></svg>`;
 
 // The heroes about to roll (and rolling) stand big beside the tray, outside the rolling area. Never pawns.
+// The heroes stand side by side across the whole tray, behind the dice: one slanted panel each.
+// A kept hero's panel lights up. Reroll / Stay sit on the tray's bottom edge, right under them.
 function sideHeroUpdate() {
   const el = $('sideHero'); if (!el) return;
   const pawnsLeft = livingHeroes().some(h => h.pawn) && !state.pawnsRolled;
   const on = state.screen === 'battle' && !state.using && ((state.phase === 'intent' && !state.rolling && !pawnsLeft) || state.phase === 'rolling');
   const stars = on ? livingHeroes().filter(h => !h.pawn) : [];
-  const key = stars.map(h => h.id + (h.locked ? 'k' : '')).join(',');
+  const key = stars.map(h => h.id).join(',');
   if (el._key !== key) {
     el._key = key;
-    if (stars.length) el.innerHTML = '<div class="sh-figs">' + stars.map((h, i) => {
+    el.innerHTML = stars.map((h, i) => {
       const def = HEROES[h.hero], pic = def.card || h.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
-      return `<button class="sh-fig${def.card ? '' : ' is-px'}${h.locked ? ' is-kept' : ''}" style="--i:${i};--n:${stars.length};--pc:${def.color}" data-action="card" data-id="${h.id}" aria-label="${h.name}'s card">${pic ? `<img src="${art(pic)}" alt="">` : ''}<b>${h.name}</b></button>`;
-    }).join('') + '</div><div class="sh-acts" id="shActs"></div>';
+      return `<div class="sh-fig${def.card ? '' : ' is-px'}" data-id="${h.id}" style="--i:${i};--n:${stars.length};--pc:${def.color}">${pic ? `<img src="${art(pic)}" alt="">` : ''}<b>${h.nick || h.name}</b><span class="sh-kept">Kept</span></div>`;
+    }).join('');
   }
+  const showKept = state.phase === 'rolling';
+  for (const f of el.children) { const h = hero(f.dataset.id); f.classList.toggle('is-kept', !!(showKept && h && h.locked)); }
   el.classList.toggle('is-on', stars.length > 0);
+  el.classList.toggle('is-rolling', state.phase === 'rolling');
   el.dataset.n = stars.length;
-  // the decision sits right under the heroes: reroll the loose dice, or stay with what landed
-  const acts = $('shActs');
-  if (acts) acts.innerHTML = state.phase === 'rolling' && !state.rolling && !state.using
+  const acts = $('trayActs');
+  const html = state.screen === 'battle' && state.phase === 'rolling' && !state.rolling && !state.using
     ? `<button class="btn sh-reroll" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>${icon('die')}Reroll <span class="pill">${state.rerolls}</span></button><button class="btn primary sh-stay" data-action="done">${icon('swords')}Stay</button>` : '';
+  if (acts && acts._html !== html) { acts.innerHTML = html; acts._html = html; }
+}
+// The hero panel under a screen x (the panels sit behind the dice canvas).
+function panelAt(x) {
+  const el = $('sideHero'); if (!el || !el.classList.contains('is-on')) return null;
+  for (const f of el.children) { const r = f.getBoundingClientRect(); if (x >= r.left && x <= r.right) return f.dataset.id; }
+  return null;
 }
 Tray.onPick = key => {
   if (state.screen !== 'battle' || state.phase !== 'rolling' || state.rolling || state.using) return;
   toggleLock(key.split(':')[0]);
+};
+Tray.onTapEmpty = (x, y) => {
+  if (state.screen !== 'battle' || state.rolling || state.using) return;
+  const id = panelAt(x); if (!id) return;
+  if (state.phase === 'rolling') toggleLock(id);
+  else if (state.phase === 'intent') { state.ui = { card: id }; render(); }
 };
 
 function render() {

@@ -227,7 +227,7 @@ const Tray = (() => {
     el.appendChild(speedBtn);
     showSpeed();
     // tap the tray while dice roll to skip to the landing; once they lie still, a tap picks the die under the finger
-    el.addEventListener('click', e => { if (isOpen) { skip = true; return; } const k = pickAt(e.clientX, e.clientY); if (k && onPick) onPick(k); });
+    el.addEventListener('click', e => { if (isOpen) { skip = true; return; } const k = pickAt(e.clientX, e.clientY); if (k && onPick) onPick(k); else if (!k && onTapEmpty && !e.target.closest('button, a')) onTapEmpty(e.clientX, e.clientY); });
 
     if (typeof THREE === 'undefined' || typeof CANNON === 'undefined') return;
     try {
@@ -338,7 +338,7 @@ const Tray = (() => {
     }
     draw();
   }
-  let onPick = null;
+  let onPick = null, onTapEmpty = null;
 
   function removeDie(key) {
     const d = dice.get(key);
@@ -579,5 +579,5 @@ const Tray = (() => {
     const g = canvas.getContext('2d'); g.clearRect(0, 0, w, h); g.drawImage(mini.r.domElement, 0, 0, w, h);
   }
 
-  return { pickAt, setLocked, set onPick(fn) { onPick = fn; }, get count() { return dice.size; }, drawDie, get speed() { return SPEEDS[speedIdx]; }, init, open, close, roll, flyOut, preload, cycleSpeed, speedLabel, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
+  return { pickAt, setLocked, set onPick(fn) { onPick = fn; }, set onTapEmpty(fn) { onTapEmpty = fn; }, get count() { return dice.size; }, drawDie, get speed() { return SPEEDS[speedIdx]; }, init, open, close, roll, flyOut, preload, cycleSpeed, speedLabel, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
 })();

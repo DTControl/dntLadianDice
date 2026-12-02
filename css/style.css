@@ -259,10 +259,10 @@ img.px.big { width: 44px; height: 44px; }
 .ht { width: var(--hs); height: calc(var(--hs) * 8 / 9); background: var(--heart-empty) center / contain no-repeat; image-rendering: pixelated; }
 .ht.full { background-image: var(--heart-full); filter: drop-shadow(0 0 3px rgba(255, 70, 60, 0.65)); }
 .hp-n { font: 700 calc(var(--hs) * 0.95)/1 var(--font-num); color: #fff; margin-left: 3px; text-shadow: 0 0 0 #000, 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
-.hearts.is-low .ht.full { animation: heart-beat 0.9s ease-in-out infinite; }
+.hearts.is-low .ht:not(.sh) { animation: heart-beat 0.9s ease-in-out infinite; }
 .hearts.is-low .hp-n { color: #ff6a5a; }
 @keyframes heart-beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(1); } 45% { transform: scale(1.15); } }
-.is-hit .hearts { animation: hearts-hit 0.5s steps(4) 1; }
+.is-hit .hearts { animation: hearts-hit 0.5s ease-out 1; }
 @keyframes hearts-hit { 0% { transform: translateX(0); background: rgba(180, 20, 20, 0.85); } 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 100% { transform: translateX(0); } }
 .monster .hearts { --hs: 15px; justify-content: flex-start; }
 .row.is-compact .hearts { --hs: clamp(10px, calc(var(--pf, 48px) / 4.2), 16px); padding: 2px; }
@@ -1463,3 +1463,103 @@ body[data-bg="town"] .wall .window { display: none; }
 .board .party .slot.hero.is-ready { box-shadow: inset 0 0 0 2px #ffd98acc; }
 .monster .pf-wrap, .board .party .pf-wrap { --pf: min(86cqw, 64cqh); }
 .tk-name, .board .party .h-name { position: relative; z-index: 4; }
+
+/* ---- v0.19: hearts are 2 HP (half hearts), incoming damage glows orange, shields sit in the row ---- */
+.ht { position: relative; flex: none; filter: none; }
+.ht::before, .ht::after { content: ''; position: absolute; top: 0; bottom: 0; width: 50%; background-repeat: no-repeat; background-size: 200% 100%; image-rendering: pixelated; }
+.ht::before { left: 0; background-position: left center; }
+.ht::after { right: 0; background-position: right center; }
+.ht.l-f::before, .ht.r-f::after { background-image: var(--heart-full); }
+.ht.l-t::before, .ht.r-t::after { background-image: var(--heart-threat); animation: threat-glow 0.9s ease-in-out infinite alternate; }
+.hearts .ht.l-f:not(.sh) { filter: drop-shadow(0 0 2px rgba(255, 70, 60, 0.6)); }
+.hearts .ht.l-t, .hearts .ht.r-t { filter: drop-shadow(0 0 3px rgba(255, 150, 40, 0.85)); }
+.ht.is-half { width: calc(var(--hs) * 0.5); background-size: 200% 100%; background-position: left center; }
+.ht.is-half::before { width: 100%; }
+.ht.is-half::after { display: none; }
+.ht.sh { background: none; }
+.ht.sh.l-f::before, .ht.sh.r-f::after { background-image: var(--shield-full); }
+.ht.sh.is-warded.l-f::before, .ht.sh.is-warded.r-f::after { background-image: var(--shield-warded); }
+.ht.sh.l-t::before, .ht.sh.r-t::after { background-image: var(--shield-threat); }
+.hearts .ht.sh { filter: drop-shadow(0 0 2px rgba(90, 160, 255, 0.7)); }
+.ht:not(.sh) + .ht.sh { margin-left: calc(var(--hs) * 0.3); }
+@keyframes threat-glow { from { opacity: 0.5; } to { opacity: 1; } }
+.hp-n { display: none; }
+
+/* ---- v0.19: the face is the whole token until a die lands, then shrinks into the corner ---- */
+.monster .pf-wrap > .portrait, .board .party .pf-wrap > .portrait { transform-origin: 0 0; }
+.monster .pf-wrap.is-bare > .portrait, .board .party .pf-wrap.is-bare > .portrait { width: 100%; height: 100%; font-size: 30cqw; }
+.monster .pf-wrap.is-bare .die.badge, .board .party .pf-wrap.is-bare .die.badge { opacity: 0; animation: none; }
+.pf-wrap.just-rolled > .portrait { animation: pf-shrink .5s cubic-bezier(.3, .9, .3, 1) both; animation-delay: var(--shift-t, 0ms); }
+.pf-wrap.just-rolled .die.badge { animation: die-pop .46s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(var(--shift-t, 0ms) + 90ms); }
+.pf-wrap.just-cleared > .portrait { animation: pf-grow .5s cubic-bezier(.3, .9, .3, 1) both; animation-delay: var(--shift-t, 0ms); }
+@keyframes pf-shrink { from { transform: scale(2.0833); } to { transform: none; } }
+@keyframes pf-grow { from { transform: scale(.48); } to { transform: none; } }
+@keyframes die-pop { from { opacity: 0; transform: scale(.35) rotate(-18deg); } to { opacity: 1; transform: none; } }
+.board .party .tomb { z-index: 3; }
+
+/* ---- v0.19: the hero roll. All the heroes side by side across the tray, behind the dice ---- */
+.tray-box { margin-bottom: 14px; }
+.tray-box > .tray { position: relative; z-index: 1; }
+.side-hero, .side-hero.is-on { position: absolute; inset: 0; z-index: 0; flex: none; display: flex; overflow: hidden; clip-path: none; pointer-events: none; }
+.side-hero { --sl: 16px; }
+.side-hero .sh-fig {
+  position: relative; inset: auto; width: auto; height: 100%; right: auto; bottom: auto; flex: 1 1 0; min-width: 0;
+  margin-left: calc(var(--sl) * -1); clip-path: polygon(var(--sl) 0, 100% 0, calc(100% - var(--sl)) 100%, 0 100%);
+  background: color-mix(in srgb, var(--pc) 45%, #0b0705); overflow: hidden;
+  animation: shp-in .5s cubic-bezier(.2, 1, .3, 1) both; animation-delay: calc(var(--i) * 70ms);
+}
+.side-hero .sh-fig:first-child { margin-left: 0; clip-path: polygon(0 0, 100% 0, calc(100% - var(--sl)) 100%, 0 100%); }
+.side-hero .sh-fig:last-child { clip-path: polygon(var(--sl) 0, 100% 0, 100% 100%, 0 100%); }
+.side-hero .sh-fig:only-child { clip-path: none; }
+.side-hero .sh-fig img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%;
+  -webkit-mask-image: none; mask-image: none; filter: none;
+}
+.side-hero[data-n="1"] .sh-fig img, .side-hero[data-n="2"] .sh-fig img { object-position: 50% 5%; }
+.side-hero .sh-fig.is-px img { image-rendering: pixelated; }
+/* dim veil so the dice read on top; a kept hero's veil lifts */
+.side-hero .sh-fig::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(180deg, #0b0705cc 0%, #0b070566 26%, #0b0705a0 60%, #0b0705e0 100%);
+  transition: opacity .3s ease;
+}
+.side-hero.is-rolling .sh-fig::after { opacity: 1; }
+.side-hero .sh-fig::before { /* thin dark seam between panels */
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--pc) 80%, #fff 10%);
+  transition: box-shadow .3s ease;
+}
+.side-hero .sh-fig.is-kept::after { opacity: .15; }
+.side-hero .sh-fig.is-kept::before { box-shadow: inset 0 4px 0 var(--gold-hi), inset 0 -4px 0 var(--gold-hi), inset 0 0 18px #ffd24a99; }
+.side-hero .sh-fig b {
+  position: absolute; z-index: 3; left: 0; right: 0; top: 6px; bottom: auto; padding: 0 calc(var(--sl) * .7);
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: clip; display: block;
+  font: 400 clamp(13px, 4.2vw, 22px)/1 'Jacquard 24', var(--font-display); color: #fff4dc;
+  text-shadow: 2px 2px 0 #000, 0 0 8px color-mix(in srgb, var(--pc) 80%, #000);
+}
+.side-hero:not([data-n="1"]):not([data-n="2"]) .sh-fig b { display: block; }
+.side-hero .sh-fig.is-kept b { color: var(--gold-hi); }
+.side-hero .sh-fig.is-kept b::after { content: none; }
+.sh-kept {
+  position: absolute; z-index: 3; left: 50%; top: calc(12px + clamp(13px, 4.2vw, 22px)); transform: translateX(-50%) scale(.6); opacity: 0;
+  font: 400 clamp(11px, 3.4vw, 15px)/1 'Pixelify Sans', var(--font-display); letter-spacing: 1px; text-transform: uppercase;
+  color: #2a1606; background: var(--gold); padding: 2px 6px; box-shadow: 0 0 0 2px #0b0705, 0 0 12px #ffd24acc;
+  transition: opacity .2s ease, transform .3s cubic-bezier(.2, 1.6, .4, 1);
+}
+.sh-fig.is-kept .sh-kept { opacity: 1; transform: translateX(-50%) scale(1); }
+@keyframes shp-in { from { opacity: 0; transform: translateY(24%); } to { opacity: 1; transform: none; } }
+
+/* Reroll / Stay: a pair of buttons sitting on the tray's bottom edge, right under the heroes */
+.tray-acts { position: absolute; z-index: 6; left: 50%; bottom: -26px; transform: translateX(-50%); display: flex; gap: 10px; pointer-events: none; }
+.tray-acts:empty { display: none; }
+.tray-acts .btn {
+  pointer-events: auto; min-height: 36px; padding: 4px 14px; font-size: clamp(13px, 4vw, 17px); gap: 6px; white-space: nowrap;
+  box-shadow: 0 0 0 2px #0b0705, 0 5px 12px #000d; animation: sh-act-in .35s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.tray-acts .btn .px { width: 18px; height: 18px; }
+.tray-acts .btn .pill { padding: 1px 6px; font-size: 11px; }
+.tray-acts .sh-stay { animation-delay: .06s; }
+/* hearts size themselves to fill the token's width: few hearts are big, a boss's many are smaller */
+.monster .hearts, .board .party .hearts { --hs: clamp(6px, calc(84cqw / max(5, var(--hn, 5))), 18px); gap: 0; padding: 2px 3px; margin-top: 1.5cqh; max-width: 100%; flex-wrap: wrap; }
+.monster .pf-wrap, .board .party .pf-wrap { --pf: min(84cqw, 58cqh); }
+.tray-box .tray-speed { top: auto; bottom: 6px; right: 6px; z-index: 5; }
