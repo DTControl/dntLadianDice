@@ -511,5 +511,31 @@ const Tray = (() => {
 
   function clearDice() { for (const key of [...dice.keys()]) removeDie(key); draw(); }
 
-  return { get speed() { return SPEEDS[speedIdx]; }, init, open, close, roll, flyOut, preload, cycleSpeed, speedLabel, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
+  // A die drawn on its own (hero card): one shared offscreen renderer, copied into the card's 2D canvas,
+  // so re-rendering the card never piles up WebGL contexts. rx/ry in degrees.
+  let mini = null;
+  function drawDie(canvas, dieKey, specs, rx, ry) {
+    if (!SHAPES[dieKey] || !canvas) return;
+    if (!mini) {
+      const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      const sc = new THREE.Scene();
+      sc.add(new THREE.AmbientLight(0xffffff, 0.62));
+      const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 3, 4); sc.add(dl);
+      const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20); cam.position.set(0, 0, 3.6);
+      mini = { r, sc, cam, mesh: null, id: '' };
+    }
+    const id = dieKey + JSON.stringify(specs);
+    if (mini.id !== id) {
+      if (mini.mesh) mini.sc.remove(mini.mesh);
+      mini.mesh = new THREE.Mesh(geometries[dieKey] || buildGeometry(SHAPES[dieKey]), makeMaterials(specs));
+      mini.sc.add(mini.mesh); mini.id = id;
+    }
+    const w = canvas.width, h = canvas.height;
+    mini.r.setSize(w, h, false);
+    mini.mesh.rotation.set(rx * Math.PI / 180, ry * Math.PI / 180, 0);
+    mini.r.render(mini.sc, mini.cam);
+    const g = canvas.getContext('2d'); g.clearRect(0, 0, w, h); g.drawImage(mini.r.domElement, 0, 0, w, h);
+  }
+
+  return { drawDie, get speed() { return SPEEDS[speedIdx]; }, init, open, close, roll, flyOut, preload, cycleSpeed, speedLabel, clear: clearDice, get ready() { return ready; }, get isOpen() { return isOpen; } };
 })();

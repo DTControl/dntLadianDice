@@ -19,6 +19,9 @@ const HERO_ROWS = [
   ['Akuma', 1, 12, 'd6', ['Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Rage'], 'Brawler / Fire Elemental', 'No', null, 'Fire punches leave 1 Burn per hit (stacks). Fire shield also blocks all Fire damage. Ultimate: Rage.'],
   ['Akuma', 2, null, null, [], 'Brawler / Fire Elemental', null, null, 'Design me: better dice than level 1'],
   ['Akuma', 3, null, null, [], 'Brawler / Fire Elemental', null, null, null],
+  ['Gideon', 1, 7, 'd10', ['Confuse', 'Ranged 2 damage +Evil', 'Ranged 2 damage +Evil', 'Ranged 2 damage +Evil', 'Empower 1', 'Empower 1', 'Empower 1', 'Empower 1', 'Blank', 'Blank'], 'Caster', 'No', null, 'Full name Gideon Starlight. Ultimate: Confuse. Evil orb = ranged magic attack. Empower = +1 to an ally\'s attack die. HP 7 is a placeholder.'],
+  ['Gideon', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
+  ['Gideon', 3, null, null, [], 'Caster', null, null, null],
   ['Hero 2',  1, 9,  'd6',  ['Blank', 'Damage 1', 'Damage 2', 'Damage 3', 'Damage 3', 'Damage 5'], 'Blade', 'No', 'Twin Fang', 'Placeholder hero, offered as a pick after fight 1'],
   ['Hero 3',  1, 11, 'd6',  ['Damage 1', 'Damage 2', 'Damage 2', 'Damage 3', 'Damage 4', 'Damage 6'], 'Brute', 'No', null, 'Placeholder hero, offered as a pick after fight 1'],
   ['Hero 4',  1, 7,  'd6',  ['Blank', 'Damage 1 +Ranged', 'Damage 2 +Ranged', 'Damage 2 +Ranged', 'Damage 3 +Ranged', 'Damage 3 +Ranged'], 'Archer', 'No', 'Explode', 'Placeholder hero, offered as a pick after fight 1'],
@@ -118,8 +121,8 @@ const RULES = {
   rerollsPerTurn: 2,
   monstersPerFight: 2,
   monsterHpGrowth: 0.20,     // per fight after the first one of each act (on top of the act's HP x)
-  maxParty: 12,
-  maxPerRow: 6,              // and the backline can never outnumber the frontline
+  maxParty: 9,
+  maxPerRow: 3,              // 3x3 grid: Frontline, Midline, Backline. No row can have more people than the frontline
   healBetweenFights: true,
   deadStayDead: true,
   startingHero: 'Laedina',
@@ -134,6 +137,8 @@ const ACTIONS = {
   Heal:         { target: 'hero',    color: '#d3ecd5', ink: '#256b35' },
   Untargetable: { target: 'hero',    color: '#e3d6f2', ink: '#5b3a8c' }, // target can't be attacked this turn
   Recruit:      { target: null,      color: '#f2e2b8', ink: '#7a5512' }, // instant: a pawn from the pool joins
+  Empower:      { target: 'hero',    color: '#f2dfa8', ink: '#8a5a12' }, // +N to an ally's unused attack die
+  Confuse:      { target: 'monster', color: '#e7c8f2', ink: '#5b2a86' }, // that monster's next attack hits itself
   Rage:         { target: null,      color: '#f4c9a8', ink: '#8a2412' }, // instant: next attack x3 and hits the whole column
   Blank:        { target: null,      color: '#8f979c', ink: '#5a6166' },
 };
@@ -149,12 +154,16 @@ function faceName(sd) {
     case 'Untargetable': return 'untargetable';
     case 'Recruit': return 'recruit';
     case 'Rage': return 'rage';
+    case 'Confuse': return 'confuse';
+    case 'Empower': return num('empower');
     case 'Damage': return num((sd.tags || []).includes('ranged') ? 'bow' : 'sword');
     case 'Shield': return num('shield');
     case 'Heal': return num('heal');
   }
   return null;
 }
+// d10 styles whose faces are kites on a transparent square (drawn on the d10 template).
+const KITE_STYLES = new Set(['gideon']);
 function faceArt(sd, style) {
   const name = faceName(sd);
   if (!name) return null;
@@ -201,6 +210,7 @@ const HERO_LOOKS = {
   // fullName: shown on the card. ultimate: the side shown in the emblem next to the name (her signature move).
   'Laedina': { color: '#1f5a32', fullName: 'Laedina Lolar', portrait: 'art/laedina.png', dieStyle: 'laedina', ultimate: 'Recruit SGE member' },
   'Akuma':   { color: '#8a2412', fullName: 'Akuma', portrait: 'art/akuma.png', dieStyle: 'akuma', ultimate: 'Rage' },
+  'Gideon':  { color: '#5b2a86', fullName: 'Gideon Starlight', portrait: 'art/gideon.png', dieStyle: 'gideon', ultimate: 'Confuse' },
   'Hero 2':  { color: '#a14a3a', portrait: null },
   'Hero 3':  { color: '#8a6a2e', portrait: null },
   'Hero 4':  { color: '#3f7a52', portrait: null },
@@ -275,6 +285,7 @@ const ROLES = {
   Ranger:    'Tricky to hit, and can target the backline.',
   Commander: 'Summons and controls units that empower them.',
   Brawler:   'Fights up close from the frontline, trading heavy hits.',
+  Caster:    'Casts magic from any row: spells, curses and boosts for allies.',
   'Fire Elemental': 'Wields fire: their attacks carry the Fire element and leave enemies burning.',
 };
 

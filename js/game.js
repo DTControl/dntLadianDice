@@ -28,6 +28,7 @@ const state = {
   rerolls: REROLLS_PER_TURN,
   rolling: false,     // dice are in the air
   selected: null,     // hero id whose side is picked for use
+  moving: null,       // hero id that skips their die to move (swap places) instead
   hits: {},           // unit id -> damage taken (for the flash)
   heals: {},          // unit id -> HP healed (for the flash)
   bag: {},            // consumable id -> count
@@ -46,8 +47,11 @@ $app.innerHTML = `
   <header class="top" id="top"></header>
   <section class="monsters" id="monsters"></section>
   <section class="tray" id="tray" aria-label="Dice tray"></section>
-  <section class="party" id="party"></section>
-  <footer class="controls" id="controls"></footer>
+  <section class="board">
+    <div class="party" id="party"></div>
+    <footer class="controls" id="controls"></footer>
+  </section>
+  <p class="hint-bar" id="hint"></p>
   <svg class="aims" id="aims" aria-hidden="true"></svg>
   <div id="screen"></div>
   <div id="overlays"></div>`;
@@ -97,16 +101,19 @@ function livingHeroes() { return state.heroes.filter(h => !h.dead); }
 function livingMonsters() { return state.monsters.filter(m => m.hp > 0); }
 function hero(id) { return state.heroes.find(h => h.id === id); }
 
-// ---------- board positions: 2 rows x 6 cells ----------
+// ---------- board positions: 3x3 grid (Frontline, Midline, Backline x 3 cells) ----------
+const ROWS = ['front', 'mid', 'back'];
+const ROW_NAMES = { front: 'Frontline', mid: 'Midline', back: 'Backline' };
 
-function memberAt(row, pos) { return state.heroes.find(h => h.row === row && h.pos === pos); }
+// The living own a cell; a fallen unit only leaves a tomb there until someone steps in.
+function memberAt(row, pos) { return state.heroes.find(h => !h.dead && h.row === row && h.pos === pos); }
 function freePos(row) {
   for (let p = 0; p < ROW_SIZE; p++) if (!memberAt(row, p)) return p;
   return null;
 }
 // Put a new member in their preferred row, or the other one if it's full. False = no room.
 function seat(m, row) {
-  for (const r of [row, row === 'front' ? 'back' : 'front']) {
+  for (const r of [row, ...ROWS.filter(x => x !== row)]) {
     const p = freePos(r);
     if (p != null) { m.row = r; m.pos = p; return true; }
   }
@@ -114,8 +121,9 @@ function seat(m, row) {
 }
 // Where a newcomer goes: back if that keeps back <= front, else front.
 function newcomerRow(preferBack) {
-  const { front, back } = rowCounts();
-  return preferBack && back + 1 <= front ? 'back' : 'front';
+  const c = rowCounts();
+  if (preferBack) for (const r of ['back', 'mid']) if (c[r] + 1 <= c.front && freePos(r) != null) return r;
+  return freePos('front') != null ? 'front' : preferBack ? 'back' : 'mid';
 }
 
 // ---------- setup ----------
@@ -311,23 +319,24 @@ function setupFight() {
 
 function rowCounts() {
   const alive = livingHeroes();
-  return { front: alive.filter(h => h.row === 'front').length, back: alive.filter(h => h.row === 'back').length };
+  return Object.fromEntries(ROWS.map(r => [r, alive.filter(h => h.row === r).length]));
 }
 
-// Backline can't outnumber the frontline, and each row holds at most 6.
+// No row can have more people than the frontline, and each row holds at most 3.
 function formationProblem() {
-  const { front, back } = rowCounts();
-  if (front > ROW_SIZE || back > ROW_SIZE) return `A row holds at most ${ROW_SIZE}.`;
-  if (back > front) return 'The backline can\'t have more people than the frontline.';
+  const c = rowCounts();
+  if (ROWS.some(r => c[r] > ROW_SIZE)) return `A row holds at most ${ROW_SIZE}.`;
+  if (c.mid > c.front || c.back > c.front) return 'No row can have more people than the frontline.';
   return null;
 }
 
 function swapRow(id) {
   const h = hero(id);
   if (!h || h.dead) return;
-  const to = h.row === 'front' ? 'back' : 'front';
+  const i = ROWS.indexOf(h.row);
+  const to = [1, 2].map(k => ROWS[(i + k) % 3]).find(r => freePos(r) != null); // next row down that has room
+  if (!to) return;
   const p = freePos(to);
-  if (p == null) return;
   tryMove(() => { h.row = to; h.pos = p; });
 }
 
@@ -364,8 +373,8 @@ function startFight() {
 // Front row is hit first. Back row only when no one is left in front. Untargetable heroes are skipped.
 function pickTarget() {
   const open = livingHeroes().filter(h => !h.untargetable);
-  const front = open.filter(h => h.row === 'front');
-  return pick(front.length ? front : open) || null;
+  for (const r of ROWS) { const inRow = open.filter(h => h.row === r); if (inRow.length) return pick(inRow); }
+  return null;
 }
 
 // Monsters aiming at someone who died pick someone else. (Untargetable cancels the attack instead.)
@@ -387,7 +396,7 @@ function startTurn() {
   state.phase = 'intent';
   state.rerolls = REROLLS_PER_TURN;
   state.pawnsRolled = false;
-  state.selected = null;
+  state.selected = null; state.moving = null;
   for (const h of state.heroes) { h.locked = false; h.used = false; h.roll = null; h.shield = 0; h.untargetable = false; h.wards = []; }
   for (const m of livingMonsters()) m.intent = { targetId: pickTarget().id, roll: rollMonster(m) };
   animateRoll([{ title: 'Monsters roll', units: livingMonsters() }], () => render());
@@ -436,7 +445,7 @@ function sideFace(side, style) {
 // A die face as HTML: the kit's art when there is a face for it, else the old coloured square.
 function faceHtml(sd, cls = '', extra = '', style = null) {
   const pic = faceArt(sd, style);
-  if (pic) return `<span class="die face ${cls}" ${extra}><img src="${art(pic)}" alt="${sd.action}${sd.value ? ' ' + sd.value : ''}"></span>`;
+  if (pic) return `<span class="die face ${cls}${KITE_STYLES.has(pic.split('/')[2]) ? ' is-kite' : ''}" ${extra}><img src="${art(pic)}" alt="${sd.action}${sd.value ? ' ' + sd.value : ''}"></span>`;
   const a = ACTIONS[sd.action] || ACTIONS.Blank;
   return `<span class="die ${cls}" ${extra} style="background:${a.color};color:${a.ink}">${sd.action === 'Blank' ? '–' : NO_NUMBER[sd.action] || sd.value}</span>`;
 }
@@ -603,10 +612,12 @@ function mark(toEl, img) {
 }
 const portraitOf = id => document.querySelector(`[data-unit="${id}"] .portrait`) || document.querySelector(`.monster[data-id="${id}"] .portrait`);
 const ACTION_FX = {
-  Damage: r => art(elementOf(r) === 'Fire' ? 'art/icons/burn.png' : isRanged(r) ? 'art/icons/bow.png' : 'art/icons/sword.png'),
+  Damage: r => art(elementOf(r) === 'Fire' ? 'art/icons/burn.png' : elementOf(r) === 'Evil' ? 'art/dice/gideon/bow_2.png' : isRanged(r) ? 'art/icons/bow.png' : 'art/icons/sword.png'),
   Shield: () => art('art/icons/steel_shield.png'),
   Heal: () => art('art/icons/heart.png'),
   Untargetable: () => art('art/dice/untargetable_U.png'),
+  Empower: () => art('art/dice/gideon/empower_1.png'),
+  Confuse: () => art('art/dice/gideon/confuse.png'),
 };
 
 // ---------- player actions ----------
@@ -634,13 +645,14 @@ function sideTags(r) { return r.tags || []; }
 function isRanged(r) { return sideTags(r).includes('ranged'); }
 
 // Melee damage only works from the frontline. Ranged works from anywhere.
-function outOfReach(h) { return h.roll && h.roll.action === 'Damage' && !isRanged(h.roll) && h.row === 'back'; }
+function outOfReach(h) { return h.roll && h.roll.action === 'Damage' && !isRanged(h.roll) && h.row !== 'front'; }
 
 function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !== 'Blank' && !outOfReach(h); }
 
 // Back-row monsters can only be hit by Ranged sides, unless nobody is left in their front row.
 function canReach(h, m) {
   if (!h || !m || m.hp <= 0) return false;
+  if (h.roll.action === 'Confuse') return true; // magic: any monster
   if (m.row !== 'back' || isRanged(h.roll) || h.rage) return true;
   return !livingMonsters().some(x => x.row !== 'back');
 }
@@ -649,7 +661,7 @@ function canReach(h, m) {
 function snapshot() { state.undo.push(JSON.stringify({ heroes: state.heroes, monsters: state.monsters, bag: state.bag, pawnCount })); }
 function undo() {
   if (state.anim) return;
-  if (state.selected) { state.selected = null; Sfx.cancel(); return render(); }
+  if (state.selected || state.moving) { state.selected = null; state.moving = null; Sfx.cancel(); return render(); }
   const last = state.undo.pop();
   if (!last) return;
   const snap = JSON.parse(last);
@@ -661,15 +673,9 @@ function undo() {
 
 function doneRolling() {
   state.phase = 'assign';
-  // Blank sides do nothing, and melee from the backline can't reach: spend them right away.
-  for (const h of livingHeroes()) {
-    if (!h.roll) continue;
-    if (h.roll.action === 'Blank') h.used = true;
-    else if (outOfReach(h)) { h.used = true; log(`${h.name} can't reach from the backline.`); }
-  }
-  state.selected = null;
+  // Blank sides and melee out of reach can't be used, but that unit can still skip its die to move.
+  state.selected = null; state.moving = null;
   state.undo = [];
-  if (!livingHeroes().some(usable)) return endTurn(); // nothing to use at all
   render();
 }
 
@@ -679,11 +685,52 @@ function selectedAction() {
 }
 
 // In the assign phase a tap on a hero either picks their die, or (with a Shield/Heal die picked) targets them.
+// Any unit with an unspent die can skip it and move instead: swap with a unit or step into an empty cell.
+function canMoveNow(h) { return state.phase === 'assign' && h && !h.dead && !h.used && !!h.roll; }
+function moveTargetsOn() { return state.phase === 'assign' && !!state.moving && !state.anim; }
+function startMove() {
+  const h = hero(state.selected);
+  if (!canMoveNow(h)) return;
+  state.moving = state.moving ? null : h.id;
+  state.moving ? Sfx.select() : Sfx.cancel();
+  render();
+}
+function moveHere(cell) {
+  const h = hero(state.moving);
+  if (!moveTargetsOn() || !canMoveNow(h)) return;
+  const [row, posS] = cell.split(':'); const pos = Number(posS);
+  if (h.row === row && h.pos === pos) return;
+  snapshot();
+  const other = memberAt(row, pos);
+  const was = [h.row, h.pos];
+  if (other) { other.row = was[0]; other.pos = was[1]; }
+  h.row = row; h.pos = pos;
+  const bad = formationProblem();
+  if (bad) { // undo the move: the die isn't spent
+    h.row = was[0]; h.pos = was[1];
+    if (other) { other.row = row; other.pos = pos; }
+    state.undo.pop();
+    state.warn = bad; Sfx.cancel(); return render();
+  }
+  state.warn = null;
+  h.used = true;
+  log(other ? `${h.name} swaps places with ${other.name}.` : `${h.name} moves to the ${ROW_NAMES[row].toLowerCase()}.`);
+  state.moving = null; state.selected = null;
+  Sfx.select();
+  afterUse();
+}
+
 function tapHero(id) {
   const a = selectedAction();
-  if (a && a.target === 'hero') return useOnHero(id);
+  if (a && a.target === 'hero' && usable(hero(state.selected))) return useOnHero(id);
   const h = hero(id);
-  if (!usable(h)) return;
+  if (!canMoveNow(h)) return;
+  if (!usable(h)) { // nothing to use (Blank, or melee out of reach): pick them only to move
+    state.moving = null;
+    state.selected = state.selected === id ? null : id;
+    state.selected ? Sfx.select() : Sfx.cancel();
+    return render();
+  }
   if (h.roll.action === 'Recruit' && state.selected === id) return recruit(h); // second tap fires it
   if (h.roll.action === 'Rage' && state.selected === id) return enrage(h);
   state.selected = state.selected === id ? null : id;
@@ -802,7 +849,9 @@ function afterUse() {
 function hitMonster(mid) {
   const h = hero(state.selected);
   const m = state.monsters.find(x => x.id === mid);
-  if (state.anim || !usable(h) || h.roll.action !== 'Damage' || !canReach(h, m)) return;
+  if (state.anim || !usable(h) || !canReach(h, m)) return;
+  if (h.roll.action === 'Confuse') return confuseMonster(h, m);
+  if (h.roll.action !== 'Damage') return;
   snapshot();
   const rage = h.rage;
   const dmg = h.roll.value * (rage ? 3 : 1);
@@ -827,10 +876,24 @@ function hitMonster(mid) {
     .then(() => { state.anim = false; land(); });
 }
 
+// Confuse (Gideon's ultimate): the monster's next attack hits itself instead.
+function confuseMonster(h, m) {
+  snapshot();
+  h.used = true;
+  const land = () => { m.confused = true; log(`${h.name} confuses ${m.label} ${m.name}! Its next attack hits itself.`); afterUse(); };
+  if (INSTANT) return land();
+  state.anim = true;
+  fly(portraitOf(h.id), portraitOf(m.id), ACTION_FX.Confuse(h.roll), { size: 52, spin: 720 }).then(() => { state.anim = false; land(); flash(m.id, 'is-confused'); });
+}
+// Empower only lands on an ally whose die is an unused attack.
+function empowerable(t, h) { return t && !t.dead && t !== h && !t.used && t.roll && t.roll.action === 'Damage'; }
+
 function useOnHero(targetId) {
   const h = hero(state.selected);
   const t = hero(targetId);
   if (state.anim || !usable(h) || !t || t.dead) return;
+  if (h.roll.action === 'Empower' && !empowerable(t, h)) { state.warn = 'Empower needs an ally with an unused attack die.'; return render(); }
+  state.warn = null;
   snapshot();
   if (!INSTANT && ACTION_FX[h.roll.action]) {
     state.anim = true;
@@ -847,6 +910,9 @@ function applyOnHero(h, t) {
     const el = elementOf(h.roll);
     if (el && !t.wards.includes(el)) t.wards = [...(t.wards || []), el];
     log(`${h.name} shields ${t === h ? 'themself' : t.name} for ${v}${el ? ` and blocks all ${el} damage` : ''}.`);
+  } else if (h.roll.action === 'Empower') {
+    t.roll = { ...t.roll, value: t.roll.value + v, text: `${t.roll.text || t.roll.value}+${v}` };
+    log(`${h.name} empowers ${t.name}: their attack is now ${t.roll.value}.`);
   } else if (h.roll.action === 'Heal') {
     const healed = Math.min(v, t.maxHp - t.hp);
     t.hp += healed;
@@ -923,6 +989,17 @@ async function endTurn() {
   if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); state.hits = {}; } else await burnTick();
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); }
   for (const m of livingMonsters()) {
+    if (m.confused) {
+      m.confused = false;
+      const self = m.intent.roll.value;
+      if (!INSTANT) { flash(m.id, 'is-attacking'); await pause(450); }
+      m.hp = Math.max(0, m.hp - self);
+      state.hits = { [m.id]: self };
+      log(`${m.label} ${m.name} is confused and hits itself for ${self}.`);
+      if (m.hp === 0) log(`${m.label} ${m.name} is down.`);
+      if (!INSTANT) { Sfx.hit(); render(); await pause(600); }
+      continue;
+    }
     let target = m.intent.targetId && hero(m.intent.targetId);
     if (target && target.untargetable) {
       log(`${m.label} ${m.name}'s attack on ${target.name} is cancelled.`);
@@ -958,6 +1035,7 @@ async function endTurn() {
     if (!livingHeroes().length) break;
   }
   state.hits = {};
+  if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); } // they beat themselves
   if (!livingHeroes().length) {
     state.phase = 'lost';
     clearSave();
@@ -978,13 +1056,13 @@ function flash(id, cls) {
 }
 
 function fixFormationAfterDeaths() {
-  let { front, back } = rowCounts();
-  while (back > front) {
-    const h = livingHeroes().filter(x => x.row === 'back').sort((a, b) => a.pos - b.pos)[0];
+  for (let guard = 0; guard < 9; guard++) {
+    const c = rowCounts();
+    const r = ['mid', 'back'].find(x => c[x] > c.front);
     const p = freePos('front');
-    if (p == null) break;
+    if (!r || p == null) break;
+    const h = livingHeroes().filter(x => x.row === r).sort((a, b) => a.pos - b.pos)[0];
     h.row = 'front'; h.pos = p;
-    front++; back--;
     log(`${h.name} steps up to the frontline.`);
   }
 }
@@ -1030,6 +1108,7 @@ function monsterHtml(m) {
   let intent = '';
   if (dead) intent = 'Defeated';
   else if (state.phase === 'formation') intent = `Hits with ${diceLabel(m)}`;
+  else if (m.confused && m.intent) intent = `<b class="m-confused">Confused!</b> Hits itself for <b>${m.intent.roll.value}</b>`;
   else if (cancelled(m)) intent = `<s>Hits ${hero(m.intent.targetId).name}</s> <b>Cancelled</b>`;
   else if (!shown) intent = 'Rolling…';
   else if (!target) intent = 'No one to hit';
@@ -1087,7 +1166,7 @@ function dieBadge(h) {
 
 function heroHtml(h) {
   const formation = state.phase === 'formation';
-  const canMove = formation || (state.phase === 'intent' && !state.rolling && !state.using);
+  const canMove = formation; // in a fight, moving costs the unit's die (Move button)
   const info = `<button class="info-btn" data-action="card" data-id="${h.id}" aria-label="Open ${h.name}'s card">i</button>`;
   const drag = canMove ? `data-drag="${h.id}" data-cell="${h.row}:${h.pos}"` : '';
   if (h.dead) {
@@ -1111,6 +1190,8 @@ function heroHtml(h) {
     h.locked && state.phase === 'rolling' ? 'is-locked' : '',
     h.used && state.phase !== 'enemy' ? 'is-used' : '', // everyone stands back up when the monsters strike
     state.selected === h.id ? 'is-selected' : '',
+    state.moving === h.id ? 'is-moving' : '',
+    moveTargetsOn() && h.id !== state.moving ? 'is-move-target' : '',
     state.hits[h.id] ? 'is-hit' : '',
     usingItem || targeting ? 'is-healable' : '',
     canMove ? 'is-movable' : '',
@@ -1118,17 +1199,18 @@ function heroHtml(h) {
     aimers.length ? 'is-aimed' : '',
     state.spot && state.spot.has(h.id) ? 'is-rolling-now' : '',
     assign && !state.selected && usable(h) ? 'is-ready' : '',
-    assign && state.selected && state.selected !== h.id && !targeting ? 'is-faded' : '',
+    assign && state.selected && state.selected !== h.id && !targeting && !moveTargetsOn() ? 'is-faded' : '',
   ].join(' ');
   let action = '', enabled = false;
-  if (canMove) { action = 'swap'; enabled = true; }
+  if (moveTargetsOn() && h.id !== state.moving) { action = 'moveHere'; enabled = true; }
+  else if (canMove) { action = 'swap'; enabled = true; }
   else if (usingItem) { action = 'use'; enabled = true; }
   else if (rolling) { action = 'lock'; enabled = !!r && (!h.pawn || RULES.pawnsCanReroll); }
-  else if (assign) { action = 'tap'; enabled = targeting || usable(h); }
+  else if (assign) { action = 'tap'; enabled = targeting || canMoveNow(h); }
   if (!enabled && !busy) { action = 'card'; enabled = true; } // nothing to do with this one: a tap opens their card
   return `
     <div class="${cls}" ${drag} data-unit="${h.id}">
-      <button class="h-body" data-action="${action}" data-id="${h.id}" ${enabled ? '' : 'disabled'}
+      <button class="h-body" data-action="${action}" data-id="${action === 'moveHere' ? `${h.row}:${h.pos}` : h.id}" ${enabled ? '' : 'disabled'}
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
         <div class="h-name">${h.nick || h.name}</div>
         <div class="pf-wrap">${portraitHtml(h)}${dieBadge(h)}</div>
@@ -1170,6 +1252,8 @@ function sideName(sd) {
   if (sd.action === 'Blank') return 'Blank';
   if (sd.action === 'Untargetable') return 'Untargetable';
   if (sd.action === 'Rage') return 'Rage';
+  if (sd.action === 'Confuse') return 'Confuse';
+  if (sd.action === 'Empower') return `Empower +${sd.value}`;
   const el = elementOf(sd);
   return `${(sd.tags || []).includes('ranged') ? 'Ranged ' : ''}${el ? el + ' ' : ''}${sd.action === 'Damage' && el === 'Fire' ? 'Punch' : sd.action} ${sd.value}`;
 }
@@ -1179,6 +1263,9 @@ function sideHelp(sd) {
   if (sd.action === 'Recruit') return SIDE_HELP.Recruit;
   if (sd.action === 'Damage') return `Hit a monster for ${sd.value}.${(sd.tags || []).includes('ranged') ? ' Ranged: works from the backline and reaches the back row.' : ' Front row only, and only from the frontline.'}`;
   if (sd.action === 'Rage') return SIDE_HELP.Rage;
+  if (sd.action === 'Confuse') return 'Tap a monster in any row: its next attack hits itself instead.';
+  if (sd.action === 'Empower') return `Tap an ally with an unused attack die: +${sd.value} damage to it.`;
+  if (sd.action === 'Damage' && elementOf(sd) && (sd.tags || []).includes('ranged')) return `A ${elementOf(sd)} magic attack: hit a monster for ${sd.value}. Ranged: works from any row and reaches the back row.`;
   if (sd.action === 'Damage' && elementOf(sd) === 'Fire') return `Hit a monster for ${sd.value}, and it Burns: +1 Burn per hit. Burn deals its number as damage every turn and stacks. Front row only, and only from the frontline.`;
   if (sd.action === 'Shield' && elementOf(sd)) return `Give someone ${sd.value} shield until your next turn. It also blocks all ${elementOf(sd)} damage.`;
   if (sd.action === 'Shield') return `Give someone ${sd.value} shield until your next turn.`;
@@ -1190,14 +1277,16 @@ const NET6 = [[4, 1, 2], [6, 2, 1], [2, 2, 2], [3, 2, 3], [1, 2, 4], [5, 3, 2]];
 function netHtml(sides, pick, style) {
   const cell = (sd, i, r, c) => `<button class="net-face ${i === pick ? 'is-on' : ''}" data-action="side" data-id="${i}" style="grid-row:${r};grid-column:${c}" aria-label="Side ${i + 1}: ${sideName(sd)}">${faceHtml(sd, 'net', '', style)}</button>`;
   if (sides.length === 6) return `<div class="net is-cross">${NET6.map(([n, r, c]) => cell(sides[n - 1], n - 1, r, c)).join('')}</div>`;
+  if (sides.length === 10) return `<div class="net is-kites">${sides.map((sd, i) => cell(sd, i, 1 + Math.floor(i / 5), 1 + (i % 5))).join('')}</div>`; // d10: kites, 1-5 up, 6-10 down
   return `<div class="net is-grid">${sides.map((sd, i) => cell(sd, i, 1 + Math.floor(i / 5), 1 + (i % 5))).join('')}</div>`;
 }
 // Swipe the card's 3D die to spin it; it keeps spinning a little after you let go.
 const CubeSpin = { x: -26, y: -30, vx: 0, vy: 0, touched: false, drag: null, raf: 0 };
-function cubeApply() { const c = document.querySelector('.hcard .cube'); if (c) { c.style.animation = 'none'; c.style.transform = `rotateX(${CubeSpin.x}deg) rotateY(${CubeSpin.y}deg)`; } }
+function cubeApply() { if (polyDraw()) return; const c = document.querySelector('.hcard .cube'); if (c) { c.style.animation = 'none'; c.style.transform = `rotateX(${CubeSpin.x}deg) rotateY(${CubeSpin.y}deg)`; } }
 document.addEventListener('pointerdown', e => {
   const w = e.target.closest('.cube-wrap'); if (!w) return;
   const c = w.querySelector('.cube');
+  if (!c) CubeSpin.touched = true; // 3D canvas die: the idle spin already lives in CubeSpin
   if (!CubeSpin.touched) { // pick up from wherever the idle spin is
     const m = new DOMMatrix(getComputedStyle(c).transform);
     CubeSpin.y = Math.atan2(-m.m31, m.m11) * 180 / Math.PI; CubeSpin.x = -26; CubeSpin.touched = true;
@@ -1223,7 +1312,23 @@ const cubeRelease = () => {
 };
 document.addEventListener('pointerup', cubeRelease); document.addEventListener('pointercancel', cubeRelease);
 
+// d8/d10 heroes: a real 3D die on the card (drawn by the tray's renderer), same swipe-to-spin.
+function polyDraw() {
+  const c = document.querySelector('.hcard canvas.poly-die');
+  if (!c) return false;
+  const h = state.ui && (state.ui.card ? hero(state.ui.card) : previewMember(state.ui.def));
+  if (!h) return false;
+  Tray.drawDie(c, h.die, h.sides.map(sd => sideFace(sd, dieStyleOf(h))), CubeSpin.x, CubeSpin.y);
+  return true;
+}
+let polyIdle = 0;
+function polyLoop() {
+  cancelAnimationFrame(polyIdle);
+  const step = () => { if (!CubeSpin.touched) CubeSpin.y += 0.6, CubeSpin.x = -22; if (polyDraw() && !CubeSpin.touched) polyIdle = requestAnimationFrame(step); };
+  step();
+}
 function cubeHtml(sides, style) {
+  if (sides.length !== 6) return `<div class="cube-wrap is-poly" aria-hidden="true"><canvas class="poly-die" width="240" height="240"></canvas></div>`;
   const six = sides.length === 6 ? sides : sides.slice(0, 6);
   const turned = CubeSpin.touched ? ` style="animation:none;transform:rotateX(${CubeSpin.x}deg) rotateY(${CubeSpin.y}deg)"` : '';
   return `<div class="cube-wrap" aria-hidden="true"><div class="cube"${turned}>${six.map((sd, i) => `<div class="cube-f f${i + 1}">${faceHtml(sd, '', '', style)}</div>`).join('')}</div></div>`;
@@ -1239,7 +1344,7 @@ function cardHtml() {
     ? `<span class="lvl-tab is-on">${h.category}</span>`
     : [1, 2, 3].map(l => `<span class="lvl-tab ${l === h.level ? 'is-on' : ''} ${def.levels[l] ? '' : 'is-todo'}">L${l}</span>`).join('');
   const letter = def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0];
-  const where = h.row ? ` · ${h.row === 'front' ? 'Frontline' : 'Backline'}` : '';
+  const where = h.row ? ` · ${ROW_NAMES[h.row] || h.row}` : '';
   // The ultimate (signature side) sits in the emblem next to the name; tap it to read it.
   const ultIdx = def.ultimate ? h.sides.findIndex((x, i) => (HERO_ROWS.find(r => r[0] === def.name && r[1] === h.level) || [, , , , []])[4][i] === def.ultimate) : -1;
   const ult = ultIdx >= 0 ? { i: ultIdx, sd: h.sides[ultIdx] } : null;
@@ -1283,26 +1388,24 @@ function cardHtml() {
   </div></div>`;
 }
 
-// Formation: the full 6x2 board, drag anyone to any cell (or tap to switch rows).
-// In a fight: only the used cells, packed, so 3-2 shows 3 columns, not 6.
-// Portrait size follows the room each column gets (cqw = % of the party's width), capped by --pfmax.
+// The party stands on a 3x3 grid: Frontline, Midline, Backline, 3 cells each. Every cell is always shown,
+// so you can see where a unit could move. Portrait size follows the party's width (cqw).
 function partyHtml() {
-  const formation = state.phase === 'formation';
-  const inRow = r => state.heroes.filter(h => h.row === r).sort((a, b) => a.pos - b.pos);
-  const front = inRow('front'), back = inRow('back');
-  const cols = formation ? ROW_SIZE : Math.max(3, front.length, back.length);
   const c = rowCounts();
-  const row = (name, list, label, n) => {
-    const cells = formation
-      ? Array.from({ length: ROW_SIZE }, (_, p) => { const h = list.find(x => x.pos === p); return h ? heroHtml(h) : `<div class="slot empty cell" data-cell="${name}:${p}"></div>`; }).join('')
-      : list.length ? list.map(heroHtml).join('') : '<div class="slot empty">empty</div>';
+  const moving = moveTargetsOn();
+  const row = name => {
+    const cells = Array.from({ length: ROW_SIZE }, (_, p) => {
+      const h = memberAt(name, p) || state.heroes.find(x => x.dead && x.row === name && x.pos === p);
+      if (h) return heroHtml(h);
+      return moving ? `<button class="slot empty cell is-move-target" data-action="moveHere" data-id="${name}:${p}" aria-label="Move here"></button>` : `<div class="slot empty cell" data-cell="${name}:${p}"></div>`;
+    }).join('');
     return `
     <div class="row-wrap">
-      <div class="row-label">${label} <span class="muted">${n}</span></div>
-      <div class="row ${cols >= 5 ? 'is-compact' : ''}" data-cell="${name}:any" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); --pf:min(var(--pfmax), ${(66 / cols).toFixed(1)}cqw)">${cells}</div>
+      <div class="row-label">${ROW_NAMES[name]} <span class="muted">${c[name]}</span></div>
+      <div class="row" data-cell="${name}:any" style="grid-template-columns: repeat(${ROW_SIZE}, minmax(0, 1fr)); --pf:min(var(--pfmax), 20cqw)">${cells}</div>
     </div>`;
   };
-  return row('front', front, 'Frontline', c.front) + row('back', back, 'Backline', c.back);
+  return ROWS.map(row).join('');
 }
 
 // Before the roll the heroes already stand in the tray, waiting, with the big Roll button.
@@ -1331,12 +1434,12 @@ function controlsHtml() {
     const problem = formationProblem();
     const c = rowCounts();
     return `
-      <p class="hint ${problem ? 'warn' : ''}">${problem || `Drag anyone to a spot, or tap to switch rows. Melee only hits from the front. Formation ${c.front}-${c.back}.`}</p>
+      <p class="hint ${problem ? 'warn' : ''}">${problem || `Drag anyone to a cell, or tap to send them a row back. Melee only hits from the frontline. Formation ${c.front}-${c.mid}-${c.back}.`}</p>
       <div class="btns"><button class="btn primary" data-action="fight" ${problem ? 'disabled' : ''}>${icon('swords')}Fight</button></div>`;
   }
   if (state.phase === 'intent' && !state.rolling) {
     return `
-      <p class="hint ${state.warn ? 'warn' : ''}">${state.warn || (state.pawnsRolled ? 'Pawns are set. Now roll your heroes.' : 'Tap or drag to rearrange, then hit Roll in the tray.')}</p>
+      <p class="hint ${state.warn ? 'warn' : ''}">${state.warn || (state.pawnsRolled ? 'Pawns are set. Now roll your heroes.' : 'Hit Roll in the tray. To move someone, skip their die later.')}</p>
       <div class="btns">${itemsBtn()}</div>`;
   }
   if (state.using) {
@@ -1361,7 +1464,7 @@ function controlsHtml() {
   if (state.phase === 'enemy') {
     return `
       <p class="hint warn">Monsters attack!</p>
-      <div class="btns">${itemsBtn(true)}<button class="btn" disabled>↶ Undo</button><button class="btn primary" disabled>${icon('swords')}End turn</button></div>`;
+      <div class="btns">${itemsBtn(true)}<button class="btn" disabled>${icon('boot')}Move</button><button class="btn" disabled>↶ Undo</button><button class="btn primary" disabled>${icon('swords')}End turn</button></div>`;
   }
   if (state.phase === 'assign') {
     const h = hero(state.selected);
@@ -1374,15 +1477,21 @@ function controlsHtml() {
         Heal: `Tap someone to heal them for ${h.roll.value}.`,
         Untargetable: 'Tap someone: monsters can\'t attack them this turn.',
         Recruit: `Tap ${h.name} again to recruit from ${h.roll.pool}.`,
-        Blank: '',
+        Rage: `Tap ${h.name} again to Rage: next attack x3 on a whole column.`,
+        Empower: `Tap an ally with an attack die to give it +${h.roll.value}.`,
+        Confuse: 'Tap a monster: its next attack hits itself.',
+        Blank: 'Blank die: nothing to use, but they can Move.',
       };
-      hint = `<b class="hint-who">${h.name}</b> ${verb[h.roll.action]}`;
+      hint = `<b class="hint-who">${h.name}</b> ${usable(h) ? verb[h.roll.action] || '' : outOfReach(h) ? 'can\'t reach from here, but can Move.' : verb.Blank}${usable(h) ? ' <span class="muted">Or Move instead.</span>' : ''}`;
     }
+    if (state.moving) hint = `<b class="hint-who">${hero(state.moving).name}</b> Tap a cell or a unit to move there (swap). This uses their die.`;
+    if (state.warn && !state.moving) hint = `<span class="warn">${state.warn}</span>`;
     if (!h) hint = left ? 'Pick anyone with a die to use it, in any order.' : 'All dice used. End the turn when you\'re ready.';
     return `
       <p class="hint">${hint}${h ? '' : ` <span class="muted">${left} left.</span>`}</p>
       <div class="btns">
         ${itemsBtn()}
+        <button class="btn ${state.moving ? 'is-on' : ''}" data-action="move" ${h && canMoveNow(h) ? '' : 'disabled'}>${icon('boot')}Move</button>
         <button class="btn" data-action="undo" ${h || state.undo.length ? '' : 'disabled'}>↶ Undo</button>
         <button class="btn primary ${left ? '' : 'is-pulse'}" data-action="end">${icon('swords')}End turn</button>
       </div>`;
@@ -1504,13 +1613,16 @@ function render() {
       <button class="menu-btn" data-action="title" aria-label="Menu">${icon('gear')}</button>`;
     $('monsters').innerHTML = state.monsters.map(monsterHtml).join('');
     $('party').innerHTML = partyHtml();
-    $('controls').innerHTML = controlsHtml();
+    const ch = controlsHtml(), hm = ch.match(/<p class="hint[^"]*">[\s\S]*?<\/p>/);
+    $('hint').innerHTML = hm ? hm[0] : '';
+    $('controls').innerHTML = hm ? ch.replace(hm[0], '') : ch;
   }
   const lu = state.screen === 'battle' ? lineupHtml() : '';
   if ($('lineup')._html !== lu) { $('lineup').innerHTML = lu; $('lineup')._html = lu; } // don't replay the pop-in on every tap
   $('screen').innerHTML = screenHtml();
   $('overlays').innerHTML = overlayHtml() + bagHtml() + cardHtml();
   if (state.screen === 'battle') drawAims(); else $('aims').innerHTML = '';
+  if (document.querySelector('.hcard canvas.poly-die')) polyLoop();
 }
 
 // ---------- screens: title, map, heroes, collection, settings ----------
@@ -1692,6 +1804,8 @@ $app.addEventListener('click', e => {
     case 'reroll': return reroll();
     case 'done': return doneRolling();
     case 'tap': return tapHero(id);
+    case 'move': return startMove();
+    case 'moveHere': return moveHere(id);
     case 'deselect': return cancelSelect();
     case 'undo': return undo();
     case 'sound': Sfx.toggle(); return render();

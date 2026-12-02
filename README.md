@@ -19,6 +19,13 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Prototype 0.10: Gideon, 3x3 grid, Move
+
+- Gideon Starlight (purple Caster, d10): Confuse (ultimate: that monster's next attack hits itself), Evil Orb 2 x3 (ranged), Empower +1 x4 (+1 to an ally's unused attack die), Blank x2. Faces cut from the user's kite net into `art/dice/gideon/` (transparent kites, `KITE_STYLES` in data.js); d10 heroes get a real 3D die on their card (`Tray.drawDie`).
+- The party stands on a 3x3 grid (Frontline / Midline / Backline). Max 9. No row can outnumber the frontline. Melee only from the frontline; monsters hit front, then mid, then back.
+- Buttons sit in a column to the right of the grid; the hint line is under it.
+- Move: in a fight, any unit can skip its die to move (empty cell or swap). Free rearranging only in the pre-fight formation.
+
 ## Prototype 0.9: Akuma, elements, Burn
 
 - Akuma, second hero (pick after fight 1): Fire Punch 4 x3, Fire Shield 2 x2, ultimate Rage. Art in `art/heroes/akuma/art.jpg`, faces in `art/dice/akuma/` (cut from the user's layout, `art/kit/_akuma_*_src.png`).

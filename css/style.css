@@ -827,3 +827,36 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 @keyframes burning { 0% { box-shadow: inset 0 0 0 0 #ff6a1a; } 30% { box-shadow: inset 0 0 26px 4px #ff6a1a; } 100% { box-shadow: inset 0 0 0 0 #ff6a1a; } }
 .slot.is-raging .portrait { animation: raging .9s ease-out; }
 @keyframes raging { 0% { filter: none; transform: scale(1); } 30% { filter: brightness(1.8) saturate(2) drop-shadow(0 0 8px #ff6a1a); transform: scale(1.15); } 100% { filter: none; transform: scale(1); } }
+
+/* ===== 3x3 board: party grid on the left, buttons stacked on the right ===== */
+.board { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 10px; align-items: stretch; position: relative; z-index: 1; }
+.board .party { min-width: 0; gap: 4px; }
+.board .row { gap: 6px; }
+.board .controls { position: static; margin: 0; padding: 18px 0 0; background: none; display: flex; flex-direction: column; }
+.board .controls .btns { flex-direction: column; gap: 8px; height: 100%; }
+.board .controls .btn { flex: 1 1 0; min-height: 52px; max-height: 96px; flex-direction: column; gap: 4px; font-size: 13px; padding: 6px 4px; }
+.board .controls .btn .px { width: 22px; height: 22px; }
+.board .controls .btn .pill { margin: 0; }
+.board .controls .btn.is-on { outline: 2px solid var(--gold); box-shadow: 0 0 12px #f2c25a88; }
+.hint-bar { margin: 0; min-height: 34px; padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); position: relative; z-index: 1; }
+.hint-bar .hint { margin: 0; }
+.hint-bar .warn { color: var(--blood); }
+.slot.empty.cell { min-height: 92px; }
+.slot.is-move-target { outline: 2px dashed var(--gold); outline-offset: -2px; cursor: pointer; animation: move-pulse 1s ease-in-out infinite alternate; }
+button.slot.empty.cell.is-move-target { background: #f2c25a14; border: 0; }
+@keyframes move-pulse { from { outline-color: #f2c25a55; } to { outline-color: #f2c25a; } }
+.slot.is-moving { outline: 3px solid var(--gold); outline-offset: -1px; box-shadow: 0 0 16px #f2c25a99; }
+@media (min-width: 560px) { .board { grid-template-columns: minmax(0, 1fr) 132px; } .board .controls .btn { font-size: 15px; } }
+.m-confused { color: #d79bff; }
+.monster.is-confused { animation: confused .9s ease-in-out; }
+@keyframes confused { 0%,100% { transform: none; } 25% { transform: rotate(-4deg); filter: hue-rotate(60deg); } 50% { transform: rotate(4deg); } 75% { transform: rotate(-2deg); filter: hue-rotate(-40deg); } }
+.cube-wrap.is-poly { perspective: none; display: grid; place-items: center; }
+.cube-wrap.is-poly canvas { width: 24cqw; height: 24cqw; image-rendering: auto; filter: drop-shadow(0 4px 6px #000a); }
+/* d10 net: 10 kites in two rows of 5, art upright */
+.net.is-kites { --c: 11.4cqw; grid-template-columns: repeat(5, var(--c)); grid-template-rows: calc(var(--c) * 1.27) calc(var(--c) * 1.27); gap: 1cqw 0.6cqw; }
+.net.is-kites .net-face { border: 0; background: none; box-shadow: none; padding: 0; clip-path: polygon(50% 0, 88.9% 80.5%, 50% 100%, 11.1% 80.5%); height: calc(var(--c) * 1.27); width: var(--c); filter: none; }
+.net.is-kites .net-face::before, .net.is-kites .net-face::after { display: none; }
+.net.is-kites .net-face .die.net { border-radius: 0; border: 0; }
+.net.is-kites .net-face.is-on { filter: brightness(1.35) drop-shadow(0 0 0 #fff); outline: none; }
+.die.face.is-kite { background: none; border-color: transparent; box-shadow: none; overflow: visible; }
+.die.face.is-kite img { image-rendering: auto; filter: drop-shadow(0 1px 2px #000c); }

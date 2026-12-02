@@ -108,6 +108,7 @@
     swords: ['k..........k', 'yk........ky', '.Wk......kW.', '..Wk....kW..', '...Wk..kW...', '....WkkW....', '....kWWk....', '...kW..Wk...', '.bkW....Wkb.', '..bk....kb..', '.b.b....b.b.', 'b..........b'],
     skull:  ['...kkkkkk...', '..kWWWWWWk..', '.kWWWWWWWWk.', 'kWWWWWWWWWWk', 'kWkkWWWWkkWk', 'kWkkWWWWkkWk', 'kWWWWkkWWWWk', '.kWWWWWWWWk.', '..kWkWkWkWk.', '..kWWWWWWk..', '...kkkkkk...', '............'],
     fire:   ['.....o......', '....oo......', '....ooo..o..', '...oyoo.oo..', '..ooyyoooo..', '..oyyyyyoo..', '.ooyYYyyoo..', '.ooyYYYyyoo.', '..oyyyyyyo..', '.bBbbBbbBb..', 'BbbBBbbBbbB.', '.BB.BB..BB..'],
+    boot:   ['.....kk.....', '....kyyk....', '...kyyyyk...', '..kkkyykkk..', '.k..kyyk..k.', 'kyk.kyyk.kyk', 'kyyyyyyyyyyk', 'kyk.kyyk.kyk', '.k..kyyk..k.', '..kkkyykkk..', '...kyyyyk...', '....kkkk....'],
     question: ['...kkkkkk...', '..kyyyyyyk..', '.kyykkkkyyk.', '.kyk....kyk.', '.kkk...kyyk.', '......kyyk..', '.....kyyk...', '.....kyk....', '.....kkk....', '............', '.....kkk....', '.....kyk....'],
     people: ['...kk...kk..', '..kppk.kppk.', '..kppk.kppk.', '...kk...kk..', '..kRRk.kuuk.', '.kRRRRkuuuuk', '.kRRRRkuuuuk', '.kRRRRkuuuuk', '.kRRRRkuuuuk', '..kkk...kkk.', '............', '............'],
     book:   ['............', '.kkkkkkkkkk.', 'kRRRRkkRRRRk', 'kRppRkkRppRk', 'kRRRRkkRRRRk', 'kRppRkkRppRk', 'kRRRRkkRRRRk', 'kRRRRkkRRRRk', 'kRRRRkkRRRRk', '.kkkkkkkkkk.', '............', '............'],
