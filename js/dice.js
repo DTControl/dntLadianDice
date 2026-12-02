@@ -49,7 +49,7 @@ function rollHero(hero) {
     side = better ? second : first;
   }
 
-  let { action, value, tags, pool } = heroSide(hero, side);
+  let { action, value, tags, pool, label, face, regen } = heroSide(hero, side);
   const parts = [value];
   if (f.explode && side === sides && action !== 'Blank') {
     const extra = rollSide(hero.die);
@@ -60,7 +60,7 @@ function rollHero(hero) {
   }
   if (action !== 'Blank' && f.bonus) { value += f.bonus; parts.push(f.bonus); }
 
-  return { thrown, side, action, value, tags, pool, text: parts.length > 1 ? parts.join('+') : '' };
+  return { thrown, side, action, value, tags, pool, label, face, regen, text: parts.length > 1 ? parts.join('+') : '' };
 }
 
 // A monster's roll: the number is the damage.

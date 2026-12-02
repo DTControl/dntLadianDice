@@ -865,6 +865,8 @@ const ACTION_FX = {
   Taunt: () => art('art/dice/stinger/taunt.png'),
   DivineHeal: () => art('art/icons/heart.png'),
   Colossus: () => art('art/dice/balasar/colossus.png'),
+  Boost: () => art('art/dice/kichiro/boost_1.png'),
+  Rewrite: () => art('art/dice/kichiro/rewrite.png'),
 };
 
 // ---------- player actions ----------
@@ -993,6 +995,7 @@ function tapHero(id) {
   if (h.roll.action === 'Recruit' && state.selected === id) return recruit(h); // second tap fires it
   if (h.roll.action === 'Rage' && state.selected === id) return enrage(h);
   if (h.roll.action === 'Retribution' && state.selected === id) return retribution(h);
+  if (h.roll.action === 'Dodge' && state.selected === id) return dodge(h);
   state.selected = state.selected === id ? null : id;
   state.selected ? Sfx.select() : Sfx.cancel();
   render();
@@ -1040,7 +1043,7 @@ async function recruit(h) {
   if (!INSTANT) { state.anim = true; render(); await summonShow(r, h); state.anim = false; }
   state.heroes.push(r);
   state.undo = []; // a summon is final: no undoing your way to a better pull
-  log(`${h.name} summons ${r.name}${r.category === 'Special pawn' ? ' (special!)' : ''}. They roll next turn.`);
+  log(`${h.name} ${h.roll.label === 'Necromancy' ? 'raises' : 'summons'} ${r.name}${r.category === 'Special pawn' ? ' (special!)' : ''}. They roll next turn.`);
   afterUse();
 }
 
@@ -1049,20 +1052,21 @@ async function recruit(h) {
 function summonShow(r, by) {
   const special = r.category === 'Special pawn';
   const def = HEROES[r.hero];
+  const undead = def.pool === 'Undead'; // Edgar's Necromancy: a grave, not a palace
   const fast = reduced();
   return new Promise(done => {
     const o = document.createElement('div');
-    o.className = `summon${special ? ' is-special' : ''}`;
+    o.className = `summon${special ? ' is-special' : ''}${undead ? ' is-undead' : ''}`;
     const faces = heroFaces(r).map(f => `<img src="${f.img}" alt="">`).join('');
     o.innerHTML = `
-      <div class="sm-palace"><img src="${art('art/cards/sge_palace.jpg')}" alt=""><i class="sm-shine"></i></div>
+      <div class="sm-palace"><img src="${art(undead ? HEROES.edgar.card : 'art/cards/sge_palace.jpg')}" alt=""><i class="sm-shine"></i></div>
       <div class="sm-glare"><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="sm-text">Help is coming..</div>
+      <div class="sm-text">${undead ? 'The dead answer..' : 'Help is coming..'}</div>
       <div class="sm-card" style="--pc:${def.color}">
         <div class="sm-pic"><img src="${art(r.portrait)}" alt=""><i class="sm-shine"></i></div>
-        <div class="sm-tag">${special ? 'SPECIAL PAWN' : 'SGE pawn'}</div>
+        <div class="sm-tag">${undead ? 'UNDEAD' : special ? 'SPECIAL PAWN' : 'SGE pawn'}</div>
         <div class="sm-name">${r.name}</div>
-        <div class="sm-meta">${'<i class="sm-heart"></i>'.repeat(r.maxHp)}</div>
+        <div class="sm-meta">${hearts(r.maxHp, r.maxHp)}</div>
         <div class="sm-dice">${faces}</div>
       </div>
       <div class="sm-skip">tap to continue</div>`;
@@ -1119,7 +1123,9 @@ function hitMonster(mid) {
   const rage = h.rage;
   const dmg = h.roll.value * (rage ? 3 : 1);
   const el = elementOf(h.roll);
-  const targets = rage ? columnOf(m) : [m];
+  const column = sideTags(h.roll).includes('column');
+  const pull = sideTags(h.roll).includes('pull');
+  const targets = rage || column ? columnOf(m) : [m];
   h.used = true; h.rage = false;
   const land = () => {
     state.hits = {};
@@ -1130,6 +1136,7 @@ function hitMonster(mid) {
       log(`${h.name} ${rage ? 'RAGES into' : 'hits'} ${t.label} ${t.name} for ${dmg}${el === 'Fire' && t.hp > 0 ? ` and sets it burning (${t.burn})` : ''}.`);
       if (t.hp === 0) log(`${t.label} ${t.name} is down.`);
     }
+    if (pull) pullForward(m);
     if (!INSTANT) Sfx.hit();
     afterUse();
   };
@@ -1158,6 +1165,31 @@ function retribution(h) {
   afterUse();
   if (!INSTANT) flash(h.id, 'is-raging');
 }
+// Dodge: he slips away. Attacks on him this turn are cancelled.
+function dodge(h) {
+  if (state.anim) return;
+  snapshot();
+  h.used = true; h.untargetable = true;
+  state.selected = null;
+  log(`${h.name} dodges out of reach. Attacks on ${h.name} this turn are cancelled.`);
+  afterUse();
+  if (!INSTANT) flash(h.id, 'is-raging');
+}
+// Pull (Baltus's Backline Access): a back-row monster is dragged into the front row.
+// It takes the place lined up in front of it; whoever stood there swaps back.
+function pullForward(m) {
+  if (m.hp <= 0 || m.row !== 'back') return;
+  const place = livingMonsters().filter(y => y.row === 'back').indexOf(m);
+  const front = livingMonsters().filter(y => y.row !== 'back');
+  const swap = front[place] || (front.length >= 3 ? front[front.length - 1] : null);
+  m.row = 'front';
+  if (swap) {
+    swap.row = 'back';
+    const a = state.monsters.indexOf(m), b = state.monsters.indexOf(swap); // keep their places in line
+    [state.monsters[a], state.monsters[b]] = [state.monsters[b], state.monsters[a]];
+    log(`${m.label} ${m.name} is dragged to the front. ${swap.label} ${swap.name} is shoved to the back.`);
+  } else log(`${m.label} ${m.name} is dragged to the front row.`);
+}
 // Taunt: that monster must attack the taunter this turn.
 function tauntMonster(h, m) {
   snapshot();
@@ -1168,6 +1200,10 @@ function tauntMonster(h, m) {
   afterUse();
 }
 // Empower only lands on an ally whose die is an unused attack.
+// Boost lands on an ally whose die is an unused attack, shield or heal.
+function boostable(t, h) { return t && !t.dead && t !== h && !t.used && t.roll && ['Damage', 'Colossus', 'Shield', 'Heal', 'DivineHeal'].includes(t.roll.action); }
+// Rewrite Fate needs an ally with an unused die to rewrite.
+function rewritable(t, h) { return t && !t.dead && t !== h && !t.used && !!t.roll; }
 function empowerable(t, h) { return t && !t.dead && t !== h && !t.used && t.roll && (t.roll.action === 'Damage' || t.roll.action === 'Colossus'); }
 
 function useOnHero(targetId) {
@@ -1175,6 +1211,12 @@ function useOnHero(targetId) {
   const t = hero(targetId);
   if (state.anim || !usable(h) || !t || t.dead) return;
   if (h.roll.action === 'Empower' && !empowerable(t, h)) { state.warn = 'Empower needs an ally with an unused attack die.'; return render(); }
+  if (h.roll.action === 'Boost' && !boostable(t, h)) { state.warn = 'Boost needs an ally with an unused attack, shield or heal die.'; return render(); }
+  if (h.roll.action === 'Rewrite') {
+    if (!rewritable(t, h)) { state.warn = 'Rewrite Fate needs an ally with an unused die.'; return render(); }
+    state.warn = null; state.picking = t.id; state.rewriteBy = h.id; // the side is chosen on the picker
+    return render();
+  }
   state.warn = null;
   snapshot();
   if (!INSTANT && ACTION_FX[h.roll.action]) {
@@ -1200,6 +1242,9 @@ function applyOnHero(h, t) {
   } else if (h.roll.action === 'Empower') {
     t.roll = { ...t.roll, value: t.roll.value + v, text: `${t.roll.text || t.roll.value}+${v}` };
     log(`${h.name} empowers ${t.name}: their attack is now ${t.roll.value}.`);
+  } else if (h.roll.action === 'Boost') {
+    t.roll = { ...t.roll, value: t.roll.value + v, text: `${t.roll.text || t.roll.value}+${v}` };
+    log(`${h.name} boosts ${t.name}: their ${sideName(t.roll).toLowerCase()} is now ${t.roll.value}.`);
   } else if (h.roll.action === 'Heal') {
     const healed = Math.min(v, t.maxHp - t.hp);
     t.hp += healed;
@@ -1253,6 +1298,16 @@ function pickSide(n) {
   state.picking = null;
   if (!h || h.dead) return render();
   n = Number(n);
+  const by = hero(state.rewriteBy);
+  if (by) { // Kichiro's Rewrite Fate: the die is set, his own die is spent
+    state.rewriteBy = null;
+    snapshot();
+    h.forced = n; h.roll = rollHero(h);
+    by.used = true;
+    log(`${by.name} rewrites fate: ${h.name}'s die is now ${sideName(h.roll)}.`);
+    if (!INSTANT) { flash(h.id, 'is-raging'); Sfx.reveal && Sfx.reveal(true); }
+    return afterUse();
+  }
   state.bag.rollpicker = Math.max(0, (state.bag.rollpicker || 0) - 1);
   h.forced = n;
   if (h.roll && !h.used && (state.phase === 'rolling' || state.phase === 'assign')) {
@@ -1606,7 +1661,10 @@ function previewMember(key) {
 // The hero's full card, laid out like the Laedina mockup: big art, name banner, level tabs,
 // a spinning die and the die unfolded as a cross. Tap a face to read what it does.
 function sideName(sd) {
+  if (sd.label) return /\d+$/.test(sd.label) ? sd.label.replace(/\d+$/, sd.value) : sd.label;
   if (sd.action === 'Recruit') return `Recruit ${sd.pool} member`;
+  if (sd.action === 'Dodge') return 'Dodge';
+  if (sd.action === 'Boost') return `Boost +${sd.value}`;
   if (sd.action === 'Blank') return 'Blank';
   if (sd.action === 'Untargetable') return 'Untargetable';
   if (sd.action === 'Rage') return 'Rage';
@@ -1621,6 +1679,15 @@ function sideName(sd) {
 }
 function sideHelp(sd) {
   if (sd.action === 'Blank') return 'Does nothing.';
+  const tg = sd.tags || [];
+  if (tg.includes('pull')) return `Hit any monster, even in the back row, for ${sd.value}. Then drag it into the front row: whoever stood there is shoved back.`;
+  if (sd.face === 'tentacle') return `A tentacle slams down: ${sd.value} damage to the monster and the one lined up behind it. Only from the frontline.`;
+  if (sd.action === 'Damage' && tg.includes('column')) return `A spear thrust through the column: ${sd.value} damage to the monster and the one behind it. Only from the frontline.`;
+  if (sd.action === 'Damage' && tg.includes('ranged') && elementOf(sd) === 'Fire') return `Throw a firebolt: ${sd.value} damage and +1 Burn. Ranged: works from any row and reaches the back row.`;
+  if (sd.label === 'Necromancy') return 'Tap twice: an undead rises from the grave and joins the party (Skeleton, Zombie or the rare Ghoul).';
+  if (sd.action === 'Dodge') return 'Tap twice: he dodges. Attacks on him this turn are cancelled.';
+  if (sd.action === 'Boost') return `Tap an ally with an unused attack, shield or heal die: +${sd.value} to it.`;
+  if (sd.action === 'Rewrite') return 'Tap an ally with an unused die, then pick any side of their die. Their die becomes that side.';
   if (sd.action === 'Untargetable') return SIDE_HELP.Untargetable;
   if (sd.action === 'Recruit') return SIDE_HELP.Recruit;
   if (sd.action === 'Damage') return `Hit a monster for ${sd.value}.${(sd.tags || []).includes('ranged') ? ' Ranged: works from the backline and reaches the back row.' : ' Front row only, and only from the frontline.'}`;
@@ -1992,8 +2059,8 @@ function overlayHtml() {
     const h = hero(state.picking);
     const faces = h.sides.map((sd, i) => `<button class="pick-side" data-action="pickSide" data-id="${i + 1}">${faceHtml(sd, 'big', '', dieStyleOf(h))}<span>${sideName(sd)}</span></button>`).join('');
     return `<div class="overlay"><div class="panel ornate">
-      ${icon('eye', 'big')}<h2>Roll Picker</h2>
-      <p>Where does ${h.name}'s die land?</p>
+      ${state.rewriteBy ? `<img class="pick-ult" src="${art('art/dice/kichiro/rewrite.png')}" alt="">` : icon('eye', 'big')}<h2>${state.rewriteBy ? 'Rewrite Fate' : 'Roll Picker'}</h2>
+      <p>${state.rewriteBy ? `Kichiro turns ${h.name}'s die to any side. Which one?` : `Where does ${h.name}'s die land?`}</p>
       <div class="pick-sides-grid">${faces}</div>
       <button class="btn" data-action="cancelPick">Cancel</button>
     </div></div>`;
@@ -2479,7 +2546,7 @@ $app.addEventListener('click', e => {
     case 'eventPick': return eventPick(id);
     case 'sell': return sellHero(id);
     case 'pickSide': return pickSide(id);
-    case 'cancelPick': state.picking = null; return render();
+    case 'cancelPick': state.picking = null; state.rewriteBy = null; return render();
     case 'colTab': state.colTab = id; return render();
     case 'notice': return closeNotice();
     case 'reward': return takeReward(id);

@@ -28,6 +28,18 @@ const HERO_ROWS = [
   ['Balasar', 1, 10, 'd6', ['Blank', 'Colossus 5', 'Heal 2', 'Divine Heal 6', 'Blank', 'Heal 2'], 'Healer / Knight', 'No', null, 'Ultimate: Divine Heal (heal 6 + Regen 3: heals 3, 2, 1 at the start of the next turns). Colossus 5 = hammer attack that can only hit the enemy with the most HP. HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
   ['Balasar', 2, null, null, [], 'Healer / Knight', null, null, 'Design me: better dice than level 1'],
   ['Balasar', 3, null, null, [], 'Healer / Knight', null, null, null],
+  ['Baltus', 1, 10, 'd6', ['Dodge', 'Damage 2', 'Dodge', 'Damage 2', 'Blank', 'Backline Access 3'], 'Knight', 'No', null, 'Full name Baltus Silvermoon. Ultimate: Backline Access (3 damage to any monster, then pulls it to the front row, swapping if needed). Hood = Dodge (he can\'t be attacked this turn). HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
+  ['Baltus', 2, null, null, [], 'Knight', null, null, 'Design me: better dice than level 1'],
+  ['Baltus', 3, null, null, [], 'Knight', null, null, null],
+  ['Edgar', 1, 7, 'd6', ['Dodge', 'Heal 2', 'Heal 2', 'Heal 2', 'Blank', 'Necromancy'], 'Cleric / Commander', 'No', null, 'Full name Edgar Poe. Ultimate: Necromancy (summons an undead from pool Undead). Dodge: he can\'t be attacked this turn. HP 7 is a placeholder.'],
+  ['Edgar', 2, null, null, [], 'Cleric / Commander', null, null, 'Design me: better dice than level 1'],
+  ['Edgar', 3, null, null, [], 'Cleric / Commander', null, null, null],
+  ['Rodrik', 1, 11, 'd6', ['Firebolt 1', 'Spear 1', 'Firebolt 1', 'Spear 1', 'Blank', 'Tentacle Slam 3'], 'Fighter', 'No', null, 'Full name Rodrik Redwall. Ultimate: Tentacle Slam (3 damage to a whole column). Spear 1 hits a whole column. Firebolt 1 = ranged Fire (Burns). HP 11 is a placeholder.'],
+  ['Rodrik', 2, null, null, [], 'Fighter', null, null, 'Design me: better dice than level 1'],
+  ['Rodrik', 3, null, null, [], 'Fighter', null, null, null],
+  ['Kichiro', 1, 6, 'd6', ['Blank', 'Ranged 1 damage', 'Ranged 1 damage', 'Boost 1', 'Boost 1', 'Rewrite Fate'], 'Caster', 'No', null, 'Full name Ezume Kichiro. Ultimate: Rewrite Fate (pick an ally\'s unused die and set it to any of its sides). Thrown card = Ranged 1. Boost 1 = +1 to an ally\'s unused attack, shield or heal die. HP 6 is a placeholder.'],
+  ['Kichiro', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
+  ['Kichiro', 3, null, null, [], 'Caster', null, null, null],
 ];
 
 // ===== Pawns tab =====
@@ -41,6 +53,9 @@ const PAWN_ROWS = [
   ['Blue Skirt 2', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Heal 2', 'Heal 2', 'Heal 2'], 'Name comes with the portrait.'],
   ['Red Skirt 1',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 1', 'Damage 1', 'Heal 5'], 'Name comes with the portrait (SGE_PORTRAITS).'],
   ['Red Skirt 2',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 2', 'Damage 2', 'Heal 3'], 'Name comes with the portrait.'],
+  ['Skeleton',     'Pawn',         'Undead',  45, 3, 'd6', ['Blank', 'Blank', 'Damage 1', 'Damage 1', 'Damage 2', 'Shield 1'], 'Mock undead for Edgar\'s Necromancy. Rattly, hits a little.'],
+  ['Zombie',       'Pawn',         'Undead',  35, 5, 'd6', ['Blank', 'Damage 1', 'Damage 1', 'Damage 2', 'Shield 1', 'Shield 1'], 'Mock undead. Slow and tough.'],
+  ['Ghoul',        'Pawn',         'Undead',  20, 4, 'd6', ['Blank', 'Damage 2', 'Damage 2', 'Damage 3', 'Shield 1', 'Blank'], 'Mock undead. The rare, hungry one.'],
   ['SGE Special',  'Special pawn', 'SGE',     10, 7, 'd6', ['Blank', 'Damage 2', 'Damage 2', 'Shield 2', 'Heal 2', 'Ranged 3 damage'], 'Placeholder. Will become a set of named characters with their own dice and abilities.'],
 ];
 
@@ -201,6 +216,9 @@ const ACTIONS = {
   Retribution:  { target: null,      color: '#d8d4cc', ink: '#5a1a14' }, // instant: reflect the damage he takes for 2 turns
   Taunt:        { target: 'monster', color: '#e8c8c0', ink: '#7a1a14' }, // that monster must attack him
   Rage:         { target: null,      color: '#f4c9a8', ink: '#8a2412' }, // instant: next attack x3 and hits the whole column
+  Dodge:        { target: null,      color: '#e3d6f2', ink: '#5b3a8c' }, // instant: he can't be attacked this turn
+  Boost:        { target: 'hero',    color: '#f2dfa8', ink: '#8a5a12' }, // +N to an ally's unused attack, shield or heal die
+  Rewrite:      { target: 'hero',    color: '#f2e8c8', ink: '#6a4a10' }, // set an ally's unused die to any of its sides
   Blank:        { target: null,      color: '#8f979c', ink: '#5a6166' },
 };
 // Which face a side shows. Standard face names: blank, untargetable, recruit, sword_N, bow_N, shield_N, heal_N (N 1-6).
@@ -209,6 +227,7 @@ const ACTIONS = {
 const KIT_FACE = { blank: 'blank', untargetable: 'untargetable_U', recruit: 'recruit' };
 function faceName(sd) {
   if (!sd) return null;
+  if (sd.face) return sd.face; // named sides (Spear, Firebolt, Tentacle Slam, Backline Access) carry their own face
   const n = sd.value, num = base => (n >= 1 && n <= 6 ? `${base}_${n}` : null);
   switch (sd.action) {
     case 'Blank': return 'blank';
@@ -220,6 +239,9 @@ function faceName(sd) {
     case 'DivineHeal': return 'divine_heal';
     case 'Colossus': return 'colossus';
     case 'Taunt': return 'taunt';
+    case 'Dodge': return 'dodge';
+    case 'Rewrite': return 'rewrite';
+    case 'Boost': return num('boost');
     case 'Empower': return num('empower');
     case 'Damage': return num((sd.tags || []).includes('ranged') ? 'bow' : 'sword');
     case 'Shield': return num('shield');
@@ -240,6 +262,8 @@ function faceArt(sd, style) {
 function monsterFaceArt(n) { return n >= 1 && n <= 6 ? `art/dice/damage_${n}.png` : null; }
 const TAGS = {
   untargetable: { label: 'Untargetable', short: 'U', desc: 'Target can\'t be attacked this turn.' },
+  column:       { label: 'Column',       short: 'C', desc: 'Hits the whole column: the monster and the one lined up behind it.' },
+  pull:         { label: 'Pull',         short: 'P', desc: 'Pulls a back-row monster into the front row.' },
   ranged:       { label: 'Ranged',       short: 'R', desc: 'Works from the backline and can hit monsters in the back row.' },
 };
 // ===== Elements (Key tab) =====
@@ -277,6 +301,13 @@ const HERO_LOOKS = {
   'Akuma':   { color: '#8a2412', fullName: 'Akuma', portrait: 'art/akuma.png', dieStyle: 'akuma', ultimate: 'Rage' },
   'Gideon':  { color: '#5b2a86', fullName: 'Gideon Starlight', portrait: 'art/gideon.png', dieStyle: 'gideon', ultimate: 'Confuse' },
   'Stinger': { color: '#5f5c57', fullName: 'Stinger', portrait: 'art/stinger.png', dieStyle: 'stinger', ultimate: 'Retribution' },
+  'Baltus':  { color: '#2f6a22', fullName: 'Baltus Silvermoon', portrait: 'art/baltus.png', dieStyle: 'baltus', ultimate: 'Backline Access 3' },
+  'Edgar':   { color: '#4e2a72', fullName: 'Edgar Poe', portrait: 'art/edgar.png', dieStyle: 'edgar', ultimate: 'Necromancy' },
+  'Rodrik':  { color: '#1d5f8e', fullName: 'Rodrik Redwall', portrait: 'art/rodrik.png', dieStyle: 'rodrik', ultimate: 'Tentacle Slam 3' },
+  'Kichiro': { color: '#8a6414', fullName: 'Ezume Kichiro', portrait: 'art/kichiro.png', dieStyle: 'kichiro', ultimate: 'Rewrite Fate' },
+  'Skeleton': { color: '#3a2a4a', portrait: 'art/undead/skeleton.png' },
+  'Zombie':   { color: '#2a4a2a', portrait: 'art/undead/zombie.png' },
+  'Ghoul':    { color: '#3a3a4a', portrait: 'art/undead/ghoul.png' },
   'Balasar': { color: '#23346b', fullName: 'Balasar', portrait: 'art/balasar.png', dieStyle: 'balasar', ultimate: 'Divine Heal 6' },
   'Recruit':     { color: '#5d6670', portrait: ['art/recruit-a.png', 'art/recruit-b.png'] },
   // SGE: blue-and-white dice. A summon picks one portrait (and a matching name) from its set.
@@ -311,6 +342,13 @@ function parseSide(text) {
   if ((m = body.match(/^ranged\s+(\d+)\s*damage$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])] };
   if ((m = body.match(/^divine\s+heal\s+(\d+)$/i))) return { action: 'DivineHeal', value: Number(m[1]), regen: 3, tags };
   if ((m = body.match(/^recruit\s+(.+?)(\s+members?)?$/i))) return { action: 'Recruit', value: 0, tags, pool: poolName(m[1]) };
+  // named sides: an action with its own face and name
+  if (/^necromancy$/i.test(body)) return { action: 'Recruit', value: 0, tags, pool: poolName('Undead'), label: 'Necromancy' };
+  if (/^rewrite\s+fate$/i.test(body)) return { action: 'Rewrite', value: 0, tags, label: 'Rewrite Fate' };
+  if ((m = body.match(/^backline\s+access\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'pull', ...tags])], face: 'backline', label: `Backline Access ${m[1]}` };
+  if ((m = body.match(/^tentacle\s+slam\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', ...tags])], face: 'tentacle', label: `Tentacle Slam ${m[1]}` };
+  if ((m = body.match(/^spear\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', ...tags])], face: `spear_${m[1]}`, label: `Spear ${m[1]}` };
+  if ((m = body.match(/^firebolt\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'fire', ...tags])], face: `firebolt_${m[1]}`, label: `Firebolt ${m[1]}` };
   const [first, num] = body.split(' ');
   const action = ACTION_NAMES[(first || '').toLowerCase()];
   if (!action) console.warn(`Unknown action in side "${raw}"`);
