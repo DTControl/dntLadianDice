@@ -1449,3 +1449,17 @@ body[data-bg="town"] .wall .window { display: none; }
 .sh-acts .sh-stay { animation-delay: .06s; }
 @keyframes sh-act-in { from { opacity: 0; transform: translateY(10px) scale(.9); } }
 .side-hero[data-n] .sh-fig b { bottom: calc(62% / 2.05 + 86px); }
+/* v0.18d: tokens fill their grass cell (same look, scaled up) */
+.monster .pf-wrap, .board .party .pf-wrap { --pf: min(84cqw, 66cqh); }
+.tk-name, .board .party .h-name { font-size: clamp(8px, 10.5cqw, 15px); margin-bottom: 1cqh; }
+.monster .hearts, .board .party .hearts { --hs: clamp(6px, 8cqw, 13px); margin-top: 2cqh; }
+.monster .hearts .hp-n, .board .party .hearts .hp-n { font-size: clamp(8px, 10cqw, 14px); }
+.monster .pf-wrap .die.badge, .board .party .pf-wrap .die.badge { width: 74%; height: 74%; font-size: clamp(12px, 26cqw, 34px); }
+.monster .pf-wrap .die.badge.is-empty, .board .party .pf-wrap .die.badge.is-empty { font-size: clamp(10px, 15cqw, 20px); }
+.monster .pf-wrap > .portrait, .board .party .pf-wrap > .portrait { width: 48%; height: 48%; }
+.board .party .info-btn { width: max(14px, 13cqw); height: max(14px, 13cqw); font-size: max(9px, 8cqw); }
+.field > .party, .field > .monsters { align-self: start; }
+.monster .pf-wrap, .board .party .pf-wrap { --pf: min(90cqw, 70cqh); }
+.board .party .slot.hero.is-ready { box-shadow: inset 0 0 0 2px #ffd98acc; }
+.monster .pf-wrap, .board .party .pf-wrap { --pf: min(86cqw, 64cqh); }
+.tk-name, .board .party .h-name { position: relative; z-index: 4; }
