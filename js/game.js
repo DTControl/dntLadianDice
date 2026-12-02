@@ -176,10 +176,35 @@ function pickStarter(key) {
 // Small fights are random (ENCOUNTERS). Mid boss and final boss are fixed groups, never random.
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// The stops before the mid boss are open (null) until you pick them: you choose the order yourself.
 function buildRoute() {
   const rest = [...ACT_ROUTE.before];
   rest.splice(rest.indexOf('Fight'), 1);
-  return ['Fight', ...shuffle(rest), ...ACT_ROUTE.after];
+  state.pool = rest; // what is left to choose from before the mid boss
+  return ['Fight', ...rest.map(() => null), ...ACT_ROUTE.after];
+}
+// The choices for the next stop: the different kinds still in the pool, or the fixed stop.
+function nextOptions() {
+  const t = state.route[state.step];
+  return t ? [t] : [...new Set(state.pool || [])];
+}
+function chooseStop(type) {
+  if (!nextOptions().includes(type)) return;
+  if (!state.route[state.step]) { state.route[state.step] = type; state.pool.splice(state.pool.indexOf(type), 1); }
+  enterNode(state.step);
+}
+// What a fight stop will throw at you: rolled when the stop is shown, so the card can show the real enemies.
+function previewFor(type) {
+  const key = `${state.act}:${state.step}:${type}`;
+  state.previews = state.previews && state.previews.key === key.split(':').slice(0, 2).join(':') ? state.previews : { key: key.split(':').slice(0, 2).join(':') };
+  if (state.previews[type]) return state.previews[type];
+  const kind = { 'Fight': 'fight', 'Mid boss': 'mid', 'Boss': 'boss' }[type];
+  if (!kind) return null;
+  const save = [state.fightKind, state.smallFight];
+  state.fightKind = kind; if (kind === 'fight') state.smallFight++;
+  const list = pickMonsters().slice(0, 6);
+  [state.fightKind, state.smallFight] = save;
+  return (state.previews[type] = list);
 }
 const NODE_LOOK = {
   'Fight':    { icon: 'swords',   name: 'Fight',    cls: 'fight' },
@@ -446,7 +471,7 @@ function saveRun() {
   if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount }));
   } catch (e) { /* private mode: no save */ }
 }
 function loadRun() {
@@ -458,7 +483,7 @@ function loadRun() {
     state.heroes = d.heroes.map(fresh).filter(Boolean);
     state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
     if (!d.route) return false; // a save from before LadTown
-    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {} });
+    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {} });
     pawnCount = d.pawnCount || {};
     return true;
   } catch (e) { return false; }
@@ -507,7 +532,10 @@ function setupFight() {
   state.hidden = new Set();
   for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; h.reflect = 0; h.regen = 0; }
 
-  state.monsters = pickMonsters().slice(0, 6).map((m, i) => makeMonster(m, i));
+  const type = { fight: 'Fight', mid: 'Mid boss', boss: 'Boss' }[state.fightKind];
+  const shown = type && state.previews && state.previews[type] && state.previews.key === `${state.act}:${state.step}` ? state.previews[type] : null;
+  state.monsters = (shown || pickMonsters()).slice(0, 6).map((m, i) => makeMonster(m, i));
+  state.previews = null;
   state.turn = 1;
   state.phase = 'formation';
   state.hits = {}; state.heals = {};
@@ -1976,6 +2004,51 @@ function sgeGalleryCard() {
   return `<button class="gallery-card frame-sm" data-action="sge"><img class="group-pic" src="${art('art/cards/sge_palace.jpg')}" alt=""><b>SGE pawns</b><span>Laedina's summons</span></button>`;
 }
 
+// ---------- the journey (act map) ----------
+// A LadTown street with the act's stops along the road. Your party stands at the current stop.
+// Below: the next stop as a big card (or 2-3 cards to choose from, before the mid boss).
+function stopCard(type) {
+  const L = NODE_LOOK[type], mons = previewFor(type);
+  let body = '';
+  if (mons) body = `<div class="sc-mons">${mons.map(m => `<span class="sc-mon">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}<i>${m.name}</i></span>`).join('')}</div>`;
+  else if (type === 'Shop') body = `<p>Spend your gold on items.</p>`;
+  else if (type === 'Event') body = `<p>Someone in town wants something from you.</p>`;
+  const note = { 'Mid boss': 'Mid boss', 'Boss': 'Final boss' }[type] || (mons ? `${mons.length} ${mons.length > 1 ? 'enemies' : 'enemy'}` : '');
+  return `<button class="stop-card is-${L.cls}" data-action="chooseStop" data-id="${type}">
+    <div class="sc-head">${icon(L.icon)}<b>${L.name}</b>${note && note !== L.name ? `<small>${note}</small>` : ''}</div>${body}</button>`;
+}
+function journeyHtml() {
+  const route = state.route || [], act = actNow(), n = route.length;
+  const at = i => { const t = i / Math.max(1, n - 1); return { x: 6 + t * 88, y: 72 + Math.sin(t * Math.PI * 2) * 8 }; };
+  const road = route.map((_, i) => at(i)).map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ');
+  const marks = route.map((type, i) => {
+    const p = at(i), L = type ? NODE_LOOK[type] : { icon: 'question', cls: 'open', name: 'Your choice' };
+    const skipped = type === 'Mid boss' && state.skipMid && i >= state.step;
+    return `<span class="jm is-${L.cls} ${i < state.step ? 'is-done' : ''} ${i === state.step ? 'is-now' : ''} ${skipped ? 'is-skipped' : ''}" style="left:${p.x}%;top:${p.y}%" title="${L.name}">${icon(L.icon)}</span>`;
+  }).join('');
+  const here = at(Math.min(state.step, n - 1)), lead = livingHeroes().find(h => !h.pawn) || livingHeroes()[0];
+  const opts = state.phase === 'victory' ? [] : nextOptions();
+  const party = livingHeroes().map(h => `<div class="mini-unit" title="${h.name}">${portraitHtml(h)}${hearts(h.hp, h.maxHp)}</div>`).join('');
+  const items = Object.values(state.bag).reduce((a, b) => a + b, 0);
+  return `<div class="journey">
+    <header class="top"><div class="brand">${D20}<span>LadianDice</span></div>
+      <div class="meta frame-sm">${icon('coin')} <b>${state.gold}</b> gold</div>
+      <button class="menu-btn" data-action="title" aria-label="Menu">${icon('gear')}</button></header>
+    <div class="j-street is-${act.bg}">
+      <div class="j-title"><b>Act ${ROMAN[state.act] || state.act} · ${act.area}</b><span>${act.subtitle}</span></div>
+      <svg class="j-road" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${road}"/></svg>
+      ${marks}
+      ${lead ? `<span class="j-party" style="left:${here.x}%;top:${here.y}%">${portraitHtml(lead)}</span>` : ''}
+      <div class="j-progress">Stop ${Math.min(state.step + 1, n)} of ${n}</div>
+    </div>
+    <h3 class="j-next">${opts.length > 1 ? 'Where to next?' : 'Next stop'}</h3>
+    <div class="stop-cards n${opts.length}">${opts.map(stopCard).join('')}</div>
+    ${state.skipMid ? '<p class="hint">The Snoopo Brothers will drive you past the mid boss.</p>' : ''}
+    <div class="map-party frame">${party}</div>
+    <div class="map-bag">${icon('bag')} ${items} items</div>
+  </div>`;
+}
+
 function startHtml() {
   const cards = (state.startChoice || []).map(k => {
     const d = HEROES[k], lv = d.levels[1], pic = d.card || (Array.isArray(d.portrait) ? d.portrait[0] : d.portrait);
@@ -2006,36 +2079,7 @@ function screenHtml() {
       </nav>
     </div>`;
   }
-  if (state.screen === 'map') {
-    // The route snakes across the map: 3 rows of nodes, left to right, then back.
-    const route = state.route || [], per = Math.ceil(route.length / 3);
-    const at = i => { const r = Math.floor(i / per), c = i % per, x = 14 + c * (72 / Math.max(1, per - 1)); return { x: r % 2 ? 100 - x : x, y: 17 + r * 33 }; };
-    const paths = route.slice(1).map((_, i) => { const a = at(i), b = at(i + 1); return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${i + 1 <= state.step ? 'walked' : ''}"/>`; }).join('');
-    const btns = route.map((type, i) => {
-      const L = NODE_LOOK[type], p = at(i), avail = i === state.step && state.phase === 'map', seen = i < state.step;
-      const skipped = type === 'Mid boss' && state.skipMid;
-      return `<button class="node is-${L.cls} ${avail ? 'is-open' : ''} ${seen ? 'is-seen' : ''} ${skipped ? 'is-skipped' : ''}" style="left:${p.x}%;top:${p.y}%"
-        data-action="node" data-id="${i}" ${avail ? '' : 'disabled'} aria-label="${L.name}">${icon(L.icon)}<span class="node-name">${L.name}</span></button>`;
-    }).join('');
-    const party = livingHeroes().map(h => `<div class="mini-unit" title="${h.name}">${portraitHtml(h)}${hearts(h.hp, h.maxHp)}</div>`).join('');
-    const items = Object.values(state.bag).reduce((a, b) => a + b, 0);
-    const act = actNow();
-    return `<div class="map-screen">
-      <header class="top"><div class="brand">${D20}<span>LadianDice</span></div>
-        <div class="meta frame-sm">${icon('coin')} <b>${state.gold}</b> gold</div>
-        <button class="menu-btn" data-action="title" aria-label="Menu">${icon('gear')}</button></header>
-      <div class="map-frame frame">
-        <div class="act-banner"><b>Act ${ROMAN[state.act] || state.act} · ${act.area}</b><span>${act.subtitle}</span></div>
-        <div class="map-area is-${act.bg}">
-          <svg class="map-paths" viewBox="0 0 100 100" preserveAspectRatio="none">${paths}</svg>
-          ${btns}
-        </div>
-      </div>
-      <p class="hint">${state.phase === 'victory' ? '' : state.skipMid && route.includes('Mid boss') ? 'Pick your next stop. (The Snoopo Brothers drive you past the mid boss.)' : 'Tap the glowing stop.'}</p>
-      <div class="map-party frame">${party}</div>
-      <div class="map-bag">${icon('bag')} ${items} items</div>
-    </div>`;
-  }
+  if (state.screen === 'map') return journeyHtml();
   if (state.screen === 'test') {
     const t = state.test;
     const units = Object.entries(HEROES).filter(([, d]) => d.levels[1]);
@@ -2240,6 +2284,7 @@ $app.addEventListener('click', e => {
     case 'node': return enterNode(id);
     case 'intro': return closeIntro();
     case 'pickStarter': return pickStarter(id);
+    case 'chooseStop': return chooseStop(id);
     case 'buy': return buy(id);
     case 'leaveShop': return leaveShop();
     case 'eventChoice': return eventChoice(id);

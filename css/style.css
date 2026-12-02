@@ -1053,3 +1053,55 @@ body[data-bg="town"] .wall .window { display: none; }
   clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%); box-shadow: inset 0 2px 0 rgba(255,255,255,0.25); }
 .tc-ribbon span { font: 700 italic clamp(16px, 5vw, 22px)/1 var(--font-display); letter-spacing: 0.04em; text-shadow: 0 2px 0 rgba(0,0,0,0.4); white-space: nowrap; }
 .tc-era { font: 600 12px/1 var(--font-body); letter-spacing: 0.2em; text-transform: uppercase; color: #6a4a22; }
+
+/* ===== The journey (act map): a street with the act's stops, the next stop as big cards ===== */
+.journey { display: flex; flex-direction: column; gap: 12px; padding-bottom: 20px; }
+.j-street { position: relative; height: 250px; margin: 0 -4px; border: 3px solid var(--gold-dark); border-radius: 4px; overflow: hidden;
+  box-shadow: 0 0 0 2px #0b0705, 0 8px 18px rgba(0,0,0,0.5); background: #2a2040; image-rendering: pixelated; }
+.j-street.is-town { background: var(--town) center bottom / cover; }
+.j-street::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(10,6,20,0.15), transparent 30%, transparent 70%, rgba(10,6,4,0.35)); }
+.j-title { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 3; text-align: center; white-space: nowrap; padding: 6px 14px;
+  background: rgba(20,10,4,0.72); border: 2px solid var(--gold-dark); border-radius: 3px; }
+.j-title b { display: block; font: 700 16px/1.1 var(--font-display); color: var(--gold); }
+.j-title span { font: 700 11px/1.2 var(--font-display); color: var(--fg); }
+.j-road { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+.j-road path { fill: none; stroke: #f3e2b0; stroke-width: 3; stroke-dasharray: 2 6; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: 0.9; filter: drop-shadow(0 1px 0 #000); }
+.jm { position: absolute; z-index: 2; width: 30px; height: 30px; transform: translate(-50%,-50%); display: grid; place-items: center; border-radius: 50%;
+  background: linear-gradient(180deg, #3a2a1e, #1a120c); border: 2px solid var(--gold-dark); box-shadow: 0 0 0 2px #0b0705, 0 3px 4px rgba(0,0,0,0.5); }
+.jm img.px { width: 18px; height: 18px; }
+.jm.is-open { background: linear-gradient(180deg, #6a5a4a, #3a2e24); border-style: dashed; }
+.jm.is-shop { background: linear-gradient(180deg, #e0b84a, #9a7420); }
+.jm.is-event { background: linear-gradient(180deg, #e8c98a, #b8925a); }
+.jm.is-mid { width: 36px; height: 36px; background: linear-gradient(180deg, #6a2a7a, #34103e); }
+.jm.is-boss { width: 40px; height: 40px; background: linear-gradient(180deg, #8a2a1e, #4a120c); }
+.jm.is-done { filter: grayscale(0.8) brightness(0.6); }
+.jm.is-now { border-color: var(--gold-hi); box-shadow: 0 0 0 2px #0b0705, 0 0 0 6px rgba(255,217,138,0.35); }
+.jm.is-skipped { opacity: 0.35; filter: grayscale(1); }
+.j-party { position: absolute; z-index: 4; --pf: 40px; width: 40px; height: 40px; transform: translate(-50%, -115%); transition: left 0.9s ease-in-out, top 0.9s ease-in-out;
+  animation: bob 1.6s ease-in-out infinite; }
+.j-party .portrait { width: 40px; height: 40px; }
+.j-party::after { content: ''; position: absolute; left: 50%; bottom: -10px; border: 7px solid transparent; border-top-color: var(--gold); transform: translateX(-50%); }
+@keyframes bob { 0%, 100% { margin-top: 0; } 50% { margin-top: -4px; } }
+.j-progress { position: absolute; right: 8px; bottom: 6px; z-index: 3; font: 700 11px/1 var(--font-num); color: #f3e2b0; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
+.j-next { margin: 4px 0 0; text-align: center; font: 700 20px/1 var(--font-display); color: var(--gold); text-shadow: 0 2px 0 #000; }
+.stop-cards { display: grid; gap: 10px; grid-template-columns: 1fr; }
+.stop-cards.n2 { grid-template-columns: 1fr 1fr; }
+.stop-cards.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stop-card { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 12px 8px; min-height: 120px; cursor: pointer; text-align: center; color: var(--fg);
+  background: linear-gradient(180deg, #2e231a, #17110c); border: 2px solid var(--gold-hi); border-radius: 4px;
+  box-shadow: 0 0 0 2px #0b0705, 0 0 16px rgba(255,217,138,0.25); animation: ready-breathe 1.8s ease-in-out infinite; }
+.stop-card:hover { transform: translateY(-2px); }
+.stop-card.is-mid { border-color: #c07ad8; background: linear-gradient(180deg, #3a1a44, #1a0a20); }
+.stop-card.is-boss { border-color: #ff8a6a; background: linear-gradient(180deg, #4a1a12, #1e0806); }
+.stop-card.is-shop { background: linear-gradient(180deg, #3a2e12, #1a1406); }
+.sc-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.sc-head img.px { width: 26px; height: 26px; }
+.sc-head b { font: 700 18px/1 var(--font-display); color: var(--gold-hi); }
+.sc-head small { width: 100%; font-size: 11px; color: var(--muted); }
+.stop-card p { margin: 0; font-size: 12px; color: var(--muted); }
+.sc-mons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.sc-mon { display: flex; flex-direction: column; align-items: center; gap: 4px; --pf: 38px; width: 62px; }
+.sc-mon .portrait { width: 38px; height: 38px; }
+.sc-mon i { font-style: normal; font-size: 9.5px; line-height: 1.1; color: var(--fg); }
+.stop-cards.n3 .sc-mon { width: 48px; --pf: 30px; } .stop-cards.n3 .sc-mon .portrait { width: 30px; height: 30px; }
+.stop-cards.n3 .sc-head b { font-size: 15px; }
