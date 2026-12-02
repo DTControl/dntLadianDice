@@ -13,7 +13,7 @@ const Tray = (() => {
   const SPEEDS = [1, 2, 4];
   const GRAVITY = -22;        // light: dice are tossed up, tumble and hang in the air before they land
   const SETTLE_MS = 1500;     // dice sit still this long after landing, so you can read every roll
-  const DEPTH = 3.0;          // smaller = bigger dice (the camera frames exactly this depth)          // tray depth in world units. Width follows the box's aspect ratio
+  const DEPTH = 4.5;          // smaller = bigger dice (the camera frames exactly this depth)          // tray depth in world units. Width follows the box's aspect ratio
   const MAX_STEPS = 60 * 8;   // give up simulating after 8s of game time
 
   let ready = false;
@@ -289,8 +289,8 @@ const Tray = (() => {
 
   function draw() {
     if (!ready) return;
+    placeLabels(); // rings move with their dice before the frame is drawn
     renderer.render(scene, camera);
-    placeLabels();
   }
 
   // Screen position (viewport px) of a world point.

@@ -593,7 +593,7 @@ function tryMove(change) {
   const saved = state.heroes.map(h => [h, h.row, h.pos]);
   change();
   state.warn = null;
-  if (state.phase !== 'formation' && formationProblem()) {
+  if (state.screen === 'battle' && state.phase !== 'formation' && formationProblem()) {
     state.warn = formationProblem();
     for (const [h, row, pos] of saved) { h.row = row; h.pos = pos; }
   }
@@ -1522,7 +1522,7 @@ function tokenShift(id, bare) {
 
 function heroHtml(h) {
   const formation = state.phase === 'formation';
-  const canMove = formation; // in a fight, moving costs the unit's die (Move button)
+  const canMove = formation || (state.screen === 'map' && !state.choosing); // in a fight, moving costs the unit's die (Move button)
   const info = `<button class="info-btn" data-action="card" data-id="${h.id}" aria-label="Open ${h.name}'s card">i</button>`;
   const drag = canMove ? `data-drag="${h.id}" data-cell="${h.row}:${h.pos}"` : '';
   if (h.dead) {
@@ -2293,11 +2293,36 @@ function screenHtml() {
   return '';
 }
 
-// The encyclopedia: every enemy, item and event, grouped. Tabs: Enemies | Items | Events | SGE.
+// The encyclopedia, as a cabinet with four drawers: Heroes | Pawns | Enemies | Items (events tucked under Enemies).
+const COL_TABS = [['heroes', 'Heroes', 'people'], ['pawns', 'Pawns', 'die'], ['enemies', 'Enemies', 'swords'], ['items', 'Items', 'potion']];
+function heroShowcase() {
+  const list = Object.entries(HEROES).filter(([, d]) => d.category === 'Hero' && d.levels[1]);
+  return `<div class="hero-show">${list.map(([k, d], i) => {
+    const lv = d.levels[1], pic = d.card || (Array.isArray(d.portrait) ? d.portrait[0] : d.portrait);
+    const faces = lv.sides.map(sd => { const f = faceArt(sd, d.dieStyle); return f ? `<img src="${art(f)}" alt="">` : ''; }).join('');
+    return `<button class="hs-card" data-action="viewHero" data-id="${k}" style="--pc:${d.color};--i:${i}">
+      <span class="hs-art">${pic ? `<img src="${art(pic)}" alt="">` : ''}</span>
+      <span class="hs-shine"></span>
+      <span class="hs-top"><i class="hs-die">${lv.die}</i><i class="hs-hp">${hearts(lv.hp, lv.hp)}</i></span>
+      <span class="hs-foot">
+        <b class="hs-name">${d.fullName || d.name}</b>
+        <span class="hs-role">${d.role || ''}</span>
+        ${d.ultimate ? `<span class="hs-ult">Ultimate · ${d.ultimate}</span>` : ''}
+        <span class="hs-faces">${faces}</span>
+      </span>
+    </button>`;
+  }).join('')}</div>`;
+}
 function collectionHtml() {
-  const tab = state.colTab || 'enemies';
-  const tabs = ['enemies', 'items', 'events'].map(t => `<button class="col-tab ${t === tab ? 'is-on' : ''}" data-action="colTab" data-id="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('');
+  let tab = state.colTab || 'heroes';
+  if (!COL_TABS.some(t => t[0] === tab)) tab = 'heroes';
+  const tabs = COL_TABS.map(([t, label, ic]) => `<button class="col-tab ${t === tab ? 'is-on' : ''}" data-action="colTab" data-id="${t}">${icon(ic)}<span>${label}</span></button>`).join('');
   let body = '';
+  if (tab === 'heroes') body = heroShowcase();
+  if (tab === 'pawns') {
+    const pawns = Object.entries(HEROES).filter(([, d]) => d.category !== 'Hero' && d.levels[1] && !d.group);
+    body = `<div class="gallery">${sgeGalleryCard()}${pawns.map(([k, d]) => `<button class="gallery-card frame-sm" data-action="viewHero" data-id="${k}">${portraitHtml(previewMember(k))}<b>${d.name}</b><span>${d.category}</span></button>`).join('')}</div>`;
+  }
   if (tab === 'enemies') {
     const sections = [];
     for (const act of ACTS) {
@@ -2312,16 +2337,15 @@ function collectionHtml() {
     }
     const old = MONSTERS.filter(m => m.act === '-');
     if (old.length) sections.push(`<details><summary class="bag-label">Old test monsters</summary><ul class="bag">${old.map(enemyRow).join('')}</ul></details>`);
+    const events = ACTS.map(act => `<ul class="bag">${EVENT_DEFS.filter(e => e.act === act.act).map(e => `<li class="bag-item event-row"><div class="event-thumb">${eventPic(e.id)}</div><div class="bag-text"><b>${e.who}</b> <span class="muted">${e.title}</span><br><span class="muted">${e.text}</span><br><span class="choice-list">${e.choices.map(c => `▸ ${c}`).join('<br>')}</span></div></li>`).join('')}</ul>`).join('');
+    sections.push(`<details><summary class="bag-label">Events</summary>${events}</details>`);
     body = sections.join('');
   }
   if (tab === 'items') {
     const all = [...Object.values(ITEMS).map(i => ({ ...i, kind: 'Equip' })), ...Object.values(CONSUMABLES).map(c => ({ ...c, kind: 'Consumable' }))];
     body = Object.keys(RARITY).map(r => `<div class="bag-label" style="color:${RARITY[r].color}">${r} · ${RARITY[r].price} gold</div><ul class="bag">${all.filter(i => i.rarity === r).map(i => `<li class="bag-item rar" style="--rar:${RARITY[r].color}"><div class="bag-icon">${icon(i.icon)}</div><div class="bag-text"><b>${i.name}</b> <span class="muted">${i.kind}</span><br><span class="muted">${i.desc}</span></div></li>`).join('')}</ul>`).join('');
   }
-  if (tab === 'events') {
-    body = ACTS.map(act => `<h3 class="col-h">Act ${ROMAN[act.act]} · ${act.area}</h3><ul class="bag">${EVENT_DEFS.filter(e => e.act === act.act).map(e => `<li class="bag-item event-row"><div class="event-thumb">${eventPic(e.id)}</div><div class="bag-text"><b>${e.who}</b> <span class="muted">${e.title}</span><br><span class="muted">${e.text}</span><br><span class="choice-list">${e.choices.map(c => `▸ ${c}`).join('<br>')}</span></div></li>`).join('')}</ul>`).join('');
-  }
-  return `<div class="sub-screen"><h2 class="sub-title">Collection</h2><nav class="col-tabs">${tabs}</nav>${body}<div class="gallery">${sgeGalleryCard()}</div><button class="btn" data-action="back">Back</button></div>`;
+  return `<div class="sub-screen col-screen"><h2 class="sub-title">Collection</h2><nav class="col-tabs drawers">${tabs}</nav><div class="drawer" data-tab="${tab}">${body}</div><button class="btn" data-action="back">Back</button></div>`;
 }
 function enemyRow(m) {
   const pic = portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null });
@@ -2357,11 +2381,14 @@ window.addEventListener('resize', () => drawAims());
 // ---------- drag and drop (formation) ----------
 var drag = null, dragEndAt = 0; // var: render() reads it and can run before this line
 $app.addEventListener('pointerdown', e => {
-  const canMove = state.phase === 'formation' || (state.phase === 'intent' && !state.rolling && !state.using);
+  const canMove = state.phase === 'formation' || state.screen === 'map' || (state.phase === 'intent' && !state.rolling && !state.using);
   if (!canMove || e.target.closest('.info-btn, .item-gem')) return;
   const el = e.target.closest('[data-drag]');
   if (el) { dropGhosts(); drag = { id: el.dataset.drag, el, x: e.clientX, y: e.clientY, ghost: null }; }
 });
+// the browser's own image drag (desktop) or long-press menu (phone) would steal the drag and cancel it
+$app.addEventListener('dragstart', e => e.preventDefault());
+$app.addEventListener('contextmenu', e => { if (e.target.closest('[data-drag]')) e.preventDefault(); });
 // a drag the browser cancelled (touch scroll, finger left the page, tab switch) must never leave its card floating
 function dropGhosts() { document.querySelectorAll('.drag-ghost').forEach(g => g.remove()); document.querySelectorAll('.is-over').forEach(c => c.classList.remove('is-over')); }
 function cancelDrag() { if (!drag) return; const had = !!drag.ghost; drag = null; dropGhosts(); if (had) render(); }
@@ -2437,7 +2464,8 @@ $app.addEventListener('click', e => {
     case 'leaveTest': return leaveTest();
     case 'startTest': return startTest();
     case 'testEdit': { const [w, ...rest] = id.split(':'); return testEdit(w, rest.join(':')); }
-    case 'heroes': case 'collection': case 'settings': state.screen = el.dataset.action; return render();
+    case 'heroes': state.screen = 'collection'; state.colTab = 'heroes'; return render();
+    case 'collection': case 'settings': state.screen = el.dataset.action; return render();
     case 'sge': state.sgeBack = state.screen; state.screen = 'sge'; return render();
     case 'back': state.screen = 'title'; state.ui = null; return render();
     case 'viewHero': state.ui = { def: id }; return render();

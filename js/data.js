@@ -28,10 +28,6 @@ const HERO_ROWS = [
   ['Balasar', 1, 10, 'd6', ['Blank', 'Colossus 5', 'Heal 2', 'Divine Heal 6', 'Blank', 'Heal 2'], 'Healer / Knight', 'No', null, 'Ultimate: Divine Heal (heal 6 + Regen 3: heals 3, 2, 1 at the start of the next turns). Colossus 5 = hammer attack that can only hit the enemy with the most HP. HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
   ['Balasar', 2, null, null, [], 'Healer / Knight', null, null, 'Design me: better dice than level 1'],
   ['Balasar', 3, null, null, [], 'Healer / Knight', null, null, null],
-  ['Hero 2',  1, 9,  'd6',  ['Blank', 'Damage 1', 'Damage 2', 'Damage 3', 'Damage 3', 'Damage 5'], 'Blade', 'No', 'Twin Fang', 'Placeholder hero, offered as a pick after fight 1'],
-  ['Hero 3',  1, 11, 'd6',  ['Damage 1', 'Damage 2', 'Damage 2', 'Damage 3', 'Damage 4', 'Damage 6'], 'Brute', 'No', null, 'Placeholder hero, offered as a pick after fight 1'],
-  ['Hero 4',  1, 7,  'd6',  ['Blank', 'Damage 1 +Ranged', 'Damage 2 +Ranged', 'Damage 2 +Ranged', 'Damage 3 +Ranged', 'Damage 3 +Ranged'], 'Archer', 'No', 'Explode', 'Placeholder hero, offered as a pick after fight 1'],
-  ['Hero 5',  1, 6,  'd10', ['Blank', 'Heal 2', 'Heal 3', 'Shield 2', 'Damage 2 +Ranged', 'Damage 3 +Ranged', 'Damage 3 +Ranged', 'Damage 4 +Ranged', 'Heal 5', 'Damage 6 +Ranged'], 'Mage', 'No', null, 'Placeholder hero, offered as a pick after fight 1'],
 ];
 
 // ===== Pawns tab =====
@@ -159,7 +155,7 @@ const EVENT_CARDS = [
 //   Equip: "Starts with" = the hero who holds it.   Consumable: "Starts with" = how many in the bag.
 //   Effects: Heal N, Boost N (+N to one rolled die), Reroll N, Pick (Roll Picker), Nothing.
 const ITEM_ROWS = [
-  ['Twin Fang',       'Equip',      'Good',      'Advantage', null, 'Hero 2', 'Throw 2 dice, keep the better side'],
+  ['Twin Fang',       'Equip',      'Good',      'Advantage', null, null, 'Throw 2 dice, keep the better side'],
   ['Stale Bread',     'Consumable', 'Garbage',   'Heal',      1,    0, 'Heal 1. It was bread once.'],
   ['Weak Tea',        'Consumable', 'Garbage',   'Heal',      2,    0, 'Heal 2. Mostly water.'],
   ['Pocket Lint',     'Consumable', 'Garbage',   'Nothing',   null, 0, 'Does nothing. Truly useless.'],
@@ -282,10 +278,6 @@ const HERO_LOOKS = {
   'Gideon':  { color: '#5b2a86', fullName: 'Gideon Starlight', portrait: 'art/gideon.png', dieStyle: 'gideon', ultimate: 'Confuse' },
   'Stinger': { color: '#5f5c57', fullName: 'Stinger', portrait: 'art/stinger.png', dieStyle: 'stinger', ultimate: 'Retribution' },
   'Balasar': { color: '#23346b', fullName: 'Balasar', portrait: 'art/balasar.png', dieStyle: 'balasar', ultimate: 'Divine Heal 6' },
-  'Hero 2':  { color: '#a14a3a', portrait: null },
-  'Hero 3':  { color: '#8a6a2e', portrait: null },
-  'Hero 4':  { color: '#3f7a52', portrait: null },
-  'Hero 5':  { color: '#356f9e', portrait: null },
   'Recruit':     { color: '#5d6670', portrait: ['art/recruit-a.png', 'art/recruit-b.png'] },
   // SGE: blue-and-white dice. A summon picks one portrait (and a matching name) from its set.
   'SGE Recruit':  { color: '#2c4a8c', portrait: 'art/sge/recruit_01.png', pics: sgePics('recruit'), dieStyle: 'sge', group: 'SGE' },
