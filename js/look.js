@@ -322,6 +322,8 @@
     root.setProperty('--heart-full', heart('#ff3b3b', '#ffffff', '#14060a', '#b0141e'));
     root.setProperty('--heart-empty', heart('#3b2a2e', null, '#0a0305', '#2a1c20'));
     root.setProperty('--heart-threat', heart('#ffa035', '#fff3c0', '#2a1004', '#d0601a'));
+    root.setProperty('--heart-burn', heart('#ff6a14', '#fff27a', '#2a0800', '#c42a08'));
+    root.setProperty('--heart-poison', heart('#7ad04a', '#e8ffc0', '#0a1a04', '#3a8020'));
     root.setProperty('--shield-full', heart('#5a9ae8', '#e8f4ff', '#08142a', '#2a5aa0', SHIELD_ROWS));
     root.setProperty('--shield-warded', heart('#b070f0', '#f4e8ff', '#160828', '#6a30a8', SHIELD_ROWS));
     root.setProperty('--shield-threat', heart('#ffa035', '#fff3c0', '#2a1004', '#d0601a', SHIELD_ROWS));

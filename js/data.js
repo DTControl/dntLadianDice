@@ -16,9 +16,9 @@ const HERO_ROWS = [
   ['Laedina', 1, 8, 'd6', ['Blank', 'Untargetable', 'Untargetable', 'Ranged 2 damage', 'Ranged 3 Damage', 'Recruit SGE member'], 'Ranger / Commander', 'Yes', null, 'Full name Laedina Lolar. Ultimate: Recruit SGE member.'],
   ['Laedina', 2, null, null, [], 'Ranger / Commander', null, null, 'Design me: better dice than level 1'],
   ['Laedina', 3, null, null, [], 'Ranger / Commander', null, null, null],
-  ['Akuma', 1, 12, 'd6', ['Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Rage'], 'Brawler / Fire Elemental', 'No', null, 'Fire punches leave 1 Burn per hit (stacks). Fire shield also blocks all Fire damage. Ultimate: Rage.'],
-  ['Akuma', 2, null, null, [], 'Brawler / Fire Elemental', null, null, 'Design me: better dice than level 1'],
-  ['Akuma', 3, null, null, [], 'Brawler / Fire Elemental', null, null, null],
+  ['Akuma', 1, 12, 'd6', ['Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Rage'], 'Fighter / Fire Elemental', 'No', null, 'Fire punches leave 1 Burn per hit (stacks). Fire shield also blocks all Fire damage. Ultimate: Rage.'],
+  ['Akuma', 2, null, null, [], 'Fighter / Fire Elemental', null, null, 'Design me: better dice than level 1'],
+  ['Akuma', 3, null, null, [], 'Fighter / Fire Elemental', null, null, null],
   ['Gideon', 1, 7, 'd10', ['Confuse', 'Ranged 2 damage +Evil', 'Ranged 2 damage +Evil', 'Ranged 2 damage +Evil', 'Empower 1', 'Empower 1', 'Empower 1', 'Empower 1', 'Blank', 'Blank'], 'Caster', 'No', null, 'Full name Gideon Starlight. Ultimate: Confuse. Evil orb = ranged magic attack. Empower = +1 to an ally\'s attack die. HP 7 is a placeholder.'],
   ['Gideon', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
   ['Gideon', 3, null, null, [], 'Caster', null, null, null],
@@ -28,9 +28,9 @@ const HERO_ROWS = [
   ['Balasar', 1, 10, 'd6', ['Blank', 'Colossus 5', 'Heal 2', 'Divine Heal 6', 'Blank', 'Heal 2'], 'Healer / Knight', 'No', null, 'Ultimate: Divine Heal (heal 6 + Regen 3: heals 3, 2, 1 at the start of the next turns). Colossus 5 = hammer attack that can only hit the enemy with the most HP. HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
   ['Balasar', 2, null, null, [], 'Healer / Knight', null, null, 'Design me: better dice than level 1'],
   ['Balasar', 3, null, null, [], 'Healer / Knight', null, null, null],
-  ['Baltus', 1, 10, 'd6', ['Dodge', 'Damage 2', 'Dodge', 'Damage 2', 'Blank', 'Backline Access 3'], 'Knight', 'No', null, 'Full name Baltus Silvermoon. Ultimate: Backline Access (3 damage to any monster, then pulls it to the front row, swapping if needed). Hood = Dodge (he can\'t be attacked this turn). HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
-  ['Baltus', 2, null, null, [], 'Knight', null, null, 'Design me: better dice than level 1'],
-  ['Baltus', 3, null, null, [], 'Knight', null, null, null],
+  ['Baltus', 1, 10, 'd6', ['Dodge', 'Damage 2', 'Dodge', 'Damage 2', 'Blank', 'Backline Access 3'], 'Knight / Rogue', 'No', null, 'Full name Baltus Silvermoon. Ultimate: Backline Access (3 damage to any monster, then pulls it to the front row, swapping if needed). Hood = Dodge (he can\'t be attacked this turn). HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
+  ['Baltus', 2, null, null, [], 'Knight / Rogue', null, null, 'Design me: better dice than level 1'],
+  ['Baltus', 3, null, null, [], 'Knight / Rogue', null, null, null],
   ['Edgar', 1, 7, 'd6', ['Dodge', 'Heal 2', 'Heal 2', 'Heal 2', 'Blank', 'Necromancy'], 'Cleric / Commander', 'No', null, 'Full name Edgar Poe. Ultimate: Necromancy (summons an undead from pool Undead). Dodge: he can\'t be attacked this turn. HP 7 is a placeholder.'],
   ['Edgar', 2, null, null, [], 'Cleric / Commander', null, null, 'Design me: better dice than level 1'],
   ['Edgar', 3, null, null, [], 'Cleric / Commander', null, null, null],
@@ -40,6 +40,12 @@ const HERO_ROWS = [
   ['Kichiro', 1, 6, 'd6', ['Blank', 'Ranged 1 damage', 'Ranged 1 damage', 'Boost 1', 'Boost 1', 'Rewrite Fate'], 'Caster', 'No', null, 'Full name Ezume Kichiro. Ultimate: Rewrite Fate (pick an ally\'s unused die and set it to any of its sides). Thrown card = Ranged 1. Boost 1 = +1 to an ally\'s unused attack, shield or heal die. HP 6 is a placeholder.'],
   ['Kichiro', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
   ['Kichiro', 3, null, null, [], 'Caster', null, null, null],
+  ['Kalius', 1, 6, 'd10', ['Poison Vial 4', 'Firebolt 1', 'Firebolt 1', 'Heal 1', 'Heal 1', 'Blank', 'Blank', 'Empower 1', 'Empower 1', 'Empower 1'], 'Caster', 'No', null, 'Full name Kalius Rainiac. Ultimate: Poison Vial (that square deals 4 poison every turn for the rest of the fight; stacks). Firebolt 1 = ranged Fire. Empower = +1 to an ally\'s attack. HP 6 is a placeholder.'],
+  ['Kalius', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
+  ['Kalius', 3, null, null, [], 'Caster', null, null, null],
+  ['Dundee', 1, 12, 'd6', ['Damage 2', 'Thick Skin 2', 'Damage 2', 'Thick Skin 2', 'Blank', 'Chomp 7'], 'Fighter', 'No', null, 'Ultimate: Dundee Chomp (7 damage bite). Thick Skin = shield 2 on himself. HP 12 is a placeholder. Sides placed to match the user\'s die layout.'],
+  ['Dundee', 2, null, null, [], 'Fighter', null, null, 'Design me: better dice than level 1'],
+  ['Dundee', 3, null, null, [], 'Fighter', null, null, null],
 ];
 
 // ===== Pawns tab =====
@@ -113,10 +119,10 @@ const MONSTER_ROWS = [
   // --- Act 1 final boss fight ---
   ['Infinite',            'Boss',  'Back',  22, 26, 'd8', -1, 1, 'Commander', 'Act 1 boss', 'Final boss of Act 1. A Commander.'],
   ['Regicide',            'Elite', 'Front', 12, 14, 'd6',  0, 1, 'Blade',     'Act 1 boss', 'Fights beside Infinite.'],
-  ['Stentor Dog',         'Elite', 'Front', 10, 12, 'd6', -1, 1, 'Brawler',   'Act 1 boss', 'Fights beside Infinite.'],
+  ['Stentor Dog',         'Elite', 'Front', 10, 12, 'd6', -1, 1, 'Fighter',   'Act 1 boss', 'Fights beside Infinite.'],
   // --- Event fight (Blue Skirt Sena) ---
   ['Zaza',                'Elite', 'Back',  12, 14, 'd6',  0, 1, 'Commander', 'Team Zaza', 'Placeholder: leader of Team Zaza (event fight only).'],
-  ['Zaza Goon',           'Grunt', 'Front',  8, 10, 'd6', -1, 1, 'Brawler',   'Team Zaza', 'Placeholder: Team Zaza muscle.'],
+  ['Zaza Goon',           'Grunt', 'Front',  8, 10, 'd6', -1, 1, 'Fighter',   'Team Zaza', 'Placeholder: Team Zaza muscle.'],
   // --- Old test monsters (in no act) ---
   ['Goblin',   'Grunt', 'Front', 12, 16, 'd6', 0, '-', null, null, 'Old prototype monster. Test mode only.'],
   ['Skeleton', 'Grunt', 'Front', 14, 18, 'd6', 1, '-', null, null, 'Old prototype monster. Test mode only.'],
@@ -218,6 +224,8 @@ const ACTIONS = {
   Rage:         { target: null,      color: '#f4c9a8', ink: '#8a2412' }, // instant: next attack x3 and hits the whole column
   Dodge:        { target: null,      color: '#e3d6f2', ink: '#5b3a8c' }, // instant: he can't be attacked this turn
   Boost:        { target: 'hero',    color: '#f2dfa8', ink: '#8a5a12' }, // +N to an ally's unused attack, shield or heal die
+  Poison:       { target: 'monster', color: '#cfe8b0', ink: '#3a6a12' }, // that square poisons whoever stands on it, every turn
+  ThickSkin:    { target: null,      color: '#cfe0c8', ink: '#2f5a22' }, // instant: shield on himself
   Rewrite:      { target: 'hero',    color: '#f2e8c8', ink: '#6a4a10' }, // set an ally's unused die to any of its sides
   Blank:        { target: null,      color: '#8f979c', ink: '#5a6166' },
 };
@@ -240,6 +248,8 @@ function faceName(sd) {
     case 'Colossus': return 'colossus';
     case 'Taunt': return 'taunt';
     case 'Dodge': return 'dodge';
+    case 'Poison': return 'poison';
+    case 'ThickSkin': return num('thickskin');
     case 'Rewrite': return 'rewrite';
     case 'Boost': return num('boost');
     case 'Empower': return num('empower');
@@ -250,7 +260,7 @@ function faceName(sd) {
   return null;
 }
 // d10 styles whose faces are kites on a transparent square (drawn on the d10 template).
-const KITE_STYLES = new Set(['gideon']);
+const KITE_STYLES = new Set(['gideon', 'kalius']);
 function faceArt(sd, style) {
   const name = faceName(sd);
   if (!name) return null;
@@ -305,6 +315,8 @@ const HERO_LOOKS = {
   'Edgar':   { color: '#4e2a72', fullName: 'Edgar Poe', portrait: 'art/edgar.png', dieStyle: 'edgar', ultimate: 'Necromancy' },
   'Rodrik':  { color: '#1d5f8e', fullName: 'Rodrik Redwall', portrait: 'art/rodrik.png', dieStyle: 'rodrik', ultimate: 'Tentacle Slam 3' },
   'Kichiro': { color: '#8a6414', fullName: 'Ezume Kichiro', portrait: 'art/kichiro.png', dieStyle: 'kichiro', ultimate: 'Rewrite Fate' },
+  'Kalius':  { color: '#b8501a', fullName: 'Kalius Rainiac', portrait: 'art/kalius.png', dieStyle: 'kalius', ultimate: 'Poison Vial 4' },
+  'Dundee':  { color: '#3a6a22', fullName: 'Dundee', portrait: 'art/dundee.png', dieStyle: 'dundee', ultimate: 'Chomp 7' },
   'Skeleton': { color: '#3a2a4a', portrait: 'art/undead/skeleton.png' },
   'Zombie':   { color: '#2a4a2a', portrait: 'art/undead/zombie.png' },
   'Ghoul':    { color: '#3a3a4a', portrait: 'art/undead/ghoul.png' },
@@ -344,6 +356,9 @@ function parseSide(text) {
   if ((m = body.match(/^recruit\s+(.+?)(\s+members?)?$/i))) return { action: 'Recruit', value: 0, tags, pool: poolName(m[1]) };
   // named sides: an action with its own face and name
   if (/^necromancy$/i.test(body)) return { action: 'Recruit', value: 0, tags, pool: poolName('Undead'), label: 'Necromancy' };
+  if ((m = body.match(/^poison\s+vial\s+(\d+)$/i))) return { action: 'Poison', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])], label: `Poison Vial ${m[1]}` };
+  if ((m = body.match(/^thick\s+skin\s+(\d+)$/i))) return { action: 'ThickSkin', value: Number(m[1]), tags, label: `Thick Skin ${m[1]}` };
+  if ((m = body.match(/^chomp\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags, face: 'chomp', label: `Chomp ${m[1]}` };
   if (/^rewrite\s+fate$/i.test(body)) return { action: 'Rewrite', value: 0, tags, label: 'Rewrite Fate' };
   if ((m = body.match(/^backline\s+access\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'pull', ...tags])], face: 'backline', label: `Backline Access ${m[1]}` };
   if ((m = body.match(/^tentacle\s+slam\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', ...tags])], face: 'tentacle', label: `Tentacle Slam ${m[1]}` };
@@ -386,7 +401,9 @@ function heroArt(key, looks) {
 const ROLES = {
   Ranger:    'Tricky to hit, and can target the backline.',
   Commander: 'Summons and controls units that empower them.',
-  Brawler:   'Fights up close from the frontline, trading heavy hits.',
+  Fighter:   'Fights up close from the frontline, trading heavy hits.',
+  Rogue:     'Slippery and sneaky: dodges blows and strikes where it hurts.',
+  Cleric:    'Serves a higher (or darker) power: heals, blesses and raises.',
   Healer:    'Keeps the party standing: heals and restores allies.',
   Barbarian: 'Raw fury on the frontline: hits back hard and shrugs off pain.',
   Knight:    'A protector: shields the party and draws enemy attacks onto himself.',

@@ -745,16 +745,16 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 @keyframes sm-slide { 0% { opacity: 0; transform: translateX(-50%) scale(1.05); } 100% { opacity: 1; transform: scale(1.12); } }
 @keyframes sm-sweep { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 .s-glare .sm-palace, .s-reveal .sm-palace { animation: sm-fadeout 0.4s ease-out both; }
-@keyframes sm-fadeout { from { opacity: 1; transform: scale(1.12); } to { opacity: 0.15; transform: scale(1.12); } }
+@keyframes sm-fadeout { from { opacity: 1; transform: scale(1.12); } to { opacity: 0; transform: scale(1.12); visibility: hidden; } }
 .sm-text {
   position: relative; z-index: 3; opacity: 0; translate: 0 calc(min(100vw, 860px) * 0.32 + 44px);
   font: 900 clamp(26px, 8vw, 46px)/1 var(--font-display); color: #1a2f8a; letter-spacing: 0.05em; text-align: center;
   text-shadow: 2px 0 0 #fff4d0, -2px 0 0 #fff4d0, 0 2px 0 #fff4d0, 0 -2px 0 #fff4d0, 2px 2px 0 #fff4d0, -2px -2px 0 #fff4d0, 2px -2px 0 #fff4d0, -2px 2px 0 #fff4d0, 4px 4px 0 #b8862a;
 }
-.s-text .sm-text { animation: sm-drop 0.3s ease-out both, sm-blink 0.9s steps(1) 0.3s both; }
+.s-text .sm-text { animation: sm-drop 0.3s ease-out both, sm-blink 0.9s ease-out 0.3s both; }
 @keyframes sm-blink { 0%, 34%, 68% { opacity: 1; } 17%, 51% { opacity: 0.15; } 100% { opacity: 1; } }
 @keyframes sm-drop { 0% { opacity: 0; transform: translateY(24px); } 50% { opacity: 0.5; } 100% { opacity: 1; transform: none; } }
-.s-glare .sm-text, .s-reveal .sm-text { animation: sm-out 0.2s steps(2) both; }
+.s-glare .sm-text, .s-reveal .sm-text { animation: sm-out 0.2s ease-out both; }
 /* the glare: a white flash plus a pixel star that grows and blinks out */
 .sm-glare { position: absolute; z-index: 4; width: 0; height: 0; opacity: 0; }
 .sm-glare i { position: absolute; left: 0; top: 0; background: #fff6c8; box-shadow: 0 0 0 4px #f6d27a; }
@@ -776,7 +776,7 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .s-reveal:not(.s-info) .sm-pic { box-shadow: 0 0 0 4px #0b0705, 0 0 0 8px #f6d27a, 8px 8px 0 8px rgba(0, 0, 0, 0.6); }
 .sm-card > :not(.sm-pic) { display: none; }
 .s-info .sm-card { background: #16245a; border-color: #f6d27a; box-shadow: 0 0 0 4px #0b0705, 8px 8px 0 4px rgba(0, 0, 0, 0.6); }
-.s-info .sm-card > :not(.sm-pic) { display: flex; justify-content: center; animation: sm-in 0.3s steps(3) both; }
+.s-info .sm-card > :not(.sm-pic) { display: flex; justify-content: center; animation: sm-in 0.3s ease-out both; }
 .s-info .sm-card > .sm-skip { display: none; }
 @keyframes sm-in { from { opacity: 0; } to { opacity: 1; } }
 .s-reveal .sm-pic .sm-shine { animation: sm-sweep 0.7s ease-in-out 0.5s both; }
@@ -793,8 +793,8 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .sm-skip { position: absolute; bottom: 18px; font: 700 11px/1 var(--font-body); color: rgba(255, 255, 255, 0.45); letter-spacing: 0.2em; text-transform: uppercase; }
 .summon.is-special.s-info .sm-card { border-color: #fff; background: #3a1a5a; }
 .summon.is-special .sm-glare i { background: #ffe0ff; box-shadow: 0 0 0 4px #ff7ad0; }
-.summon.is-special .sm-tag { color: #ffd76a; font-size: 15px; animation: heart-beat 0.8s steps(4) infinite; }
-.summon.is-special.s-reveal { animation: special-shake 0.5s steps(6) 1; }
+.summon.is-special .sm-tag { color: #ffd76a; font-size: 15px; animation: heart-beat 0.8s ease-out infinite; }
+.summon.is-special.s-reveal { animation: special-shake 0.5s ease-out 1; }
 @keyframes special-shake { 25% { transform: translate(-6px, 3px); } 50% { transform: translate(6px, -3px); } 75% { transform: translate(-3px, 2px); } }
 
 /* SGE pawns in the Heroes gallery: one card for the whole group, then a group page */
@@ -1625,3 +1625,38 @@ img { -webkit-user-drag: none; user-drag: none; }
 .summon.is-undead .sm-card { box-shadow: 0 0 0 3px #0b0705, 0 0 0 5px #5a3a7a, 0 0 30px #40ff9a55; }
 .sm-meta .hearts { --hs: 16px; background: none; box-shadow: none; }
 .pick-ult { width: 64px; height: 64px; image-rendering: auto; margin: 0 auto; display: block; }
+
+/* ---- v0.22: burning / poisoned HP on the hearts, poison gas squares, column lanes, board assembly ---- */
+.ht.l-b::before, .ht.r-b::after { background-image: var(--heart-burn); transform-origin: 50% 100%; animation: burn-flick 0.42s ease-in-out infinite alternate; }
+.ht.r-b::after { animation-delay: -0.21s; }
+.hearts .ht.l-b, .hearts .ht.r-b { filter: drop-shadow(0 0 2px rgba(255, 120, 20, 0.95)) drop-shadow(0 -1px 2px rgba(255, 220, 80, 0.7)); }
+@keyframes burn-flick { from { transform: scaleY(1) translateY(0); opacity: 1; } to { transform: scaleY(1.14) translateY(-6%); opacity: 0.72; } }
+.ht.l-p::before, .ht.r-p::after { background-image: var(--heart-poison); animation: threat-glow 1.3s ease-in-out infinite alternate; }
+.hearts .ht.l-p, .hearts .ht.r-p { filter: drop-shadow(0 0 2px rgba(120, 230, 70, 0.85)); }
+.tk-tag.is-flee { color: #b8f08a; }
+
+/* poison gas on a board square: two soft clouds drifting, transform and opacity only */
+.eb-cell.has-gas { overflow: hidden; }
+.eb-cell .gas { position: absolute; inset: -20%; z-index: 4; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(150, 240, 90, 0.55), rgba(90, 190, 50, 0.32) 55%, rgba(60, 140, 30, 0) 100%);
+  animation: gas-drift 3.2s ease-in-out infinite alternate; will-change: transform, opacity; }
+.eb-cell .gas.g2 { inset: -10% -30% 10% 10%; animation-duration: 2.6s; animation-delay: -1.3s;
+  background: radial-gradient(closest-side, rgba(200, 255, 120, 0.45), rgba(110, 200, 60, 0.25) 60%, rgba(60, 140, 30, 0) 100%); }
+@keyframes gas-drift { from { transform: translate(-8%, 6%) scale(0.92); opacity: 0.75; } to { transform: translate(8%, -6%) scale(1.08); opacity: 1; } }
+.gas-n { position: absolute; left: 3px; top: 20%; z-index: 6; pointer-events: none; font: 700 11px/1 var(--font-num); color: #d8ff9a; background: #0a1a04d0; padding: 2px 3px; border-radius: 2px; box-shadow: 0 0 0 1px #6ac040; }
+.gas-burst { position: fixed; z-index: 46; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(240, 255, 200, 0.95), rgba(140, 230, 70, 0.75) 40%, rgba(70, 160, 30, 0) 100%); }
+@keyframes poisoned { 0%, 100% { filter: none; } 40% { filter: hue-rotate(70deg) saturate(2) brightness(1.2); } }
+.monster.is-poisoned { animation: poisoned 0.6s ease-out; }
+
+/* column attacks: pick a lane */
+.monsters .eb-lanes { position: absolute; inset: 5px; z-index: 8; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.eb-lane { position: relative; border: 0; padding: 0; cursor: crosshair; background: linear-gradient(180deg, rgba(255, 217, 138, 0.10), rgba(255, 217, 138, 0.22));
+  box-shadow: inset 0 0 0 2px #ffd98acc, inset 0 0 20px rgba(255, 200, 90, 0.35); border-radius: 3px; animation: lane-breathe 1s ease-in-out infinite alternate; }
+.eb-lane span { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); font: 700 14px/1 var(--font-display); color: #ffe7a8; text-shadow: 0 1px 0 #000, 0 0 6px #ffb84a; }
+.eb-lane:hover, .eb-lane:active { background: linear-gradient(180deg, rgba(255, 230, 160, 0.25), rgba(255, 200, 90, 0.42)); }
+.eb-lane.is-off { opacity: 0; pointer-events: none; animation: none; }
+@keyframes lane-breathe { from { opacity: 0.65; } to { opacity: 1; } }
+.col-sweep { position: fixed; z-index: 46; pointer-events: none; transform-origin: 50% 0; border-radius: 4px;
+  background: linear-gradient(180deg, rgba(255, 250, 220, 0.95), rgba(255, 190, 80, 0.6) 60%, rgba(255, 120, 40, 0)); box-shadow: 0 0 24px 6px rgba(255, 200, 100, 0.6); }
+@media (prefers-reduced-motion: reduce) { .eb-cell .gas, .ht.l-b::before, .ht.r-b::after, .eb-lane { animation: none; } }

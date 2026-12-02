@@ -77,6 +77,10 @@ const Sfx = (() => {
     ribbon() { noise(0.5, 900, 0.8, 0.12, 'bandpass', 2400); },
     // summon: a rising shimmer, then a bright chime on the reveal (higher and longer for a special)
     summon() { noise(1.2, 900, 1.5, 0.18, 'bandpass', 5200); [523, 659, 784].forEach((f, i) => setTimeout(() => thump(f, f * 1.01, 0.5, 0.12), i * 180)); },
+    // board assembly: a bubbly pop that climbs a little with each layer
+    pop(i = 0) { const f = 420 * Math.pow(1.122, i); tone(f, 0.13, 0.14, 'sine', f * 1.7); thump(f * 0.5, f * 0.3, 0.06, 0.12); noise(0.05, 2600, 2, 0.05); },
+    poison() { noise(0.12, 4200, 6, 0.12); for (let i = 0; i < 5; i++) tone(220 + Math.random() * 180, 0.09, 0.06, 'sine', 520 + Math.random() * 200, 0.08 + i * 0.07); noise(0.7, 500, 0.7, 0.12, 'lowpass', 160); },
+    chomp() { thump(180, 60, 0.12, 0.6); noise(0.08, 1800, 1.5, 0.3); setTimeout(() => { thump(150, 50, 0.1, 0.5); noise(0.06, 1400, 1.5, 0.25); }, 110); buzz([30, 60, 40]); },
     reveal(special) { const fs = special ? [784, 988, 1175, 1568] : [659, 988]; fs.forEach((f, i) => setTimeout(() => thump(f, f, special ? 0.9 : 0.6, 0.18), i * 90)); thump(110, 40, 0.4, 0.5); buzz(special ? [40, 50, 40, 50, 120] : [30, 40, 60]); },
   };
 })();

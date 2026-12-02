@@ -227,15 +227,40 @@ function startAct() {
   toMap();
   // the act's intro: its comic when it has one, else the plain title card
   if (!state.cine) return;
-  const done = () => { state.cine = false; render(); };
+  const done = () => { state.cine = false; render(); assembleBoard(); };
   if (Cine.has(state.act)) Cine.act(state.act, done); else Cine.title(state.act, done);
+}
+// After an act's intro the board doesn't just appear: it builds itself layer by layer, each with a little pop.
+function assembleBoard() {
+  if (INSTANT || reduced()) return;
+  const party = $('party');
+  const layers = [
+    [$('pano'), 'drop'], [$('top'), 'drop'], [$('monsters'), 'rise'], [$('trayBox'), 'rise'], [party, 'rise'],
+    ...[...party.querySelectorAll('.slot.hero')].map(el => [el, 'hop']),
+    [$('controls'), 'slide'], [$('hint'), 'rise'],
+  ].filter(([el]) => el && el.offsetParent !== null);
+  const FROM = {
+    drop: 'translateY(-40px) scale(1.04)', rise: 'translateY(34px) scale(0.92)', hop: 'translateY(22px) scale(0.4)', slide: 'translateX(40px) scale(0.9)',
+  };
+  const gap = 150, t0 = 120;
+  layers.forEach(([el, kind], i) => {
+    const delay = t0 + i * gap;
+    el.animate([
+      { opacity: 0, transform: FROM[kind] },
+      { opacity: 1, transform: 'translateY(-4px) scale(1.03)', offset: 0.7 },
+      { opacity: 1, transform: 'none' },
+    ], { duration: 420, delay, easing: 'cubic-bezier(.2,.9,.3,1.25)', fill: 'backwards' });
+    setTimeout(() => Sfx.pop(i), delay + 120);
+  });
+  state.walkUntil = performance.now() + t0 + layers.length * gap + 450; // the party starts walking once it's all in place
+  walkOn();
 }
 function closeIntro() { state.intro = null; render(); }
 
 function toMap() {
   state.screen = 'map';
   state.phase = 'map';
-  state.monsters = [];
+  state.monsters = []; state.zones = {};
   state.event = null; state.shop = null;
   Tray.clear();
   saveRun();
@@ -464,6 +489,7 @@ function startTest() {
     if (seat(h, newcomerRow(!isMelee(k)))) state.heroes.push(h);
   }
   startBattle('test');
+  state.zones = {};
   state.monsters = t.monsters.map((name, i) => {
     const m = MONSTERS.find(x => x.name === name);
     return makeMonster(m, i, Math.max(1, Math.round((m.hpMin + m.hpMax) / 2 * t.hpX)));
@@ -543,7 +569,7 @@ function setupFight() {
   state.previews = null;
   state.turn = 1;
   state.phase = 'formation';
-  state.hits = {}; state.heals = {};
+  state.hits = {}; state.heals = {}; state.zones = {};
   Tray.clear();
   const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ' }[state.fightKind] || '';
   log(`${title}Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
@@ -856,7 +882,7 @@ function mark(toEl, img) {
 }
 const portraitOf = id => document.querySelector(`[data-unit="${id}"] .portrait`) || document.querySelector(`.monster[data-id="${id}"] .portrait`);
 const ACTION_FX = {
-  Damage: r => art(elementOf(r) === 'Fire' ? 'art/icons/burn.png' : elementOf(r) === 'Evil' ? 'art/dice/gideon/bow_2.png' : isRanged(r) ? 'art/icons/bow.png' : 'art/icons/sword.png'),
+  Damage: r => r.face === 'chomp' ? art('art/dice/dundee/chomp.png') : art(elementOf(r) === 'Fire' ? 'art/icons/burn.png' : elementOf(r) === 'Evil' ? 'art/dice/gideon/bow_2.png' : isRanged(r) ? 'art/icons/bow.png' : 'art/icons/sword.png'),
   Shield: () => art('art/icons/steel_shield.png'),
   Heal: () => art('art/icons/heart.png'),
   Untargetable: () => art('art/dice/untargetable_U.png'),
@@ -867,6 +893,7 @@ const ACTION_FX = {
   Colossus: () => art('art/dice/balasar/colossus.png'),
   Boost: () => art('art/dice/kichiro/boost_1.png'),
   Rewrite: () => art('art/dice/kichiro/rewrite.png'),
+  Poison: () => art('art/dice/kalius/poison.png'),
 };
 
 // ---------- player actions ----------
@@ -906,6 +933,7 @@ function canReach(h, m) {
   if (!h || !m || m.hp <= 0) return false;
   if (h.roll.action === 'Confuse' || h.roll.action === 'Taunt') return true; // any monster
   if (h.roll.action === 'Colossus') return biggest(m);
+  if (colAttack(h)) return true; // a whole column: any of them
   if (m.row !== 'back' || isRanged(h.roll) || h.rage) return true;
   return !livingMonsters().some(x => x.row !== 'back');
 }
@@ -996,6 +1024,7 @@ function tapHero(id) {
   if (h.roll.action === 'Rage' && state.selected === id) return enrage(h);
   if (h.roll.action === 'Retribution' && state.selected === id) return retribution(h);
   if (h.roll.action === 'Dodge' && state.selected === id) return dodge(h);
+  if (h.roll.action === 'ThickSkin' && state.selected === id) return thickSkin(h);
   state.selected = state.selected === id ? null : id;
   state.selected ? Sfx.select() : Sfx.cancel();
   render();
@@ -1013,11 +1042,42 @@ function enrage(h) {
   if (!INSTANT) flash(h.id, 'is-raging');
 }
 
-// A column = one front-row monster and the back-row monster lined up behind it (same place in its row).
-function columnOf(m) {
-  const place = x => livingMonsters().filter(y => y.row === x.row).indexOf(x);
-  const other = livingMonsters().filter(y => y.row !== m.row)[place(m)];
-  return other ? [m, other] : [m];
+// Monsters keep a fixed place on the board: col 0-2 (left to right) and sub (extra rows if a row has more than 3).
+// A lone monster stands in the middle, two stand left and middle. Columns are what you see.
+function ensureCols() {
+  for (const back of [true, false]) {
+    const list = state.monsters.filter(m => (m.row === 'back') === back);
+    if (list.every(m => m.col != null)) continue;
+    for (let i = 0; i < list.length; i += 3) {
+      const ch = list.slice(i, i + 3);
+      ch.forEach((m, j) => { m.sub = i / 3; m.col = ch.length === 1 ? 1 : j; });
+    }
+  }
+}
+// A column = everyone standing in that lane, back row to front.
+function columnOf(m) { ensureCols(); return livingMonsters().filter(y => y.col === m.col); }
+// Column attacks (Rodrik's Tentacle Slam and Spear, Akuma's Rage) pick a lane, not a monster.
+function colAttack(h) { return !!(h && h.roll && h.roll.action === 'Damage' && (sideTags(h.roll).includes('column') || h.rage)); }
+function hitColumn(col) {
+  ensureCols();
+  const inLane = livingMonsters().filter(m => m.col === Number(col)).sort((a, b) => (a.row === 'back') - (b.row === 'back') || (b.sub || 0) - (a.sub || 0));
+  if (inLane.length) hitMonster(inLane[0].id, true);
+}
+// Poison zones: a board square that hurts whoever stands on it, every turn, for the rest of the fight. Stacks.
+const cellKey = m => `${m.row === 'back' ? 'back' : 'front'}:${m.sub || 0}:${m.col}`;
+function zoneAt(m) { ensureCols(); return (state.zones || {})[cellKey(m)] || 0; }
+// A monster on poison steps off it instead of attacking, unless the gas will kill it anyway next turn.
+function fleeCell(m) {
+  const row = m.row === 'back' ? 'back' : 'front', sub = m.sub || 0;
+  const taken = c => state.monsters.some(x => x !== m && x.hp > 0 && (x.row === 'back' ? 'back' : 'front') === row && (x.sub || 0) === sub && x.col === c);
+  const free = [0, 1, 2].filter(c => c !== m.col && !taken(c) && !(state.zones || {})[`${row}:${sub}:${c}`]);
+  return free.sort((a, b) => Math.abs(a - m.col) - Math.abs(b - m.col))[0];
+}
+function willFlee(m) {
+  const z = zoneAt(m);
+  if (!z || m.hp <= 0 || m.confused) return false;
+  const after = m.hp - z - (m.burn || 0); // what's left after this turn's gas and fire
+  return after > 0 && after > z && fleeCell(m) != null;
 }
 
 // Burn: each turn the monster takes its Burn as damage, before it attacks.
@@ -1029,7 +1089,15 @@ function burnOne(m) {
 }
 async function burnTick() {
   for (const m of livingMonsters().filter(x => x.burn > 0)) { burnOne(m); flash(m.id, 'is-burning'); render(); await pause(650); }
+  for (const m of livingMonsters().filter(x => zoneAt(x) > 0)) { poisonOne(m); flash(m.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); render(); await pause(650); }
   state.hits = {};
+}
+function poisonOne(m) {
+  const z = zoneAt(m);
+  m.hp = Math.max(0, m.hp - z);
+  state.hits = { [m.id]: z };
+  log(`${m.label} ${m.name} chokes on the gas for ${z}.`);
+  if (m.hp === 0) log(`${m.label} ${m.name} drops in the gas.`);
 }
 
 async function recruit(h) {
@@ -1112,10 +1180,12 @@ function afterUse() {
   render();
 }
 
-function hitMonster(mid) {
+function hitMonster(mid, viaLane) {
   const h = hero(state.selected);
   const m = state.monsters.find(x => x.id === mid);
   if (state.anim || !usable(h) || !canReach(h, m)) return;
+  if (colAttack(h) && !viaLane) return hitColumn(m.col);
+  if (h.roll.action === 'Poison') return poisonCell(h, m);
   if (h.roll.action === 'Confuse') return confuseMonster(h, m);
   if (h.roll.action === 'Taunt') return tauntMonster(h, m);
   if (h.roll.action !== 'Damage' && h.roll.action !== 'Colossus') return;
@@ -1137,13 +1207,52 @@ function hitMonster(mid) {
       if (t.hp === 0) log(`${t.label} ${t.name} is down.`);
     }
     if (pull) pullForward(m);
-    if (!INSTANT) Sfx.hit();
+    if (!INSTANT) (h.roll.face === 'chomp' ? Sfx.chomp : Sfx.hit)();
     afterUse();
   };
   if (INSTANT) return land();
   state.anim = true;
   fly(portraitOf(h.id), portraitOf(m.id), (ACTION_FX[h.roll.action] || ACTION_FX.Damage)(h.roll), { size: 52, aim: !isRanged(h.roll), spin: isRanged(h.roll) ? 0 : 0 })
-    .then(() => { state.anim = false; land(); });
+    .then(() => { state.anim = false; if (rage || column) colSweep(m.col); land(); });
+}
+// A gold slash down the whole lane, so a column hit reads as a column hit.
+function colSweep(col) {
+  const box = $('monsters'); if (!box) return;
+  const r = box.getBoundingClientRect(), w = (r.width - 20) / 3;
+  const el = document.createElement('div');
+  el.className = 'col-sweep';
+  Object.assign(el.style, { left: (r.left + 10 + w * col) + 'px', top: (r.top + 8) + 'px', width: w + 'px', height: (r.height - 16) + 'px' });
+  document.body.appendChild(el);
+  el.animate([{ transform: 'scaleY(0)', opacity: 1 }, { transform: 'scaleY(1)', opacity: 1, offset: 0.35 }, { transform: 'scaleY(1)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' })
+    .finished.then(() => el.remove(), () => el.remove());
+}
+// Kalius's Poison Vial: the vial arcs onto that square and bursts. The square poisons whoever stands there each turn.
+function poisonCell(h, m) {
+  snapshot();
+  h.used = true;
+  const key = cellKey(m), v = h.roll.value;
+  const land = () => {
+    state.zones = { ...(state.zones || {}), [key]: ((state.zones || {})[key] || 0) + v };
+    log(`${h.name} shatters a poison vial under ${m.label} ${m.name}. That square now deals ${state.zones[key]} each turn.`);
+    afterUse();
+  };
+  if (INSTANT) return land();
+  state.anim = true;
+  const to = portraitOf(m.id);
+  fly(portraitOf(h.id), to, ACTION_FX.Poison(h.roll), { size: 44, spin: 540 }).then(() => {
+    state.anim = false;
+    Sfx.poison && Sfx.poison();
+    const cell = to && to.closest('.eb-cell');
+    if (cell) {
+      const r = cell.getBoundingClientRect(), b = document.createElement('div');
+      b.className = 'gas-burst';
+      Object.assign(b.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      document.body.appendChild(b);
+      b.animate([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.25)', opacity: .9, offset: .45 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.2,.8,.3,1)' })
+        .finished.then(() => b.remove(), () => b.remove());
+    }
+    land();
+  });
 }
 
 // Confuse (Gideon's ultimate): the monster's next attack hits itself instead.
@@ -1175,18 +1284,27 @@ function dodge(h) {
   afterUse();
   if (!INSTANT) flash(h.id, 'is-raging');
 }
+// Thick Skin (Dundee): he shields himself.
+function thickSkin(h) {
+  if (state.anim) return;
+  snapshot();
+  h.used = true; h.shield += h.roll.value;
+  state.selected = null;
+  log(`${h.name}'s thick skin hardens: shield ${h.roll.value}.`);
+  if (!INSTANT) Sfx.block && Sfx.block();
+  afterUse();
+  if (!INSTANT) flash(h.id, 'is-raging');
+}
 // Pull (Baltus's Backline Access): a back-row monster is dragged into the front row.
 // It takes the place lined up in front of it; whoever stood there swaps back.
 function pullForward(m) {
   if (m.hp <= 0 || m.row !== 'back') return;
-  const place = livingMonsters().filter(y => y.row === 'back').indexOf(m);
-  const front = livingMonsters().filter(y => y.row !== 'back');
-  const swap = front[place] || (front.length >= 3 ? front[front.length - 1] : null);
-  m.row = 'front';
+  ensureCols();
+  const swap = state.monsters.find(y => y.row !== 'back' && (y.sub || 0) === 0 && y.col === m.col); // whoever stands right in front
+  const sub = m.sub || 0;
+  m.row = 'front'; m.sub = 0;
   if (swap) {
-    swap.row = 'back';
-    const a = state.monsters.indexOf(m), b = state.monsters.indexOf(swap); // keep their places in line
-    [state.monsters[a], state.monsters[b]] = [state.monsters[b], state.monsters[a]];
+    swap.row = 'back'; swap.sub = sub;
     log(`${m.label} ${m.name} is dragged to the front. ${swap.label} ${swap.name} is shoved to the back.`);
   } else log(`${m.label} ${m.name} is dragged to the front row.`);
 }
@@ -1354,9 +1472,18 @@ async function endTurn() {
   state.undo = [];
   state.phase = 'enemy';
   if (!INSTANT) { render(); await pause(250); }
-  if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); state.hits = {}; } else await burnTick();
+  const fleeing = new Set(livingMonsters().filter(willFlee).map(m => m.id)); // decided before the gas ticks, as shown
+  if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); livingMonsters().filter(x => zoneAt(x) > 0).forEach(poisonOne); state.hits = {}; } else await burnTick();
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); }
   for (const m of livingMonsters()) {
+    if (fleeing.has(m.id) && zoneAt(m) && fleeCell(m) != null) {
+      const c = fleeCell(m);
+      if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(300); }
+      m.col = c;
+      log(`${m.label} ${m.name} staggers out of the gas instead of attacking.`);
+      if (!INSTANT) { Sfx.select(); render(); await pause(500); }
+      continue;
+    }
     if (m.confused) {
       m.confused = false;
       const self = m.intent.roll.value;
@@ -1459,8 +1586,9 @@ function chooseHero(key) {
 // shield / shieldThreat: shield points, drawn as pixel shields in the same row (2 per pip).
 function hearts(hp, max, o = {}) {
   const n = Math.max(0, hp);
-  const after = Math.max(0, n - (o.threat || 0));
-  const half = p => p > n ? 'e' : p > after ? 't' : 'f'; // HP point p: empty, threatened, full
+  const aBurn = Math.max(0, n - (o.burn || 0)), aPois = Math.max(0, aBurn - (o.poison || 0));
+  const after = Math.max(0, aPois - (o.threat || 0));
+  const half = p => p > n ? 'e' : p > aBurn ? 'b' : p > aPois ? 'p' : p > after ? 't' : 'f'; // HP point p: empty, burning, poisoned, threatened, full
   let out = '';
   for (let i = 0; i < Math.ceil(max / 2); i++) {
     const a = 2 * i + 1, b = 2 * i + 2;
@@ -1473,7 +1601,7 @@ function hearts(hp, max, o = {}) {
     out += `<i class="ht sh l-${sHalf(a)} r-${b > sh ? 'x' : sHalf(b)}${b > sh ? ' is-half' : ''}${o.warded ? ' is-warded' : ''}"></i>`;
   }
   const low = n > 0 && n <= Math.max(2, Math.ceil(max / 4));
-  const tip = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
+  const tip = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.burn ? `, ${o.burn} will burn away` : ''}${o.poison ? `, ${o.poison} to the gas` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
   const width = max / 2 + sh / 2 + (sh ? 0.3 : 0); // in hearts, so the row can size its hearts to fit the token
   return `<div class="hearts${low ? ' is-low' : ''}${n === 0 ? ' is-zero' : ''}${o.threat ? ' is-threat' : ''}" style="--hn:${Math.max(3, width).toFixed(1)}" title="${tip}" aria-label="${tip}">${out}</div>`;
 }
@@ -1483,7 +1611,7 @@ function incoming(h) {
   if (h.untargetable || h.dead) return { hp: 0, shield: 0 };
   let sh = h.shield || 0, hp = 0;
   for (const m of state.monsters) {
-    if (!aimVisible(m) || m.confused || m.intent.targetId !== h.id) continue;
+    if (!aimVisible(m) || m.confused || willFlee(m) || m.intent.targetId !== h.id) continue;
     if (m.element && (h.wards || []).includes(m.element)) continue;
     const raw = m.intent.roll.value || 0, b = Math.min(sh, raw);
     sh -= b; hp += raw - b;
@@ -1505,13 +1633,14 @@ function monsterHtml(m) {
   const dead = m.hp <= 0;
   const target = m.intent && hero(m.intent.targetId);
   const a = selectedAction();
-  const canHit = state.phase === 'assign' && !state.rolling && a && a.target === 'monster' && canReach(hero(state.selected), m);
+  const canHit = state.phase === 'assign' && !state.rolling && a && a.target === 'monster' && canReach(hero(state.selected), m) && !colAttack(hero(state.selected));
   const hit = state.hits[m.id];
   const shown = aimVisible(m);
   let intent = '';
   if (dead) intent = 'Defeated';
   else if (state.phase === 'formation') intent = `Hits with ${diceLabel(m)}`;
   else if (m.confused && m.intent) intent = `<b class="m-confused">Confused!</b> Hits itself for <b>${m.intent.roll.value}</b>`;
+  else if (willFlee(m)) intent = `<b>Flees the gas</b> instead of attacking`;
   else if (cancelled(m)) intent = `<s>Hits ${hero(m.intent.targetId).name}</s> <b>Cancelled</b>`;
   else if (!shown) intent = 'Rolling…';
   else if (!target) intent = 'No one to hit';
@@ -1526,9 +1655,9 @@ function monsterHtml(m) {
             data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
       ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span></div>
-      ${hearts(m.hp, m.maxHp, { threat: m.confused && m.intent && !dead ? Math.min(m.hp, m.intent.roll.value || 0) : 0 })}
+      ${hearts(m.hp, m.maxHp, { burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m)), m.intent.roll.value || 0) : 0 })}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
-      ${m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
+      ${m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
       ${hit ? `<div class="float">-${hit}</div>` : ''}
     </button>`;
 }
@@ -1664,6 +1793,8 @@ function sideName(sd) {
   if (sd.label) return /\d+$/.test(sd.label) ? sd.label.replace(/\d+$/, sd.value) : sd.label;
   if (sd.action === 'Recruit') return `Recruit ${sd.pool} member`;
   if (sd.action === 'Dodge') return 'Dodge';
+  if (sd.action === 'ThickSkin') return `Thick Skin ${sd.value}`;
+  if (sd.action === 'Poison') return `Poison Vial ${sd.value}`;
   if (sd.action === 'Boost') return `Boost +${sd.value}`;
   if (sd.action === 'Blank') return 'Blank';
   if (sd.action === 'Untargetable') return 'Untargetable';
@@ -1681,8 +1812,11 @@ function sideHelp(sd) {
   if (sd.action === 'Blank') return 'Does nothing.';
   const tg = sd.tags || [];
   if (tg.includes('pull')) return `Hit any monster, even in the back row, for ${sd.value}. Then drag it into the front row: whoever stood there is shoved back.`;
-  if (sd.face === 'tentacle') return `A tentacle slams down: ${sd.value} damage to the monster and the one lined up behind it. Only from the frontline.`;
-  if (sd.action === 'Damage' && tg.includes('column')) return `A spear thrust through the column: ${sd.value} damage to the monster and the one behind it. Only from the frontline.`;
+  if (sd.face === 'tentacle') return `Pick a column: a tentacle slams down the whole lane, ${sd.value} damage to every monster in it. Only from the frontline.`;
+  if (sd.action === 'Damage' && tg.includes('column')) return `Pick a column: a spear thrust through the whole lane, ${sd.value} damage to every monster in it. Only from the frontline.`;
+  if (sd.face === 'chomp') return `Crocodile bite: ${sd.value} damage to a front-row monster. Only from the frontline.`;
+  if (sd.action === 'Poison') return `Throw a poison vial at any monster. That square deals ${sd.value} damage every turn to whoever stands on it, for the rest of the fight. Vials on the same square stack. Monsters may step out of the gas instead of attacking.`;
+  if (sd.action === 'ThickSkin') return `Tap twice: he hardens up, shield ${sd.value} on himself.`;
   if (sd.action === 'Damage' && tg.includes('ranged') && elementOf(sd) === 'Fire') return `Throw a firebolt: ${sd.value} damage and +1 Burn. Ranged: works from any row and reaches the back row.`;
   if (sd.label === 'Necromancy') return 'Tap twice: an undead rises from the grave and joins the party (Skeleton, Zombie or the rare Ghoul).';
   if (sd.action === 'Dodge') return 'Tap twice: he dodges. Attacks on him this turn are cancelled.';
@@ -1911,7 +2045,10 @@ function controlsFor() {
     let hint = 'Tap a hero\'s die to use it.';
     if (h) {
       const verb = {
-        Damage: `Tap a monster to hit it for ${h.roll.value}${isRanged(h.roll) ? ' (ranged, any row)' : ' (front row)'}.`,
+        Damage: colAttack(h) ? `Pick a column: ${h.roll.value * (h.rage ? 3 : 1)} damage to every monster in it.` : `Tap a monster to hit it for ${h.roll.value}${isRanged(h.roll) ? ' (ranged, any row)' : ' (front row)'}.`,
+        Poison: `Tap a monster: its square turns to gas, ${h.roll.value} damage every turn to whoever stands there.`,
+        ThickSkin: `Tap ${h.name} again: shield ${h.roll.value} on himself.`,
+        Dodge: `Tap ${h.name} again to dodge this turn.`,
         Shield: `Tap someone to shield them for ${h.roll.value}.`,
         Heal: `Tap someone to heal them for ${h.roll.value}.`,
         Untargetable: 'Tap someone: monsters can\'t attack them this turn.',
@@ -2230,15 +2367,30 @@ function hudHtml() {
 // Monsters stand on their own grass board: back row on top, front row nearest your party. 3 per row.
 const GRASS = i => `g${[1, 4, 2, 6, 3, 5, 2, 1, 4][i % 9]}`;
 function enemyBoardHtml() {
-  const back = state.monsters.filter(m => m.row === 'back'), front = state.monsters.filter(m => m.row !== 'back');
-  const chunk = list => { const out = []; for (let i = 0; i < list.length; i += 3) out.push(list.slice(i, i + 3)); return out.length ? out : [[]]; };
-  const rows = [...chunk(back), ...chunk(front)];
+  ensureCols();
+  const subs = back => Math.max(1, ...state.monsters.filter(m => (m.row === 'back') === back).map(m => (m.sub || 0) + 1));
+  const bands = [];
+  for (let s = subs(true) - 1; s >= 0; s--) bands.push(['back', s]); // the far rows on top
+  for (let s = subs(false) - 1; s >= 0; s--) bands.push(['front', s]);
   let k = 0;
-  return rows.map(r => `<div class="eb-row">${[0, 1, 2].map(c => {
-    // centre a lone monster, otherwise fill from the left
-    const at = r.length === 1 ? (c === 1 ? r[0] : null) : r.length === 2 ? (c === 2 ? null : r[c]) : r[c];
-    return `<div class="eb-cell ${GRASS(k++)}">${at ? monsterHtml(at) : ''}</div>`;
-  }).join('')}</div>`).join('');
+  const z = state.zones || {};
+  const rows = bands.map(([row, sub]) => `<div class="eb-row">${[0, 1, 2].map(c => {
+    // the living stand on top of the fallen if they share a square
+    const here = state.monsters.filter(m => (m.row === 'back' ? 'back' : 'front') === row && (m.sub || 0) === sub && m.col === c);
+    const at = here.find(m => m.hp > 0) || here[0];
+    const gas = z[`${row}:${sub}:${c}`];
+    return `<div class="eb-cell ${GRASS(k++)}${gas ? ' has-gas' : ''}">${gas ? `<i class="gas"></i><i class="gas g2"></i><span class="gas-n" title="Poison: ${gas} damage each turn to whoever stands here">☠${gas}</span>` : ''}${at ? monsterHtml(at) : ''}</div>`;
+  }).join('')}</div>`);
+  // A column attack picks a lane: three tall glowing strips over the board.
+  const h = hero(state.selected);
+  let lanes = '';
+  if (state.phase === 'assign' && !state.rolling && !state.anim && usable(h) && colAttack(h)) {
+    lanes = `<div class="eb-lanes">${[0, 1, 2].map(c => {
+      const ok = livingMonsters().some(m => m.col === c);
+      return `<button class="eb-lane${ok ? '' : ' is-off'}" data-action="hitcol" data-id="${c}" ${ok ? '' : 'disabled'} aria-label="Hit column ${c + 1}"><span>▼</span></button>`;
+    }).join('')}</div>`;
+  }
+  return rows.join('') + lanes;
 }
 // Between stops: walk on. A choice gets a popup once the street has slid to the new stop.
 let walkTimer = 0;
@@ -2523,6 +2675,7 @@ $app.addEventListener('click', e => {
     case 'undo': return undo();
     case 'sound': Sfx.toggle(); return render();
     case 'hit': return hitMonster(id);
+    case 'hitcol': return hitColumn(id);
     case 'end': return endTurn();
     case 'next': return afterWin();
     case 'continue': return continueRun();
