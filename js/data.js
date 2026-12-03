@@ -110,9 +110,14 @@ const MONSTER_ROWS = [
   ['Luke Simitar',        'Elite', 'Front', 10, 10, 'd6',  0, 1, 'Fighter',   null, 'Unique to Act 1. Always brings two LadTown thugs. Some shops will hire him out.'],
   ['Jet Set',             'Elite', 'Back',   9, 11, 'd8', -1, 1, 'Ranger',    null, 'Unique to Act 1.'],
   ['Penumbra',            'Elite', 'Back',  11, 13, 'd8', -1, 1, 'Caster',    null, 'Unique to Act 1.'],
-  ['Aelita Braum',        'Elite', 'Back',  12, 14, 'd6',  0, 1, 'Commander', 'Aelita', 'Unique to Act 1. Always brings her two grunts.'],
-  ['Aelita Braum grunt 1','Grunt', 'Front',  6,  8, 'd6', -1, 1, 'Knight',    'Aelita', 'Unique to Act 1. Only with Aelita Braum.'],
-  ['Aelita Braum grunt 2','Grunt', 'Front',  6,  8, 'd6', -1, 1, 'Rogue',     'Aelita', 'Unique to Act 1. Only with Aelita Braum.'],
+  // Aelita Braum's District: her fight is fixed (AELITA in game.js). The workers below only come with her.
+  ['Aelita Braum',        'Elite', 'Back',   7,  8, 'd6',  0, 1, 'Commander', 'Aelita', 'Glass cannon. Starts behind two District Workers and calls more. Hit the backline early.'],
+  ['Owa Betsy',           'Elite', 'Front',  6,  6, 'd6',  0, 1, 'Cleric',    'Aelita', 'Special District Worker. The furry barmaid: keeps the others standing.'],
+  ['Kaho Byuabu',         'Elite', 'Front',  7,  7, 'd6',  0, 1, 'Fighter',   'Aelita', 'Special District Worker. The introducer at the tavern door.'],
+  ['Mano Shishi',         'Elite', 'Back',   6,  6, 'd6',  0, 1, 'Rogue',     'Aelita', 'Special District Worker. Works the bar, and your purse.'],
+  ['District Bouncer',    'Grunt', 'Front',  4,  5, 'd6',  0, 1, 'Fighter',   'Aelita', 'District Worker. Keeps the door.'],
+  ['District Hostess',    'Grunt', 'Front',  3,  4, 'd6',  0, 1, 'Cleric',    'Aelita', 'District Worker. Pours drinks, patches wounds.'],
+  ['District Teller',     'Grunt', 'Back',   3,  3, 'd6',  0, 1, 'Caster',    'Aelita', 'District Worker. Reads fortunes, throws small spells.'],
   // --- Act 1 mid boss fight ---
   ['Geopolitical',        'Mid boss', 'Front', 14, 16, 'd6',  0, 1, 'Knight', 'Act 1 mid boss', 'Mid boss duo with Stratosphere.'],
   ['Stratosphere',        'Mid boss', 'Back',  11, 13, 'd6', -1, 1, 'Caster', 'Act 1 mid boss', 'Mid boss duo with Geopolitical.'],
@@ -148,7 +153,30 @@ const MONSTER_DICE = {
   'Criminal (Caster)': ['Fire 2', 'Wave 1', 'Rally 1', 'Fire 1', 'Wave 1', 'Blank'],
   'Corrupted Guard':   ['Hammer 2', 'Shield 2', 'Sword 2', 'Sword 1', 'Steal 2', 'Blank'],
   'Luke Simitar':      ['Sword 3', 'Sword 3', 'Stun 2', 'Heal 3', 'Blank', 'Blank'],
+  // Aelita Braum and her District (pink dice). Seduce shows the unit's own portrait. They have no ranks: you meet them once.
+  'Aelita Braum':      ['Summon', 'Seduce', 'Fire 4', 'Fire 3', 'Wave 3', 'Wave 2'],
+  'Owa Betsy':         ['Seduce', 'Heal 3', 'Heal 2', 'Shield 2', 'Heal 2', 'Sword 1'],
+  'Kaho Byuabu':       ['Seduce', 'Sword 3', 'Sword 2', 'Hammer 2', 'Shield 2', 'Sword 1'],
+  'Mano Shishi':       ['Seduce', 'Steal 3', 'Bow 2', 'Bow 2', 'Rally 1', 'Bow 1'],
+  'District Bouncer':  ['Seduce', 'Sword 2', 'Sword 1', 'Hammer 1', 'Shield 1', 'Sword 1'],
+  'District Hostess':  ['Seduce', 'Heal 1', 'Shield 1', 'Sword 1', 'Rally 1', 'Sword 1'],
+  'District Teller':   ['Seduce', 'Fire 2', 'Fire 1', 'Wave 1', 'Rally 1', 'Fire 1'],
 };
+// Aelita's District Workers. The three kinds of normal worker each have 4 faces, and each face has its own name.
+// [Kind, portrait key (art/monsters/district_<key>.jpg and art/dice/pink/seduce_<key>.png), Name]
+const DISTRICT_ROWS = [
+  ['District Bouncer', 'worker_01', 'Saura Kume'],  ['District Bouncer', 'worker_02', 'Kira Hopsu'],
+  ['District Bouncer', 'worker_04', 'Beni Tsuno'],  ['District Bouncer', 'worker_10', 'Rin Nekoma'],
+  ['District Hostess', 'worker_03', 'Shina Mai'],   ['District Hostess', 'worker_06', 'Hana Shiro'],
+  ['District Hostess', 'worker_08', 'Momo Pinku'],  ['District Hostess', 'worker_12', 'Yuki Kuro'],
+  ['District Teller',  'worker_05', 'Reiko Lenz'],  ['District Teller',  'worker_07', 'Yuri Vela'],
+  ['District Teller',  'worker_09', 'Tsubaki Hatto'], ['District Teller', 'worker_11', 'Midori Elva'],
+  ['Aelita Braum', 'aelita', 'Aelita Braum'], ['Owa Betsy', 'owa', 'Owa Betsy'], ['Kaho Byuabu', 'kaho', 'Kaho Byuabu'], ['Mano Shishi', 'mano', 'Mano Shishi'],
+];
+const DISTRICT = DISTRICT_ROWS.map(([kind, key, name]) => ({ kind, key, name, img: `art/monsters/district_${key}.jpg`, seduce: `art/dice/pink/seduce_${key}.png` }));
+const DISTRICT_SPECIALS = ['Owa Betsy', 'Kaho Byuabu', 'Mano Shishi'];
+const DISTRICT_CARDS = { 'Aelita Braum': 'art/cards/aelita.jpg', 'Owa Betsy': 'art/cards/owa.jpg', 'Kaho Byuabu': 'art/cards/kaho.jpg', 'Mano Shishi': 'art/cards/mano.jpg' };
+const PINK_DICE = new Set(Object.keys(MONSTER_DICE).filter(n => DISTRICT.some(d => d.kind === n)));
 // Meeting the same kind again: they've heard about you. Each kind can be met at most 3 times per run.
 //   Rank I: as above.  Rank II: HP x1.3, every number +1, Blank becomes Sword 1.
 //   Rank III (veteran): HP x1.6, every number +1, Blank becomes Sword 2.
@@ -166,6 +194,8 @@ const FOE_ACTIONS = {
   Shield:   { attack: false, verb: 'Shields' },
   Rally:    { attack: false, verb: 'Rallies' },
   Steal:    { attack: false, verb: 'Steals' },
+  Seduce:   { attack: false, verb: 'Seduces', aims: true }, // that hero fights for them next turn, then comes back
+  Summon:   { attack: false, verb: 'Calls' },               // a District Worker joins: 50% a special one
   Blank:    { attack: false, verb: 'Does nothing' },
 };
 function parseFoeSide(str) {
@@ -173,16 +203,26 @@ function parseFoeSide(str) {
   const action = m && FOE_ACTIONS[m[1]] ? m[1] : 'Blank';
   return { action, value: m && m[2] ? Number(m[2]) : 0 };
 }
-function foeSides(name, rank = 1) {
+function foeSides(name, rank = 1, look = null) {
   const base = MONSTER_DICE[name]; if (!base) return null;
-  const r = MONSTER_RANKS[rank] || MONSTER_RANKS[1];
+  const pink = PINK_DICE.has(name);
+  const r = pink ? MONSTER_RANKS[1] : MONSTER_RANKS[rank] || MONSTER_RANKS[1];
+  look = look || (pink ? DISTRICT.find(d => d.kind === name) : null);
   return base.map(str => {
     const sd = parseFoeSide(str === 'Blank' && r.blank ? r.blank : str);
     if (sd.value) sd.value += r.plus;
+    if (pink) sd.pink = true;
+    if (sd.action === 'Seduce' && look) sd.face = look.seduce; // Seduce shows that unit's own face
     return sd;
   });
 }
 function foeFaceArt(sd) {
+  if (sd && sd.face) return sd.face;
+  if (sd && sd.pink && sd.action !== 'Blank') {
+    if (sd.action === 'Steal') return 'art/dice/pink/steal.png';
+    if (sd.action === 'Summon') return 'art/dice/pink/summon.png';
+    return `art/dice/pink/${sd.action.toLowerCase()}_${Math.max(1, Math.min(5, sd.value))}.png`;
+  }
   if (!sd || sd.action === 'Blank') return 'art/dice/foe/blank.png';
   if (sd.action === 'Steal') return 'art/dice/foe/steal.png';
   if (sd.action === 'Hit') return monsterFaceArt(sd.value);
@@ -219,7 +259,7 @@ const ACT_ROWS = [
 // (Optional extra fight vs another area's mid boss: comes when there is a second area.)
 const ACT_ROUTE = { before: ['Fight', 'Fight', 'Fight', 'Event', 'Shop'], after: ['Mid boss', 'Fight', 'Fight', 'Boss'] };
 // Random small fights per act: [Act, Fight (1 = first of the act), Enemies min, Enemies max, Elite chance, Group chance]
-// Elites = the act's Elite monsters with no group. Group chance = a whole non-boss group fight (e.g. Aelita Braum + grunts).
+// Elites = the act's Elite monsters with no group. Group chance = a whole non-boss group fight (none right now: Aelita Braum has her own fixed slot, AELITA in game.js).
 const ENCOUNTER_ROWS = [
   [1, 1, 1, 1, 0,    0],
   [1, 2, 2, 2, 0.25, 0],

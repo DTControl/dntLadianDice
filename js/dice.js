@@ -67,7 +67,7 @@ function rollHero(hero) {
 function rollMonster(m) {
   const f = modFlags(m);
   const side = rollSide(m.die);
-  if (m.sides) { const sd = m.sides[side - 1] || { action: 'Blank', value: 0 }; return { thrown: [{ side, kept: true }], side, action: sd.action, value: sd.value }; }
+  if (m.sides) { const sd = m.sides[side - 1] || { action: 'Blank', value: 0 }; return { thrown: [{ side, kept: true }], side, action: sd.action, value: sd.value, pink: sd.pink, face: sd.face }; }
   return { thrown: [{ side, kept: true }], side, action: 'Hit', value: Math.max(0, side + f.bonus) };
 }
 

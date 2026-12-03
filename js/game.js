@@ -151,7 +151,7 @@ function newRun() {
   state.ui = null;
   state.using = null;
   state.fight = 0; state.fightInAct = 0;
-  state.chosen = {}; state.sold = []; state.seenEvents = []; state.met = {}; state.luke = null;
+  state.chosen = {}; state.sold = []; state.seenEvents = []; state.met = {}; state.luke = null; state.aelita = null;
   state.gold = GOLD.start;
   state.monsters = [];
   const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && !/^Hero \d/.test(HEROES[k].name)); // placeholder "Hero N" rows are not offered
@@ -228,7 +228,10 @@ function startAct() {
   state.skipMid = false;
   state.fightInAct = 0; state.smallFight = 0;
   // Luke Simitar shows up at most once per run, and only when Act 1 is The Battle for Tops: decided now, for small fights 2-5.
-  if (!state.luke && (actNow() || {}).subtitle === LUKE.arc) state.luke = { act: state.act, fight: Math.random() < LUKE.showChance ? pick(LUKE.fights) : null, beaten: false };
+  // Aelita Braum too: rarer, and only ever the last small fight before the mid boss. Luke never takes her slot.
+  if (!state.aelita && (actNow() || {}).subtitle === AELITA.arc) state.aelita = { act: state.act, fight: Math.random() < AELITA.showChance ? AELITA.fight : null };
+  const taken = state.aelita && state.aelita.act === state.act ? state.aelita.fight : null;
+  if (!state.luke && (actNow() || {}).subtitle === LUKE.arc) state.luke = { act: state.act, fight: Math.random() < LUKE.showChance ? pick(LUKE.fights.filter(f => f !== taken)) : null, beaten: false };
   state.choosing = false;
   state.cine = !INSTANT && typeof Cine !== 'undefined'; // no walking on while the act's intro plays
   toMap();
@@ -526,7 +529,7 @@ function saveRun() {
   if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, luke: state.luke || null }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, luke: state.luke || null, aelita: state.aelita || null }));
   } catch (e) { /* private mode: no save */ }
 }
 function loadRun() {
@@ -538,7 +541,7 @@ function loadRun() {
     state.heroes = d.heroes.map(fresh).filter(Boolean);
     state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
     if (!d.route) return false; // a save from before LadTown
-    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, luke: d.luke || null });
+    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, luke: d.luke || null, aelita: d.aelita || null });
     pawnCount = d.pawnCount || {};
     return true;
   } catch (e) { return false; }
@@ -556,12 +559,21 @@ function continueRun() {
 }
 
 // One monster on the board. HP is random between the sheet's min and max (no scaling: the sheet is the truth).
-function makeMonster(m, i, hp, rank = 1) {
-  const label = 'ABCDEF'[i];
+function makeMonster(m, i, hp, rank = 1, look = null) {
+  const label = 'ABCDEFGHIJKL'[i];
+  if (PINK_DICE.has(m.name)) { rank = 1; look = look || districtLook(m.name); }
   const R = MONSTER_RANKS[rank] || MONSTER_RANKS[1];
   const maxHp = hp || Math.round((m.hpMin + Math.floor(Math.random() * (m.hpMax - m.hpMin + 1))) * R.hp);
-  return { id: 'm' + label, label, name: m.name, type: m.type, role: m.role, row: m.row, die: m.die, mods: m.mods, items: [], maxHp, hp: maxHp, intent: null, burn: 0, shield: 0, rank, sides: foeSides(m.name, rank) };
+  return { id: 'm' + label, label, name: look ? look.name : m.name, kind: m.name, portrait: look ? look.img : null, type: m.type, role: m.role, row: m.row, die: m.die, mods: m.mods, items: [], maxHp, hp: maxHp, intent: null, burn: 0, shield: 0, rank, sides: foeSides(m.name, rank, look) };
 }
+// A District Worker's face (and name): one nobody on the board has yet.
+function districtLook(kind) {
+  const taken = new Set((state.monsters || []).map(x => x.portrait));
+  const all = DISTRICT.filter(d => d.kind === kind), free = all.filter(d => !taken.has(d.img));
+  return pick(free.length ? free : all);
+}
+// Aelita Braum: a rarer fight, always the last small fight before the mid boss. Decided when the act starts.
+const AELITA = { arc: 'The Battle for Tops', showChance: 0.3, fight: 3, guards: 2, specialChance: 0.5 }; // placeholders
 // How many times this run has already met this kind of monster (each fight counts once).
 const metCount = name => (state.met || {})[name] || 0;
 const rankFor = name => Math.min(3, metCount(name) + 1);
@@ -576,21 +588,25 @@ function pickMonsters() {
   // A crew that fits this fight, made only of kinds you haven't already beaten 3 times.
   const fresh = n => metCount(n) < 3;
   // Luke Simitar: one fight per run, fixed when the act was built (state.luke). Otherwise his gang never rolls.
+  if (state.aelita && state.aelita.act === act.act && state.aelita.fight === state.smallFight) { // her District
+    const front = MONSTERS.filter(m => m.group === 'Aelita' && m.type === 'Grunt' && m.row === 'front');
+    return [...Array.from({ length: AELITA.guards }, () => pick(front)), MONSTERS.find(m => m.name === 'Aelita Braum')];
+  }
   const lukeHere = state.luke && !state.luke.beaten && state.luke.act === act.act && state.luke.fight === state.smallFight && !state.heroes.some(h => h.hero === 'lukesimitar');
   const crews = lukeHere ? SQUADS.filter(q => q.members.includes('Luke Simitar'))
     : SQUADS.filter(q => q.act === act.act && !q.members.includes('Luke Simitar') && state.smallFight >= q.from && state.smallFight <= q.to && q.members.every(fresh));
-  if (crews.length && (lukeHere || !(Math.random() < enc.group && mine.some(m => m.group && m.group !== act.midBoss && m.group !== act.boss && m.group !== 'Team Zaza')))) {
+  if (crews.length && (lukeHere || !(Math.random() < enc.group && mine.some(m => m.group && m.group !== act.midBoss && m.group !== act.boss && m.group !== 'Team Zaza' && m.group !== 'Aelita')))) {
     const lukeHired = state.heroes.some(h => h.hero === 'lukesimitar');
     const ok = crews.filter(q => !(lukeHired && q.members.includes('Luke Simitar')));
     const crew = pick(ok.length ? ok : crews);
-    const THUGS = Object.keys(MONSTER_DICE).filter(n => n !== 'Luke Simitar' && fresh(n));
+    const THUGS = Object.keys(MONSTER_DICE).filter(n => n !== 'Luke Simitar' && !PINK_DICE.has(n) && fresh(n));
     const out = crew.members.map(n => n === 'Thug' ? pick(THUGS.length ? THUGS : ['Thief']) : n).map(n => MONSTERS.find(m => m.name === n));
     const elites = mine.filter(m => !m.group && m.type === 'Elite' && fresh(m.name) && m.name !== 'Luke Simitar');
     if (elites.length && (out.length <= 2 || state.smallFight >= 4) && out.length < 6 && Math.random() < enc.elite) out.push(pick(elites)); // sometimes a named elite tags along
     return out;
   }
   // a whole non-boss group (e.g. Aelita Braum and her grunts)
-  const groups = [...new Set(mine.map(m => m.group).filter(g => g && g !== act.midBoss && g !== act.boss && g !== 'Team Zaza'))];
+  const groups = [...new Set(mine.map(m => m.group).filter(g => g && g !== act.midBoss && g !== act.boss && g !== 'Team Zaza' && g !== 'Aelita'))];
   if (groups.length && Math.random() < enc.group) return monstersInGroup(pick(groups));
   const grunts = mine.filter(m => !m.group && m.type === 'Grunt'), elites = mine.filter(m => !m.group && m.type === 'Elite');
   const count = enc.min + Math.floor(Math.random() * (enc.max - enc.min + 1));
@@ -605,12 +621,13 @@ function setupFight() {
   state.fallen.push(...state.heroes.filter(h => h.dead));
   state.heroes = state.heroes.filter(h => !h.dead);
   state.hidden = new Set();
-  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; h.reflect = 0; h.regen = 0; }
+  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; h.reflect = 0; h.regen = 0; h.seduce = 0; h.charmed = false; h.stun = 0; h.stunned = false; }
 
   const type = { fight: 'Fight', mid: 'Mid boss', boss: 'Boss' }[state.fightKind];
   const shown = type && state.previews && state.previews[type] && state.previews.key === `${state.act}:${state.step}` ? state.previews[type] : null;
   const list = (shown || pickMonsters()).slice(0, 6);
-  state.monsters = list.map((m, i) => makeMonster(m, i, null, rankFor(m.name)));
+  state.monsters = [];
+  list.forEach((m, i) => state.monsters.push(makeMonster(m, i, null, rankFor(m.name)))); // one by one, so District faces don't repeat
   state.met = state.met || {};
   for (const n of new Set(list.map(m => m.name))) state.met[n] = (state.met[n] || 0) + 1;
   state.previews = null;
@@ -680,7 +697,7 @@ function startFight() {
 
 // Front row is hit first. Back row only when no one is left in front. Untargetable heroes are skipped.
 function pickTarget() {
-  const open = livingHeroes().filter(h => !h.untargetable);
+  const open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
   for (const r of ROWS) { const inRow = open.filter(h => h.row === r); if (inRow.length) return pick(inRow); }
   return null;
 }
@@ -688,9 +705,10 @@ function pickTarget() {
 // Who a monster's side goes for. Melee: the front row first. Bow: the back row first. Fire: anyone.
 // Backstab: the weakest hero, any row. Wave: the front row (all of it; the line points at one of them).
 function aimFor(m, roll) {
-  const open = livingHeroes().filter(h => !h.untargetable);
+  const open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
   if (!open.length) return null;
   const a = roll && roll.action;
+  if (a === 'Seduce') { const heroes = open.filter(h => !h.pawn); return pick(heroes.length ? heroes : open); } // goes for a real hero first
   if (a === 'Bow') { for (const r of [...ROWS].reverse()) { const inRow = open.filter(h => h.row === r); if (inRow.length) return pick(inRow); } }
   if (a === 'Fire') return pick(open);
   if (a === 'Backstab') { const low = Math.min(...open.map(h => h.hp)); return pick(open.filter(h => h.hp === low)); }
@@ -711,7 +729,7 @@ function hitsOf(m) {
   if (t && t.untargetable) return [];
   const dmg = roll.value + rallyFor(m);
   const el = foeAct(roll).element || m.element;
-  const who = foeAct(roll).row ? livingHeroes().filter(h => h.row === (t ? t.row : 'front') && !h.untargetable) : t && !t.dead ? [t] : [];
+  const who = foeAct(roll).row ? livingHeroes().filter(h => h.row === (t ? t.row : 'front') && !h.untargetable && !h.charmed) : t && !t.dead ? [t] : [];
   return who.map(h => ({ hero: h, dmg, pierce: !!foeAct(roll).pierce, el }));
 }
 // Shield: goes to the most hurt monster (by share of HP), itself included.
@@ -723,7 +741,7 @@ function foeShieldTarget(m) {
 function retarget() {
   for (const m of livingMonsters()) {
     const t = hero(m.intent.targetId);
-    if (!isFoeAttack(m.intent.roll)) continue;
+    if (!isFoeAttack(m.intent.roll) && !foeAct(m.intent.roll).aims) continue;
     if (!t || t.dead) {
       const n = aimFor(m, m.intent.roll);
       m.intent.targetId = n ? n.id : null;
@@ -749,9 +767,10 @@ function startTurn() {
   }
   for (const m of state.monsters) { m.shield = 0; m.stunned = false; } // last turn's monster shields fall off, stuns wear off
   for (const h of state.heroes) { h.stunned = !!h.stun; h.stun = 0; } // stunned last turn: no roll this turn
+  for (const h of state.heroes) { h.charmed = !!h.seduce && !h.dead; h.seduce = 0; } // seduced last turn: on their side this turn
   for (const m of livingMonsters()) {
     const roll = rollMonster(m);
-    const t = isFoeAttack(roll) ? aimFor(m, roll) : null;
+    const t = isFoeAttack(roll) || foeAct(roll).aims ? aimFor(m, roll) : null;
     m.intent = { targetId: t ? t.id : null, roll };
   }
   const shields = () => { // a rolled Shield goes up at once, so it protects them during your turn
@@ -772,6 +791,7 @@ function rollParty() {
   state.undo = [];
   state.warn = null;
   for (const h of livingHeroes().filter(x => x.stunned && !x.roll)) { h.roll = { action: 'Blank', value: 0, thrown: [], tags: [], stunned: true }; h.used = true; }
+  for (const h of livingHeroes().filter(x => x.charmed && !x.stunned && !x.roll)) { h.roll = rollHero(h); h.used = true; h.locked = true; } // seduced: rolls, but the die works for them
   const pawns = livingHeroes().filter(h => h.pawn && !h.stunned), heroes = livingHeroes().filter(h => !h.pawn && !h.stunned);
   if (pawns.length && !state.pawnsRolled) {
     for (const h of pawns) h.roll = rollHero(h);
@@ -998,7 +1018,7 @@ const ACTION_FX = {
 
 function toggleLock(id) {
   const h = hero(id);
-  if (!h || h.dead || (h.pawn && !RULES.pawnsCanReroll)) return;
+  if (!h || h.dead || h.charmed || (h.pawn && !RULES.pawnsCanReroll)) return;
   h.locked = !h.locked;
   render();
 }
@@ -1006,7 +1026,7 @@ function toggleLock(id) {
 function reroll() {
   if (state.rerolls <= 0 || state.rolling) return;
   const rerollable = h => !h.pawn || RULES.pawnsCanReroll;
-  const toRoll = livingHeroes().filter(h => !h.locked && !h.stunned && rerollable(h));
+  const toRoll = livingHeroes().filter(h => !h.locked && !h.stunned && !h.charmed && rerollable(h));
   if (!toRoll.length) return;
   for (const h of toRoll) h.roll = rollHero(h);
   state.rerolls--;
@@ -1216,22 +1236,25 @@ async function recruit(h) {
 
 // The gacha pull: gold spotlight, the palace flashes, "Help is coming..", then the portrait drops in.
 // Tap anywhere to skip ahead.
-function summonShow(r, by) {
-  const special = r.category === 'Special pawn';
-  const def = HEROES[r.hero];
-  const undead = def.pool === 'Undead'; // Edgar's Necromancy: a grave, not a palace
+function summonShow(r, by, o2 = {}) {
+  const foe = !!o2.foe; // Aelita calling a District Worker: her hand-hold card, pink, and the worker's card if it has one
+  const special = foe ? DISTRICT_SPECIALS.includes(r.kind) : r.category === 'Special pawn';
+  const def = foe ? { color: special ? '#c23a86' : '#8a2a5e' } : HEROES[r.hero];
+  const undead = !foe && def.pool === 'Undead'; // Edgar's Necromancy: a grave, not a palace
   const fast = reduced();
   return new Promise(done => {
     const o = document.createElement('div');
-    o.className = `summon${special ? ' is-special' : ''}${undead ? ' is-undead' : ''}`;
-    const faces = heroFaces(r).map(f => `<img src="${f.img}" alt="">`).join('');
+    o.className = `summon${special ? ' is-special' : ''}${undead ? ' is-undead' : ''}${foe ? ' is-district' : ''}`;
+    const faces = (foe ? monsterFaces(r) : heroFaces(r)).map(f => `<img src="${f.img}" alt="">`).join('');
+    const bg = foe ? 'art/cards/aelita_call.jpg' : undead ? HEROES.edgar.card : 'art/cards/sge_palace.jpg';
+    const pic = foe && DISTRICT_CARDS[r.kind] ? DISTRICT_CARDS[r.kind] : r.portrait;
     o.innerHTML = `
-      <div class="sm-palace"><img src="${art(undead ? HEROES.edgar.card : 'art/cards/sge_palace.jpg')}" alt=""><i class="sm-shine"></i></div>
+      <div class="sm-palace"><img src="${art(bg)}" alt=""><i class="sm-shine"></i></div>
       <div class="sm-glare"><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="sm-text">${undead ? 'The dead answer..' : 'Help is coming..'}</div>
+      <div class="sm-text">${foe ? 'Aelita calls the District..' : undead ? 'The dead answer..' : 'Help is coming..'}</div>
       <div class="sm-card" style="--pc:${def.color}">
-        <div class="sm-pic"><img src="${art(r.portrait)}" alt=""><i class="sm-shine"></i></div>
-        <div class="sm-tag">${undead ? 'UNDEAD' : special ? 'SPECIAL PAWN' : 'SGE pawn'}</div>
+        <div class="sm-pic${foe && DISTRICT_CARDS[r.kind] ? ' is-tall' : ''}"><img src="${art(pic)}" alt=""><i class="sm-shine"></i></div>
+        <div class="sm-tag">${foe ? (special ? 'SPECIAL DISTRICT WORKER' : 'DISTRICT WORKER') : undead ? 'UNDEAD' : special ? 'SPECIAL PAWN' : 'SGE pawn'}</div>
         <div class="sm-name">${r.name}</div>
         <div class="sm-meta">${hearts(r.maxHp, r.maxHp)}</div>
         <div class="sm-dice">${faces}</div>
@@ -1578,6 +1601,8 @@ async function endTurn() {
   const fleeing = new Set(livingMonsters().filter(willFlee).map(m => m.id)); // decided before the gas ticks, as shown
   if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); livingMonsters().filter(x => zoneAt(x) > 0).forEach(poisonOne); state.hits = {}; } else await burnTick();
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); }
+  await charmedAct(); // the seduced use their die for the other side first
+  if (!livingHeroes().length) { state.phase = 'lost'; if (!state.testMode) clearSave(); return render(); }
   for (const m of livingMonsters()) {
     if (fleeing.has(m.id) && zoneAt(m) && fleeCell(m) != null) {
       const c = fleeCell(m);
@@ -1615,6 +1640,17 @@ async function endTurn() {
         log(took ? `${m.label} ${m.name} steals ${took} gold.` : `${m.label} ${m.name} finds your purse empty.`);
         if (!INSTANT && took) { flash(m.id, 'is-attacking'); Sfx.claw(); render(); await pause(550); }
       } else if (roll.action === 'Rally') log(`${m.label} ${m.name} rallies the others: +${roll.value} to their attacks.`);
+      else if (roll.action === 'Summon') await foeSummon(m);
+      else if (roll.action === 'Seduce') {
+        let t = hero(m.intent.targetId);
+        if (t && t.untargetable) { log(`${m.label} ${m.name}'s wink at ${t.name} misses.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); Sfx.block(); await pause(500); } continue; }
+        if (!t || t.dead) t = aimFor(m, roll);
+        if (!t) { log(`${m.label} ${m.name} finds no one to charm.`); continue; }
+        if (!INSTANT) { flash(m.id, 'is-attacking'); await pause(350); await fly(portraitOf(m.id), portraitOf(t.id), art(foeFaceArt(roll)), { size: 52 }); flash(t.id, 'is-charm-hit'); Sfx.reveal && Sfx.reveal(false); }
+        t.seduce = 1;
+        log(`${m.label} ${m.name} seduces ${t.name}: next turn ${t.name} fights for them, then comes back.`);
+        if (!INSTANT) { render(); await pause(600); }
+      }
       continue;
     }
     let target = m.intent.targetId && hero(m.intent.targetId);
@@ -1674,6 +1710,58 @@ async function endTurn() {
   for (const h of state.heroes) if (h.reflect > 0) h.reflect--;
   state.turn++;
   startTurn();
+}
+// Seduced heroes: their die works for the monsters this one turn. Attacks hit their own side (front row first),
+// heals and shields go to the most hurt monster. Next turn they come back.
+async function charmedAct() {
+  for (const h of livingHeroes().filter(x => x.charmed && x.roll && !x.stunned)) {
+    const r = h.roll, a = ACTIONS[r.action] || ACTIONS.Blank, v = r.value || 0;
+    if (a.target === 'monster' && v > 0) {
+      const open = livingHeroes().filter(x => x !== h && !x.untargetable && !x.charmed);
+      let t = null;
+      for (const row of ROWS) { const inRow = open.filter(x => x.row === row); if (inRow.length) { t = pick(inRow); break; } }
+      if (!t) { log(`${h.name} is seduced, but there's no one to hit.`); continue; }
+      if (!INSTANT) { flash(h.id, 'is-attacking'); await pause(400); await fly(portraitOf(h.id), portraitOf(t.id), CLAW, { size: 44 }); Sfx.claw(); }
+      const blocked = Math.min(t.shield || 0, v); t.shield -= blocked;
+      const dmg = v - blocked; t.hp = Math.max(0, t.hp - dmg);
+      state.hits = { [t.id]: dmg };
+      log(`${h.name}, seduced, hits ${t.name} for ${dmg}${blocked ? ` (${blocked} blocked)` : ''}.`);
+      if (t.hp === 0) { t.dead = true; log(`${t.name} died. Dead stays dead.`); }
+    } else if ((r.action === 'Heal' || r.action === 'Shield' || r.action === 'DivineHeal') && v > 0 && livingMonsters().length) {
+      const to = foeShieldTarget(livingMonsters()[0]);
+      if (r.action === 'Shield') { to.shield = (to.shield || 0) + v; log(`${h.name}, seduced, shields ${to.label} ${to.name} for ${v}.`); }
+      else { const healed = Math.min(v, to.maxHp - to.hp); to.hp += healed; log(`${h.name}, seduced, heals ${to.label} ${to.name} for ${healed}.`); }
+      if (!INSTANT) flash(to.id, 'is-confused');
+    } else { log(`${h.name} is seduced and just stands there, smiling.`); continue; }
+    if (!INSTANT) { render(); await pause(600); }
+    state.hits = {};
+  }
+}
+// Aelita's Summon: a District Worker joins the fight. 50/50 a special one (each special at most once), else a normal one.
+async function foeSummon(m) {
+  const alive = livingMonsters();
+  if (alive.length >= 6) { log(`${m.label} ${m.name} calls for help, but there's no room.`); return; }
+  const here = new Set(state.monsters.map(x => x.kind));
+  const specials = DISTRICT_SPECIALS.filter(n => !here.has(n));
+  const special = specials.length && Math.random() < AELITA.specialChance;
+  const kind = special ? pick(specials) : pick(['District Bouncer', 'District Hostess', 'District Teller']);
+  const row = MONSTERS.find(x => x.name === kind);
+  const w = makeMonster(row, state.monsters.length, null, 1);
+  // its own free square: the front row unless it's a backliner (or the front is full)
+  const lane = r => alive.filter(x => (x.row === 'back') === (r === 'back'));
+  ensureCols();
+  let r = w.row === 'back' || lane('front').length >= 3 ? 'back' : 'front';
+  if (lane(r).length >= 3) r = r === 'back' ? 'front' : 'back';
+  w.row = r === 'back' ? 'back' : 'front';
+  for (let sub = 0, done = false; sub < 2 && !done; sub++) for (const c of [1, 0, 2]) {
+    if (!alive.some(x => (x.row === 'back') === (w.row === 'back') && (x.sub || 0) === sub && x.col === c)) { w.sub = sub; w.col = c; done = true; break; }
+  }
+  if (w.col == null) { w.sub = 0; w.col = 1; }
+  if (!INSTANT) { state.anim = true; render(); await summonShow(w, m, { foe: true }); state.anim = false; }
+  state.monsters.push(w);
+  state.met[kind] = (state.met[kind] || 0) + 1;
+  log(`${m.label} ${m.name} calls ${w.name}${special ? ' (special!)' : ''}. They roll next turn.`);
+  if (!INSTANT) { render(); await pause(300); }
 }
 // Briefly add a class to a monster or hero card (blink before an attack, fizzle when cancelled).
 function flash(id, cls) {
@@ -1763,6 +1851,8 @@ function foeIntentText(m, target) {
   if (a === 'Heal') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Heals <b>${to && to !== m ? to.label + ' ' + to.name : 'itself'}</b> for <b>${r.value}</b>`; }
   if (a === 'Stun' && target) return `Stuns <b>${target.name}</b> for <b>${v}</b>: no roll next turn`;
   if (a === 'Steal') return `Steals <b>${r.value} gold</b> unless you stop it`;
+  if (a === 'Summon') return livingMonsters().length >= 6 ? 'Calls for help (no room)' : 'Calls a <b>District Worker</b> (50% a special one)';
+  if (a === 'Seduce') return target ? `Seduces <b>${target.name}</b>: fights for them next turn` : 'No one to charm';
   if (a === 'Blank') return 'Does nothing';
   if (!target) return 'No one to hit';
   if (a === 'Wave') return `Floods your <b>whole ${ROW_NAMES[target.row].toLowerCase()}</b> for <b>${v}</b>`;
@@ -1798,7 +1888,7 @@ function monsterHtml(m) {
     <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
-      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
+      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
       ${hearts(m.hp, m.maxHp, { shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m)), m.intent.roll.value || 0) : 0 })}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
       ${m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
@@ -1880,6 +1970,7 @@ function heroHtml(h) {
     usingItem || targeting ? 'is-healable' : '',
     canMove ? 'is-movable' : '',
     h.untargetable ? 'is-untargetable' : '',
+    h.charmed ? 'is-charmed' : '',
     aimers.length ? 'is-aimed' : '',
     state.spot && state.spot.has(h.id) ? 'is-rolling-now' : '',
     assign && !state.selected && usable(h) ? 'is-ready' : '',
@@ -1899,7 +1990,8 @@ function heroHtml(h) {
         <div class="h-name">${h.nick || h.name}</div>
         ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}</div>`; })()}
         ${(() => { const inc = incoming(h); return hearts(h.hp, h.maxHp, { threat: inc.hp, shield: h.shield, shieldThreat: inc.shield, warded: (h.wards || []).length > 0 }); })()}
-        ${h.untargetable || h.rage || h.reflect || h.regen || (h.wards || []).length ? `<div class="h-foot">
+        ${h.charmed ? '<div class="h-charm" title="Seduced: this turn the die works for the enemy. Back next turn.">♥ Seduced</div>' : ''}
+        ${h.untargetable || h.stunned || h.rage || h.reflect || h.regen || (h.wards || []).length ? `<div class="h-foot">
           ${h.rage ? '<span class="h-rage" title="Rage: next attack x3, hits the whole column">RAGE</span>' : ''}
           ${h.regen ? `<span class="h-regen" title="Regen: heals ${h.regen} at the start of next turn, then drops by 1">✚${h.regen}</span>` : ''}
           ${h.reflect ? `<span class="h-reflect" title="Retribution: reflects damage for ${h.reflect} more turn(s)">⟲${h.reflect}</span>` : ''}
@@ -2459,6 +2551,25 @@ function render() {
 // ---------- screens: title, map, heroes, collection, settings ----------
 
 // All SGE pawns sit behind one card (the palace is their placeholder art).
+// Aelita Braum's District, laid out like the SGE page: who she calls, how often, every face and name.
+function districtHtml() {
+  const dice = kind => foeSides(kind, 1).map(sd => `<img src="${art(foeFaceArt(sd))}" alt="${sd.action} ${sd.value || ''}" title="${sd.action}${sd.value ? ' ' + sd.value : ''}">`).join('');
+  const row = n => MONSTERS.find(m => m.name === n);
+  const hp = m => (m.hpMin === m.hpMax ? m.hpMin : `${m.hpMin}-${m.hpMax}`) + ' HP';
+  const big = n => { const m = row(n); return `<li class="bag-item district-big"><img class="district-pic" src="${art(DISTRICT_CARDS[n])}" alt="">
+    <div class="bag-text"><b>${n}</b> <span class="muted">${n === 'Aelita Braum' ? 'Boss of the District' : 'Special worker'} · ${m.role} · ${m.row.toLowerCase()} row · ${hp(m)}</span><br><span class="muted">${m.notes}</span><div class="sge-faces">${dice(n)}</div></div></li>`; };
+  const kinds = ['District Bouncer', 'District Hostess', 'District Teller'];
+  const normal = kinds.map(k => { const m = row(k); const faces = DISTRICT.filter(d => d.kind === k);
+    return `<li class="bag-item"><div class="sge-row"><div class="bag-text"><b>${k.replace('District ', '')}</b> <span class="muted">Worker · ${m.role} · ${m.row.toLowerCase()} row · ${hp(m)}${m.row === 'front' ? ' · can be one of her 2 starting guards' : ''}</span><br><span class="muted">${m.notes}</span>
+      <div class="sge-faces">${dice(k)}</div>
+      <div class="sge-strip">${faces.map(p => `<span class="sge-face is-pink" title="${p.name}" tabindex="0"><img src="${art(p.img)}" alt="${p.name}"><b>${p.name}</b></span>`).join('')}</div></div></div></li>`; }).join('');
+  return `<div class="sub-screen"><h2 class="sub-title">District Workers</h2>
+    <img class="sge-banner district-banner" src="${art('art/cards/aelita_call.jpg')}" alt="">
+    <p class="sge-intro">Aelita Braum's people. She opens the fight behind ${AELITA.guards} workers and her Summon side calls one more: ${Math.round(AELITA.specialChance * 100)}% a special worker, else a normal one with a random face and name. Every worker has a Seduce side with their own face: the hero they charm fights for them next turn, then comes back.</p>
+    <ul class="bag">${big('Aelita Braum')}${DISTRICT_SPECIALS.map(big).join('')}</ul>
+    <p class="sge-intro">Normal workers (equal odds)</p><ul class="bag">${normal}</ul>
+    <button class="btn" data-action="collection">Back</button></div>`;
+}
 function sgeGalleryCard() {
   return `<button class="gallery-card frame-sm" data-action="sge"><img class="group-pic" src="${art('art/cards/sge_palace.jpg')}" alt=""><b>SGE pawns</b><span>Laedina's summons</span></button>`;
 }
@@ -2656,6 +2767,7 @@ function screenHtml() {
       <p class="sge-intro">Recruits</p>${strip('recruit')}<p class="sge-intro">Blue Skirts</p>${strip('blue')}<p class="sge-intro">Red Skirts</p>${strip('red')}
       <button class="btn" data-action="${state.sgeBack || 'heroes'}">Back</button></div>`;
   }
+  if (state.screen === 'district') return districtHtml();
   if (state.screen === 'collection') return collectionHtml();
   if (state.screen === 'settings') {
     return `<div class="sub-screen"><h2 class="sub-title">Settings</h2>
@@ -2701,15 +2813,16 @@ function collectionHtml() {
     const sections = [];
     for (const act of ACTS) {
       const mine = MONSTERS.filter(m => m.act === act.act);
-      const crewNames = new Set(Object.keys(MONSTER_DICE).filter(n => n !== 'Luke Simitar'));
+      const crewNames = new Set(Object.keys(MONSTER_DICE).filter(n => n !== 'Luke Simitar' && !PINK_DICE.has(n)));
       const elites = mine.filter(m => !m.group && m.type === 'Elite' && m.name !== 'Luke Simitar');
-      const groupNames = [...new Set(mine.map(m => m.group).filter(g => g && g !== act.midBoss && g !== act.boss && g !== 'Team Zaza'))];
+      const groupNames = [...new Set(mine.map(m => m.group).filter(g => g && g !== act.midBoss && g !== act.boss && g !== 'Team Zaza' && g !== 'Aelita'))];
       const pct = v => `${Math.round(v * 100)}%`;
       const encs = ENCOUNTERS.filter(e => e.act === act.act);
       const blocks = [
         ['Street crews', 'The random small fights. Each fight rolls one crew that fits it.', mine.filter(m => crewNames.has(m.name))],
         ['Luke Simitar', 'A one-off. He belongs to this act only.', mine.filter(m => m.name === 'Luke Simitar')],
         ['Elites', 'Named loners who sometimes tag along with a crew.', elites],
+        ["Aelita Braum's District", 'A rare fight that replaces the last small fight before the mid boss. Tap the District card for all her workers.', mine.filter(m => m.name === 'Aelita Braum')],
         ...groupNames.map(g => [`Group: ${g}`, 'A whole gang that can replace a small fight.', monstersInGroup(g)]),
         ['Mid boss fight', 'Always there, right after the first five stops.', monstersInGroup(act.midBoss)],
         ['Final boss fight', 'Always the last fight of the act.', monstersInGroup(act.boss)],
@@ -2717,6 +2830,7 @@ function collectionHtml() {
       ].filter(b => b[2].length);
       // When each kind turns up, in words.
       const when = m => {
+        if (m.name === 'Aelita Braum') return `Once per run at most. When the act starts, the run rolls a ${pct(AELITA.showChance)} chance that she's in it. If she is, she's always small fight ${AELITA.fight}: the last fight before the mid boss (Luke never takes that slot). She starts in the back row behind ${AELITA.guards} District Workers (Bouncers or Hostesses). Her Summon calls one more each time: ${pct(AELITA.specialChance)} a special worker (Owa Betsy, Kaho Byuabu or Mano Shishi, each once per fight), else a normal one. The test: kill her from range before her District grows.`;
         if (m.name === 'Luke Simitar') return `Once per run at most. When the act starts, the run rolls a ${pct(LUKE.showChance)} chance that he's in it, and in which small fight (${LUKE.fights.join(', ')}). He brings 2 random thugs from the street crews. Beat him and he's tracked: from then on each shop has a ${pct(HIRE.chance)} chance to hire him out (${HIRE.price} gold) as a Special pawn.`;
         if (crewNames.has(m.name)) {
           const crews = SQUADS.filter(q => q.act === act.act && q.members.includes(m.name) && !q.members.includes('Luke Simitar'));
@@ -2733,11 +2847,13 @@ function collectionHtml() {
       const ranks = m => {
         if (!MONSTER_DICE[m.name]) return `<div class="foe-var"><span class="muted">Die: ${m.die}${m.mods[0] ? (m.mods[0].value > 0 ? '+' : '') + m.mods[0].value : ''}, the number is the damage. No ranks yet.</span></div>`;
         if (m.name === 'Luke Simitar') return `<div class="foe-var"><b>Only rank</b>${dice(foeSides(m.name, 1))}</div>`;
+        if (PINK_DICE.has(m.name)) return `<div class="foe-var"><b>Only rank</b> <span class="muted">Seduce: that hero fights for her next turn, then comes back. Summon: a District Worker joins.</span>${dice(foeSides(m.name, 1))}</div>
+          <button class="gallery-card frame-sm district-card" data-action="district"><img class="group-pic" src="${art('art/cards/aelita_call.jpg')}" alt=""><b>District Workers</b><span>Her 3 specials and 12 workers</span></button>`;
         return [1, 2, 3].map(r => { const R = MONSTER_RANKS[r]; const lo = Math.round(m.hpMin * R.hp), hi = Math.round(m.hpMax * R.hp);
           return `<div class="foe-var"><b>${'▲'.repeat(r - 1) || '•'} Rank ${'I'.repeat(r)}</b> <span class="muted">${lo}-${hi} HP${r === 1 ? ', first meeting' : r === 2 ? ', 2nd meeting' : ', 3rd meeting'}</span>${dice(foeSides(m.name, r))}</div>`; }).join('');
       };
       const card = m => `<li class="foe-card">
-        <div class="foe-pic">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}</div>
+        <div class="foe-pic">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: (DISTRICT.find(d => d.kind === m.name && d.name === m.name) || {}).img || MONSTER_ART[m.name.toLowerCase()] || null })}</div>
         <div class="foe-body"><div class="foe-top"><b>${m.name}</b> <span class="type-tag t-${keyOf(m.type)}">${m.type}</span></div>
           <div class="muted">${m.role ? m.role + ' · ' : ''}${m.row} row · ${m.hpMin === m.hpMax ? m.hpMin : m.hpMin + '-' + m.hpMax} HP${m.notes ? ' · ' + m.notes : ''}</div>
           <div class="foe-when"><b>Encounter:</b> ${when(m)}</div>
@@ -2774,7 +2890,7 @@ function drawAims() {
   if (state.phase === 'formation' || state.phase === 'won' || state.phase === 'lost') { svg.innerHTML = ''; return; }
   const paths = [];
   for (const m of state.monsters) {
-    if (!aimVisible(m) || !isFoeAttack(m.intent.roll)) continue;
+    if (!aimVisible(m) || !(isFoeAttack(m.intent.roll) || foeAct(m.intent.roll).aims)) continue;
     const from = document.querySelector(`[data-die="${m.id}"]`);
     const ids = foeAct(m.intent.roll).row && hitsOf(m).length ? hitsOf(m).map(x => x.hero.id) : [m.intent.targetId];
     for (const id of ids) {
@@ -2784,7 +2900,7 @@ function drawAims() {
     const x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top;
     const x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top;
     const bend = (x2 - x1) * 0.25;
-    paths.push(`<path d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 4}" />`);
+    paths.push(`<path${m.intent.roll.action === 'Seduce' ? ' class="is-seduce"' : ''} d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 4}" />`);
     }
   }
   svg.innerHTML = `<defs><marker id="aim-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d2483a"/></marker></defs>` +
@@ -2884,6 +3000,7 @@ $app.addEventListener('click', e => {
     case 'heroes': state.screen = 'collection'; state.colTab = 'heroes'; return render();
     case 'collection': case 'settings': state.screen = el.dataset.action; return render();
     case 'sge': state.sgeBack = state.screen; state.screen = 'sge'; return render();
+    case 'district': state.screen = 'district'; return render();
     case 'back': state.screen = 'title'; state.ui = null; return render();
     case 'viewHero': state.ui = { def: id }; return render();
     case 'node': return enterNode(id);

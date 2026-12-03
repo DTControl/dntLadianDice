@@ -1687,3 +1687,31 @@ img { -webkit-user-drag: none; user-drag: none; }
 .foe-var .foe-dice img { width: 24px; height: 24px; }
 .col-note { margin: 0 0 6px; font-size: 12px; }
 .col-h i { color: var(--gold); }
+
+/* ===== Aelita Braum's District (pink) ===== */
+.summon.is-district .sm-palace img { filter: saturate(1.1) brightness(.85); }
+.summon.is-district .sm-text { color: #ffd0ec; text-shadow: 0 0 14px #ff4fb0, 2px 2px 0 #000; }
+.summon.is-district .sm-tag { background: #8a1f5e; color: #ffe0f2; box-shadow: 0 0 0 2px #0b0705, 0 0 14px #ff4fb088; }
+.summon.is-district .sm-card { box-shadow: 0 0 0 3px #0b0705, 0 0 0 5px #c23a86, 0 0 30px #ff4fb066; }
+.summon.is-district .sm-pic { border-color: #ff8ccc; background: #2a0a1c; }
+.summon.is-district .sm-pic.is-tall { aspect-ratio: 3 / 4; }
+.summon.is-district .sm-pic.is-tall img { object-position: 50% 15%; image-rendering: auto; }
+.summon.is-district.s-reveal:not(.s-info) .sm-pic { box-shadow: 0 0 0 4px #0b0705, 0 0 0 8px #ff8ccc, 8px 8px 0 8px rgba(0, 0, 0, 0.6); }
+.aim-lines path.is-seduce { stroke: #ff5fb4; stroke-dasharray: 2 4; filter: drop-shadow(0 0 3px #ff5fb4); }
+.slot.hero.is-charmed .portrait { box-shadow: 0 0 0 2px #ff5fb4, 0 0 14px #ff5fb4; transform: scaleX(-1); transition: transform .4s ease; }
+.slot.hero.is-charmed .h-body { background: linear-gradient(180deg, #5a1a3e, #2a0a1c); }
+.h-charm { font: 700 10px/1 var(--font-body); color: #ffe0f2; background: #c23a86; border-radius: 2px; padding: 2px 5px; margin-top: 2px; animation: charm-pulse 1.2s ease-in-out infinite; }
+@keyframes charm-pulse { 50% { box-shadow: 0 0 8px #ff5fb4; } }
+.is-charm-hit { animation: charm-hit .9s ease-out; }
+@keyframes charm-hit { 0% { filter: none; } 25% { filter: brightness(2) saturate(2) hue-rotate(-40deg); transform: scale(1.08); } 100% { filter: none; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .h-charm, .is-charm-hit { animation: none; } }
+.district-banner { border-color: #c23a86; max-height: 360px; object-fit: cover; object-position: 50% 20%; }
+.district-big { align-items: flex-start; }
+.district-pic { width: 84px; aspect-ratio: 9 / 16; object-fit: cover; object-position: 50% 15%; border: 2px solid #c23a86; border-radius: 3px; flex: none; }
+.sge-face.is-pink img { border-color: #c23a86; image-rendering: auto; }
+.district-card { margin-top: 8px; max-width: 200px; border-color: #c23a86; }
+.summon.is-district .sm-card { background: linear-gradient(180deg, #4a1236, #24081a); }
+.slot.hero.is-charmed, .slot.hero.is-charmed.is-used { opacity: 1; filter: none; }
+.slot.hero.is-charmed .h-body { box-shadow: inset 0 0 0 2px #ff5fb4; border-radius: 3px; }
+.district-big .sge-faces, .sge-row .sge-faces { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 4px; }
+.district-big .sge-faces img { width: 30px; height: 30px; image-rendering: pixelated; }
