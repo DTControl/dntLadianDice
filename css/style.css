@@ -2006,3 +2006,7 @@ img { -webkit-user-drag: none; user-drag: none; }
 .sgx .sm-pic img { opacity: 0; }
 .sgx.s-landed .sm-pic img { opacity: 1; }
 .sgx.s-reveal { animation: none; }
+/* hero card: passive strip under the card */
+.hc-passive { margin-top: 6px; padding: 7px 10px; border: 2px solid #b58cff; border-radius: 4px; background: linear-gradient(180deg, #2a1440, #160a24); color: #e8dcf8; font-size: 13px; line-height: 1.35; box-shadow: 0 0 12px #8a5cff55; }
+.hc-passive b { color: #d8b8ff; margin-right: 4px; }
+.hc-passive i { font-style: normal; color: #9dff7a; font-weight: 700; margin-left: 4px; }

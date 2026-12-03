@@ -1103,7 +1103,9 @@ function sideTags(r) { return r.tags || []; }
 function isRanged(r) { return sideTags(r).includes('ranged'); }
 
 // Melee damage only works from the frontline. Ranged works from anywhere.
-function outOfReach(h) { return h.roll && (h.roll.action === 'Damage' || h.roll.action === 'Colossus' || h.roll.action === 'Stun') && !isRanged(h.roll) && h.row !== 'front'; }
+function outOfReach(h) { return h.roll && !h.roll.heavy && (h.roll.action === 'Damage' || h.roll.action === 'Colossus' || h.roll.action === 'Stun') && !isRanged(h.roll) && h.row !== 'front'; }
+// Heavy (Edgar's hammer): only the enemy front-row unit with the most HP (no front row left: the biggest anywhere).
+function heaviest(m) { const front = livingMonsters().filter(x => x.row !== 'back'), pool = front.length ? front : livingMonsters(); return m.hp > 0 && pool.includes(m) && m.hp === Math.max(...pool.map(x => x.hp)); }
 // Colossus can only hit the enemy with the most HP (any row; ties: any of them).
 function biggest(m) { return m.hp > 0 && m.hp === Math.max(...livingMonsters().map(x => x.hp)); }
 
@@ -1114,7 +1116,7 @@ function canReach(h, m) {
   if (!h || !m || m.hp <= 0) return false;
   if (h.roll.action === 'Confuse' || h.roll.action === 'Silence' || h.roll.action === 'Move') return true; // any monster
   if (h.roll.action === 'Taunt') return !!(m.intent && isFoeAttack(m.intent.roll) && !foeAct(m.intent.roll).row); // only something that's about to attack
-  if (h.roll.action === 'Colossus') return biggest(m);
+  if (h.roll.action === 'Colossus') return h.roll.heavy ? heaviest(m) : biggest(m);
   if (colAttack(h)) return true; // a whole column: any of them
   if (m.row !== 'back' || isRanged(h.roll) || h.rage) return true;
   return !livingMonsters().some(x => x.row !== 'back');
@@ -1430,6 +1432,11 @@ function hitMonster(mid, viaLane) {
       if (t.hp === 0) log(`${t.label} ${t.name} is down.`);
     }
     if (pull) pullForward(m);
+    if (h.roll.recoil) { // Charge: the horse takes it too
+      h.hp = Math.max(0, h.hp - h.roll.recoil); state.hits[h.id] = h.roll.recoil;
+      log(`${h.name} takes ${h.roll.recoil} from the charge.`);
+      if (h.hp === 0) { h.dead = true; log(`${h.name} ${h.undead ? 'falls apart' : 'died'}.`); }
+    }
     if (!INSTANT) (h.roll.face === 'chomp' ? Sfx.chomp : Sfx.hit)();
     afterUse();
   };
@@ -2617,6 +2624,8 @@ function sideHelp(sd) {
   if (sd.action === 'Blank') return 'Does nothing.';
   const tg = sd.tags || [];
   if (tg.includes('pull')) return `Hit any monster, even in the back row, for ${sd.value}. Then drag it into the front row: whoever stood there is shoved back.`;
+  if (sd.recoil) return `Charge down a column: ${sd.value} damage to every enemy in it, and ${sd.recoil} to itself. Only from the frontline.`;
+  if (sd.heavy) return `A heavy hammer blow for ${sd.value}, but only at the enemy in their front row with the most HP. Works from any row.`;
   if (sd.face === 'tentacle') return `Pick a column: a tentacle slams down the whole lane, ${sd.value} damage to every monster in it. Only from the frontline.`;
   if (sd.action === 'Damage' && tg.includes('column')) return `Pick a column: a spear thrust through the whole lane, ${sd.value} damage to every monster in it. Only from the frontline.`;
   if (sd.face === 'chomp') return `Crocodile bite: ${sd.value} damage to a front-row monster. Only from the frontline.`;
@@ -2624,7 +2633,7 @@ function sideHelp(sd) {
   if (sd.action === 'ThickSkin') return `Tap twice: he hardens up, shield ${sd.value} on himself.`;
   if (sd.action === 'Stun') return `Hit a front-row monster for ${sd.value} and stun it: it loses its turn. Only from the frontline.`;
   if (sd.action === 'Damage' && tg.includes('ranged') && elementOf(sd) === 'Fire') return `Throw a firebolt: ${sd.value} damage and +1 Burn. Ranged: works from any row and reaches the back row.`;
-  if (sd.label === 'Necromancy') return 'Tap twice: an undead rises from the grave and joins the party (Skeleton, Zombie or the rare Ghoul).';
+  if (sd.label === 'Necromancy') return 'Tap twice: something rises from the grave and joins the party: an Undead Rogue, Knight, Caster or the rare Horse, or one of the fallen. It falls if Edgar falls.';
   if (sd.face === 'stealth') return 'Tap twice: she slips into the shadows. Attacks on her this turn are cancelled.';
   if (sd.face && sd.face.startsWith('stab_')) return `Stab: ${sd.value} damage to any monster, back row included. Works from any row.`;
   if (sd.action === 'Silence') return 'Trash: tap any monster. It is silenced and loses its action this turn.';
@@ -2770,6 +2779,7 @@ function cardHtml() {
         </div>
       </div>
     </div>
+    ${def.passive ? `<div class="hc-passive"><b>Passive · ${def.passive.name}</b> ${def.passive.text}${state.ui.card && def.passive.id === 'undeadBoost' ? ` <i>Now: +${Math.min(14, undeadOnField())}</i>` : ''}</div>` : ''}
     <div class="hc-caption">${caption}</div>
   </div></div>`;
 }
@@ -2877,7 +2887,7 @@ function controlsFor() {
         Empower: `Tap an ally with an attack die to give it +${h.roll.value}.`,
         Confuse: 'Tap a monster: its next attack hits itself.',
         DivineHeal: `Tap someone: heal ${h.roll.value} and Regen ${h.roll.regen || 3}.`,
-        Colossus: `Tap the monster with the most HP to hit it for ${h.roll.value}.`,
+        Colossus: h.roll.heavy ? `Tap their front-row enemy with the most HP to hit it for ${h.roll.value}.` : `Tap the monster with the most HP to hit it for ${h.roll.value}.`,
         Retribution: `Tap ${h.name} again: he reflects damage for 2 turns.`,
         Taunt: `Tap a monster: it must attack ${h.name}.`,
         Blank: 'Blank die: nothing to use, but they can Move.',
@@ -3108,8 +3118,21 @@ Tray.onTapEmpty = (x, y) => {
   else if (state.phase === 'intent') { state.ui = { card: id }; render(); }
 };
 
+// Edgar's passive (Lord of the Dead): +1 to his rolled side per undead on the field, both sides, up to +14.
+// Kept as a delta on the roll so Empower / Boost bonuses on top survive.
+function undeadOnField() {
+  return (state.heroes || []).filter(h => !h.dead && h.undead).length + (state.monsters || []).filter(m => m.hp > 0 && (m.undead || /undead|skeleton/i.test(m.kind || m.name || ''))).length;
+}
+function applyPassives() {
+  for (const h of state.heroes || []) {
+    const def = HEROES[h.hero];
+    if (!def || !def.passive || def.passive.id !== 'undeadBoost' || h.dead || !h.roll || h.used || !h.roll.value) continue;
+    const want = Math.min(14, undeadOnField()), had = h.roll.passive || 0;
+    if (want !== had) { h.roll.value += want - had; h.roll.passive = want; }
+  }
+}
 function render() {
-  if (state.screen === 'battle') sweepCommanders(); // backup: whoever's commander fell goes with them
+  if (state.screen === 'battle') { sweepCommanders(); applyPassives(); } // backup: whoever's commander fell goes with them
   if (!(drag && drag.ghost)) dropGhosts(); // a dragged card can never outlive its drag
   document.body.dataset.screen = state.screen;
   document.body.dataset.bg = (actNow() || {}).bg || '';

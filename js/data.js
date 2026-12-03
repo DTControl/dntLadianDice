@@ -31,7 +31,7 @@ const HERO_ROWS = [
   ['Baltus', 1, 10, 'd6', ['Dodge', 'Damage 2', 'Dodge', 'Damage 2', 'Blank', 'Backline Access 3'], 'Knight / Rogue', 'No', null, 'Full name Baltus Silvermoon. Ultimate: Backline Access (3 damage to any monster, then pulls it to the front row, swapping if needed). Hood = Dodge (he can\'t be attacked this turn). HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
   ['Baltus', 2, null, null, [], 'Knight / Rogue', null, null, 'Design me: better dice than level 1'],
   ['Baltus', 3, null, null, [], 'Knight / Rogue', null, null, null],
-  ['Edgar', 1, 7, 'd6', ['Dodge', 'Heal 2', 'Heal 2', 'Heal 2', 'Blank', 'Necromancy'], 'Cleric / Commander', 'No', null, 'Full name Edgar Poe. Ultimate: Necromancy (summons an undead from pool Undead). Dodge: he can\'t be attacked this turn. HP 7 is a placeholder.'],
+  ['Edgar', 1, 7, 'd6', ['Dodge', 'Heal 2', 'Heal 2', 'Heal 2', 'Heavy 2', 'Necromancy'], 'Cleric / Commander', 'No', null, 'Full name Edgar Poe. Ultimate: Necromancy (summons an undead from pool Undead). Dodge: he can\'t be attacked this turn. HP 7 is a placeholder.'],
   ['Edgar', 2, null, null, [], 'Cleric / Commander', null, null, 'Design me: better dice than level 1'],
   ['Edgar', 3, null, null, [], 'Cleric / Commander', null, null, null],
   ['Rodrik', 1, 11, 'd6', ['Firebolt 1', 'Spear 1', 'Firebolt 1', 'Spear 1', 'Blank', 'Tentacle Slam 3'], 'Fighter', 'No', null, 'Full name Rodrik Redwall. Ultimate: Tentacle Slam (3 damage to a whole column). Spear 1 hits a whole column. Firebolt 1 = ranged Fire (Burns). HP 11 is a placeholder.'],
@@ -59,9 +59,11 @@ const PAWN_ROWS = [
   ['Blue Skirt 2', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Heal 2', 'Heal 2', 'Heal 2'], 'Name comes with the portrait.'],
   ['Red Skirt 1',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 1', 'Damage 1', 'Heal 5'], 'Name comes with the portrait (SGE_PORTRAITS).'],
   ['Red Skirt 2',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 2', 'Damage 2', 'Heal 3'], 'Name comes with the portrait.'],
-  ['Skeleton',     'Pawn',         'Undead',  45, 3, 'd6', ['Blank', 'Blank', 'Damage 1', 'Damage 1', 'Damage 2', 'Shield 1'], 'Mock undead for Edgar\'s Necromancy. Rattly, hits a little.'],
-  ['Zombie',       'Pawn',         'Undead',  35, 5, 'd6', ['Blank', 'Damage 1', 'Damage 1', 'Damage 2', 'Shield 1', 'Shield 1'], 'Mock undead. Slow and tough.'],
-  ['Ghoul',        'Pawn',         'Undead',  20, 4, 'd6', ['Blank', 'Damage 2', 'Damage 2', 'Damage 3', 'Shield 1', 'Blank'], 'Mock undead. The rare, hungry one.'],
+  // Edgar's undead (user, 2026-12-03). Chances are Claude's placeholders.
+  ['Undead Rogue',  'Pawn',        'Undead',  30, 2, 'd6', ['Blank', 'Blank', 'Blank', 'Ranged 1 damage', 'Ranged 1 damage', 'Ranged 1 damage'], 'A ranged pick at anyone, back row included.'],
+  ['Undead Knight', 'Pawn',        'Undead',  30, 3, 'd6', ['Blank', 'Blank', 'Blank', 'Shield 2', 'Shield 2', 'Damage 1'], 'Holds the line: two shields, one small hit.'],
+  ['Undead Horse',  'Pawn',        'Undead',  15, 2, 'd6', ['Blank', 'Blank', 'Blank', 'Blank', 'Charge 2', 'Charge 2'], 'Charge: 2 to a whole column, and 2 to itself. Usually its last ride.'],
+  ['Undead Caster', 'Pawn',        'Undead',  25, 2, 'd6', ['Blank', 'Blank', 'Evil 1', 'Empower 1', 'Empower 1', 'Empower 1'], 'Evil bolt and three Empowers. You listed 3 blanks + 1 + 3 = 7 sides, so it has 2 blanks.'],
   ['Luke Simitar', 'Special pawn', 'LadTown', 1, 10, 'd6', ['Damage 3', 'Damage 3', 'Stun 2', 'Heal 3', 'Blank', 'Blank'], 'Fighter of LadTown. Met as an enemy with two thugs; some shops hire him out. Stun: hit, and that monster loses its turn.'],
   // SGE special pawns (user, 2026-12-03): 10% of SGE pulls, 2% each. HP and the odd filler side are Claude's placeholders.
   ['Grey',          'Special pawn', 'SGE', 2, 4, 'd6', ['Crossbow 1', 'Crossbow 1', 'Crossbow 2', 'Stealth', 'Stealth', 'Stab 4'], 'Rogue. Low HP, a weak crossbow that reaches the back row, two Stealth sides, and Stab: 4 damage to anyone, back row included.'],
@@ -364,7 +366,7 @@ const KIT_FACE = { blank: 'blank', untargetable: 'untargetable_U', recruit: 'rec
 function faceName(sd) {
   if (!sd) return null;
   if (sd.face) return sd.face; // named sides (Spear, Firebolt, Tentacle Slam, Backline Access) carry their own face
-  const n = sd.value, num = base => (n >= 1 && n <= 6 ? `${base}_${n}` : null);
+  const n = sd.value, num = base => (n >= 1 && n <= 20 ? `${base}_${n}` : null); // up to 20: Edgar's passive pushes his numbers to 16
   switch (sd.action) {
     case 'Blank': return 'blank';
     case 'Untargetable': return 'untargetable';
@@ -373,7 +375,7 @@ function faceName(sd) {
     case 'Confuse': return 'confuse';
     case 'Retribution': return 'retribution';
     case 'DivineHeal': return 'divine_heal';
-    case 'Colossus': return 'colossus';
+    case 'Colossus': return sd.heavy ? num('hammer') : 'colossus';
     case 'Taunt': return 'taunt';
     case 'Dodge': return 'dodge';
     case 'Poison': return 'poison';
@@ -441,15 +443,17 @@ const HERO_LOOKS = {
   'Gideon':  { color: '#5b2a86', fullName: 'Gideon Starlight', portrait: 'art/gideon.png', dieStyle: 'gideon', ultimate: 'Confuse' },
   'Stinger': { color: '#5f5c57', fullName: 'Stinger', portrait: 'art/stinger.png', dieStyle: 'stinger', ultimate: 'Retribution' },
   'Baltus':  { color: '#2f6a22', fullName: 'Baltus Silvermoon', portrait: 'art/baltus.png', dieStyle: 'baltus', ultimate: 'Backline Access 3' },
-  'Edgar':   { color: '#4e2a72', fullName: 'Edgar Poe', portrait: 'art/edgar.png', dieStyle: 'edgar', ultimate: 'Necromancy' },
+  'Edgar':   { color: '#4e2a72', fullName: 'Edgar Poe', portrait: 'art/edgar.png', dieStyle: 'edgar', ultimate: 'Necromancy',
+    passive: { id: 'undeadBoost', name: 'Lord of the Dead', text: 'His sides get +1 for every undead on the field, his and the enemy\'s (up to +14).' } },
   'Rodrik':  { color: '#1d5f8e', fullName: 'Rodrik Redwall', portrait: 'art/rodrik.png', dieStyle: 'rodrik', ultimate: 'Tentacle Slam 3' },
   'Kichiro': { color: '#8a6414', fullName: 'Ezume Kichiro', portrait: 'art/kichiro.png', dieStyle: 'kichiro', ultimate: 'Rewrite Fate' },
   'Luke Simitar': { color: '#8a4a1e', portrait: 'art/lukesimitar.png', dieStyle: 'luke' },
   'Kalius':  { color: '#b8501a', fullName: 'Kalius Rainiac', portrait: 'art/kalius.png', dieStyle: 'kalius', ultimate: 'Poison Vial 4' },
   'Dundee':  { color: '#3a6a22', fullName: 'Dundee', portrait: 'art/dundee.png', dieStyle: 'dundee', ultimate: 'Chomp 7' },
-  'Skeleton': { color: '#3a2a4a', portrait: 'art/undead/skeleton.png' },
-  'Zombie':   { color: '#2a4a2a', portrait: 'art/undead/zombie.png' },
-  'Ghoul':    { color: '#3a3a4a', portrait: 'art/undead/ghoul.png' },
+  'Undead Rogue':  { color: '#2f3a2a', portrait: 'art/heroes/undead_rogue/face.jpg', dieStyle: 'undead', role: 'Rogue' },
+  'Undead Knight': { color: '#2a3050', portrait: 'art/heroes/undead_knight/face.jpg', dieStyle: 'undead', role: 'Knight' },
+  'Undead Horse':  { color: '#3a3430', portrait: 'art/heroes/undead_horse/face.jpg', dieStyle: 'undead', role: 'Mount' },
+  'Undead Caster': { color: '#3a1a4a', portrait: 'art/heroes/undead_caster/face.jpg', dieStyle: 'undead', role: 'Caster' },
   'Balasar': { color: '#23346b', fullName: 'Balasar', portrait: 'art/balasar.png', dieStyle: 'balasar', ultimate: 'Divine Heal 6' },
   'Recruit':     { color: '#5d6670', portrait: ['art/recruit-a.png', 'art/recruit-b.png'] },
   // SGE: blue-and-white dice. A summon picks one portrait (and a matching name) from its set.
@@ -508,6 +512,10 @@ function parseSide(text) {
   if ((m = body.match(/^backline\s+access\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'pull', ...tags])], face: 'backline', label: `Backline Access ${m[1]}` };
   if ((m = body.match(/^tentacle\s+slam\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', ...tags])], face: 'tentacle', label: `Tentacle Slam ${m[1]}` };
   if ((m = body.match(/^spear\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', ...tags])], face: `spear_${m[1]}`, label: `Spear ${m[1]}` };
+  // Edgar and his undead
+  if ((m = body.match(/^heavy\s+(\d+)$/i))) return { action: 'Colossus', value: Number(m[1]), tags, heavy: true, label: `Heavy ${m[1]}` };
+  if ((m = body.match(/^charge\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', ...tags])], face: `charge_${m[1]}`, recoil: Number(m[1]), label: `Charge ${m[1]}` };
+  if ((m = body.match(/^evil\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'evil', ...tags])], face: `evil_${m[1]}`, label: `Evil ${m[1]}` };
   if ((m = body.match(/^firebolt\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'fire', ...tags])], face: `firebolt_${m[1]}`, label: `Firebolt ${m[1]}` };
   const [first, num] = body.split(' ');
   const action = ACTION_NAMES[(first || '').toLowerCase()];
@@ -560,7 +568,7 @@ const HEROES = {};
 for (const [name, level, hp, die, sides, role, start, mod, notes] of HERO_ROWS) {
   const key = keyOf(name);
   const looks = HERO_LOOKS[name] || { color: '#5d6670', portrait: null };
-  HEROES[key] = HEROES[key] || { name, role, category: 'Hero', tag: tagOf(name), color: looks.color, fullName: looks.fullName || name, ultimate: looks.ultimate || null, portrait: looks.portrait, ...heroArt(key, looks), dieStyle: looks.dieStyle || null, start: false, items: [], levels: { 1: null, 2: null, 3: null }, notes: {} };
+  HEROES[key] = HEROES[key] || { name, role, category: 'Hero', tag: tagOf(name), color: looks.color, fullName: looks.fullName || name, ultimate: looks.ultimate || null, passive: looks.passive || null, portrait: looks.portrait, ...heroArt(key, looks), dieStyle: looks.dieStyle || null, start: false, items: [], levels: { 1: null, 2: null, 3: null }, notes: {} };
   const h = HEROES[key];
   h.notes[level] = notes;
   if (!hp || !die || !sides.length) continue; // not designed yet
