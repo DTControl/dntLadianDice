@@ -1853,11 +1853,61 @@ async function foeSummon(m) {
     if (!busy.has(`${w.row === 'back' ? 'back' : 'front'}:${sub}:${c}`)) { w.sub = sub; w.col = c; done = true; break; }
   }
   if (w.col == null) { w.sub = 0; w.col = 1; }
-  if (!INSTANT) { state.anim = true; render(); await summonShow(w, m, { foe: true }); state.anim = false; }
+  if (!INSTANT) { state.anim = true; render(); await districtCall(w); state.anim = false; }
   state.monsters.push(w);
   state.met[kind] = (state.met[kind] || 0) + 1;
   log(`${m.label} ${m.name} calls ${w.name}${special ? ' (special!)' : ''}. They roll next turn.`);
   if (!INSTANT) { render(); await pause(300); }
+}
+// Aelita's call (user's storyboard): the District bar, pink "Come here!", confetti bursts, the hand-hold card
+// flashes in, a white flash, then the worker. A normal worker gets a quick little card; a special one gets her portrait.
+// Tap skips ahead to the reveal; a tap on the reveal closes it.
+function districtCall(w) {
+  const special = DISTRICT_SPECIALS.includes(w.kind);
+  const fast = reduced();
+  return new Promise(done => {
+    const o = document.createElement('div');
+    o.className = `dcall${special ? ' is-special' : ''}`;
+    const faces = monsterFaces(w).map(f => `<img src="${f.img}" alt="">`).join('');
+    const pic = special ? DISTRICT_CARDS[w.kind] : w.portrait;
+    o.innerHTML = `
+      <div class="dc-bar"><img src="${art('art/cards/district_bar.jpg')}" alt=""></div>
+      <div class="dc-text">Come here!</div>
+      <div class="dc-conf"><img class="l" src="${art('art/cards/confetti.png')}" alt=""><img class="r" src="${art('art/cards/confetti.png')}" alt=""></div>
+      <div class="dc-hand"><img src="${art('art/cards/aelita_call.jpg')}" alt=""></div>
+      <div class="dc-flash"></div>
+      <div class="dc-card${special ? ' is-big' : ''}">
+        <div class="dc-pic"><img src="${art(pic)}" alt=""></div>
+        <div class="dc-tag">${special ? 'SPECIAL DISTRICT WORKER' : 'District Worker'}</div>
+        <div class="dc-name">${w.name}</div>
+        ${special ? `<div class="dc-meta">${hearts(w.maxHp, w.maxHp)}</div><div class="dc-dice">${faces}</div>` : ''}
+      </div>`;
+    document.body.appendChild(o);
+    let step = 0, timer = null, closed = false;
+    const t = ms => fast ? Math.min(ms, 250) : ms;
+    const steps = [
+      () => { o.classList.add('s-bar'); Sfx.whoosh(); return t(750); },                                   // the bar fades up
+      () => { o.classList.add('s-text'); Sfx.select(); return t(800); },                                  // "Come here!"
+      () => { o.classList.add('s-conf'); Sfx.pop(2); setTimeout(() => Sfx.pop(5), 120); return t(900); }, // confetti shoots in from both sides
+      () => { o.classList.add('s-hand'); Sfx.summon(); return t(1100); },                                // she takes your hand
+      () => { o.classList.add('s-flash'); return t(320); },                                              // white flash
+      () => { o.classList.add('s-reveal'); Sfx.reveal(special); return special ? t(2600) : t(1100); },   // the worker
+      () => close(),
+    ];
+    const close = () => {
+      if (closed) return; closed = true; clearTimeout(timer);
+      o.classList.add('s-out');
+      setTimeout(() => { o.remove(); done(); }, fast ? 0 : 260);
+    };
+    const next = () => { if (closed) return; const ms = steps[step++](); if (ms != null) timer = setTimeout(next, ms); };
+    o.addEventListener('click', () => {
+      if (step >= 6) return close();
+      clearTimeout(timer);
+      o.classList.add('s-bar', 's-text', 's-conf', 's-hand');
+      step = 4; next();
+    });
+    next();
+  });
 }
 // Briefly add a class to a monster or hero card (blink before an attack, fizzle when cancelled).
 function flash(id, cls) {
