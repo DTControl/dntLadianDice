@@ -1929,3 +1929,43 @@ img { -webkit-user-drag: none; user-drag: none; }
 .eb-move span { color: #dfeaff; font: 700 18px/1 var(--font-display); text-shadow: 1px 1px 0 #000; }
 .eb-cell.has-gas .eb-move { border-color: #b6ff7a; background: rgba(150, 255, 110, .14); }
 @keyframes eb-move-pulse { 50% { background: rgba(120, 170, 255, .3); } }
+/* ---------- group pages (District / SGE): big cards, rows, ultimate-first dice, tips, zoom ---------- */
+.pg { --pg-c: #2c4a8c; }
+.pg-banner { display: block; width: 100%; padding: 0; border: 2px solid var(--pg-c); border-radius: 4px; overflow: hidden; background: none; cursor: zoom-in; position: relative; }
+.pg-banner img { display: block; width: 100%; max-height: 360px; object-fit: cover; object-position: 50% 30%; }
+.pg-banner.is-pink, .pg-big.is-pink .pg-art, .pg-pic.is-pink { --pg-c: #c23a86; }
+.pg-banner.is-navy, .pg-big.is-navy .pg-art { --pg-c: #2c4a8c; }
+.pg-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pg-big, .pg-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px; background: #0006; border: 1px solid #ffffff1a; border-radius: 4px; }
+.pg-art { flex: none; width: 96px; aspect-ratio: 9 / 16; padding: 0; border: 2px solid var(--pg-c); border-radius: 3px; overflow: hidden; background: #000; cursor: zoom-in; transition: transform .18s ease, box-shadow .18s ease; }
+.pg-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; display: block; }
+.pg-art:hover, .pg-art:focus-visible { transform: scale(1.04); box-shadow: 0 0 12px var(--pg-c); }
+.pg-body { flex: 1; min-width: 0; }
+.pg-body p { margin: 4px 0; font-size: 12px; }
+.pg-name { font-size: 15px; cursor: help; }
+.pg-name[role="button"] { cursor: pointer; text-decoration: underline dotted #f6d27a88; text-underline-offset: 3px; }
+.pg-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pg-tag { font-size: 10px; line-height: 1; padding: 3px 6px; border-radius: 2px; background: #ffffff14; border: 1px solid #ffffff26; color: #e8dcc4; cursor: help; }
+.pg-tag:hover, .pg-tag:focus { border-color: #f6d27a; color: #fff; outline: none; }
+.pg-head { margin: 10px 0 6px; font-weight: 700; }
+.pg-var { display: block; font-size: 10px; color: #b9a98a; margin-top: 6px; }
+.pg-dice { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pg-face { position: relative; width: 32px; height: 32px; flex: none; cursor: help; outline: none; border-radius: 3px; transition: transform .12s ease; }
+.pg-face img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.pg-face:hover, .pg-face:focus { transform: translateY(-2px) scale(1.12); z-index: 2; }
+.pg-face.is-ult { box-shadow: 0 0 0 2px #f6d27a, 0 0 8px #f6d27aaa; margin-right: 6px; }
+.pg-face.is-ult i { position: absolute; left: 50%; bottom: -7px; translate: -50% 0; font: 700 7px/1 var(--font-body); font-style: normal; letter-spacing: .5px; color: #2a1a00; background: #f6d27a; padding: 1px 3px; border-radius: 2px; }
+.pg-strip { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.pg-pic { width: 52px; height: 52px; padding: 0; border: 1px solid var(--pg-c); background: #000; cursor: zoom-in; transition: transform .12s ease, border-color .12s ease; }
+.pg-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pg-pic:hover, .pg-pic:focus-visible { transform: scale(1.1); border-color: #f6d27a; z-index: 2; }
+.pg-row .pg-body > .pg-dice { margin-top: 6px; }
+.tip { position: fixed; left: 0; top: 0; z-index: 9000; max-width: min(280px, calc(100vw - 16px)); padding: 7px 9px; background: #120a1cf2; border: 1px solid #f6d27a; border-radius: 4px; color: #f3e8d2; font-size: 12px; line-height: 1.35; pointer-events: none; opacity: 0; transition: opacity .12s ease; box-shadow: 0 4px 16px #000a; }
+.tip.is-on { opacity: 1; }
+.tip b { display: block; color: #f6d27a; margin-bottom: 2px; }
+.zoom { position: fixed; inset: 0; z-index: 9500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; background: #000d; cursor: zoom-out; opacity: 0; transition: opacity .22s ease; }
+.zoom img { max-width: 100%; max-height: calc(100% - 40px); object-fit: contain; border: 2px solid #f6d27a; border-radius: 4px; transform: scale(.92); transition: transform .26s cubic-bezier(.2,.9,.3,1.1); }
+.zoom b { color: #f6d27a; font-size: 15px; }
+.zoom.is-on { opacity: 1; }
+.zoom.is-on img { transform: none; }
+@media (prefers-reduced-motion: reduce) { .zoom, .zoom img, .tip { transition: none; } }

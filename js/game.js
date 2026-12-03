@@ -3131,24 +3131,143 @@ function render() {
 // ---------- screens: title, map, heroes, collection, settings ----------
 
 // All SGE pawns sit behind one card (the palace is their placeholder art).
-// Aelita Braum's District, laid out like the SGE page: who she calls, how often, every face and name.
+// ---------- group pages (District Workers, SGE pawns): one layout ----------
+// Big cards for the named ones (tall art + dice), rows for the normal ones (dice + face strip).
+// Every die shows its ultimate first, in a gold frame. Hover (or tap) a face, tag or name for a tip; tap art to blow it up.
+const escA = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const tipA = (title, body) => ` data-tip="${escA(title)}"${body ? ` data-tip-b="${escA(body)}"` : ''}`;
+function foeSideHelp(sd) {
+  const v = sd.value;
+  return {
+    Sword: `Slashes a hero in your front row for ${v}.`,
+    Hammer: `Smashes a front-row hero for ${v}. Goes straight through shields.`,
+    Bow: `Shoots any hero for ${v}, back row included.`,
+    Fire: `Fire magic: ${v} damage to any hero, back row included.`,
+    Wave: `Floods a whole row of your party: ${v} damage to every hero in it. The row is locked when the intent shows, so Move someone out to dodge it.`,
+    Backstab: `Sneaks round and hits a back-row hero for ${v}.`,
+    Stun: `Hits a front-row hero for ${v}. They don't roll next turn.`,
+    Heal: `Heals a hurt ally for ${v}.`,
+    Shield: `Shields an ally: blocks ${v} damage this turn.`,
+    Rally: `Rallies the others: +${v} to all their attacks this turn.`,
+    Steal: `Steals ${v} gold unless you kill or stop it first.`,
+    Seduce: 'Charms one of your heroes: they fight on her side next turn, then come back. You can hit your own charmed hero.',
+    Summon: `Calls one more District Worker: ${Math.round(AELITA.specialChance * 100)}% a special one (Owa, Kaho or Mano), else a normal worker.`,
+    Blank: 'Does nothing.',
+  }[sd.action] || '';
+}
+const foeSideName = sd => `${sd.action}${sd.value ? ' ' + sd.value : ''}`;
+// A die laid out flat, ultimate first. look = { face(sd), name(sd), help(sd) }.
+function diceRowHtml(sides, ult, look) {
+  const order = ult >= 0 ? [ult, ...sides.map((_, i) => i).filter(i => i !== ult)] : sides.map((_, i) => i);
+  return `<div class="pg-dice">${order.map(i => { const sd = sides[i], u = i === ult;
+    return `<span class="pg-face${u ? ' is-ult' : ''}" tabindex="0"${tipA((u ? 'Ultimate · ' : '') + look.name(sd), look.help(sd))}><img src="${art(look.face(sd))}" alt="${escA(look.name(sd))}">${u ? '<i>ULT</i>' : ''}</span>`; }).join('')}</div>`;
+}
+const FOE_LOOK = { face: foeFaceArt, name: foeSideName, help: foeSideHelp };
+const heroLook = style => ({ face: sd => faceArt(sd, style), name: sideName, help: sideHelp });
+function heroUlt(def) {
+  if (!def.ultimate) return -1;
+  const row = HERO_ROWS.find(r => r[0] === def.name && r[1] === 1) || PAWN_ROWS.find(r => r[0] === def.name);
+  return row ? (row[0] === def.name && HERO_ROWS.includes(row) ? row[4] : row[6]).indexOf(def.ultimate) : -1;
+}
+const zoomA = (src, cap) => ` data-action="zoom" data-id="${escA(src)}" data-cap="${escA(cap || '')}"`;
+const tagHtml = (txt, tip) => `<span class="pg-tag" tabindex="0"${tipA(txt, tip)}>${txt}</span>`;
+const ROW_TIP = { front: 'Front row: in reach of swords. Takes the hits first.', back: 'Back row: only ranged attacks reach it while the front row stands.' };
+// One big card: tall art left, name / tags / note / dice right.
+function bigCardHtml(o) {
+  return `<li class="pg-big ${o.cls || ''}"><button class="pg-art"${zoomA(o.art, o.name)} aria-label="Expand ${escA(o.name)}"><img src="${art(o.art)}" alt=""></button>
+    <div class="pg-body"><b class="pg-name"${o.open ? ` data-action="viewHero" data-id="${o.open}" role="button"` : ''} tabindex="0"${tipA(o.name, o.nameTip)}>${o.name}</b>
+    <div class="pg-tags">${o.tags.join('')}</div><p class="muted">${o.note}</p>${o.dice}</div></li>`;
+}
+function faceStripHtml(pics, cls) {
+  return `<div class="pg-strip">${pics.map(p => `<button class="pg-pic ${cls || ''}"${zoomA(p.img, p.name)}${tipA(p.name, p.tip || '')}><img src="${art(p.img)}" alt="${escA(p.name)}"></button>`).join('')}</div>`;
+}
+function rowCardHtml(o) {
+  return `<li class="pg-row ${o.cls || ''}"><div class="pg-body"><b class="pg-name" tabindex="0"${tipA(o.name, o.nameTip)}>${o.name}</b>
+    <div class="pg-tags">${o.tags.join('')}</div><p class="muted">${o.note}</p>${o.dice}${o.strip}</div></li>`;
+}
+
+// Aelita Braum's District: who she calls, how often, every face and name.
 function districtHtml() {
-  const dice = kind => foeSides(kind, 1).map(sd => `<img src="${art(foeFaceArt(sd))}" alt="${sd.action} ${sd.value || ''}" title="${sd.action}${sd.value ? ' ' + sd.value : ''}">`).join('');
   const row = n => MONSTERS.find(m => m.name === n);
   const hp = m => (m.hpMin === m.hpMax ? m.hpMin : `${m.hpMin}-${m.hpMax}`) + ' HP';
-  const big = n => { const m = row(n); return `<li class="bag-item district-big"><img class="district-pic" src="${art(DISTRICT_CARDS[n])}" alt="">
-    <div class="bag-text"><b>${n}</b> <span class="muted">${n === 'Aelita Braum' ? 'Boss of the District' : 'Special worker'} · ${m.role} · ${m.row.toLowerCase()} row · ${hp(m)}</span><br><span class="muted">${m.notes}</span><div class="sge-faces">${dice(n)}</div></div></li>`; };
-  const kinds = ['District Bouncer', 'District Hostess', 'District Teller'];
-  const normal = kinds.map(k => { const m = row(k); const faces = DISTRICT.filter(d => d.kind === k);
-    return `<li class="bag-item"><div class="sge-row"><div class="bag-text"><b>${k.replace('District ', '')}</b> <span class="muted">Worker · ${m.role} · ${m.row.toLowerCase()} row · ${hp(m)}${m.row === 'front' ? ' · can be one of her 2 starting guards' : ''}</span><br><span class="muted">${m.notes}</span>
-      <div class="sge-faces">${dice(k)}</div>
-      <div class="sge-strip">${faces.map(p => `<span class="sge-face is-pink" title="${p.name}" tabindex="0"><img src="${art(p.img)}" alt="${p.name}"><b>${p.name}</b></span>`).join('')}</div></div></div></li>`; }).join('');
-  return `<div class="sub-screen"><h2 class="sub-title">District Workers</h2>
-    <img class="sge-banner district-banner" src="${art('art/cards/aelita_call.jpg')}" alt="">
+  const foeDice = n => { const s = foeSides(n, 1); return diceRowHtml(s, s.findIndex(sd => sd.action === (n === 'Aelita Braum' ? 'Summon' : 'Seduce')), FOE_LOOK); };
+  const tags = (m, first, firstTip) => [tagHtml(first, firstTip), tagHtml(m.role, (ROLES[m.role] || '')), tagHtml(m.row.toLowerCase() + ' row', ROW_TIP[m.row.toLowerCase()]), tagHtml(hp(m), 'Health. Rolled between these numbers each fight.')];
+  const big = n => { const m = row(n), boss = n === 'Aelita Braum';
+    return bigCardHtml({ cls: 'is-pink', art: DISTRICT_CARDS[n], name: n, nameTip: boss ? 'The District\'s owner. Kill her and the fight is won: every worker goes down with her.' : 'Special worker. Comes from her Summon side, ' + Math.round(AELITA.specialChance * 100 / 3) + '% each.',
+      tags: tags(m, boss ? 'Boss of the District' : 'Special worker', boss ? 'Commander: when she dies, all her workers die with her.' : 'One of her three named workers.'), note: m.notes, dice: foeDice(n) }); };
+  const normal = ['District Bouncer', 'District Hostess', 'District Teller'].map(k => { const m = row(k), faces = DISTRICT.filter(d => d.kind === k);
+    return rowCardHtml({ cls: 'is-pink', name: k.replace('District ', ''), nameTip: `Normal worker. Each one comes with a random face and name from the four below.`,
+      tags: tags(m, 'Worker', 'A normal District Worker.').concat(m.row === 'Front' ? [tagHtml('can guard', `Can be one of the ${AELITA.guards} guards she starts the fight behind.`)] : []),
+      note: m.notes, dice: foeDice(k), strip: faceStripHtml(faces.map(p => ({ img: p.img, name: p.name, tip: k.replace('District ', '') })), 'is-pink') }); }).join('');
+  return `<div class="sub-screen pg"><h2 class="sub-title">District Workers</h2>
+    <button class="pg-banner is-pink"${zoomA('art/cards/district_bar.jpg', "Aelita Braum's District")}><img src="${art('art/cards/district_bar.jpg')}" alt=""></button>
     <p class="sge-intro">Aelita Braum's people. She opens the fight behind ${AELITA.guards} workers and her Summon side calls one more: ${Math.round(AELITA.specialChance * 100)}% a special worker, else a normal one with a random face and name. Every worker has a Seduce side with their own face: the hero they charm fights for them next turn, then comes back.</p>
-    <ul class="bag">${big('Aelita Braum')}${DISTRICT_SPECIALS.map(big).join('')}</ul>
-    <p class="sge-intro">Normal workers (equal odds)</p><ul class="bag">${normal}</ul>
+    <ul class="pg-list">${big('Aelita Braum')}${DISTRICT_SPECIALS.map(big).join('')}</ul>
+    <p class="pg-head">Normal workers <span class="muted">(equal odds)</span></p><ul class="pg-list">${normal}</ul>
     <button class="btn" data-action="collection">Back</button></div>`;
+}
+// Laedina's SGE pawns, same layout as the District.
+function sgePageHtml() {
+  const pool = POOLS.SGE || [], total = pool.reduce((a, p) => a + p.chance, 0);
+  const pct = k => { const p = pool.find(x => x.key === k); return total && p ? Math.round(p.chance / total * 100) : 0; };
+  const diceOf = (d, lv) => diceRowHtml(lv.sides, heroUlt(d), heroLook(d.dieStyle));
+  const lae = HEROES.laedina, llv = lae.levels[1];
+  const laeCard = bigCardHtml({ cls: 'is-navy', art: lae.card || lae.portrait, name: lae.fullName || lae.name, open: 'laedina', nameTip: 'Tap for her full card. Her Recruit side calls one SGE pawn.',
+    tags: [tagHtml('Commander', 'When she dies, every SGE pawn she called dies with her.'), tagHtml(lae.role, (ROLES[String(lae.role).split(' / ')[0]] || '')), tagHtml(llv.hp + ' HP', 'Health at level 1.')],
+    note: 'She calls them. Each Recruit roll: 90% a normal pawn, 10% a special one.', dice: diceOf(lae, llv) });
+  const specials = Object.entries(HEROES).filter(([, d]) => d.group === 'SGE' && d.category === 'Special pawn').map(([k, d]) => { const lv = d.levels[1], row = PAWN_ROWS.find(r => r[0] === d.name);
+    return bigCardHtml({ cls: 'is-navy', art: d.card || d.portrait, name: d.fullName || d.name, open: k, nameTip: 'Tap for the full card.',
+      tags: [tagHtml('Special pawn', `Rare: ${pct(k)}% of her Recruit rolls.`), tagHtml(d.role, ROLES[d.role] || ''), tagHtml(lv.hp + ' HP', 'Health.'), tagHtml(pct(k) + '%', 'Chance per Recruit roll.')],
+      note: row ? row[7] : '', dice: diceOf(d, lv) }); }).join('');
+  const SETS = [['SGE Recruit', 'recruit', 'Recruit'], ['Blue Skirt', 'blue', 'Blue Skirts'], ['Red Skirt', 'red', 'Red Skirts']];
+  const normal = SETS.map(([base, set, title]) => {
+    const kinds = Object.entries(HEROES).filter(([, d]) => d.group === 'SGE' && (d.name === base || d.name.startsWith(base + ' ')));
+    const odds = kinds.reduce((a, [k]) => a + pct(k), 0), lv0 = kinds[0][1].levels[1];
+    const dice = kinds.map(([k, d]) => `${kinds.length > 1 ? `<span class="pg-var">${d.name.slice(-1) === '1' ? 'Die A' : 'Die B'} · ${d.levels[1].hp} HP</span>` : ''}${diceOf(d, d.levels[1])}`).join('');
+    return rowCardHtml({ cls: 'is-navy', name: title, nameTip: `Normal pawn. Comes with a random face and name from the ones below.`,
+      tags: [tagHtml('Pawn', 'A normal SGE pawn.'), tagHtml(odds + '%', 'Chance per Recruit roll' + (kinds.length > 1 ? ', split evenly between the two dice.' : '.')), ...(kinds.length > 1 ? [] : [tagHtml(lv0.hp + ' HP', 'Health.')])],
+      note: '', dice, strip: faceStripHtml(sgePics(set).map(p => ({ img: p.img, name: p.name, tip: p.title }))) });
+  }).join('');
+  return `<div class="sub-screen pg"><h2 class="sub-title">SGE pawns</h2>
+    <button class="pg-banner is-navy"${zoomA('art/cards/sge_palace.jpg', 'The SGE palace')}><img src="${art('art/cards/sge_palace.jpg')}" alt=""></button>
+    <p class="sge-intro">Laedina's summons. 90% a pawn, each with a random face and name. 10% a special pawn: Grey, Blizhard, Paleturquoise, Coconia or Noir, 2% each. If Laedina falls, they fall with her.</p>
+    <ul class="pg-list">${laeCard}${specials}</ul>
+    <p class="pg-head">Normal pawns</p><ul class="pg-list">${normal}</ul>
+    <button class="btn" data-action="${state.sgeBack || 'heroes'}">Back</button></div>`;
+}
+
+// ---------- tips + image zoom ----------
+const Tip = (() => {
+  let el = null, on = null;
+  const box = () => el || (el = Object.assign(document.createElement('div'), { className: 'tip', role: 'tooltip' }), document.body.appendChild(el), el);
+  function show(t) {
+    const b = box(); on = t;
+    b.innerHTML = ''; const h = document.createElement('b'); h.textContent = t.dataset.tip; b.appendChild(h);
+    if (t.dataset.tipB) { const p = document.createElement('span'); p.textContent = t.dataset.tipB; b.appendChild(p); }
+    b.classList.add('is-on');
+    const r = t.getBoundingClientRect(), w = b.offsetWidth, hgt = b.offsetHeight, vw = innerWidth;
+    let x = r.left + r.width / 2 - w / 2; x = Math.max(8, Math.min(vw - w - 8, x));
+    let y = r.top - hgt - 8; if (y < 8) y = r.bottom + 8;
+    b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+  }
+  function hide() { on = null; if (el) el.classList.remove('is-on'); }
+  addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const t = e.target.closest && e.target.closest('[data-tip]'); if (t && t !== on) show(t); else if (!t && on) hide(); });
+  addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) show(t); });
+  // touch: tapping a tip-only thing (no action) toggles its tip; anything else closes it
+  addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-tip]');
+    if (t && !t.closest('[data-action]') && t !== on) show(t); else hide(); }, true);
+  addEventListener('scroll', hide, true);
+  return { hide };
+})();
+function openZoom(src, cap) {
+  Tip.hide();
+  const o = document.createElement('div'); o.className = 'zoom';
+  o.innerHTML = `<img src="${art(src)}" alt="">${cap ? `<b>${escA(cap)}</b>` : ''}`;
+  document.body.appendChild(o);
+  requestAnimationFrame(() => o.classList.add('is-on'));
+  const close = () => { o.classList.remove('is-on'); o.addEventListener('transitionend', () => o.remove(), { once: true }); setTimeout(() => o.remove(), 400); removeEventListener('keydown', esc); };
+  const esc = e => { if (e.key === 'Escape') close(); };
+  o.addEventListener('click', close); addEventListener('keydown', esc);
 }
 function sgeGalleryCard() {
   return `<button class="gallery-card frame-sm" data-action="sge"><img class="group-pic" src="${art('art/cards/sge_palace.jpg')}" alt=""><b>SGE pawns</b><span>Laedina's summons</span></button>`;
@@ -3348,25 +3467,7 @@ function screenHtml() {
       <button class="gallery-card frame-sm" data-action="viewHero" data-id="${k}">${portraitHtml(previewMember(k))}<b>${d.name}</b><span>${d.category === 'Hero' ? d.role : d.category}</span></button>`).join('');
     return `<div class="sub-screen"><h2 class="sub-title">Heroes</h2><div class="gallery">${cards}${sgeGalleryCard()}</div><button class="btn" data-action="back">Back</button></div>`;
   }
-  if (state.screen === 'sge') {
-    const members = Object.entries(HEROES).filter(([, d]) => d.group === 'SGE');
-    const total = members.reduce((a, [, d]) => a + ((POOLS.SGE || []).find(p => p.key === keyOf(d.name)) || { chance: 0 }).chance, 0);
-    const rows = members.map(([k, d]) => {
-      const lv = d.levels[1];
-      const chance = ((POOLS.SGE || []).find(p => p.key === k) || { chance: 0 }).chance;
-      const faces = lv.sides.map(sd => `<img src="${art(faceArt(sd, d.dieStyle))}" alt="">`).join('');
-      return `<li class="bag-item"><button class="sge-row" data-action="viewHero" data-id="${k}" style="background:none;border:0;color:inherit;padding:0;cursor:pointer">
-        ${portraitHtml(previewMember(k))}
-        <div class="bag-text"><b>${d.name}</b> <span class="muted">${d.category} · ${lv.hp} HP · ${total ? Math.round(chance / total * 100) : 0}%</span><div class="sge-faces">${faces}</div></div></button></li>`;
-    }).join('');
-    const strip = set => `<div class="sge-strip">${sgePics(set).map(p => `<span class="sge-face" data-name="${p.name}" title="${p.title} ${p.name}" tabindex="0"><img src="${art(p.img)}" alt="${p.title} ${p.name}"><b>${p.name}</b></span>`).join('')}</div>`;
-    return `<div class="sub-screen"><h2 class="sub-title">SGE pawns</h2>
-      <img class="sge-banner" src="${art('art/cards/sge_palace.jpg')}" alt="">
-      <p class="sge-intro">Laedina's summons. 90% a pawn, each with a random face and name. 10% a special pawn: Grey, Blizhard, Paleturquoise, Coconia or Noir, 2% each. If Laedina falls, they fall with her.</p>
-      <ul class="bag">${rows}</ul>
-      <p class="sge-intro">Recruits</p>${strip('recruit')}<p class="sge-intro">Blue Skirts</p>${strip('blue')}<p class="sge-intro">Red Skirts</p>${strip('red')}
-      <button class="btn" data-action="${state.sgeBack || 'heroes'}">Back</button></div>`;
-  }
+  if (state.screen === 'sge') return sgePageHtml();
   if (state.screen === 'district') return districtHtml();
   if (state.screen === 'collection') return collectionHtml();
   if (state.screen === 'settings') {
@@ -3495,7 +3596,7 @@ function collectionHtml() {
         if (!MONSTER_DICE[m.name]) return `<div class="foe-var"><span class="muted">Die: ${m.die}${m.mods[0] ? (m.mods[0].value > 0 ? '+' : '') + m.mods[0].value : ''}, the number is the damage. No ranks yet.</span></div>`;
         if (m.name === 'Luke Simitar') return `<div class="foe-var"><b>Only rank</b>${dice(foeSides(m.name, 1))}</div>`;
         if (PINK_DICE.has(m.name)) return `<div class="foe-var"><b>Only rank</b> <span class="muted">Seduce: that hero fights for her next turn, then comes back. Summon: a District Worker joins.</span>${dice(foeSides(m.name, 1))}</div>
-          <button class="gallery-card frame-sm district-card" data-action="district"><img class="group-pic" src="${art('art/cards/aelita_call.jpg')}" alt=""><b>District Workers</b><span>Her 3 specials and 12 workers</span></button>`;
+          <button class="gallery-card frame-sm district-card" data-action="district"><img class="group-pic" src="${art('art/cards/district_logo.jpg')}" alt=""><b>District Workers</b><span>Her 3 specials and 12 workers</span></button>`;
         return [1, 2, 3].map(r => { const R = MONSTER_RANKS[r]; const lo = Math.round(m.hpMin * R.hp), hi = Math.round(m.hpMax * R.hp);
           return `<div class="foe-var"><b>${'▲'.repeat(r - 1) || '•'} Rank ${'I'.repeat(r)}</b> <span class="muted">${lo}-${hi} HP${r === 1 ? ', first meeting' : r === 2 ? ', 2nd meeting' : ', 3rd meeting'}</span>${dice(foeSides(m.name, r))}</div>`; }).join('');
       };
@@ -3658,6 +3759,7 @@ $app.addEventListener('click', e => {
     case 'sge': state.sgeBack = state.screen; state.screen = 'sge'; return render();
     case 'district': state.screen = 'district'; return render();
     case 'back': state.screen = 'title'; state.ui = null; return render();
+    case 'zoom': return openZoom(id, el.dataset.cap);
     case 'viewHero': state.ui = { def: id }; return render();
     case 'node': return enterNode(id);
     case 'intro': return closeIntro();
