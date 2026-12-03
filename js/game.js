@@ -1333,6 +1333,17 @@ function summonShow(r, by, o2 = {}) {
       () => { o.classList.add('s-info'); return fast ? 400 : (special ? 2400 : 1800); },        // then the card forms around it
       () => close(),
     ];
+    // A special's big portrait glides down into the card's picture slot, and the card fades in around it.
+    const settle = () => {
+      const big = o.querySelector('.dc-big'), slot = o.querySelector('.sm-pic');
+      if (!big || !slot) return;
+      if (!fast) Sfx.whoosh();
+      const a = big.getBoundingClientRect(), b = slot.getBoundingClientRect();
+      const k = b.width / a.width, dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+      big.classList.add('is-settling');
+      const run = big.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${k})` }], { duration: fast ? 1 : 750, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' });
+      run.finished.then(() => { o.classList.add('s-landed'); big.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); }, () => {});
+    };
     const close = () => {
       if (closed) return; closed = true; clearTimeout(timer);
       o.classList.add('s-out');
@@ -1924,9 +1935,9 @@ function districtCall(w) {
     const faces = monsterFaces(w).map(f => `<img src="${f.img}" alt="">`).join('');
     const pic = special ? DISTRICT_CARDS[w.kind] : w.portrait;
     o.innerHTML = `
-      <div class="sm-palace"><img src="${art('art/cards/district_bar.jpg')}" alt=""><i class="sm-shine"></i></div>
+      <div class="sm-palace"><img src="${art('art/cards/district_bar.jpg')}" alt=""><div class="dc-conf"><img class="l" src="${art('art/cards/confetti.png')}" alt=""><img class="r" src="${art('art/cards/confetti.png')}" alt=""></div><i class="sm-shine"></i></div>
       <div class="sm-palace dc-hand2"><img src="${art('art/cards/aelita_call.jpg')}" alt=""><i class="sm-shine"></i></div>
-      <div class="dc-conf"><img class="l" src="${art('art/cards/confetti.png')}" alt=""><img class="r" src="${art('art/cards/confetti.png')}" alt=""></div>
+      ${special ? `<div class="dc-big"><img src="${art(pic)}" alt=""><i class="sm-shine"></i></div>` : ''}
       <div class="sm-glare"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="sm-text">Come here!</div>
       <div class="sm-card" style="--pc:#c23a86">
@@ -1947,10 +1958,21 @@ function districtCall(w) {
       () => { o.classList.add('s-hand'); Sfx.panel(); setTimeout(() => !closed && Sfx.whoosh(), fast ? 0 : 1500); return t(3400); }, // her hand-hold picture fills the screen and pans from her hand up to her face
       () => { o.classList.add('s-push'); Sfx.summon(); return t(480); },                                       // ...then pushes in, into the flash
       () => { o.classList.add('s-glare'); Sfx.whiteout(); return t(600); },                                     // full white flash
-      () => { o.classList.add('s-reveal'); Sfx.reveal(special); return t(special ? 1500 : 900); },              // the portrait alone
-      () => { o.classList.add('s-info'); return t(special ? 2600 : 1400); },                                    // then the card forms around it
+      () => { o.classList.add('s-reveal'); Sfx.reveal(special); return t(special ? 2800 : 900); },              // the portrait alone (a special: big, breathing in and out, pink glow)
+      () => { o.classList.add('s-info'); if (special) settle(); return t(special ? 2800 : 1400); },             // then the card forms around it
       () => close(),
     ];
+    // A special's big portrait glides down into the card's picture slot, and the card fades in around it.
+    const settle = () => {
+      const big = o.querySelector('.dc-big'), slot = o.querySelector('.sm-pic');
+      if (!big || !slot) return;
+      if (!fast) Sfx.whoosh();
+      const a = big.getBoundingClientRect(), b = slot.getBoundingClientRect();
+      const k = b.width / a.width, dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+      big.classList.add('is-settling');
+      const run = big.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${k})` }], { duration: fast ? 1 : 750, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' });
+      run.finished.then(() => { o.classList.add('s-landed'); big.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); }, () => {});
+    };
     const close = () => {
       if (closed) return; closed = true; clearTimeout(timer);
       o.classList.add('s-out');
@@ -1958,7 +1980,8 @@ function districtCall(w) {
     };
     const next = () => { if (closed) return; const ms = steps[step++](); if (ms != null) timer = setTimeout(next, ms); };
     o.addEventListener('click', () => {
-      if (step >= 7) return close();
+      if (step >= 8) return close();
+      if (step === 7) { clearTimeout(timer); return next(); } // portrait showing: go straight to the card
       if (step === 6) return;
       clearTimeout(timer);
       o.classList.add('s-spot', 's-palace', 's-text', 's-conf', 's-hand', 's-push');
