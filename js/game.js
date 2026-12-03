@@ -1912,39 +1912,42 @@ async function foeSummon(m) {
   log(`${m.label} ${m.name} calls ${w.name}${special ? ' (special!)' : ''}. They roll next turn.`);
   if (!INSTANT) { render(); await pause(300); }
 }
-// Aelita's call (user's storyboard): the District bar, pink "Come here!", confetti bursts, the hand-hold card
-// flashes in, a white flash, then the worker. A normal worker gets a quick little card; a special one gets her portrait.
-// Tap skips ahead to the reveal; a tap on the reveal closes it.
+// Aelita's call: the SGE summon's exact frame, size and beats, in pink. The District bar slides in and slowly zooms,
+// "Come here!" drops in as the confetti bursts, then Aelita's hand-hold picture takes the frame and zooms, a full white
+// flash, and the worker's card. A normal worker is quick; a special one shows her full portrait. Tap skips ahead.
 function districtCall(w) {
   const special = DISTRICT_SPECIALS.includes(w.kind);
   const fast = reduced();
   return new Promise(done => {
     const o = document.createElement('div');
-    o.className = `dcall${special ? ' is-special' : ''}`;
+    o.className = `summon is-district dc2${special ? ' is-special' : ''}`;
     const faces = monsterFaces(w).map(f => `<img src="${f.img}" alt="">`).join('');
     const pic = special ? DISTRICT_CARDS[w.kind] : w.portrait;
     o.innerHTML = `
-      <div class="dc-bar"><img src="${art('art/cards/district_bar.jpg')}" alt=""></div>
-      <div class="dc-text">Come here!</div>
+      <div class="sm-palace"><img src="${art('art/cards/district_bar.jpg')}" alt=""><i class="sm-shine"></i></div>
+      <div class="sm-palace dc-hand2"><img src="${art('art/cards/aelita_call.jpg')}" alt=""><i class="sm-shine"></i></div>
       <div class="dc-conf"><img class="l" src="${art('art/cards/confetti.png')}" alt=""><img class="r" src="${art('art/cards/confetti.png')}" alt=""></div>
-      <div class="dc-hand"><img src="${art('art/cards/aelita_call.jpg')}" alt=""></div>
-      <div class="dc-flash"></div>
-      <div class="dc-card${special ? ' is-big' : ''}">
-        <div class="dc-pic"><img src="${art(pic)}" alt=""></div>
-        <div class="dc-tag">${special ? 'SPECIAL DISTRICT WORKER' : 'District Worker'}</div>
-        <div class="dc-name">${w.name}</div>
-        ${special ? `<div class="dc-meta">${hearts(w.maxHp, w.maxHp)}</div><div class="dc-dice">${faces}</div>` : ''}
-      </div>`;
+      <div class="sm-glare"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="sm-text">Come here!</div>
+      <div class="sm-card" style="--pc:#c23a86">
+        <div class="sm-pic${special ? ' is-tall' : ''}"><img src="${art(pic)}" alt=""><i class="sm-shine"></i></div>
+        <div class="sm-tag">${special ? 'SPECIAL DISTRICT WORKER' : 'DISTRICT WORKER'}</div>
+        <div class="sm-name">${w.name}</div>
+        <div class="sm-meta">${hearts(w.maxHp, w.maxHp)}</div>
+        <div class="sm-dice">${faces}</div>
+      </div>
+      <div class="sm-skip">tap to continue</div>`;
     document.body.appendChild(o);
     let step = 0, timer = null, closed = false;
     const t = ms => fast ? Math.min(ms, 250) : ms;
     const steps = [
-      () => { o.classList.add('s-bar'); Sfx.whoosh(); return t(750); },                                   // the bar fades up
-      () => { o.classList.add('s-text'); Sfx.select(); return t(800); },                                  // "Come here!"
-      () => { o.classList.add('s-conf'); Sfx.pop(2); setTimeout(() => Sfx.pop(5), 120); return t(900); }, // confetti shoots in from both sides
-      () => { o.classList.add('s-hand'); Sfx.summon(); return t(1100); },                                // she takes your hand
-      () => { o.classList.add('s-flash'); return t(320); },                                              // white flash
-      () => { o.classList.add('s-reveal'); Sfx.reveal(special); return special ? t(2600) : t(1100); },   // the worker
+      () => { o.classList.add('s-spot'); Sfx.summon(); return t(350); },
+      () => { o.classList.add('s-palace'); Sfx.whoosh(); return t(2200); },                                     // the bar, zooming in, lingers
+      () => { o.classList.add('s-text'); Sfx.select(); setTimeout(() => { o.classList.add('s-conf'); Sfx.pop(3); setTimeout(() => Sfx.pop(6), 140); setTimeout(() => Sfx.ribbon(), 260); }, fast ? 0 : 280); return t(1700); }, // "Come here!" + confetti
+      () => { o.classList.add('s-hand'); Sfx.panel(); return t(2400); },                                        // her hand-hold picture takes the frame, zooming, lingers
+      () => { o.classList.add('s-glare'); Sfx.whiteout(); return t(600); },                                     // full white flash
+      () => { o.classList.add('s-reveal'); Sfx.reveal(special); return t(special ? 1500 : 900); },              // the portrait alone
+      () => { o.classList.add('s-info'); return t(special ? 2600 : 1400); },                                    // then the card forms around it
       () => close(),
     ];
     const close = () => {
@@ -1955,8 +1958,9 @@ function districtCall(w) {
     const next = () => { if (closed) return; const ms = steps[step++](); if (ms != null) timer = setTimeout(next, ms); };
     o.addEventListener('click', () => {
       if (step >= 6) return close();
+      if (step === 5) return;
       clearTimeout(timer);
-      o.classList.add('s-bar', 's-text', 's-conf', 's-hand');
+      o.classList.add('s-spot', 's-palace', 's-text', 's-conf', 's-hand');
       step = 4; next();
     });
     next();

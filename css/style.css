@@ -1790,3 +1790,33 @@ img { -webkit-user-drag: none; user-drag: none; }
 .s-reveal .dc-hand::after { opacity: .55; }
 .charm-intent { font: 600 9px/1.15 var(--font-body); color: #ffd0ec; text-align: center; margin-top: 2px; text-shadow: 1px 1px 0 #000; max-width: 100%; }
 .charm-intent b { color: #fff; }
+/* Aelita's call on the SGE frame: same size and beats, pink, two pictures that zoom and linger */
+.dc2 .sm-text { color: #ffe0f2; font-family: 'Jacquard 24', var(--font-display); font-weight: 400; font-size: clamp(36px, 11vw, 64px);
+  text-shadow: 0 0 6px #ff4fb0, 0 0 20px #ff4fb0, 0 0 40px #c2187a, 3px 3px 0 #2a0418; z-index: 6; }
+.dc2 .sm-palace { border-color: #ff8ccc; }
+.dc2 .sm-palace img { image-rendering: auto; }
+.dc2 .sm-shine { background: linear-gradient(115deg, transparent 0 38%, rgba(255, 160, 220, 0) 38%, rgba(255, 170, 225, .85) 42%, #fff0fa 46%, rgba(255, 120, 200, .85) 50%, transparent 54%); background-size: 300% 100%; background-position: 100% 0; }
+.dc2.s-palace .sm-palace:not(.dc-hand2) img { animation: dc2-zoom 4.2s ease-out both; }
+@keyframes dc2-zoom { from { transform: scale(1); } to { transform: scale(1.28); } }
+.dc2 .dc-hand2 { z-index: 2; aspect-ratio: 16 / 9; }
+.dc2 .dc-hand2 img { height: 100%; object-fit: cover; object-position: 50% 22%; }
+.dc2.s-palace .dc-hand2 { animation: none; opacity: 0; }
+.dc2.s-hand .dc-hand2 { animation: dc2-cut .7s ease-out both; }
+.dc2.s-hand .dc-hand2 img { animation: dc2-zoom-h 3.2s ease-out both; }
+.dc2.s-hand .dc-hand2 .sm-shine { animation: sm-sweep 0.7s ease-in-out 0.5s both; }
+@keyframes dc2-cut { 0% { opacity: 0; transform: scale(1.12); filter: brightness(2.6); } 35% { opacity: 1; filter: brightness(1.6); } 100% { opacity: 1; transform: scale(1.12); filter: brightness(1); } }
+@keyframes dc2-zoom-h { from { transform: scale(1.05); } to { transform: scale(1.35); } }
+.dc2.s-hand .sm-text { animation: sm-out .3s ease-out both; }
+.dc2.s-glare .dc-hand2, .dc2.s-reveal .dc-hand2 { animation: sm-fadeout 0.4s ease-out both; }
+.dc2 .dc-conf { z-index: 5; }
+.dc2 .sm-card { background: #3a0f2a; border-color: #ff8ccc; }
+.dc2.s-info .sm-card { background: linear-gradient(180deg, #4a1236, #24081a); border-color: #ff8ccc; }
+.dc2.s-reveal:not(.s-info) .sm-pic { box-shadow: 0 0 0 4px #0b0705, 0 0 0 8px #ff8ccc, 8px 8px 0 8px rgba(0, 0, 0, 0.6); }
+.dc2 .sm-pic { border-color: #ff8ccc; background: #2a0a1c; }
+.dc2 .sm-pic img { image-rendering: auto; }
+.dc2 .sm-pic.is-tall { aspect-ratio: 3 / 4; }
+.dc2 .sm-pic.is-tall img { object-position: 50% 15%; }
+.dc2 .sm-tag { color: #ffb8e2; }
+.dc2:not(.is-special) .sm-card { width: min(60vw, 260px); }
+/* the dim is a state, not an animation, so a special's shake can't wipe it */
+.summon.s-spot { animation: none; background: rgba(6, 4, 14, 0.92); transition: background .35s ease-out; }
