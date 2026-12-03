@@ -2701,13 +2701,49 @@ function collectionHtml() {
     const sections = [];
     for (const act of ACTS) {
       const mine = MONSTERS.filter(m => m.act === act.act);
-      const groups = [
-        ['Small enemies (random fights)', mine.filter(m => !m.group || (m.group !== act.midBoss && m.group !== act.boss && m.group !== 'Team Zaza'))],
-        ['Mid boss fight', monstersInGroup(act.midBoss)],
-        ['Final boss fight', monstersInGroup(act.boss)],
-        ['Event fight: Team Zaza', monstersInGroup('Team Zaza')],
-      ];
-      sections.push(`<h3 class="col-h">Act ${ROMAN[act.act]} · ${act.area}</h3>` + groups.filter(g => g[1].length).map(([t, list]) => `<div class="bag-label">${t}</div><ul class="bag">${list.map(enemyRow).join('')}</ul>`).join(''));
+      const crewNames = new Set(Object.keys(MONSTER_DICE).filter(n => n !== 'Luke Simitar'));
+      const elites = mine.filter(m => !m.group && m.type === 'Elite' && m.name !== 'Luke Simitar');
+      const groupNames = [...new Set(mine.map(m => m.group).filter(g => g && g !== act.midBoss && g !== act.boss && g !== 'Team Zaza'))];
+      const pct = v => `${Math.round(v * 100)}%`;
+      const encs = ENCOUNTERS.filter(e => e.act === act.act);
+      const blocks = [
+        ['Street crews', 'The random small fights. Each fight rolls one crew that fits it.', mine.filter(m => crewNames.has(m.name))],
+        ['Luke Simitar', 'A one-off. He belongs to this act only.', mine.filter(m => m.name === 'Luke Simitar')],
+        ['Elites', 'Named loners who sometimes tag along with a crew.', elites],
+        ...groupNames.map(g => [`Group: ${g}`, 'A whole gang that can replace a small fight.', monstersInGroup(g)]),
+        ['Mid boss fight', 'Always there, right after the first five stops.', monstersInGroup(act.midBoss)],
+        ['Final boss fight', 'Always the last fight of the act.', monstersInGroup(act.boss)],
+        ['Event fight: Team Zaza', 'Only if you take Blue Skirt Sena up on her offer.', monstersInGroup('Team Zaza')],
+      ].filter(b => b[2].length);
+      // When each kind turns up, in words.
+      const when = m => {
+        if (m.name === 'Luke Simitar') return `Once per run at most. When the act starts, the run rolls a ${pct(LUKE.showChance)} chance that he's in it, and in which small fight (${LUKE.fights.join(', ')}). He brings 2 random thugs from the street crews. Beat him and he's tracked: from then on each shop has a ${pct(HIRE.chance)} chance to hire him out (${HIRE.price} gold) as a Special pawn.`;
+        if (crewNames.has(m.name)) {
+          const crews = SQUADS.filter(q => q.act === act.act && q.members.includes(m.name) && !q.members.includes('Luke Simitar'));
+          return `In ${crews.map(q => `<i>${q.name}</i> (fight ${q.from === q.to ? q.from : q.from + '-' + q.to}${q.members.filter(x => x === m.name).length > 1 ? ', ×2' : ''})`).join(', ')}. Also one of the thugs in Luke's gang. Met at most 3 times per run.`;
+        }
+        if (elites.includes(m)) return `Tags along with a crew of 2, or any crew in fights 4-5. Chance per fight: ${encs.map(e => `fight ${e.fight} ${pct(e.elite)}`).join(', ')}.`;
+        if (m.group === act.midBoss) return 'Always, as the mid boss fight. The Snoopo Brothers\' ride can skip it.';
+        if (m.group === act.boss) return 'Always, as the final boss fight.';
+        if (m.group === 'Team Zaza') return 'Only through Blue Skirt Sena\'s event.';
+        if (m.group) return `With the whole ${m.group} group. Instead of a crew: ${encs.filter(e => e.group).map(e => `fight ${e.fight} ${pct(e.group)}`).join(', ')}.`;
+        return '';
+      };
+      const dice = sides => `<div class="foe-dice">${sides.map(sd => `<img src="${art(foeFaceArt(sd))}" alt="${sd.action} ${sd.value || ''}" title="${sd.action}${sd.value ? ' ' + sd.value : ''}">`).join('')}</div>`;
+      const ranks = m => {
+        if (!MONSTER_DICE[m.name]) return `<div class="foe-var"><span class="muted">Die: ${m.die}${m.mods[0] ? (m.mods[0].value > 0 ? '+' : '') + m.mods[0].value : ''}, the number is the damage. No ranks yet.</span></div>`;
+        if (m.name === 'Luke Simitar') return `<div class="foe-var"><b>Only rank</b>${dice(foeSides(m.name, 1))}</div>`;
+        return [1, 2, 3].map(r => { const R = MONSTER_RANKS[r]; const lo = Math.round(m.hpMin * R.hp), hi = Math.round(m.hpMax * R.hp);
+          return `<div class="foe-var"><b>${'▲'.repeat(r - 1) || '•'} Rank ${'I'.repeat(r)}</b> <span class="muted">${lo}-${hi} HP${r === 1 ? ', first meeting' : r === 2 ? ', 2nd meeting' : ', 3rd meeting'}</span>${dice(foeSides(m.name, r))}</div>`; }).join('');
+      };
+      const card = m => `<li class="foe-card">
+        <div class="foe-pic">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}</div>
+        <div class="foe-body"><div class="foe-top"><b>${m.name}</b> <span class="type-tag t-${keyOf(m.type)}">${m.type}</span></div>
+          <div class="muted">${m.role ? m.role + ' · ' : ''}${m.row} row · ${m.hpMin === m.hpMax ? m.hpMin : m.hpMin + '-' + m.hpMax} HP${m.notes ? ' · ' + m.notes : ''}</div>
+          <div class="foe-when"><b>Encounter:</b> ${when(m)}</div>
+          ${ranks(m)}</div></li>`;
+      sections.push(`<h3 class="col-h">Act ${ROMAN[act.act]} · ${act.area}: <i>${act.subtitle}</i></h3><p class="muted col-note">Everything below belongs to ${act.subtitle}. Another version of Act ${ROMAN[act.act]} would bring its own enemies.</p>`
+        + blocks.map(([t, sub, list]) => `<div class="bag-label">${t}</div><p class="muted col-note">${sub}</p><ul class="foe-list">${list.map(card).join('')}</ul>`).join(''));
     }
     const old = MONSTERS.filter(m => m.act === '-');
     if (old.length) sections.push(`<details><summary class="bag-label">Old test monsters</summary><ul class="bag">${old.map(enemyRow).join('')}</ul></details>`);
