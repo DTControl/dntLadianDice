@@ -1977,3 +1977,12 @@ img { -webkit-user-drag: none; user-drag: none; }
     background: #2a180c var(--wood-bg) center / cover; filter: blur(10px) brightness(.62) saturate(.85); }
   #app { box-shadow: 0 0 0 1px #00000066, 0 0 48px #000000aa; }
 }
+/* PC screens (1x pixel density): our art is drawn bigger than it's shown, so sharp-pixel scaling
+   throws away whole lines when it shrinks it (thin outlines vanish, text on dice breaks up).
+   Let the browser smooth-shrink instead. Phones (2-3x) keep the crisp pixel look, they were fine.
+   Small pixel sprites that get blown UP (hearts, grass, town, map, palisade, burn, skull) stay crisp. */
+@media (max-resolution: 1.99dppx) {
+  *, *::before, *::after { image-rendering: auto !important; }
+  .ht, .ht::before, .ht::after, .sm-heart, .map-area, .pano.is-scene .pano-img, body[data-bg="town"] #app > .wall,
+  .monsters::after, .eb-cell, .board .party .row > *, .m-burn img, .tk-skull svg, img.px { image-rendering: pixelated !important; }
+}
