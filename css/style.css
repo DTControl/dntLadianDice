@@ -1990,3 +1990,19 @@ img { -webkit-user-drag: none; user-drag: none; }
 .pg-art { width: clamp(110px, 30vw, 150px); }
 .pg-pic { width: clamp(56px, 15vw, 68px); height: clamp(56px, 15vw, 68px); }
 .pg-face { width: 36px; height: 36px; }
+/* SGE special pawn pull: the same big zoom-in / zoom-out portrait and glide into the card as Aelita's specials, in SGE navy */
+.sgx .dc-big { position: absolute; z-index: 5; width: min(86vw, 62vh, 560px); aspect-ratio: 3 / 4; overflow: hidden; opacity: 0; border: 5px solid #8cc4ff; background: #0a1a3a; box-shadow: 0 0 0 4px #0b0705, 0 0 26px 6px #4f9cff99; will-change: transform, opacity; pointer-events: none; }
+.sgx .dc-big img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; display: block; will-change: transform; image-rendering: auto; }
+.sgx.s-reveal .dc-big { opacity: 1; animation: dcb-in .6s cubic-bezier(.2, .9, .3, 1) both, sgx-glow 1.1s ease-in-out .6s infinite; }
+.sgx.s-reveal .dc-big img { animation: dcb-breathe 1.4s ease-in-out infinite alternate; }
+.sgx.s-reveal .dc-big .sm-shine { animation: sm-sweep 0.8s ease-in-out 0.4s both; }
+@keyframes sgx-glow { 0%, 100% { border-color: #8cc4ff; box-shadow: 0 0 0 4px #0b0705, 0 0 22px 4px #4f9cff88; } 50% { border-color: #e0f0ff; box-shadow: 0 0 0 4px #0b0705, 0 0 54px 16px #4f9cffcc, 0 0 110px 30px #1a5ac266; } }
+.sgx .dc-big.is-settling { animation: none; }
+.sgx .dc-big.is-settling img { animation: none; transition: transform .75s cubic-bezier(.65, 0, .35, 1); transform: scale(1); }
+.sgx .sm-pic.is-tall { aspect-ratio: 3 / 4; }
+.sgx .sm-pic.is-tall img { object-position: 50% 15%; image-rendering: auto; }
+.sgx.s-reveal:not(.s-info) .sm-card { animation: none; opacity: 0; }
+.sgx.s-info .sm-card { animation: sm-in .6s ease-out .25s both; }
+.sgx .sm-pic img { opacity: 0; }
+.sgx.s-landed .sm-pic img { opacity: 1; }
+.sgx.s-reveal { animation: none; }

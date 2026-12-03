@@ -1323,16 +1323,18 @@ function summonShow(r, by, o2 = {}) {
   const fast = reduced();
   return new Promise(done => {
     const o = document.createElement('div');
-    o.className = `summon${special ? ' is-special' : ''}${undead ? ' is-undead' : ''}${foe ? ' is-district' : ''}`;
+    const sgx = special && !foe && !undead && def.card; // an SGE special: Aelita's big zooming portrait, in navy, gliding into the card
+    o.className = `summon${special ? ' is-special' : ''}${undead ? ' is-undead' : ''}${foe ? ' is-district' : ''}${sgx ? ' sgx' : ''}`;
     const faces = (foe ? monsterFaces(r) : heroFaces(r)).map(f => `<img src="${f.img}" alt="">`).join('');
     const bg = foe ? 'art/cards/aelita_call.jpg' : undead ? HEROES.edgar.card : 'art/cards/sge_palace.jpg';
-    const pic = foe && DISTRICT_CARDS[r.kind] ? DISTRICT_CARDS[r.kind] : r.portrait;
+    const pic = foe && DISTRICT_CARDS[r.kind] ? DISTRICT_CARDS[r.kind] : sgx ? def.card : r.portrait;
     o.innerHTML = `
       <div class="sm-palace"><img src="${art(bg)}" alt=""><i class="sm-shine"></i></div>
+      ${sgx ? `<div class="dc-big"><img src="${art(def.card)}" alt=""><i class="sm-shine"></i></div>` : ''}
       <div class="sm-glare"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="sm-text">${foe ? 'Aelita calls the District..' : undead ? 'The dead answer..' : 'Help is coming..'}</div>
       <div class="sm-card" style="--pc:${def.color}">
-        <div class="sm-pic${foe && DISTRICT_CARDS[r.kind] ? ' is-tall' : ''}"><img src="${art(pic)}" alt=""><i class="sm-shine"></i></div>
+        <div class="sm-pic${(foe && DISTRICT_CARDS[r.kind]) || sgx ? ' is-tall' : ''}"><img src="${art(pic)}" alt=""><i class="sm-shine"></i></div>
         <div class="sm-tag">${foe ? (special ? 'SPECIAL DISTRICT WORKER' : 'DISTRICT WORKER') : undead ? 'UNDEAD' : special ? 'SPECIAL PAWN' : 'SGE pawn'}</div>
         <div class="sm-name">${r.name}</div>
         <div class="sm-meta">${hearts(r.maxHp, r.maxHp)}</div>
@@ -1346,8 +1348,8 @@ function summonShow(r, by, o2 = {}) {
       () => { o.classList.add('s-palace'); return fast ? 200 : 1500; },
       () => { o.classList.add('s-text'); return fast ? 300 : (special ? 1400 : 1100); },
       () => { o.classList.add('s-glare'); return fast ? 0 : 600; }, // full white flash; the portrait appears as it fades
-      () => { o.classList.add('s-reveal'); Sfx.reveal(special); return fast ? 300 : 1300; }, // the portrait alone, centre stage
-      () => { o.classList.add('s-info'); return fast ? 400 : (special ? 2400 : 1800); },        // then the card forms around it
+      () => { o.classList.add('s-reveal'); Sfx.reveal(special); return fast ? 300 : (sgx ? 2800 : 1300); }, // the portrait alone, centre stage (a special: big, breathing, glowing)
+      () => { o.classList.add('s-info'); if (sgx) settle(); return fast ? 400 : (special ? 2800 : 1800); }, // then the card forms around it
       () => close(),
     ];
     // A special's big portrait glides down into the card's picture slot, and the card fades in around it.
@@ -1369,7 +1371,8 @@ function summonShow(r, by, o2 = {}) {
     const next = () => { if (closed) return; const ms = steps[step++](); if (ms != null) timer = setTimeout(next, ms); };
     // a tap jumps straight to the reveal; a tap on the reveal closes it
     o.addEventListener('click', () => {
-      if (step >= 5) return close();
+      if (step >= 6) return close();
+      if (step === 5) { clearTimeout(timer); return next(); } // portrait showing: go straight to the card
       if (step === 4) return;
       clearTimeout(timer);
       o.classList.add('s-spot', 's-palace', 's-text');
