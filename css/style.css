@@ -2088,3 +2088,18 @@ img { -webkit-user-drag: none; user-drag: none; }
 .trash-can.is-over { border-color: #e2584a; background: linear-gradient(180deg, #4a1a14, #200a08); box-shadow: 0 0 0 2px #0b0705, 0 0 16px #e2584a99; }
 .trash-can.is-over span { color: #ffd0c4; }
 @media (prefers-reduced-motion: reduce) { .trash-can .tc-lid { transition: none; } .place-seat .pf-wrap::after { animation: none; } }
+/* The newcomer's seat in the tray: above everything, it's the next step */
+.tray-lineup .place-seat { pointer-events: auto; z-index: 5; flex-direction: row; gap: 12px; padding: 12px 16px 10px; border: 3px solid #f6d27a; border-radius: 8px;
+  background: linear-gradient(180deg, #3a2a12f0, #1a1206f0); box-shadow: 0 0 0 3px #0b0705, 0 10px 24px #000b, 0 0 30px #f6d27a88; max-width: 92%; }
+.tray-lineup .place-seat .pf-wrap { --pf: 76px; }
+.tray-lineup .place-seat .ps-text { display: flex; flex-direction: column; gap: 4px; }
+.tray-lineup .place-seat .ps-text b { font: 900 20px/1 var(--font-display, serif); color: #fff3c4; text-align: left; }
+.tray-lineup .place-seat .ps-text span { font: 600 12px/1.25 var(--font-body); color: #f0dcae; max-width: 170px; }
+.tray-lineup .place-seat > i { top: -10px; font-size: 10px; }
+.drag-ghost.place-seat { z-index: 1000; }
+/* Edgar: the dead power his hammer */
+.slot.hero.is-edgar-aura .pf-wrap::before { content: ''; position: absolute; inset: -6px; border-radius: 7px; z-index: 0; pointer-events: none;
+  box-shadow: 0 0 0 2px #c4a2ff, 0 0 18px 6px #8a4aff; animation: lae-aura 1.6s ease-in-out infinite; will-change: opacity; }
+.slot.hero.is-edgar-aura .portrait { position: relative; z-index: 1; }
+.drag-ghost .portrait { box-shadow: 0 0 0 3px #f6d27a, 0 0 18px #f6d27acc; }
+.tray-lineup .place-seat > i { top: 6px; left: auto; right: 10px; translate: none; }

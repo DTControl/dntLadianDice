@@ -1238,7 +1238,7 @@ function sideTags(r) { return r.tags || []; }
 function isRanged(r) { return sideTags(r).includes('ranged'); }
 
 // Melee damage only works from the frontline. Ranged works from anywhere.
-function outOfReach(h) { return h.roll && !h.roll.heavy && (h.roll.action === 'Damage' || h.roll.action === 'Colossus' || h.roll.action === 'Stun') && !isRanged(h.roll) && h.row !== 'front'; }
+function outOfReach(h) { if (h.roll && h.roll.heavy) return h.row === 'back'; return h.roll && (h.roll.action === 'Damage' || h.roll.action === 'Colossus' || h.roll.action === 'Stun') && !isRanged(h.roll) && h.row !== 'front'; }
 // Heavy (Edgar's hammer): only the enemy front-row unit with the most HP (no front row left: the biggest anywhere).
 function heaviest(m) { const front = livingMonsters().filter(x => x.row !== 'back'), pool = front.length ? front : livingMonsters(); return m.hp > 0 && pool.includes(m) && m.hp === Math.max(...pool.map(x => x.hp)); }
 // Colossus can only hit the enemy with the most HP (any row; ties: any of them).
@@ -1481,7 +1481,6 @@ function placeControlsHtml() {
   const h = hero(state.placing);
   return `<p class="hint is-place"><b class="hint-who">${h.nick || h.name}</b> just joined and waits in their seat. Drag them onto a glowing square (or tap one), or drag them into the trash. ${state.warn ? `<span class="warn">${state.warn}</span>` : ''}</p>
     <div class="btns place-btns">
-      <div class="place-seat" data-drag="seat" title="Drag ${escA(h.name)} to a square"><div class="pf-wrap">${portraitHtml(h)}${h.undead ? undeadMark(h) : ''}</div><b>${h.nick || h.name}</b><i>New</i></div>
       <button class="btn primary place-auto" data-action="placeKeep" data-tip="Auto place" data-tip-b="Puts ${escA(h.name)} on the square they would have landed on.">✓ Auto</button>
       <button class="trash-can" data-action="placeTrash" data-cell="trash" aria-label="Trash ${escA(h.name)}" data-tip="Trash ${escA(h.name)}" data-tip-b="${h.undead ? 'Back in the grave. Gone for good.' : 'Sent home. Gone for good.'}">${TRASH_SVG}<span>Trash</span></button>
     </div>`;
@@ -2746,6 +2745,7 @@ function heroHtml(h) {
     state.placing === h.id ? 'is-placing' : '',
     laeBuffed(h) ? 'is-lae-buff' : '',
     h.hero === 'laedina' && state.screen === 'battle' ? 'is-lae-aura' : '',
+    h.roll && h.roll.heavy && h.roll.passive > 0 && !h.dead ? 'is-edgar-aura' : '',
     opPick(h),
     aimers.length ? 'is-aimed' : '',
     state.spot && state.spot.has(h.id) ? 'is-rolling-now' : '',
@@ -2829,7 +2829,7 @@ function sideHelp(sd) {
   const tg = sd.tags || [];
   if (tg.includes('pull')) return `Hit any monster, even in the back row, for ${sd.value}. Then drag it into the front row: whoever stood there is shoved back.`;
   if (sd.recoil) return `Charge down a column: ${sd.value} damage to every enemy in it, and ${sd.recoil} to itself. Only from the frontline.`;
-  if (sd.heavy) return `A heavy hammer blow for ${sd.value}, but only at the enemy in their front row with the most HP. Works from any row.`;
+  if (sd.heavy) return `A heavy hammer blow for ${sd.value}, but only at the enemy in their front row with the most HP. Only from the frontline or midline.`;
   if (sd.face === 'tentacle') return `Pick a column: a tentacle slams down the whole lane, ${sd.value} damage to every monster in it. Only from the frontline.`;
   if (sd.action === 'Damage' && tg.includes('column')) return `Pick a column: a spear thrust through the whole lane, ${sd.value} damage to every monster in it. Only from the frontline.`;
   if (sd.face === 'chomp') return `Crocodile bite: ${sd.value} damage to a front-row monster. Only from the frontline.`;
@@ -3014,6 +3014,8 @@ function partyHtml() {
 // Before the roll the heroes already stand in the tray, waiting, with the big Roll button.
 // (Pawns stay on the board: they're the small fry.) Tap a hero to open their card.
 function lineupHtml() {
+  if (placingOn()) { const h = hero(state.placing); // the newcomer's seat: the next step, so it sits on top, in the tray
+    return `<div class="place-seat" data-drag="seat" title="Drag ${escA(h.name)} to a square or the trash"><i>New</i><div class="pf-wrap">${portraitHtml(h)}${h.undead ? undeadMark(h) : ''}</div><div class="ps-text"><b>${h.nick || h.name}</b><span>Drag me to a glowing square, or into the trash</span></div></div>`; }
   if (state.phase !== 'intent' || state.rolling || state.using || state.ui) return '';
   const stars = livingHeroes().filter(h => !h.pawn && !h.charmed);
   const cards = stars.map((h, i) => {
@@ -3099,7 +3101,7 @@ function controlsFor() {
         Taunt: `Tap a monster: it must attack ${h.name}.`,
         Blank: 'Blank die: nothing to use, but they can Move.',
       };
-      hint = `<b class="hint-who">${h.name}</b> ${usable(h) ? verb[h.roll.action] || '' : outOfReach(h) ? 'can\'t reach from here, but can Move.' : verb.Blank}${usable(h) ? ' <span class="muted">Or Move instead.</span>' : ''}`;
+      hint = `<b class="hint-who">${h.name}</b> ${usable(h) ? verb[h.roll.action] || '' : outOfReach(h) ? (h.roll.heavy ? 'can\'t swing the hammer from the backline. Move to the front or middle.' : 'can\'t reach from here, but can Move.') : verb.Blank}${usable(h) ? ' <span class="muted">Or Move instead.</span>' : ''}`;
     }
     if (h && h.roll && h.roll.action === 'Operate' && !h.used) hint = state.operate && state.operate.by === h.id
       ? `<b class="hint-who">Operate</b> Cutting <b>${sideName(hero(state.operate.from).roll)}</b> out of ${hero(state.operate.from).name}'s die. Now tap the ally whose rolled face it replaces, for good. <span class="muted">Tap ${hero(state.operate.from).name} again to undo.</span>`
@@ -3863,6 +3865,7 @@ function enemyRow(m) {
 
 // Dotted line from each monster to whoever it's going to hit.
 function drawAims() {
+  if (placingOn()) { $('aims').innerHTML = ''; return; } // placing the newcomer: nothing else on top of the seat
   const svg = $('aims');
   const box = $app.getBoundingClientRect();
   svg.setAttribute('width', box.width);
@@ -3901,7 +3904,7 @@ $app.addEventListener('pointerdown', e => {
   const canMove = state.screen === 'test' || placingOn() || state.phase === 'formation' || state.screen === 'map' || (state.phase === 'intent' && !state.rolling && !state.using);
   if (!canMove || e.target.closest('.info-btn, .item-gem')) return;
   const el = e.target.closest('[data-drag]');
-  if (el) { dropGhosts(); drag = { id: el.dataset.drag, el, x: e.clientX, y: e.clientY, ghost: null }; }
+  if (el) { dropGhosts(); drag = { id: el.dataset.drag, el: el.dataset.drag === 'seat' ? el.querySelector('.pf-wrap') || el : el, x: e.clientX, y: e.clientY, ghost: null }; } // the seat: carry just the portrait
 });
 // the browser's own image drag (desktop) or long-press menu (phone) would steal the drag and cancel it
 $app.addEventListener('dragstart', e => e.preventDefault());
