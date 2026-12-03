@@ -831,7 +831,11 @@ function startTurn() {
       log(`${m.label} ${m.name} shields ${to === m ? 'itself' : to.label + ' ' + to.name} for ${m.intent.roll.value}.`);
     }
   };
-  animateRoll([{ title: 'Monsters roll', units: livingMonsters() }], () => { shields(); render(); });
+  // Seduced pawns are their pawns now: they roll with the monsters (pawns never reroll). Seduced heroes roll later,
+  // just before your heroes: their pawns, your pawns, their heroes, your heroes.
+  const theirPawns = livingHeroes().filter(h => h.charmed && h.pawn && !h.stunned);
+  for (const h of theirPawns) charmRoll(h);
+  animateRoll([{ title: 'Monsters roll', units: livingMonsters() }, { title: 'Their pawns roll', units: theirPawns }], () => { shields(); render(); });
 }
 
 // Your roll comes in two presses: Roll throws the pawns, then Roll heroes throws the heroes
@@ -842,21 +846,23 @@ function rollParty() {
   state.undo = [];
   state.warn = null;
   for (const h of livingHeroes().filter(x => x.stunned && !x.roll)) { h.roll = { action: 'Blank', value: 0, thrown: [], tags: [], stunned: true }; h.used = true; }
-  for (const h of livingHeroes().filter(x => x.charmed && !x.stunned && !x.roll)) { h.roll = rollHero(h); h.used = true; h.locked = true; } // seduced: rolls, but the die works for them
   const pawns = livingHeroes().filter(h => h.pawn && !h.stunned && !h.charmed), heroes = livingHeroes().filter(h => !h.pawn && !h.stunned && !h.charmed); // the seduced already rolled, on the other side
+  const theirs = livingHeroes().filter(h => h.charmed && !h.pawn && !h.stunned && !h.roll); // seduced heroes: their AI rolls (and rerolls)
+  const theirPhase = () => { for (const h of theirs) charmRoll(h); return { title: 'Their heroes roll', units: theirs }; };
   if (pawns.length && !state.pawnsRolled) {
     for (const h of pawns) h.roll = rollHero(h);
     state.pawnsRolled = true;
     if (heroes.length) return animateRoll([{ title: 'Pawns roll', units: pawns }], () => render());
     state.phase = 'rolling';
     if (!canReroll()) state.rerolls = 0;
-    return animateRoll([{ title: 'Pawns roll', units: pawns }], afterRoll);
+    return animateRoll([{ title: 'Pawns roll', units: pawns }, theirPhase()], afterRoll);
   }
   state.phase = 'rolling';
+  const them = theirPhase();
   for (const h of heroes) h.roll = rollHero(h);
   for (const h of pawns) if (!h.roll) h.roll = rollHero(h); // joined after the pawn roll
   if (!canReroll()) state.rerolls = 0; // pawns can't reroll, so nothing to wait for
-  animateRoll([{ title: 'Heroes roll', units: heroes }], afterRoll, { stay: true });
+  animateRoll([them, { title: 'Heroes roll', units: heroes }], afterRoll, { stay: heroes.length > 0 });
 }
 
 function canReroll() { return livingHeroes().some(h => !h.pawn || RULES.pawnsCanReroll); }
@@ -1662,6 +1668,7 @@ async function endTurn() {
   await charmedAct(); // the seduced use their die for the other side first
   if (!livingHeroes().length) { state.phase = 'lost'; if (!state.testMode) clearSave(); return render(); }
   for (const m of livingMonsters()) {
+    if (!m.intent) continue; // joined this turn: rolls next turn
     if (fleeing.has(m.id) && zoneAt(m) && fleeCell(m) != null) {
       const c = fleeCell(m);
       if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(300); }
@@ -1805,15 +1812,45 @@ function returnAway(midTurn) {
   if (midTurn) log(`${back.map(m => m.label + ' ' + m.name).join(' and ')} ${back.length > 1 ? 'step' : 'steps'} back in.`);
   return true;
 }
-// Seduced heroes: their die works for the monsters this one turn. Attacks hit their own side (front row first),
-// heals and shields go to the most hurt monster. Next turn they come back.
+// Seduced units roll for the other side. Their AI wants a summon (it joins THEM) or a hit on you, and a seduced hero
+// rerolls up to CHARM_REROLLS times chasing one (pawns never reroll). A heal or shield goes to a hurt monster.
+const CHARM_REROLLS = 3;
+function charmScore(h, r) {
+  const a = ACTIONS[r.action] || ACTIONS.Blank;
+  if (r.action === 'Recruit') return livingMonsters().length + Object.keys(state.charmSpots || {}).length < 6 ? 10 : 0;
+  if (a.target === 'monster' && r.value > 0) return 4 + r.value;
+  if ((r.action === 'Heal' || r.action === 'Shield' || r.action === 'DivineHeal') && r.value > 0) return 2;
+  return 0;
+}
+function charmRoll(h) {
+  h.roll = rollHero(h); h.used = true; h.locked = true;
+  let n = 0;
+  while (!h.pawn && n < CHARM_REROLLS && charmScore(h, h.roll) < 5) { h.roll = rollHero(h); n++; }
+  if (n) log(`${h.name}, seduced, rerolls ${n === 1 ? 'once' : n + ' times'} for them.`);
+  h.charmTarget = null;
+  const a = ACTIONS[h.roll.action] || ACTIONS.Blank;
+  if (a.target === 'monster' && h.roll.value > 0) { // who they'll hit: melee goes for your front row, ranged anyone
+    const open = livingHeroes().filter(x => x !== h && !x.untargetable && !x.charmed);
+    const front = ROWS.map(r => open.filter(x => x.row === r)).find(x => x.length) || [];
+    const t = pick(isRanged(h.roll) ? open : front);
+    h.charmTarget = t ? t.id : null;
+  }
+}
+function charmIntent(h) {
+  const r = h.roll; if (!r || state.hidden.has(h.id)) return 'Rolling…';
+  const t = hero(h.charmTarget);
+  if (r.action === 'Recruit') return `Summons from <b>${r.pool}</b>: it joins <b>them</b>`;
+  if (t) return `Hits <b>${t.name}</b> for <b>${r.value}</b>`;
+  if ((r.action === 'Heal' || r.action === 'Shield' || r.action === 'DivineHeal') && r.value > 0) return `${r.action === 'Shield' ? 'Shields' : 'Heals'} a monster for <b>${r.value}</b>`;
+  return 'Just smiles';
+}
 async function charmedAct() {
   for (const h of livingHeroes().filter(x => x.charmed && x.roll && !x.stunned)) {
     const r = h.roll, a = ACTIONS[r.action] || ACTIONS.Blank, v = r.value || 0;
+    if (r.action === 'Recruit') { await charmSummon(h); continue; }
     if (a.target === 'monster' && v > 0) {
-      const open = livingHeroes().filter(x => x !== h && !x.untargetable && !x.charmed);
-      let t = null;
-      for (const row of ROWS) { const inRow = open.filter(x => x.row === row); if (inRow.length) { t = pick(inRow); break; } }
+      let t = hero(h.charmTarget);
+      if (!t || t.dead || t.untargetable) { const open = livingHeroes().filter(x => x !== h && !x.untargetable && !x.charmed); t = open.find(x => x.row === 'front') || open[0]; }
       if (!t) { log(`${h.name} is seduced, but there's no one to hit.`); continue; }
       if (!INSTANT) { flash(h.id, 'is-attacking'); await pause(400); await fly(portraitOf(h.id), portraitOf(t.id), CLAW, { size: 44 }); Sfx.claw(); }
       const blocked = Math.min(t.shield || 0, v); t.shield -= blocked;
@@ -1830,6 +1867,22 @@ async function charmedAct() {
     if (!INSTANT) { render(); await pause(600); }
     state.hits = {};
   }
+}
+// A seduced summoner (Laedina's SGE call) pulls a pawn for THEM: same gacha, then it stands on the enemy board.
+// Its dice become monster dice: Damage = Sword (Bow if ranged), Shield, Heal; anything else is a blank.
+async function charmSummon(h) {
+  const busy = takenCells();
+  const cell = ['front', 'back'].flatMap(row => [1, 0, 2].map(col => ({ row, col }))).find(c => !busy.has(`${c.row}:0:${c.col}`));
+  if (!cell) { log(`${h.name} calls for help for them, but there's no room.`); return; }
+  const r = makeMember(drawFromPool(h.roll.pool), 1, 'front');
+  if (!INSTANT) { state.anim = true; render(); await summonShow(r, h); state.anim = false; }
+  const conv = sd => sd.action === 'Damage' ? { action: isRanged(sd) ? 'Bow' : 'Sword', value: sd.value } : (sd.action === 'Shield' || sd.action === 'Heal') ? { action: sd.action, value: sd.value } : { action: 'Blank', value: 0 };
+  const i = state.monsters.length + (state.awayFoes || []).length;
+  const m = { id: 'm' + 'ABCDEFGHIJKL'[i], label: 'ABCDEFGHIJKL'[i], name: r.name, kind: r.hero, portrait: r.portrait, type: r.category === 'Special pawn' ? 'Elite' : 'Grunt', role: r.role,
+    row: cell.row, sub: 0, col: cell.col, die: r.die, mods: [], items: [], maxHp: r.maxHp, hp: r.maxHp, intent: null, burn: 0, shield: 0, rank: 1, sides: r.sides.map(conv), turncoat: true };
+  state.monsters.push(m);
+  log(`${h.name}, seduced, summons ${m.name} for them. They roll next turn.`);
+  if (!INSTANT) { render(); await pause(300); }
 }
 // Aelita's Summon: a District Worker joins the fight. 50/50 a special one (each special at most once), else a normal one.
 async function foeSummon(m) {
@@ -1979,6 +2032,9 @@ function incoming(h) {
       sh -= b; hp += x.dmg - b;
     }
   }
+  for (const c of livingHeroes().filter(x => x.charmed && x.charmTarget === h.id && x.roll && !state.hidden.has(x.id))) { // a seduced ally about to hit
+    const b = Math.min(sh, c.roll.value || 0); sh -= b; hp += (c.roll.value || 0) - b;
+  }
   return { hp: Math.min(hp, h.hp), shield: (h.shield || 0) - sh };
 }
 
@@ -2045,7 +2101,7 @@ function monsterHtml(m) {
 
 // A seduced hero on the enemy board: their face (turned to face your party), their die, their hearts.
 function charmedHtml(h) {
-  return `<div class="monster is-charmed-hero" data-unit="${h.id}" title="${h.name} is seduced: fights for them this turn, comes back next turn.">
+  return `<div class="monster is-charmed-hero" data-unit="${h.id}" title="${h.name} is seduced: fights for them this turn, comes back next turn. ${h.roll ? charmIntent(h).replace(/<[^>]+>/g, '') + '.' : ''}">
     <div class="tk-name">${h.nick || h.name}</div>
     <div class="pf-wrap tk">${portraitHtml(h)}${dieBadge(h)}</div>
     ${hearts(h.hp, h.maxHp, { shield: h.shield })}
@@ -2652,7 +2708,7 @@ function sideHeroUpdate() {
   const el = $('sideHero'); if (!el) return;
   const pawnsLeft = livingHeroes().some(h => h.pawn) && !state.pawnsRolled;
   const on = state.screen === 'battle' && !state.using && ((state.phase === 'intent' && !state.rolling && !pawnsLeft) || state.phase === 'rolling');
-  const stars = on ? livingHeroes().filter(h => !h.pawn) : [];
+  const stars = on ? livingHeroes().filter(h => !h.pawn && !h.charmed) : []; // the seduced roll for the other side
   const key = stars.map(h => h.id).join(',');
   if (el._key !== key) {
     el._key = key;
@@ -3088,6 +3144,13 @@ function drawAims() {
     const bend = (x2 - x1) * 0.25;
     paths.push(`<path${m.intent.roll.action === 'Seduce' ? ' class="is-seduce"' : ''} d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 4}" />`);
     }
+  }
+  for (const h of livingHeroes().filter(x => x.charmed && x.charmTarget && x.roll && !state.hidden.has(x.id))) {
+    const from = document.querySelector(`[data-die="${h.id}"]`), to = document.querySelector(`[data-unit="${h.charmTarget}"] .portrait`);
+    if (!from || !to) continue;
+    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+    const x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top, x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top, bend = (x2 - x1) * 0.25;
+    paths.push(`<path class="is-seduce" d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 4}" />`);
   }
   svg.innerHTML = `<defs><marker id="aim-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d2483a"/></marker></defs>` +
     `<g class="aim-lines">${paths.join('')}</g>`;

@@ -1788,3 +1788,5 @@ img { -webkit-user-drag: none; user-drag: none; }
 .s-reveal .dc-hand { filter: none; }
 .dc-hand::after { content: ''; position: absolute; inset: 0; background: #12040c; opacity: 0; transition: opacity .4s ease-out; }
 .s-reveal .dc-hand::after { opacity: .55; }
+.charm-intent { font: 600 9px/1.15 var(--font-body); color: #ffd0ec; text-align: center; margin-top: 2px; text-shadow: 1px 1px 0 #000; max-width: 100%; }
+.charm-intent b { color: #fff; }
