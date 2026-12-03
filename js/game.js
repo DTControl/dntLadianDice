@@ -227,8 +227,8 @@ function startAct() {
   state.step = 0;
   state.skipMid = false;
   state.fightInAct = 0; state.smallFight = 0;
-  // Luke Simitar shows up at most once per run: decided now, for this act's small fights 2-5 (Act 1 only for now).
-  if (!state.luke && state.act === 1) state.luke = { act: 1, fight: Math.random() < LUKE.showChance ? pick(LUKE.fights) : null, beaten: false };
+  // Luke Simitar shows up at most once per run, and only when Act 1 is The Battle for Tops: decided now, for small fights 2-5.
+  if (!state.luke && (actNow() || {}).subtitle === LUKE.arc) state.luke = { act: state.act, fight: Math.random() < LUKE.showChance ? pick(LUKE.fights) : null, beaten: false };
   state.choosing = false;
   state.cine = !INSTANT && typeof Cine !== 'undefined'; // no walking on while the act's intro plays
   toMap();
@@ -395,7 +395,7 @@ function buy(i) {
   render();
 }
 const HIRE = { chance: 0.5, price: 45 }; // placeholder: how often a shop offers Luke once you've beaten him, and his price
-const LUKE = { showChance: 0.5, fights: [2, 3, 4, 5] }; // placeholder: odds Luke's fight is in this run, and which small fight it can be
+const LUKE = { arc: 'The Battle for Tops', showChance: 0.5, fights: [2, 3, 4, 5] }; // placeholder: odds Luke's fight is in this run, and which small fight it can be
 function hire() {
   const w = state.hire;
   if (!w || w.sold || state.gold < w.price || livingHeroes().length >= PARTY_MAX) return;
