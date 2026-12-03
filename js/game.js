@@ -151,7 +151,7 @@ function newRun() {
   state.ui = null;
   state.using = null;
   state.fight = 0; state.fightInAct = 0;
-  state.chosen = {}; state.sold = []; state.seenEvents = []; state.met = {};
+  state.chosen = {}; state.sold = []; state.seenEvents = []; state.met = {}; state.luke = null;
   state.gold = GOLD.start;
   state.monsters = [];
   const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && !/^Hero \d/.test(HEROES[k].name)); // placeholder "Hero N" rows are not offered
@@ -227,6 +227,8 @@ function startAct() {
   state.step = 0;
   state.skipMid = false;
   state.fightInAct = 0; state.smallFight = 0;
+  // Luke Simitar shows up at most once per run: decided now, for this act's small fights 2-5 (Act 1 only for now).
+  if (!state.luke && state.act === 1) state.luke = { act: 1, fight: Math.random() < LUKE.showChance ? pick(LUKE.fights) : null, beaten: false };
   state.choosing = false;
   state.cine = !INSTANT && typeof Cine !== 'undefined'; // no walking on while the act's intro plays
   toMap();
@@ -311,6 +313,7 @@ function fightGold() {
 // After a won fight: gold, then the hero choice (if this is the spot for it), then a reward, then the map.
 function afterWin() {
   if (state.testMode) return openTest(); // test fights go back to the setup
+  if (state.luke && state.monsters.some(m => m.name === 'Luke Simitar')) { state.luke.beaten = true; log('Luke Simitar is beaten. He might turn up in a shop later, looking for work.'); }
   const key = `${state.act}:${state.fightInAct}`;
   const ev = EVENTS.find(e => e.act === state.act && e.afterFight === state.fightInAct);
   if (ev && /choose a hero/i.test(ev.event) && !state.chosen[key]) {
@@ -375,8 +378,8 @@ function finishNode() {
 // 4 random items (any rarity). Price = the rarity's price (Items tab).
 function openShop() {
   state.shop = drawItems(4, () => true, { Garbage: 1.5, Decent: 4, Good: 3, Legendary: 1 }).map(key => ({ key, sold: false }));
-  // Some LadTown shops have Luke Simitar drinking in the back: hire him.
-  const luke = state.act === 1 && !state.heroes.some(h => h.hero === 'lukesimitar') && Math.random() < HIRE.chance;
+  // Once you've beaten Luke Simitar, a shop may have him drinking in the back: hire him.
+  const luke = state.luke && state.luke.beaten && !state.heroes.some(h => h.hero === 'lukesimitar') && Math.random() < HIRE.chance;
   state.hire = luke ? { key: 'lukesimitar', price: HIRE.price, sold: false } : null;
   state.screen = 'map'; state.phase = 'shop';
   render();
@@ -391,7 +394,8 @@ function buy(i) {
   Sfx.block && Sfx.block();
   render();
 }
-const HIRE = { chance: 0.4, price: 45 }; // placeholder: how often a shop offers Luke, and his price
+const HIRE = { chance: 0.5, price: 45 }; // placeholder: how often a shop offers Luke once you've beaten him, and his price
+const LUKE = { showChance: 0.5, fights: [2, 3, 4, 5] }; // placeholder: odds Luke's fight is in this run, and which small fight it can be
 function hire() {
   const w = state.hire;
   if (!w || w.sold || state.gold < w.price || livingHeroes().length >= PARTY_MAX) return;
@@ -522,7 +526,7 @@ function saveRun() {
   if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {} }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, luke: state.luke || null }));
   } catch (e) { /* private mode: no save */ }
 }
 function loadRun() {
@@ -534,7 +538,7 @@ function loadRun() {
     state.heroes = d.heroes.map(fresh).filter(Boolean);
     state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
     if (!d.route) return false; // a save from before LadTown
-    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {} });
+    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, luke: d.luke || null });
     pawnCount = d.pawnCount || {};
     return true;
   } catch (e) { return false; }
@@ -571,8 +575,11 @@ function pickMonsters() {
   const mine = MONSTERS.filter(m => m.act === act.act);
   // A crew that fits this fight, made only of kinds you haven't already beaten 3 times.
   const fresh = n => metCount(n) < 3;
-  const crews = SQUADS.filter(q => q.act === act.act && state.smallFight >= q.from && state.smallFight <= q.to && q.members.every(fresh));
-  if (crews.length && !(Math.random() < enc.group && mine.some(m => m.group && m.group !== act.midBoss && m.group !== act.boss && m.group !== 'Team Zaza'))) {
+  // Luke Simitar: one fight per run, fixed when the act was built (state.luke). Otherwise his gang never rolls.
+  const lukeHere = state.luke && !state.luke.beaten && state.luke.act === act.act && state.luke.fight === state.smallFight && !state.heroes.some(h => h.hero === 'lukesimitar');
+  const crews = lukeHere ? SQUADS.filter(q => q.members.includes('Luke Simitar'))
+    : SQUADS.filter(q => q.act === act.act && !q.members.includes('Luke Simitar') && state.smallFight >= q.from && state.smallFight <= q.to && q.members.every(fresh));
+  if (crews.length && (lukeHere || !(Math.random() < enc.group && mine.some(m => m.group && m.group !== act.midBoss && m.group !== act.boss && m.group !== 'Team Zaza')))) {
     const lukeHired = state.heroes.some(h => h.hero === 'lukesimitar');
     const ok = crews.filter(q => !(lukeHired && q.members.includes('Luke Simitar')));
     const crew = pick(ok.length ? ok : crews);

@@ -203,7 +203,7 @@ const SQUAD_ROWS = [
   [1, [3, 4], 'Snipers',        ['Thief', 'Criminal (Ranger)', 'Criminal (Ranger)']],
   [1, [4, 5], 'The crew',       ['Corrupted Guard', 'Criminal (Knight)', 'Criminal (Ranger)', 'Criminal (Caster)']],
   [1, [4, 5], 'Gang',           ['Thief', 'Thief', 'Criminal (Ranger)', 'Criminal (Caster)']],
-  [1, [3, 5], 'Luke\'s gang',    ['Luke Simitar', 'Thug', 'Thug']], // Thug = any LadTown criminal grunt
+  [1, [2, 5], 'Luke\'s gang',    ['Luke Simitar', 'Thug', 'Thug']], // only in the run's one Luke fight (state.luke). Thug = any LadTown criminal grunt
   [1, [5, 5], 'Iron wall',      ['Corrupted Guard', 'Corrupted Guard', 'Criminal (Caster)', 'Criminal (Ranger)']],
 ];
 const SQUADS = SQUAD_ROWS.map(([act, [from, to], name, members]) => ({ act, from, to, name, members }));
