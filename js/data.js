@@ -211,8 +211,11 @@ function parseFoeSide(str) {
   const action = m && FOE_ACTIONS[m[1]] ? m[1] : 'Blank';
   return { action, value: m && m[2] ? Number(m[2]) : 0 };
 }
+const HERO_FOE_FACES = {}; // Test Mode: a hero on the enemy side keeps their own face art, side by side
 function foeSides(name, rank = 1, look = null) {
   const base = MONSTER_DICE[name]; if (!base) return null;
+  const own = HERO_FOE_FACES[name];
+  if (own) return base.map((str, i) => ({ ...parseFoeSide(str), face: own[i] }));
   const pink = PINK_DICE.has(name);
   const r = pink ? MONSTER_RANKS[1] : MONSTER_RANKS[rank] || MONSTER_RANKS[1];
   look = look || (pink ? DISTRICT.find(d => d.kind === name) : null);

@@ -582,6 +582,7 @@ function heroAsFoe(key) {
     const melee = lv.sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !(sd.tags || []).includes('ranged'));
     MONSTERS.push({ name, type: d.category === 'Hero' ? 'Elite' : 'Grunt', row: melee ? 'front' : 'back', hpMin: lv.hp, hpMax: lv.hp, die: lv.die, act: '-', role: d.role, group: null, notes: `${d.name}, on the other side.`, mods: [], fromHero: key });
     MONSTER_DICE[name] = lv.sides.map(toFoe);
+    HERO_FOE_FACES[name] = lv.sides.map(sd => faceArt(sd, d.dieStyle)); // their own dice, not generic red ones
     MONSTER_ART[name.toLowerCase()] = Array.isArray(d.portrait) ? d.portrait[0] : d.portrait;
   }
   return MONSTERS.find(m => m.name === name);
@@ -1456,6 +1457,7 @@ function placingOn() { return !!state.placing && !!hero(state.placing) && !state
 function placeHere(cell) {
   const h = hero(state.placing); if (!h) { state.placing = null; return render(); }
   const [row, pos] = cell.split(':');
+  if (pos === 'any' || (row === h.row && Number(pos) === h.pos)) return placeKeep(); // their own (hidden) landing square
   const was = [h.row, h.pos];
   moveTo(h.id, row, Number(pos));
   if (state.warn) return; // that spot breaks the formation: stay in placing mode, the warning says why
@@ -1470,12 +1472,18 @@ function placeTrash() {
   Sfx.cancel && Sfx.cancel();
   afterUse();
 }
+// The trash can: a lid that swings open while something is dragged over it (CSS .is-over) or hovered.
+const TRASH_SVG = `<svg class="tc-svg" viewBox="0 0 64 72" aria-hidden="true">
+  <g class="tc-lid"><rect x="22" y="4" width="20" height="6" rx="2" fill="#3a2a1e" stroke="#0b0705" stroke-width="2"/><rect x="6" y="9" width="52" height="9" rx="2" fill="#8a6a4a" stroke="#0b0705" stroke-width="3"/></g>
+  <path d="M10 22 H54 L50 68 H14 Z" fill="#6a4e36" stroke="#0b0705" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M22 30 L24 60 M32 30 V60 M42 30 L40 60" stroke="#2a1c12" stroke-width="4" stroke-linecap="round"/></svg>`;
 function placeControlsHtml() {
   const h = hero(state.placing);
-  return `<p class="hint is-place"><b class="hint-who">${h.nick || h.name}</b> just joined. Tap a glowing square to place them, keep them where they landed, or trash them. ${state.warn ? `<span class="warn">${state.warn}</span>` : ''}</p>
-    <div class="btns">
-      <button class="btn primary" data-action="placeKeep">✓ Keep here</button>
-      <button class="btn is-danger" data-action="placeTrash" data-tip="Trash ${escA(h.name)}" data-tip-b="${h.undead ? 'Back in the grave. Gone for good.' : 'Sent home. Gone for good.'} Frees the square.">🗑 Trash</button>
+  return `<p class="hint is-place"><b class="hint-who">${h.nick || h.name}</b> just joined and waits in their seat. Drag them onto a glowing square (or tap one), or drag them into the trash. ${state.warn ? `<span class="warn">${state.warn}</span>` : ''}</p>
+    <div class="btns place-btns">
+      <div class="place-seat" data-drag="seat" title="Drag ${escA(h.name)} to a square"><div class="pf-wrap">${portraitHtml(h)}${h.undead ? undeadMark(h) : ''}</div><b>${h.nick || h.name}</b><i>New</i></div>
+      <button class="btn primary place-auto" data-action="placeKeep" data-tip="Auto place" data-tip-b="Puts ${escA(h.name)} on the square they would have landed on.">✓ Auto</button>
+      <button class="trash-can" data-action="placeTrash" data-cell="trash" aria-label="Trash ${escA(h.name)}" data-tip="Trash ${escA(h.name)}" data-tip-b="${h.undead ? 'Back in the grave. Gone for good.' : 'Sent home. Gone for good.'}">${TRASH_SVG}<span>Trash</span></button>
     </div>`;
 }
 
@@ -2737,6 +2745,7 @@ function heroHtml(h) {
     h.undead ? 'is-undead' : '',
     state.placing === h.id ? 'is-placing' : '',
     laeBuffed(h) ? 'is-lae-buff' : '',
+    h.hero === 'laedina' && state.screen === 'battle' ? 'is-lae-aura' : '',
     opPick(h),
     aimers.length ? 'is-aimed' : '',
     state.spot && state.spot.has(h.id) ? 'is-rolling-now' : '',
@@ -2987,9 +2996,10 @@ function partyHtml() {
   const row = (name, ri) => {
     const cells = Array.from({ length: ROW_SIZE }, (_, p) => {
       const h = memberAt(name, p) || state.heroes.find(x => x.dead && x.row === name && x.pos === p);
+      if (h && placingOn() && h.id === state.placing) return `<button class="slot empty cell is-move-target is-place-target" data-action="placeHere" data-id="${name}:${p}" data-cell="${name}:${p}" aria-label="Place here"></button>`;
       if (h && h.charmed && !h.dead) return `<div class="slot empty cell is-charm-gone" title="${h.name} is on their side this turn"><span>♥</span><b>${h.nick || h.name}</b></div>`;
       if (h) return heroHtml(h);
-      if (placingOn()) return `<button class="slot empty cell is-move-target is-place-target" data-action="placeHere" data-id="${name}:${p}" aria-label="Place here"></button>`;
+      if (placingOn()) return `<button class="slot empty cell is-move-target is-place-target" data-action="placeHere" data-id="${name}:${p}" data-cell="${name}:${p}" aria-label="Place here"></button>`;
       return moving && inMoveRange(name, p) ? `<button class="slot empty cell is-move-target" data-action="moveHere" data-id="${name}:${p}" aria-label="Move here"></button>` : `<div class="slot empty cell" data-cell="${name}:${p}"></div>`;
     }).join('');
     return `
@@ -3888,7 +3898,7 @@ window.addEventListener('resize', () => drawAims());
 // ---------- drag and drop (formation) ----------
 var drag = null, dragEndAt = 0; // var: render() reads it and can run before this line
 $app.addEventListener('pointerdown', e => {
-  const canMove = state.screen === 'test' || state.phase === 'formation' || state.screen === 'map' || (state.phase === 'intent' && !state.rolling && !state.using);
+  const canMove = state.screen === 'test' || placingOn() || state.phase === 'formation' || state.screen === 'map' || (state.phase === 'intent' && !state.rolling && !state.using);
   if (!canMove || e.target.closest('.info-btn, .item-gem')) return;
   const el = e.target.closest('[data-drag]');
   if (el) { dropGhosts(); drag = { id: el.dataset.drag, el, x: e.clientX, y: e.clientY, ghost: null }; }
@@ -3933,6 +3943,12 @@ window.addEventListener('pointerup', () => {
     if (d.cell) testDrop(d.id, d.cell); else if (d.id.startsWith('slot:')) testRemove(d.id.slice(5));
     state.test.held = null; return render();
   }
+  if (d.id === 'seat') { // the newcomer's seat: onto a square, or into the trash
+    if (d.cell === 'trash') return placeTrash();
+    if (d.cell && placingOn()) return placeHere(d.cell);
+    return render();
+  }
+  if (placingOn()) return render(); // nobody else moves until the newcomer is placed
   if (d.cell) { const [row, pos] = d.cell.split(':'); moveTo(d.id, row, pos === 'any' ? 'any' : Number(pos)); }
   else render();
 });
