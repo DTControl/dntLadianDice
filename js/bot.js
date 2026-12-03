@@ -85,6 +85,11 @@ const Bot = (() => {
     for (const a of ['Recruit', 'Rage', 'ThickSkin']) { const h = A(a)[0]; if (h && !(a === 'Recruit' && livingHeroes().length >= PARTY_MAX)) { tapHero(h.id); tapHero(h.id); return true; } }
     const ret = A('Retribution').find(h => state.monsters.some(m => m.intent && m.intent.targetId === h.id));
     if (ret) { tapHero(ret.id); tapHero(ret.id); return true; }
+    // SGE specials: Remedy when someone is hurt, Trash on the worst threat (no retuning: just so Auto uses them)
+    const rem = A('Remedy')[0];
+    if (rem && livingHeroes().some(h => h.hp < h.maxHp)) { tapHero(rem.id); tapHero(rem.id); return true; }
+    const tr = A('Silence')[0], worst = livingMonsters().filter(m => m.intent && !m.stunned).sort((a, b) => threat(b) - threat(a))[0];
+    if (tr && worst && threat(worst) >= 3) { tapHero(tr.id); hitMonster(worst.id); return true; }
     // Empower / Boost the biggest attack (before it's spent)
     for (const a of ['Empower', 'Boost']) {
       const h = A(a)[0]; if (!h) continue;

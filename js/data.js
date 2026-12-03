@@ -50,7 +50,7 @@ const HERO_ROWS = [
 
 // ===== Pawns tab =====
 // Pawns and special pawns: no levels, no rerolls. They come from pools (Starter, SGE, ...).
-// Chance = weight inside the pool, as a percent: the five SGE pawns are 18 each (90%), SGE Special 10%.
+// Chance = weight inside the pool, as a percent: the five SGE pawns are 18 each (90%), the five SGE specials 2 each (10%).
 // [Name, Category (Pawn / Special pawn), Pool, Chance, HP, Die, [Side 1 .. Side 6], Notes]
 const PAWN_ROWS = [
   ['Recruit',      'Pawn',         'Starter', 1,  4, 'd6', ['Blank', 'Blank', 'Damage 1', 'Damage 1', 'Shield 1', 'Damage 2'], 'Placeholder weakling. The run\'s 2 starting pawns are drawn from pool Starter.'],
@@ -63,7 +63,12 @@ const PAWN_ROWS = [
   ['Zombie',       'Pawn',         'Undead',  35, 5, 'd6', ['Blank', 'Damage 1', 'Damage 1', 'Damage 2', 'Shield 1', 'Shield 1'], 'Mock undead. Slow and tough.'],
   ['Ghoul',        'Pawn',         'Undead',  20, 4, 'd6', ['Blank', 'Damage 2', 'Damage 2', 'Damage 3', 'Shield 1', 'Blank'], 'Mock undead. The rare, hungry one.'],
   ['Luke Simitar', 'Special pawn', 'LadTown', 1, 10, 'd6', ['Damage 3', 'Damage 3', 'Stun 2', 'Heal 3', 'Blank', 'Blank'], 'Fighter of LadTown. Met as an enemy with two thugs; some shops hire him out. Stun: hit, and that monster loses its turn.'],
-  ['SGE Special',  'Special pawn', 'SGE',     10, 7, 'd6', ['Blank', 'Damage 2', 'Damage 2', 'Shield 2', 'Heal 2', 'Ranged 3 damage'], 'Placeholder. Will become a set of named characters with their own dice and abilities.'],
+  // SGE special pawns (user, 2026-12-03): 10% of SGE pulls, 2% each. HP and the odd filler side are Claude's placeholders.
+  ['Grey',          'Special pawn', 'SGE', 2, 4, 'd6', ['Crossbow 1', 'Crossbow 1', 'Crossbow 2', 'Stealth', 'Stealth', 'Stab 4'], 'Rogue. Low HP, a weak crossbow that reaches the back row, two Stealth sides, and Stab: 4 damage to anyone, back row included.'],
+  ['Blizhard',      'Special pawn', 'SGE', 2, 4, 'd6', ['Damage 1', 'Damage 1', 'Empower 1', 'Empower 2', 'Blank', 'Trash'], 'Cleric. Little frontline sword hits, Empower, and Trash: silences an enemy (it loses its action this turn).'],
+  ['Paleturquoise', 'Special pawn', 'SGE', 2, 4, 'd6', ['Heal 2', 'Heal 2', 'Move 2', 'Move 2', 'Blank', 'Encore'], 'Cleric. Heals, Move 2 (shift any unit, ally or enemy, up to 2 squares), and Encore: an ally uses their die again.'],
+  ['Coconia',       'Special pawn', 'SGE', 2, 4, 'd6', ['Damage 1', 'Empower 1', 'Empower 1', 'Empower 1', 'Blank', 'Remedy'], 'Cleric. One small frontline hit, three Empower 1, and Remedy: the whole party gets Regen 2.'],
+  ['Noir',          'Special pawn', 'SGE', 2, 5, 'd6', ['Move 1', 'Move 1', 'Heal 1', 'Empower 2', 'Empower 2', 'Operate'], 'Cleric. Move 1, Heal 1, Empower 2, and Operate: take a side off one ally\'s die and give it to another ally for the rest of the fight.'],
 ];
 
 // ===== SGE names =====
@@ -344,6 +349,11 @@ const ACTIONS = {
   Boost:        { target: 'hero',    color: '#f2dfa8', ink: '#8a5a12' }, // +N to an ally's unused attack, shield or heal die
   Poison:       { target: 'monster', color: '#cfe8b0', ink: '#3a6a12' }, // that square poisons whoever stands on it, every turn
   ThickSkin:    { target: null,      color: '#cfe0c8', ink: '#2f5a22' }, // instant: shield on himself
+  Silence:      { target: 'monster', color: '#d8d4e8', ink: '#2a2a5a' }, // Blizhard's Trash: that enemy loses its action this turn
+  Move:         { target: 'hero',    color: '#d6e6f2', ink: '#1f3f6a' }, // shift a unit (yours or theirs) up to N squares
+  Encore:       { target: 'hero',    color: '#f2e8c8', ink: '#2a3a7a' }, // an ally who already acted uses their die again
+  Remedy:       { target: null,      color: '#d3ecd5', ink: '#1f4a6a' }, // instant: everyone gets Regen N
+  Operate:      { target: 'hero',    color: '#e8dcf2', ink: '#4a1a5a' }, // move a side from one ally's die to another's (this fight)
   Rewrite:      { target: 'hero',    color: '#f2e8c8', ink: '#6a4a10' }, // set an ally's unused die to any of its sides
   Blank:        { target: null,      color: '#8f979c', ink: '#5a6166' },
 };
@@ -448,7 +458,12 @@ const HERO_LOOKS = {
   'Blue Skirt 2': { color: '#2c4a8c', portrait: 'art/sge/blue_08.png', pics: sgePics('blue'), dieStyle: 'sge', group: 'SGE' },
   'Red Skirt 1':  { color: '#8c2c2c', portrait: 'art/sge/red_01.png', pics: sgePics('red'), dieStyle: 'sge', group: 'SGE' },
   'Red Skirt 2':  { color: '#8c2c2c', portrait: 'art/sge/red_02.png', pics: sgePics('red'), dieStyle: 'sge', group: 'SGE' },
-  'SGE Special':  { color: '#9a7a2a', portrait: 'art/cards/sge_palace.jpg', dieStyle: 'sge', group: 'SGE' },
+  // SGE special pawns: their own art (art/heroes/<key>/art.jpg + face.jpg) and the navy-on-white SGE dice (art/dice/sgex).
+  'Grey':          { color: '#6a6a7a', fullName: 'Grey', role: 'Rogue', portrait: 'art/heroes/grey/face.jpg', dieStyle: 'sgex', group: 'SGE', ultimate: 'Stab 4' },
+  'Blizhard':      { color: '#5a4a8a', fullName: 'Blizhard', role: 'Cleric', portrait: 'art/heroes/blizhard/face.jpg', dieStyle: 'sgex', group: 'SGE', ultimate: 'Trash' },
+  'Paleturquoise': { color: '#2c4a8c', fullName: 'Paleturquoise', role: 'Cleric', portrait: 'art/heroes/paleturquoise/face.jpg', dieStyle: 'sgex', group: 'SGE', ultimate: 'Encore' },
+  'Coconia':       { color: '#2a4ab0', fullName: 'Coconia Natus', role: 'Cleric', portrait: 'art/heroes/coconia/face.jpg', dieStyle: 'sgex', group: 'SGE', ultimate: 'Remedy' },
+  'Noir':          { color: '#5a1a5a', fullName: 'Noir', role: 'Cleric', portrait: 'art/heroes/noir/face.jpg', dieStyle: 'sgex', group: 'SGE', ultimate: 'Operate' },
 };
 
 // ===================================================================
@@ -480,6 +495,15 @@ function parseSide(text) {
   if ((m = body.match(/^stun\s+(\d+)$/i))) return { action: 'Stun', value: Number(m[1]), tags, label: `Stun ${m[1]}` };
   if ((m = body.match(/^thick\s+skin\s+(\d+)$/i))) return { action: 'ThickSkin', value: Number(m[1]), tags, label: `Thick Skin ${m[1]}` };
   if ((m = body.match(/^chomp\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags, face: 'chomp', label: `Chomp ${m[1]}` };
+  // SGE specials
+  if (/^stealth$/i.test(body)) return { action: 'Dodge', value: 0, tags, face: 'stealth', label: 'Stealth' };
+  if ((m = body.match(/^stab\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])], face: `stab_${m[1]}`, label: `Stab ${m[1]}` };
+  if ((m = body.match(/^crossbow\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])], label: `Crossbow ${m[1]}` };
+  if (/^trash$/i.test(body)) return { action: 'Silence', value: 0, tags, face: 'silence', label: 'Trash' };
+  if ((m = body.match(/^move\s+(\d+)$/i))) return { action: 'Move', value: Number(m[1]), tags, face: `move_${m[1]}`, label: `Move ${m[1]}` };
+  if (/^encore$/i.test(body)) return { action: 'Encore', value: 0, tags, face: 'encore', label: 'Encore' };
+  if (/^remedy$/i.test(body)) return { action: 'Remedy', value: 2, tags, face: 'remedy', label: 'Remedy' };
+  if (/^operate$/i.test(body)) return { action: 'Operate', value: 0, tags, face: 'operate', label: 'Operate' };
   if (/^rewrite\s+fate$/i.test(body)) return { action: 'Rewrite', value: 0, tags, label: 'Rewrite Fate' };
   if ((m = body.match(/^backline\s+access\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'pull', ...tags])], face: 'backline', label: `Backline Access ${m[1]}` };
   if ((m = body.match(/^tentacle\s+slam\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', ...tags])], face: 'tentacle', label: `Tentacle Slam ${m[1]}` };
@@ -555,7 +579,7 @@ const POOLS = {};
 for (const [name, category, pool, chance, hp, die, sides, notes] of PAWN_ROWS) {
   const key = keyOf(name);
   const looks = HERO_LOOKS[name] || { color: category === 'Special pawn' ? '#8a6a2e' : '#5d6670', portrait: null };
-  HEROES[key] = { name, role: category, category, pool, tag: tagOf(name), color: looks.color, portrait: looks.portrait, ...heroArt(key, looks), dieStyle: looks.dieStyle || null, pics: looks.pics || null, group: looks.group || null, start: false, items: [],
+  HEROES[key] = { name, role: looks.role || category, fullName: looks.fullName || null, ultimate: looks.ultimate || null, category, pool, tag: tagOf(name), color: looks.color, portrait: looks.portrait, ...heroArt(key, looks), dieStyle: looks.dieStyle || null, pics: looks.pics || null, group: looks.group || null, start: false, items: [],
     levels: { 1: { hp, die, mods: [], sides: sides.map(parseSide) }, 2: null, 3: null }, notes: { 1: notes } };
   (POOLS[pool] = POOLS[pool] || []).push({ key, chance: Number(chance) || 1 });
 }

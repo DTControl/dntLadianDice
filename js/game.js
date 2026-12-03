@@ -85,7 +85,7 @@ function makeMember(heroKey, level, row, items = [], pos = null) {
   const look = def.pics ? sgeLook(def) : null;
   return {
     id: n ? `${heroKey}${n}` : heroKey, hero: heroKey, level, category: def.category, pawn,
-    name: look && look.name ? look.name : n ? `${def.name} ${n}` : def.name, nick: look && look.nick || null, tag: n ? `${def.tag}${n}` : def.tag, role: def.role,
+    name: look && look.name ? look.name : n && !(def.category === 'Special pawn' && n === 1) ? `${def.name} ${n}` : def.name, nick: look && look.nick || null, tag: n ? `${def.tag}${n}` : def.tag, role: def.role,
     die: lv.die, sides: lv.sides, mods: lv.mods, maxHp: lv.hp, hp: lv.hp, row, items,
     pos: pos ?? freePos(row) ?? 0,
     portrait: look ? look.img : Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
@@ -660,6 +660,8 @@ function pickMonsters() {
 
 function setupFight() {
   noteFallenFoes();
+  for (const h of state.heroes) if (h.operated) { const lv = HEROES[h.hero] && HEROES[h.hero].levels[h.level]; if (lv) h.sides = lv.sides; delete h.operated; } // Operate lasts one fight
+  state.moveFoe = null; state.moveBy = null; state.operate = null;
   // Dead stay dead and leave the board. The living heal to full between fights.
   state.fallen.push(...state.heroes.filter(h => h.dead));
   state.heroes = state.heroes.filter(h => !h.dead);
@@ -772,7 +774,7 @@ function hitsOf(m) {
   if (t && t.untargetable) return [];
   const dmg = roll.value + rallyFor(m);
   const el = foeAct(roll).element || m.element;
-  const who = foeAct(roll).row ? livingHeroes().filter(h => h.row === (t ? t.row : 'front') && !h.untargetable && !h.charmed) : t && !t.dead ? [t] : [];
+  const who = foeAct(roll).row ? livingHeroes().filter(h => h.row === (m.intent.row || (t ? t.row : 'front')) && !h.untargetable && !h.charmed) : t && !t.dead ? [t] : [];
   return who.map(h => ({ hero: h, dmg, pierce: !!foeAct(roll).pierce, el }));
 }
 // Shield: goes to the most hurt monster (by share of HP), itself included.
@@ -808,7 +810,7 @@ function startTurn() {
     if (healed) log(`${h.name} regenerates ${healed}.`);
     h.regen--;
   }
-  for (const m of state.monsters) { m.shield = 0; m.stunned = false; } // last turn's monster shields fall off, stuns wear off
+  for (const m of state.monsters) { m.shield = 0; m.stunned = false; m.silenced = false; } // last turn's monster shields fall off, stuns wear off
   for (const h of state.heroes) { h.stunned = !!h.stun; h.stun = 0; } // stunned last turn: no roll this turn
   returnAway(); state.charmSpots = {};
   for (const h of state.heroes) { h.charmed = !!h.seduce && !h.dead; h.seduce = 0; } // seduced last turn: on their side this turn
@@ -816,7 +818,7 @@ function startTurn() {
   for (const m of livingMonsters()) {
     const roll = rollMonster(m);
     const t = isFoeAttack(roll) || foeAct(roll).aims ? aimFor(m, roll) : null;
-    m.intent = { targetId: t ? t.id : null, roll };
+    m.intent = { targetId: t ? t.id : null, roll, row: t ? t.row : 'front' };
   }
   if (state.testMode && state.turn === 1 && state.testOpen && state.testOpen !== 'random') { // test: everyone who can, opens with this side
     for (const m of livingMonsters()) {
@@ -824,7 +826,7 @@ function startTurn() {
       if (i < 0) continue;
       const sd = m.sides[i], roll = { thrown: [{ side: i + 1, kept: true }], side: i + 1, action: sd.action, value: sd.value, pink: sd.pink, face: sd.face };
       const t = isFoeAttack(roll) || foeAct(roll).aims ? aimFor(m, roll) : null;
-      m.intent = { targetId: t ? t.id : null, roll };
+      m.intent = { targetId: t ? t.id : null, roll, row: t ? t.row : 'front' };
     }
   }
   const shields = () => { // a rolled Shield goes up at once, so it protects them during your turn
@@ -1110,7 +1112,7 @@ function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !
 // Back-row monsters can only be hit by Ranged sides, unless nobody is left in their front row.
 function canReach(h, m) {
   if (!h || !m || m.hp <= 0) return false;
-  if (h.roll.action === 'Confuse') return true; // any monster
+  if (h.roll.action === 'Confuse' || h.roll.action === 'Silence' || h.roll.action === 'Move') return true; // any monster
   if (h.roll.action === 'Taunt') return !!(m.intent && isFoeAttack(m.intent.roll) && !foeAct(m.intent.roll).row); // only something that's about to attack
   if (h.roll.action === 'Colossus') return biggest(m);
   if (colAttack(h)) return true; // a whole column: any of them
@@ -1122,7 +1124,7 @@ function canReach(h, m) {
 function snapshot() { state.undo.push(JSON.stringify({ heroes: state.heroes, monsters: state.monsters, bag: state.bag, pawnCount, zones: state.zones || {}, gold: state.gold })); }
 function undo() {
   if (state.anim) return;
-  if (state.selected || state.moving) { state.selected = null; state.moving = null; Sfx.cancel(); return render(); }
+  if (state.selected || state.moving || state.moveFoe) { state.selected = null; state.moving = null; state.moveBy = null; state.moveFoe = null; state.operate = null; Sfx.cancel(); return render(); }
   const last = state.undo.pop();
   if (!last) return;
   const snap = JSON.parse(last);
@@ -1157,6 +1159,13 @@ function selectedAction() {
 // Any unit with an unspent die can skip it and move instead: swap with a unit or step into an empty cell.
 function canMoveNow(h) { return state.phase === 'assign' && h && !h.dead && !h.used && !!h.roll; }
 function moveTargetsOn() { return state.phase === 'assign' && !!state.moving && !state.anim; }
+const ROW_IDX = { front: 0, mid: 1, back: 2 };
+// With a Move die, only squares within its range light up.
+function inMoveRange(row, pos) {
+  if (!state.moveBy) return true;
+  const by = hero(state.moveBy), h = hero(state.moving);
+  return !!(by && h) && Math.abs(ROW_IDX[row] - ROW_IDX[h.row]) + Math.abs(pos - h.pos) <= by.roll.value;
+}
 function startMove() {
   const h = hero(state.selected);
   if (!canMoveNow(h)) return;
@@ -1166,9 +1175,11 @@ function startMove() {
 }
 function moveHere(cell) {
   const h = hero(state.moving);
-  if (!moveTargetsOn() || !canMoveNow(h)) return;
+  const by = state.moveBy ? hero(state.moveBy) : null; // a Move die moves someone else (or herself) up to N squares
+  if (!moveTargetsOn() || !h || h.dead || (!by && !canMoveNow(h))) return;
   const [row, posS] = cell.split(':'); const pos = Number(posS);
   if (h.row === row && h.pos === pos) return;
+  if (by && Math.abs(ROW_IDX[row] - ROW_IDX[h.row]) + Math.abs(pos - h.pos) > by.roll.value) { state.warn = `${by.name} can move ${h.name} up to ${by.roll.value} square${by.roll.value > 1 ? 's' : ''}.`; Sfx.cancel(); return render(); }
   snapshot();
   const other = memberAt(row, pos);
   const was = [h.row, h.pos];
@@ -1182,8 +1193,8 @@ function moveHere(cell) {
     state.warn = bad; Sfx.cancel(); return render();
   }
   state.warn = null;
-  h.used = true;
-  log(other ? `${h.name} swaps places with ${other.name}.` : `${h.name} moves to the ${ROW_NAMES[row].toLowerCase()}.`);
+  if (by) { by.used = true; state.moveBy = null; } else h.used = true;
+  log((by && by !== h ? `${by.name} moves ${h.name}: ` : '') + (other ? `${h.name} swaps places with ${other.name}.` : `${h.name} moves to the ${ROW_NAMES[row].toLowerCase()}.`));
   state.moving = null; state.selected = null;
   Sfx.select();
   afterUse();
@@ -1205,6 +1216,7 @@ function tapHero(id) {
   if (h.roll.action === 'Retribution' && state.selected === id) return retribution(h);
   if (h.roll.action === 'Dodge' && state.selected === id) return dodge(h);
   if (h.roll.action === 'ThickSkin' && state.selected === id) return thickSkin(h);
+  if (h.roll.action === 'Remedy' && state.selected === id) return remedy(h);
   state.selected = state.selected === id ? null : id;
   state.selected ? Sfx.select() : Sfx.cancel();
   render();
@@ -1390,6 +1402,8 @@ function hitMonster(mid, viaLane) {
   if (h.roll.action === 'Poison') return poisonCell(h, m);
   if (h.roll.action === 'Confuse') return confuseMonster(h, m);
   if (h.roll.action === 'Taunt') return tauntMonster(h, m);
+  if (h.roll.action === 'Silence') return silenceMonster(h, m);
+  if (h.roll.action === 'Move') return pickFoeToMove(h, m);
   if (h.roll.action !== 'Damage' && h.roll.action !== 'Colossus' && h.roll.action !== 'Stun') return;
   snapshot();
   const rage = h.rage;
@@ -1514,6 +1528,84 @@ function pullForward(m) {
     log(`${m.label} ${m.name} is dragged to the front. ${swap.label} ${swap.name} is shoved to the back.`);
   } else log(`${m.label} ${m.name} is dragged to the front row.`);
 }
+// Blizhard's Trash: that enemy is silenced and loses its action this turn.
+function silenceMonster(h, m) {
+  snapshot();
+  h.used = true;
+  m.silenced = true; m.stunned = true;
+  log(`${h.name} trashes ${m.label} ${m.name}. Silenced: it loses its action this turn.`);
+  if (!INSTANT) { Sfx.select(); flash(m.id, 'is-confused'); }
+  afterUse();
+}
+// Coconia's Remedy: the whole party gets Regen.
+function remedy(h) {
+  if (state.anim) return;
+  snapshot();
+  h.used = true; state.selected = null;
+  for (const x of livingHeroes()) x.regen = (x.regen || 0) + h.roll.value;
+  log(`${h.name}'s Remedy: everyone gets Regen ${h.roll.value}.`);
+  if (!INSTANT) { for (const x of livingHeroes()) flash(x.id, 'is-raging'); Sfx.reveal && Sfx.reveal(false); }
+  afterUse();
+}
+// Noir's Operate: tap an ally, pick a side off their die, then tap the ally who gets it.
+// It replaces the receiver's worst side (a Blank first). The giver's side turns Blank. Both come back after the fight.
+function operate(h, t) {
+  const op = state.operate;
+  if (!op) {
+    if (t === h || t.charmed) { state.warn = 'Operate: tap another ally to take a side from.'; return render(); }
+    state.warn = null; state.operate = { by: h.id, from: t.id }; state.picking = t.id;
+    return render();
+  }
+  if (op.side == null) return render();
+  const from = hero(op.from);
+  if (!from || t === from || t.charmed) { state.warn = 'Tap a different ally to give the side to.'; return render(); }
+  snapshot();
+  const gift = from.sides[op.side];
+  const worth = sd => sd.action === 'Blank' ? -1 : sd.value || 0;
+  let slot = 0; t.sides.forEach((sd, i) => { if (worth(sd) < worth(t.sides[slot])) slot = i; });
+  from.sides = from.sides.slice(); t.sides = t.sides.slice();
+  const lost = t.sides[slot];
+  t.sides[slot] = gift; from.sides[op.side] = parseSide('Blank');
+  from.operated = true; t.operated = true;
+  h.used = true; state.operate = null; state.warn = null;
+  log(`${h.name} operates: ${sideName(gift)} moves from ${from.name}'s die to ${t.name}'s (replacing ${sideName(lost)}). Until the fight ends.`);
+  if (!INSTANT) { flash(from.id, 'is-confused'); flash(t.id, 'is-raging'); Sfx.reveal && Sfx.reveal(false); }
+  afterUse();
+}
+// A Move die on an enemy: pick it, then a free square up to N steps away on their board.
+function pickFoeToMove(h, m) {
+  state.moveFoe = { by: h.id, id: m.id }; state.warn = `Tap a free square for ${m.label} ${m.name} (up to ${h.roll.value}). Gas squares hurt it at once.`;
+  Sfx.select(); render();
+}
+function foeBands() {
+  const subs = back => Math.max(1, ...state.monsters.filter(m => (m.row === 'back') === back).map(m => (m.sub || 0) + 1));
+  const b = [];
+  for (let s = subs(true) - 1; s >= 0; s--) b.push(['back', s]);
+  for (let s = subs(false) - 1; s >= 0; s--) b.push(['front', s]);
+  return b;
+}
+function foeMoveOk(row, sub, col, bands) {
+  const mf = state.moveFoe; if (!mf || state.phase !== 'assign') return false;
+  const m = state.monsters.find(x => x.id === mf.id), by = hero(mf.by);
+  if (!m || m.hp <= 0 || !by) return false;
+  if (takenCells().has(`${row}:${sub}:${col}`)) return false;
+  bands = bands || foeBands();
+  const li = bands.findIndex(([r, s]) => r === row && s === sub), mi = bands.findIndex(([r, s]) => r === (m.row === 'back' ? 'back' : 'front') && s === (m.sub || 0));
+  return li >= 0 && mi >= 0 && Math.abs(li - mi) + Math.abs(col - m.col) <= by.roll.value;
+}
+function foeMoveHere(cell) {
+  const mf = state.moveFoe; if (!mf) return;
+  const [row, subS, colS] = cell.split(':'); const sub = Number(subS), col = Number(colS);
+  if (!foeMoveOk(row, sub, col)) return;
+  const m = state.monsters.find(x => x.id === mf.id), by = hero(mf.by);
+  snapshot();
+  m.row = row; m.sub = sub; m.col = col;
+  by.used = true; state.moveFoe = null; state.warn = null; state.selected = null;
+  log(`${by.name} shoves ${m.label} ${m.name} to the ${row} row.`);
+  if (zoneAt(m) > 0) { poisonOne(m); log('Straight into the gas.'); if (!INSTANT) { flash(m.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); } } // the gas bites on the way in, and again at turn end
+  else if (!INSTANT) Sfx.select();
+  afterUse();
+}
 // Taunt: that monster must attack the taunter this turn.
 function tauntMonster(h, m) {
   snapshot();
@@ -1537,6 +1629,20 @@ function useOnHero(targetId) {
   if (h.roll.action === 'Untargetable' && t !== h) { state.warn = `${h.name}'s shroud only covers ${h.name}.`; return render(); }
   if (h.roll.action === 'Empower' && !empowerable(t, h)) { state.warn = 'Empower needs an ally with an unused attack die.'; return render(); }
   if (h.roll.action === 'Boost' && !boostable(t, h)) { state.warn = 'Boost needs an ally with an unused attack, shield or heal die.'; return render(); }
+  if (h.roll.action === 'Move') {
+    if (t.charmed) { state.warn = `${t.name} is on their side this turn.`; return render(); }
+    state.warn = null; state.moving = t.id; state.moveBy = h.id; Sfx.select(); // now tap where they go
+    return render();
+  }
+  if (h.roll.action === 'Encore') {
+    if (t === h || !t.used || !t.roll || t.roll.action === 'Blank' || t.roll.action === 'Encore' || t.charmed) { state.warn = 'Encore needs an ally who already used their die this turn.'; return render(); }
+    snapshot(); state.warn = null;
+    h.used = true; t.used = false;
+    log(`${h.name} calls an encore: ${t.name} can use ${sideName(t.roll)} again.`);
+    if (!INSTANT) { flash(t.id, 'is-raging'); Sfx.reveal && Sfx.reveal(false); }
+    return afterUse();
+  }
+  if (h.roll.action === 'Operate') return operate(h, t);
   if (h.roll.action === 'Rewrite') {
     if (!rewritable(t, h)) { state.warn = 'Rewrite Fate needs an ally with an unused die.'; return render(); }
     state.warn = null; state.picking = t.id; state.rewriteBy = h.id; // the side is chosen on the picker
@@ -1623,6 +1729,11 @@ function pickSide(n) {
   state.picking = null;
   if (!h || h.dead) return render();
   n = Number(n);
+  if (state.operate) { // Noir's Operate, step 2: that side is chosen; now tap who gets it
+    state.operate.side = n - 1; state.picking = null;
+    state.warn = `Now tap the ally who gets ${sideName(h.sides[n - 1])}.`;
+    return render();
+  }
   const by = hero(state.rewriteBy);
   if (by) { // Kichiro's Rewrite Fate: the die is set, his own die is spent
     state.rewriteBy = null;
@@ -2271,13 +2382,15 @@ function monsterHtml(m) {
   const dead = m.hp <= 0;
   const target = m.intent && hero(m.intent.targetId);
   const a = selectedAction();
-  const canHit = state.phase === 'assign' && !state.rolling && a && a.target === 'monster' && canReach(hero(state.selected), m) && !colAttack(hero(state.selected));
+  const sel = hero(state.selected);
+  const canHit = state.phase === 'assign' && !state.rolling && !state.moveFoe && !state.moving && a && (a.target === 'monster' || (sel && sel.roll.action === 'Move')) && canReach(sel, m) && !colAttack(sel);
   const hit = state.hits[m.id];
   const shown = aimVisible(m);
   let intent = '';
   if (dead) intent = 'Defeated';
   else if (state.phase === 'formation') intent = m.sides ? `Rank ${'I'.repeat(m.rank || 1)} ${m.role || ''}` : `Hits with ${diceLabel(m)}`;
   else if (m.confused && m.intent) intent = isFoeAttack(m.intent.roll) ? `<b class="m-confused">Confused!</b> Hits itself for <b>${m.intent.roll.value}</b>` : '<b class="m-confused">Confused!</b> Fumbles its turn';
+  else if (m.silenced) intent = '<b class="m-confused">Silenced!</b> Loses its turn';
   else if (m.stunned) intent = '<b class="m-confused">Stunned!</b> Loses its turn';
   else if (willFlee(m)) intent = `<b>Flees the gas</b> instead of attacking`;
   else if (cancelled(m)) intent = `<s>Hits ${hero(m.intent.targetId).name}</s> <b>Cancelled</b>`;
@@ -2413,7 +2526,7 @@ function heroHtml(h) {
     h.used && state.phase !== 'enemy' ? 'is-used' : '', // everyone stands back up when the monsters strike
     state.selected === h.id ? 'is-selected' : '',
     state.moving === h.id ? 'is-moving' : '',
-    moveTargetsOn() && h.id !== state.moving ? 'is-move-target' : '',
+    moveTargetsOn() && h.id !== state.moving && inMoveRange(h.row, h.pos) ? 'is-move-target' : '',
     state.hits[h.id] ? 'is-hit' : '',
     usingItem || targeting ? 'is-healable' : '',
     canMove ? 'is-movable' : '',
@@ -2426,7 +2539,7 @@ function heroHtml(h) {
     assign && state.selected && state.selected !== h.id && !targeting && !moveTargetsOn() ? 'is-faded' : '',
   ].join(' ');
   let action = '', enabled = false;
-  if (moveTargetsOn() && h.id !== state.moving) { action = 'moveHere'; enabled = true; }
+  if (moveTargetsOn() && h.id !== state.moving && inMoveRange(h.row, h.pos)) { action = 'moveHere'; enabled = true; }
   else if (canMove) { action = 'swap'; enabled = true; }
   else if (usingItem) { action = 'use'; enabled = true; }
   else if (rolling) { action = 'lock'; enabled = !!r && (!h.pawn || RULES.pawnsCanReroll); }
@@ -2507,6 +2620,13 @@ function sideHelp(sd) {
   if (sd.action === 'Stun') return `Hit a front-row monster for ${sd.value} and stun it: it loses its turn. Only from the frontline.`;
   if (sd.action === 'Damage' && tg.includes('ranged') && elementOf(sd) === 'Fire') return `Throw a firebolt: ${sd.value} damage and +1 Burn. Ranged: works from any row and reaches the back row.`;
   if (sd.label === 'Necromancy') return 'Tap twice: an undead rises from the grave and joins the party (Skeleton, Zombie or the rare Ghoul).';
+  if (sd.face === 'stealth') return 'Tap twice: she slips into the shadows. Attacks on her this turn are cancelled.';
+  if (sd.face && sd.face.startsWith('stab_')) return `Stab: ${sd.value} damage to any monster, back row included. Works from any row.`;
+  if (sd.action === 'Silence') return 'Trash: tap any monster. It is silenced and loses its action this turn.';
+  if (sd.action === 'Move') return `Tap any unit, yours or theirs, then a square up to ${sd.value} away. Use it to pull an ally out of a row that is about to get hit, or shove an enemy onto a poison square (it takes the gas at once, and again at turn end).`;
+  if (sd.action === 'Encore') return 'Tap an ally who already used their die this turn: they use it again.';
+  if (sd.action === 'Remedy') return `Tap twice: the whole party gets Regen ${sd.value} (heals ${sd.value} next turn, then ${sd.value - 1}...).`;
+  if (sd.action === 'Operate') return 'Tap an ally, pick one side of their die, then tap another ally: that side replaces their worst side (a Blank first). The giver gets a Blank there. Lasts until the fight ends.';
   if (sd.action === 'Dodge') return 'Tap twice: he dodges. Attacks on him this turn are cancelled.';
   if (sd.action === 'Boost') return `Tap an ally with an unused attack, shield or heal die: +${sd.value} to it.`;
   if (sd.action === 'Rewrite') return 'Tap an ally with an unused die, then pick any side of their die. Their die becomes that side.';
@@ -2656,7 +2776,7 @@ function partyHtml() {
       const h = memberAt(name, p) || state.heroes.find(x => x.dead && x.row === name && x.pos === p);
       if (h && h.charmed && !h.dead) return `<div class="slot empty cell is-charm-gone" title="${h.name} is on their side this turn"><span>♥</span><b>${h.nick || h.name}</b></div>`;
       if (h) return heroHtml(h);
-      return moving ? `<button class="slot empty cell is-move-target" data-action="moveHere" data-id="${name}:${p}" aria-label="Move here"></button>` : `<div class="slot empty cell" data-cell="${name}:${p}"></div>`;
+      return moving && inMoveRange(name, p) ? `<button class="slot empty cell is-move-target" data-action="moveHere" data-id="${name}:${p}" aria-label="Move here"></button>` : `<div class="slot empty cell" data-cell="${name}:${p}"></div>`;
     }).join('');
     return `
     <div class="row-wrap">
@@ -2892,8 +3012,8 @@ function overlayHtml() {
     const h = hero(state.picking);
     const faces = h.sides.map((sd, i) => `<button class="pick-side" data-action="pickSide" data-id="${i + 1}">${faceHtml(sd, 'big', '', dieStyleOf(h))}<span>${sideName(sd)}</span></button>`).join('');
     return `<div class="overlay"><div class="panel ornate">
-      ${state.rewriteBy ? `<img class="pick-ult" src="${art('art/dice/kichiro/rewrite.png')}" alt="">` : icon('eye', 'big')}<h2>${state.rewriteBy ? 'Rewrite Fate' : 'Roll Picker'}</h2>
-      <p>${state.rewriteBy ? `Kichiro turns ${h.name}'s die to any side. Which one?` : `Where does ${h.name}'s die land?`}</p>
+      ${state.operate ? `<img class="pick-ult" src="${art('art/dice/sgex/operate.png')}" alt="">` : state.rewriteBy ? `<img class="pick-ult" src="${art('art/dice/kichiro/rewrite.png')}" alt="">` : icon('eye', 'big')}<h2>${state.operate ? 'Operate' : state.rewriteBy ? 'Rewrite Fate' : 'Roll Picker'}</h2>
+      <p>${state.operate ? `${hero(state.operate.by).name} takes one side off ${h.name}'s die. Which one? (It comes back after this fight.)` : state.rewriteBy ? `Kichiro turns ${h.name}'s die to any side. Which one?` : `Where does ${h.name}'s die land?`}</p>
       <div class="pick-sides-grid">${faces}</div>
       <button class="btn" data-action="cancelPick">Cancel</button>
     </div></div>`;
@@ -3107,7 +3227,8 @@ function enemyBoardHtml() {
     const gas = z[`${row}:${sub}:${c}`];
     const charm = Object.entries(state.charmSpots || {}).find(([id, p]) => p.row === row && p.sub === sub && p.col === c && hero(id) && hero(id).charmed && !hero(id).dead);
     const body = charm ? charmedHtml(hero(charm[0])) : at && at.hp > 0 ? monsterHtml(at) : at ? monsterHtml(at) : '';
-    return `<div class="eb-cell ${GRASS(k++)}${gas ? ' has-gas' : ''}">${gas ? `<i class="gas"></i><i class="gas g2"></i><span class="gas-n" title="Poison: ${gas} damage each turn to whoever stands here">☠${gas}</span>` : ''}${body}</div>`;
+    const mv = foeMoveOk(row, sub, c, bands);
+    return `<div class="eb-cell ${GRASS(k++)}${gas ? ' has-gas' : ''}">${mv ? `<button class="eb-move" data-action="foeMoveHere" data-id="${row}:${sub}:${c}" aria-label="Move here"><span>${gas ? '☠' : '▼'}</span></button>` : ''}${gas ? `<i class="gas"></i><i class="gas g2"></i><span class="gas-n" title="Poison: ${gas} damage each turn to whoever stands here">☠${gas}</span>` : ''}${body}</div>`;
   }).join('')}</div>`);
   // A column attack picks a lane: three tall glowing strips over the board.
   const h = hero(state.selected);
@@ -3241,7 +3362,7 @@ function screenHtml() {
     const strip = set => `<div class="sge-strip">${sgePics(set).map(p => `<span class="sge-face" data-name="${p.name}" title="${p.title} ${p.name}" tabindex="0"><img src="${art(p.img)}" alt="${p.title} ${p.name}"><b>${p.name}</b></span>`).join('')}</div>`;
     return `<div class="sub-screen"><h2 class="sub-title">SGE pawns</h2>
       <img class="sge-banner" src="${art('art/cards/sge_palace.jpg')}" alt="">
-      <p class="sge-intro">Laedina's summons. 90% a pawn, 10% a special pawn. Each pull gets a random face and a name.</p>
+      <p class="sge-intro">Laedina's summons. 90% a pawn, each with a random face and name. 10% a special pawn: Grey, Blizhard, Paleturquoise, Coconia or Noir, 2% each. If Laedina falls, they fall with her.</p>
       <ul class="bag">${rows}</ul>
       <p class="sge-intro">Recruits</p>${strip('recruit')}<p class="sge-intro">Blue Skirts</p>${strip('blue')}<p class="sge-intro">Red Skirts</p>${strip('red')}
       <button class="btn" data-action="${state.sgeBack || 'heroes'}">Back</button></div>`;
@@ -3548,7 +3669,8 @@ $app.addEventListener('click', e => {
     case 'eventPick': return eventPick(id);
     case 'sell': return sellHero(id);
     case 'pickSide': return pickSide(id);
-    case 'cancelPick': state.picking = null; state.rewriteBy = null; return render();
+    case 'cancelPick': state.picking = null; state.rewriteBy = null; state.operate = null; return render();
+    case 'foeMoveHere': return foeMoveHere(id);
     case 'colTab': state.colTab = id; return render();
     case 'playAnim': return playAnim(id);
     case 'notice': return closeNotice();

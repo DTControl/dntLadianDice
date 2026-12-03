@@ -1923,3 +1923,9 @@ img { -webkit-user-drag: none; user-drag: none; }
 .dc2.s-conf .sm-palace .dc-conf img.r { animation: dc4-burst-r 2s cubic-bezier(.15,.9,.3,1) both; }
 @keyframes dc4-burst-l { 0% { opacity: 0; transform: translateX(-30%) scale(.7); } 15% { opacity: 1; } 60% { opacity: 1; transform: translateX(0) scale(1); } 100% { opacity: 0; transform: translateX(0) scale(1.1); } }
 @keyframes dc4-burst-r { 0% { opacity: 0; transform: translateX(30%) scale(.7); } 15% { opacity: 1; } 60% { opacity: 1; transform: translateX(0) scale(1); } 100% { opacity: 0; transform: translateX(0) scale(1.1); } }
+
+/* Move die on the enemy board: free squares in range */
+.eb-move { position: absolute; inset: 4px; z-index: 6; display: grid; place-items: center; background: rgba(120, 170, 255, .16); border: 2px dashed #9fc4ff; cursor: pointer; animation: eb-move-pulse 1.1s ease-in-out infinite; }
+.eb-move span { color: #dfeaff; font: 700 18px/1 var(--font-display); text-shadow: 1px 1px 0 #000; }
+.eb-cell.has-gas .eb-move { border-color: #b6ff7a; background: rgba(150, 255, 110, .14); }
+@keyframes eb-move-pulse { 50% { background: rgba(120, 170, 255, .3); } }
