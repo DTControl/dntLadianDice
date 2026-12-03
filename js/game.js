@@ -90,6 +90,7 @@ function makeMember(heroKey, level, row, items = [], pos = null) {
     pos: pos ?? freePos(row) ?? 0,
     portrait: look ? look.img : Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
     dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false, wards: [], rage: false, reflect: 0, regen: 0,
+    undead: def.pool === 'Undead' || undefined, // anything from Edgar's grave counts as undead (skull + aura)
   };
 }
 
@@ -660,7 +661,6 @@ function pickMonsters() {
 
 function setupFight() {
   noteFallenFoes();
-  for (const h of state.heroes) if (h.operated) { const lv = HEROES[h.hero] && HEROES[h.hero].levels[h.level]; if (lv) h.sides = lv.sides; delete h.operated; } // Operate lasts one fight
   state.moveFoe = null; state.moveBy = null; state.operate = null;
   // Dead stay dead and leave the board. The living heal to full between fights.
   state.fallen.push(...state.heroes.filter(h => h.dead));
@@ -1312,7 +1312,37 @@ async function recruit(h, roomMade) {
   state.heroes.push(r);
   state.undo = []; // a summon is final: no undoing your way to a better pull
   log(`${h.name} ${label === 'Necromancy' ? 'raises' : 'summons'} ${r.name}${r.category === 'Special pawn' ? ' (special!)' : ''}. They roll next turn.`);
+  startPlacing(r);
   afterUse();
+}
+
+// After anyone joins mid-fight: the player places them on any free square, keeps them where they landed, or trashes them.
+function startPlacing(r) { if (!INSTANT || state.placingInTests) { state.placing = r.id; state.warn = null; } }
+function placingOn() { return !!state.placing && !!hero(state.placing) && !state.anim; }
+function placeHere(cell) {
+  const h = hero(state.placing); if (!h) { state.placing = null; return render(); }
+  const [row, pos] = cell.split(':');
+  const was = [h.row, h.pos];
+  moveTo(h.id, row, Number(pos));
+  if (state.warn) return; // that spot breaks the formation: stay in placing mode, the warning says why
+  if (h.row !== was[0] || h.pos !== was[1]) { state.placing = null; Sfx.select(); flash(h.id, 'is-placed'); render(); }
+}
+function placeKeep() { const h = hero(state.placing); state.placing = null; state.warn = null; if (h) flash(h.id, 'is-placed'); render(); }
+function placeTrash() {
+  const h = hero(state.placing); state.placing = null; state.warn = null;
+  if (!h) return render();
+  state.heroes = state.heroes.filter(x => x !== h);
+  log(`${h.name} ${h.undead ? 'is put back in the grave' : 'is sent home'}.`);
+  Sfx.cancel && Sfx.cancel();
+  afterUse();
+}
+function placeControlsHtml() {
+  const h = hero(state.placing);
+  return `<p class="hint is-place"><b class="hint-who">${h.nick || h.name}</b> just joined. Tap a glowing square to place them, keep them where they landed, or trash them. ${state.warn ? `<span class="warn">${state.warn}</span>` : ''}</p>
+    <div class="btns">
+      <button class="btn primary" data-action="placeKeep">✓ Keep here</button>
+      <button class="btn is-danger" data-action="placeTrash" data-tip="Trash ${escA(h.name)}" data-tip-b="${h.undead ? 'Back in the grave. Gone for good.' : 'Sent home. Gone for good.'} Frees the square.">🗑 Trash</button>
+    </div>`;
 }
 
 // The gacha pull: gold spotlight, the palace flashes, "Help is coming..", then the portrait drops in.
@@ -1557,30 +1587,49 @@ function remedy(h) {
   if (!INSTANT) { for (const x of livingHeroes()) flash(x.id, 'is-raging'); Sfx.reveal && Sfx.reveal(false); }
   afterUse();
 }
-// Noir's Operate: tap an ally, pick a side off their die, then tap the ally who gets it.
-// It replaces the receiver's worst side (a Blank first). The giver's side turns Blank. Both come back after the fight.
+// Noir's Operate (ultimate): cut the rolled face out of one ally's die and stitch it over the rolled face of another. For good.
+// Step 1: tap a rolled, unused die (the donor). Step 2: tap another rolled, unused die (the patient).
+// The patient's die keeps that face for the rest of the run and can use it right now. The donor's face becomes a Blank, also for good.
+const opDonor = (t, h) => !!(t && !t.dead && t !== h && !t.charmed && t.roll && !t.used && t.roll.action !== 'Blank' && t.roll.action !== 'Operate');
+const opPatient = (t, h, from) => !!(t && !t.dead && t !== h && t !== from && !t.charmed && t.roll && !t.used);
+function rolledIndex(t) {
+  const k = (t.roll.thrown || []).find(x => x.kept);
+  if (k && k.side >= 1 && k.side <= t.sides.length) return k.side - 1;
+  const i = t.sides.findIndex(sd => sd.action === t.roll.action && (sd.value || 0) === ((t.roll.value || 0) - (t.roll.passive || 0) - (t.roll.lae || 0)));
+  return i >= 0 ? i : 0;
+}
+function opPick(t) {
+  const h = hero(state.selected);
+  if (!h || !h.roll || h.roll.action !== 'Operate' || h.used || state.phase !== 'assign') return '';
+  const op = state.operate && state.operate.by === h.id ? state.operate : null;
+  if (op && op.from === t.id) return 'is-op-donor';
+  return (op ? opPatient(t, h, hero(op.from)) : opDonor(t, h)) ? 'is-op-target' : '';
+}
 function operate(h, t) {
-  const op = state.operate;
+  const op = state.operate && state.operate.by === h.id ? state.operate : null;
   if (!op) {
-    if (t === h || t.charmed) { state.warn = 'Operate: tap another ally to take a side from.'; return render(); }
-    state.warn = null; state.operate = { by: h.id, from: t.id }; state.picking = t.id;
+    if (!opDonor(t, h)) { state.warn = 'Operate: first tap an ally whose die is rolled and unused. That face gets cut out.'; return render(); }
+    state.warn = null; state.operate = { by: h.id, from: t.id }; Sfx.select();
     return render();
   }
-  if (op.side == null) return render();
   const from = hero(op.from);
-  if (!from || t === from || t.charmed) { state.warn = 'Tap a different ally to give the side to.'; return render(); }
+  if (t === from) { state.operate = null; return render(); } // tap the donor again to put it back
+  if (!opPatient(t, h, from)) { state.warn = 'Now tap a different ally whose die is rolled and unused. Their face gets replaced.'; return render(); }
   snapshot();
-  const gift = from.sides[op.side];
-  const worth = sd => sd.action === 'Blank' ? -1 : sd.value || 0;
-  let slot = 0; t.sides.forEach((sd, i) => { if (worth(sd) < worth(t.sides[slot])) slot = i; });
-  from.sides = from.sides.slice(); t.sides = t.sides.slice();
-  const lost = t.sides[slot];
-  t.sides[slot] = gift; from.sides[op.side] = parseSide('Blank');
-  from.operated = true; t.operated = true;
+  const gi = rolledIndex(from), ti = rolledIndex(t);
+  const gift = { ...from.sides[gi] }, lost = t.sides[ti];
+  from.sides = from.sides.map(x => ({ ...x })); t.sides = t.sides.map(x => ({ ...x }));
+  t.sides[ti] = gift; from.sides[gi] = parseSide('Blank');
+  t.roll = { ...gift, thrown: t.roll.thrown || [] }; // the patient can use it right away
+  from.roll = { ...parseSide('Blank'), thrown: from.roll.thrown || [] }; from.used = true;
+  from.operated = (from.operated || 0) + 1; t.operated = (t.operated || 0) + 1;
   h.used = true; state.operate = null; state.warn = null;
-  log(`${h.name} operates: ${sideName(gift)} moves from ${from.name}'s die to ${t.name}'s (replacing ${sideName(lost)}). Until the fight ends.`);
-  if (!INSTANT) { flash(from.id, 'is-confused'); flash(t.id, 'is-raging'); Sfx.reveal && Sfx.reveal(false); }
-  afterUse();
+  log(`${h.name} operates: ${sideName(gift)} is cut from ${from.name}'s die and stitched onto ${t.name}'s (replacing ${sideName(lost)}). For good.`);
+  if (INSTANT) return afterUse();
+  state.anim = true; render();
+  flash(from.id, 'is-cut'); Sfx.hit && Sfx.hit();
+  fly(portraitOf(from.id), portraitOf(t.id), art(faceArt(gift, dieStyleOf(from)) || 'art/dice/sgex/operate.png'), { size: 56 })
+    .then(() => { state.anim = false; flash(t.id, 'is-stitched'); Sfx.reveal && Sfx.reveal(true); afterUse(); });
 }
 // A Move die on an enemy: pick it, then a free square up to N steps away on their board.
 function pickFoeToMove(h, m) {
@@ -1874,7 +1923,13 @@ async function endTurn() {
       for (const x of hits) mark(portraitOf(x.hero.id), CLAW);
     }
     state.hits = {};
-    for (const { hero: t, dmg: raw, pierce, el } of hits) {
+    for (let { hero: t, dmg: raw, pierce, el } of hits) {
+      const cover = coverFor(t);
+      if (cover) { // Laedina's passive: one of her girls takes it
+        log(`${cover.name} throws herself in front of ${t.name}!`);
+        if (!INSTANT) { flash(t.id, 'is-covered'); flash(cover.id, 'is-cover'); fly(portraitOf(t.id), portraitOf(cover.id), art('art/dice/laedina/untargetable.png'), { size: 40 }); Sfx.block(); await pause(420); }
+        t = cover;
+      }
       if (el && (t.wards || []).includes(el)) { // an element shield blocks it all
         log(`${t.name}'s ${el} shield blocks ${m.label} ${m.name}'s ${el} attack.`);
         if (!INSTANT) Sfx.block();
@@ -2148,6 +2203,7 @@ async function necromancy(h, roomMade) {
   if (!INSTANT) { state.anim = true; render(); await graveCall(r, tier); state.anim = false; }
   state.heroes.push(r);
   state.undo = [];
+  startPlacing(r);
   log(`${h.name} digs up ${r.name}${tier === 'skeleton' ? '' : tier === 'ours' ? ', back from the dead' : tier === 'foe' ? ', an enemy no more' : ' (rare!)'}. Undead: falls if ${h.name} falls. They roll next turn.`);
   afterUse();
 }
@@ -2491,7 +2547,9 @@ function dieBadge(h) {
   const tip = r.action === 'Recruit' ? `Recruit ${r.pool}` : `${r.action}${r.value ? ' ' + r.value : ''}${r.text ? ' (' + r.text + ')' : ''}${isRanged(r) ? ', ranged' : ''}${reach ? ': can\'t reach from the back' : ''}`;
   const bonus = r.thrown.some(t => t.bonus) ? ' is-bonus' : '';
   const pic = faceArt(r, dieStyleOf(h));
-  if (pic) return `<div class="die badge face${reach}${bonus}" title="${tip}" data-die="${h.id}"><img src="${art(pic)}" alt=""></div>`;
+  const shown = pic && pic.match(/_(\d+)\.png$/), real = shown && Number(shown[1]) !== r.value ? `<b class="db-val">${r.value}</b>` : ''; // the face art tops out: the real number on top
+  const buff = r.lae ? ' is-lae' : r.passive ? ' is-passive' : '';
+  if (pic) return `<div class="die badge face${reach}${bonus}${buff}" title="${tip}" data-die="${h.id}"><img src="${art(pic)}" alt="">${real}</div>`;
   return `<div class="die badge${reach}${bonus}" title="${tip}" data-die="${h.id}" style="background:${bonus ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : NO_NUMBER[r.action] || r.value}</div>`;
 }
 
@@ -2543,6 +2601,9 @@ function heroHtml(h) {
     h.untargetable ? 'is-untargetable' : '',
     h.charmed ? 'is-charmed' : '',
     h.undead ? 'is-undead' : '',
+    state.placing === h.id ? 'is-placing' : '',
+    laeBuffed(h) ? 'is-lae-buff' : '',
+    opPick(h),
     aimers.length ? 'is-aimed' : '',
     state.spot && state.spot.has(h.id) ? 'is-rolling-now' : '',
     assign && !state.selected && usable(h) ? 'is-ready' : '',
@@ -2560,7 +2621,7 @@ function heroHtml(h) {
       <button class="h-body" data-action="${action}" data-id="${action === 'moveHere' ? `${h.row}:${h.pos}` : h.id}" ${enabled ? '' : 'disabled'}
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
         <div class="h-name">${h.nick || h.name}</div>
-        ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}${h.undead ? undeadMark(h) : ''}</div>`; })()}
+        ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}${h.undead ? undeadMark(h) : ''}${laeBuffed(h) ? '<i class="tk-lae" title="Next to Laedina: +2 to her skills">+2</i>' : ''}</div>`; })()}
         ${(() => { const inc = incoming(h); return hearts(h.hp, h.maxHp, { threat: inc.hp, shield: h.shield, shieldThreat: inc.shield, warded: (h.wards || []).length > 0 }); })()}
         ${h.charmed ? '<div class="h-charm" title="Seduced: this turn the die works for the enemy. Back next turn.">♥ Seduced</div>' : ''}
         ${h.untargetable || h.stunned || h.rage || h.reflect || h.regen || (h.wards || []).length ? `<div class="h-foot">
@@ -2640,7 +2701,7 @@ function sideHelp(sd) {
   if (sd.action === 'Move') return `Tap any unit, yours or theirs, then a square up to ${sd.value} away. Use it to pull an ally out of a row that is about to get hit, or shove an enemy onto a poison square (it takes the gas at once, and again at turn end).`;
   if (sd.action === 'Encore') return 'Tap an ally who already used their die this turn: they use it again.';
   if (sd.action === 'Remedy') return `Tap twice: the whole party gets Regen ${sd.value} (heals ${sd.value} next turn, then ${sd.value - 1}...).`;
-  if (sd.action === 'Operate') return 'Tap an ally, pick one side of their die, then tap another ally: that side replaces their worst side (a Blank first). The giver gets a Blank there. Lasts until the fight ends.';
+  if (sd.action === 'Operate') return 'Surgery, for good. Tap an ally whose die is rolled: that face is cut out of their die (it becomes a Blank). Then tap another ally with a rolled die: their rolled face is replaced by the cut one, for the rest of the run, and they can use it right now.';
   if (sd.action === 'Dodge') return 'Tap twice: he dodges. Attacks on him this turn are cancelled.';
   if (sd.action === 'Boost') return `Tap an ally with an unused attack, shield or heal die: +${sd.value} to it.`;
   if (sd.action === 'Rewrite') return 'Tap an ally with an unused die, then pick any side of their die. Their die becomes that side.';
@@ -2794,6 +2855,7 @@ function partyHtml() {
       const h = memberAt(name, p) || state.heroes.find(x => x.dead && x.row === name && x.pos === p);
       if (h && h.charmed && !h.dead) return `<div class="slot empty cell is-charm-gone" title="${h.name} is on their side this turn"><span>♥</span><b>${h.nick || h.name}</b></div>`;
       if (h) return heroHtml(h);
+      if (placingOn()) return `<button class="slot empty cell is-move-target is-place-target" data-action="placeHere" data-id="${name}:${p}" aria-label="Place here"></button>`;
       return moving && inMoveRange(name, p) ? `<button class="slot empty cell is-move-target" data-action="moveHere" data-id="${name}:${p}" aria-label="Move here"></button>` : `<div class="slot empty cell" data-cell="${name}:${p}"></div>`;
     }).join('');
     return `
@@ -2830,6 +2892,7 @@ const settingsBtn = () => `<button class="btn cb-settings" data-action="title" a
 const autoBtn = () => state.screen === 'battle' && !['won', 'lost', 'victory'].includes(state.phase)
   ? `<button class="btn cb-auto ${state.auto ? 'is-on' : ''}" data-action="auto" aria-pressed="${!!state.auto}" title="Let the AI play this fight">${state.auto ? '■ Auto' : '▶ Auto'}</button>` : '';
 function controlsHtml() {
+  if (placingOn() && state.screen === 'battle') return placeControlsHtml();
   const out = controlsFor().replace('<div class="btns">', '<div class="btns">' + autoBtn());
   return out.includes('<div class="btns">') ? out.replace(/<\/div>\s*$/, settingsBtn() + '</div>') : out + `<div class="btns">${state.screen === 'map' ? itemsBtn() : ''}${settingsBtn()}</div>`;
 }
@@ -2894,6 +2957,9 @@ function controlsFor() {
       };
       hint = `<b class="hint-who">${h.name}</b> ${usable(h) ? verb[h.roll.action] || '' : outOfReach(h) ? 'can\'t reach from here, but can Move.' : verb.Blank}${usable(h) ? ' <span class="muted">Or Move instead.</span>' : ''}`;
     }
+    if (h && h.roll && h.roll.action === 'Operate' && !h.used) hint = state.operate && state.operate.by === h.id
+      ? `<b class="hint-who">Operate</b> Cutting <b>${sideName(hero(state.operate.from).roll)}</b> out of ${hero(state.operate.from).name}'s die. Now tap the ally whose rolled face it replaces, for good. <span class="muted">Tap ${hero(state.operate.from).name} again to undo.</span>`
+      : `<b class="hint-who">Operate</b> Tap an ally whose die is rolled: that face gets cut out of their die. <span class="muted">Then you pick who gets it.</span>`;
     if (state.moving) hint = `<b class="hint-who">${hero(state.moving).name}</b> Tap a cell or a unit to move there (swap). This uses their die.`;
     if (state.warn && !state.moving) hint = `<span class="warn">${state.warn}</span>`;
     if (!h) hint = left ? 'Pick anyone with a die to use it, in any order.' : 'All dice used. End the turn when you\'re ready.';
@@ -3123,7 +3189,22 @@ Tray.onTapEmpty = (x, y) => {
 function undeadOnField() {
   return (state.heroes || []).filter(h => !h.dead && h.undead).length + (state.monsters || []).filter(m => m.hp > 0 && (m.undead || /undead|skeleton/i.test(m.kind || m.name || ''))).length;
 }
+const isSGE = h => !!(h && HEROES[h.hero] && HEROES[h.hero].group === 'SGE');
+const laedinaOf = () => (state.heroes || []).find(x => x.hero === 'laedina' && !x.dead && !x.charmed);
+const nextTo = (a, b) => (a.row === b.row && Math.abs(a.pos - b.pos) === 1) || (a.pos === b.pos && Math.abs(ROW_IDX[a.row] - ROW_IDX[b.row]) === 1);
+function laeBuffed(h) { const L = state.screen === 'battle' && laedinaOf(); return !!(L && isSGE(h) && !h.dead && !h.charmed && nextTo(h, L)); }
+// Laedina's passive: a hit on her lands on one of her girls instead (random living SGE member).
+function coverFor(t) {
+  if (!t || t.hero !== 'laedina' || t.dead || t.charmed) return null;
+  const girls = livingHeroes().filter(x => x !== t && isSGE(x) && !x.charmed);
+  return girls.length ? pick(girls) : null;
+}
 function applyPassives() {
+  for (const h of state.heroes || []) { // Laedina's girls standing next to her: +2 to their rolled side
+    if (!h.roll || h.used || !h.roll.value || !isSGE(h)) continue;
+    const want = laeBuffed(h) ? 2 : 0, had = h.roll.lae || 0;
+    if (want !== had) { h.roll.value += want - had; h.roll.lae = want; }
+  }
   for (const h of state.heroes || []) {
     const def = HEROES[h.hero];
     if (!def || !def.passive || def.passive.id !== 'undeadBoost' || h.dead || !h.roll || h.used || !h.roll.value) continue;
@@ -3156,6 +3237,7 @@ function render() {
   if (state.screen === 'battle') drawAims(); else $('aims').innerHTML = '';
   if (state.screen === 'map') walkOn();
   if (document.querySelector('.hcard canvas.poly-die')) polyLoop();
+  if (state.auto && state.placing) state.placing = null; // Auto keeps newcomers where they land
   if (state.auto && typeof Bot !== 'undefined') Bot.tick();
 }
 
@@ -3762,6 +3844,7 @@ $app.addEventListener('click', e => {
   const el = e.target.closest('[data-action], [data-stop]');
   if (!el || el.disabled || el.hasAttribute('data-stop')) return; // taps inside the bag panel don't close it
   const id = el.dataset.id;
+  if (placingOn() && !['placeHere', 'placeKeep', 'placeTrash', 'card', 'closeCard', 'side', 'artOnly', 'settings', 'closeSettings'].includes(el.dataset.action)) return; // place the newcomer first
   if (state.anim || state.phase === 'enemy') { if (!['card', 'closeCard', 'side', 'title'].includes(el.dataset.action)) return; }
   state.hits = {}; state.heals = {}; // old damage numbers shouldn't replay on every tap
   switch (el.dataset.action) {
@@ -3783,6 +3866,9 @@ $app.addEventListener('click', e => {
     case 'tap': return tapHero(id);
     case 'move': return startMove();
     case 'moveHere': return moveHere(id);
+    case 'placeHere': return placeHere(id);
+    case 'placeKeep': return placeKeep();
+    case 'placeTrash': return placeTrash();
     case 'deselect': return cancelSelect();
     case 'undo': return undo();
     case 'auto': return Bot.toggle();

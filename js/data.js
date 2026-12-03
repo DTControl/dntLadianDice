@@ -395,9 +395,13 @@ const KITE_STYLES = new Set(['gideon', 'kalius']);
 function faceArt(sd, style) {
   const name = faceName(sd);
   if (!name) return null;
-  for (const st of String(style || '').split(',').filter(Boolean)) // "laedina_card,laedina": first style that has the face
-    if (typeof ART_DATA !== 'undefined' && ART_DATA[`art/dice/${st}/${name}.png`]) return `art/dice/${st}/${name}.png`;
-  return `art/dice/${KIT_FACE[name] || name}.png`;
+  const has = f => typeof ART_DATA === 'undefined' || !!ART_DATA[f];
+  const look = nm => { for (const st of String(style || '').split(',').filter(Boolean)) if (typeof ART_DATA !== 'undefined' && ART_DATA[`art/dice/${st}/${nm}.png`]) return `art/dice/${st}/${nm}.png`; return null; };
+  const hit = look(name); if (hit) return hit; // "laedina_card,laedina": first style that has the face
+  const kit = `art/dice/${KIT_FACE[name] || name}.png`; if (has(kit)) return kit;
+  const m = name.match(/^(.+)_(\d+)$/); // a boosted number past the drawn faces: the biggest face of that kind (the badge shows the real number)
+  if (m) for (let n = Number(m[2]) - 1; n >= 1; n--) { const f = look(`${m[1]}_${n}`) || (has(`art/dice/${m[1]}_${n}.png`) ? `art/dice/${m[1]}_${n}.png` : null); if (f) return f; }
+  return kit;
 }
 // Monster dice: plain numbered faces (the number is the damage).
 function monsterFaceArt(n) { return n >= 1 && n <= 6 ? `art/dice/damage_${n}.png` : null; }
@@ -438,7 +442,8 @@ const DICE = { d6: { sides: 6 }, d8: { sides: 8 }, d10: { sides: 10 } };
 const HERO_LOOKS = {
   // Card art is picked up from art/heroes/<name>/art.jpg (9:16, no text): the card draws name, stats and dice on top.
   // fullName: shown on the card. ultimate: the side shown in the emblem next to the name (her signature move).
-  'Laedina': { color: '#1f5a32', fullName: 'Laedina Lolar', portrait: 'art/laedina.png', dieStyle: 'laedina', ultimate: 'Recruit SGE member' },
+  'Laedina': { color: '#1f5a32', fullName: 'Laedina Lolar', portrait: 'art/laedina.png', dieStyle: 'laedina', ultimate: 'Recruit SGE member',
+    passive: { id: 'herGirls', name: 'Her Girls', text: 'When she is hit, a random SGE member takes the hit instead. SGE members standing right next to her (left, right, in front or behind) get +2 on their rolled side.' } },
   'Akuma':   { color: '#8a2412', fullName: 'Akuma', portrait: 'art/akuma.png', dieStyle: 'akuma', ultimate: 'Rage' },
   'Gideon':  { color: '#5b2a86', fullName: 'Gideon Starlight', portrait: 'art/gideon.png', dieStyle: 'gideon', ultimate: 'Confuse' },
   'Stinger': { color: '#5f5c57', fullName: 'Stinger', portrait: 'art/stinger.png', dieStyle: 'stinger', ultimate: 'Retribution' },
