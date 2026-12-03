@@ -453,9 +453,9 @@ const HERO_LOOKS = {
   'Balasar': { color: '#23346b', fullName: 'Balasar', portrait: 'art/balasar.png', dieStyle: 'balasar', ultimate: 'Divine Heal 6' },
   'Recruit':     { color: '#5d6670', portrait: ['art/recruit-a.png', 'art/recruit-b.png'] },
   // SGE: blue-and-white dice. A summon picks one portrait (and a matching name) from its set.
-  'SGE Recruit':  { color: '#2c4a8c', portrait: 'art/sge/recruit_01.png', pics: sgePics('recruit'), dieStyle: 'sge', group: 'SGE' },
-  'Blue Skirt 1': { color: '#2c4a8c', portrait: 'art/sge/blue_01.png', pics: sgePics('blue'), dieStyle: 'sge', group: 'SGE' },
-  'Blue Skirt 2': { color: '#2c4a8c', portrait: 'art/sge/blue_08.png', pics: sgePics('blue'), dieStyle: 'sge', group: 'SGE' },
+  'SGE Recruit':  { color: '#2c4a8c', portrait: 'art/sge/recruit_01.png', pics: sgePics('recruit'), dieStyle: 'sgex,sge', group: 'SGE' },
+  'Blue Skirt 1': { color: '#2c4a8c', portrait: 'art/sge/blue_01.png', pics: sgePics('blue'), dieStyle: 'sgex,sge', group: 'SGE' },
+  'Blue Skirt 2': { color: '#2c4a8c', portrait: 'art/sge/blue_08.png', pics: sgePics('blue'), dieStyle: 'sgex,sge', group: 'SGE' },
   'Red Skirt 1':  { color: '#8c2c2c', portrait: 'art/sge/red_01.png', pics: sgePics('red'), dieStyle: 'sge', group: 'SGE' },
   'Red Skirt 2':  { color: '#8c2c2c', portrait: 'art/sge/red_02.png', pics: sgePics('red'), dieStyle: 'sge', group: 'SGE' },
   // SGE special pawns: their own art (art/heroes/<key>/art.jpg + face.jpg) and the navy-on-white SGE dice (art/dice/sgex).

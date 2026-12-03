@@ -1986,3 +1986,7 @@ img { -webkit-user-drag: none; user-drag: none; }
   .ht, .ht::before, .ht::after, .sm-heart, .map-area, .pano.is-scene .pano-img, body[data-bg="town"] #app > .wall,
   .monsters::after, .eb-cell, .board .party .row > *, .m-burn img, .tk-skull svg, img.px { image-rendering: pixelated !important; }
 }
+/* group pages: bigger art, there's room */
+.pg-art { width: clamp(110px, 30vw, 150px); }
+.pg-pic { width: clamp(56px, 15vw, 68px); height: clamp(56px, 15vw, 68px); }
+.pg-face { width: 36px; height: 36px; }
