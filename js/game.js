@@ -508,22 +508,150 @@ function leaveTest() { // back to the title without leaving the test party behin
   state.testMode = false; state.heroes = []; state.monsters = []; state.phase = 'map'; Tray.clear();
   state.screen = 'title'; state.ui = null; render();
 }
+// The test board: your 3x3 (P) and their 2x3 (F). Each square holds { k: 'hero' | 'mon', id }.
+// Anyone can stand anywhere: heroes on the enemy side fight as monsters, monsters on yours fight as allies.
+const T_PARTY_ROWS = ['front', 'mid', 'back'], T_FOE_ROWS = ['back', 'front'];
+function boardFrom(t) {
+  const P = {}, F = {};
+  for (const k of t.party || []) { const row = T_PARTY_ROWS.find(r => [0, 1, 2].some(c => !P[`${r}:${c}`])); if (!row) break; const c = [0, 1, 2].find(c => !P[`${row}:${c}`]); P[`${row}:${c}`] = { k: 'hero', id: k }; }
+  placeFoes(F, t.monsters || []);
+  return { P, F };
+}
+function placeFoes(F, names) { // natural row first, the other row if it's full
+  for (const name of names) {
+    const m = MONSTERS.find(x => x.name === name); if (!m) continue;
+    const pref = m.row === 'back' ? ['back', 'front'] : ['front', 'back'];
+    for (const row of pref) { const c = [1, 0, 2].find(c => !F[`${row}:${c}`]); if (c != null) { F[`${row}:${c}`] = { k: 'mon', id: name }; break; } }
+  }
+}
+function testBoard() { const t = state.test; if (!t.board) t.board = boardFrom(t); return t.board; }
+function testCount(side) { return Object.keys(testBoard()[side]).length; }
+// Put the held/dragged thing on a square. src: "new:hero:akuma" | "new:mon:Thief" | "slot:P:front:0".
+function testDrop(src, cell) {
+  const B = testBoard();
+  const [side, row, col] = cell.split(':'), key = `${row}:${col}`;
+  if (!B[side]) return;
+  if (src.startsWith('new:')) {
+    const [, k, ...rest] = src.split(':');
+    B[side][key] = { k, id: rest.join(':') };
+  } else if (src.startsWith('slot:')) {
+    const [, s2, r2, c2] = src.split(':'), from = `${r2}:${c2}`;
+    const a = B[s2][from], here = B[side][key];
+    if (!a || (s2 === side && from === key)) return;
+    B[side][key] = a; if (here) B[s2][from] = here; else delete B[s2][from];
+  }
+}
+function testRemove(cell) { const [side, row, col] = cell.split(':'); delete testBoard()[side][`${row}:${col}`]; }
 function testEdit(what, id) {
-  const t = state.test;
-  if (what === 'addUnit' && t.party.length < PARTY_MAX) t.party.push(id);
-  if (what === 'delUnit') t.party.splice(Number(id), 1);
-  if (what === 'addMon' && t.monsters.length < 6) t.monsters.push(id);
-  if (what === 'delMon') t.monsters.splice(Number(id), 1);
+  const t = state.test, B = testBoard();
+  if (what === 'hold') t.held = t.held === id ? null : id;
+  if (what === 'cell') {
+    const [side, row, col] = id.split(':'), here = B[side][`${row}:${col}`];
+    if (t.held) { testDrop(t.held, id); t.held = t.held.startsWith('slot:') ? null : t.held; } // keep the roster pick in hand: tap more squares to place copies
+    else if (here) t.held = `slot:${id}`; // pick it up to move it
+  }
+  if (what === 'del') { testRemove(id); if (t.held === `slot:${id}`) t.held = null; }
+  if (what === 'drop') t.held = null;
+  if (what === 'tab') t.tab = id;
   if (what === 'hp') { const opts = [0.5, 1, 1.5, 2, 3]; t.hpX = opts[(opts.indexOf(t.hpX) + 1) % opts.length]; }
   if (what === 'level') t.level = t.level % 3 + 1;
-  if (what === 'reset') state.test = testDefaults();
+  if (what === 'reset') { const tab = t.tab; state.test = testDefaults(); state.test.tab = tab; }
   if (what === 'rank') t.rank = (t.rank || 1) % 3 + 1;
   if (what === 'open') { const o = TEST_OPENERS; t.open = o[(o.indexOf(t.open || 'random') + 1) % o.length]; }
-  if (what === 'preset') { const f = testPresets().find(x => x.name === id); if (f) t.monsters = f.list().slice(0, 6); }
-  if (what === 'clearMon') t.monsters = [];
-  if (what === 'clearUnit') t.party = [];
-  if (what === 'fill') { const pawns = Object.keys(HEROES).filter(k => HEROES[k].category !== 'Hero' && HEROES[k].levels[1]); while (t.party.length < PARTY_MAX) t.party.push(pick(pawns)); }
+  if (what === 'preset') { const f = testPresets().find(x => x.name === id); if (f) { B.F = {}; placeFoes(B.F, f.list().slice(0, 6)); } }
+  if (what === 'clearMon') B.F = {};
+  if (what === 'clearUnit') B.P = {};
+  if (what === 'fill') { const pawns = Object.keys(HEROES).filter(k => HEROES[k].category !== 'Hero' && HEROES[k].levels[1] && testListed(HEROES[k])); for (const r of T_PARTY_ROWS) for (const c of [0, 1, 2]) if (!B.P[`${r}:${c}`]) B.P[`${r}:${c}`] = { k: 'hero', id: pick(pawns) }; }
   render();
+}
+const testListed = d => !['Ally', 'Undead', 'View', 'Foe'].includes(d.group);
+// A hero standing on the enemy side: a monster with the closest enemy faces to their own.
+function heroAsFoe(key) {
+  const d = HEROES[key], lv = d.levels[1];
+  let name = d.fullName || d.name; if (MONSTERS.some(m => m.name === name && !m.fromHero)) name += ' (rival)';
+  if (!MONSTERS.some(m => m.name === name)) {
+    const toFoe = sd => { const v = Math.max(1, Math.min(6, sd.value || 1)), el = elementOf(sd), tg = sd.tags || [];
+      if (sd.action === 'Damage') return el === 'Fire' ? `Fire ${v}` : tg.includes('ranged') ? `Bow ${v}` : `Sword ${v}`;
+      if (sd.action === 'Colossus') return `Hammer ${v}`;
+      if (sd.action === 'Stun') return `Stun ${v}`;
+      if (['Shield', 'ThickSkin'].includes(sd.action)) return `Shield ${v}`;
+      if (['Heal', 'DivineHeal', 'Remedy'].includes(sd.action)) return `Heal ${Math.max(1, Math.min(5, sd.value || 2))}`;
+      if (['Empower', 'Boost'].includes(sd.action)) return `Rally ${v}`;
+      if (sd.action === 'Poison') return `Bow ${v}`;
+      return 'Blank'; };
+    const melee = lv.sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !(sd.tags || []).includes('ranged'));
+    MONSTERS.push({ name, type: d.category === 'Hero' ? 'Elite' : 'Grunt', row: melee ? 'front' : 'back', hpMin: lv.hp, hpMax: lv.hp, die: lv.die, act: '-', role: d.role, group: null, notes: `${d.name}, on the other side.`, mods: [], fromHero: key });
+    MONSTER_DICE[name] = lv.sides.map(toFoe);
+    MONSTER_ART[name.toLowerCase()] = Array.isArray(d.portrait) ? d.portrait[0] : d.portrait;
+  }
+  return MONSTERS.find(m => m.name === name);
+}
+// A monster standing on your side: an ally with the same numbers (no undead penalty).
+function foeAsAlly(kind) {
+  const key = 'ally_' + keyOf(kind);
+  if (HEROES[key]) return key;
+  const row = MONSTERS.find(m => m.name === kind) || { hpMin: 4, hpMax: 4, type: 'Grunt' };
+  const fs = foeSides(kind, 1);
+  const sides = fs ? fs.map(sd => { const t = FOE_TO_SIDE[sd.action]; if (!t || !sd.value) return parseSide('Blank'); const [a, ...tags] = t.split(' '); return parseSide([a, sd.value, ...tags].join(' ')); })
+    : ['Blank', 'Damage 1', 'Damage 2', 'Damage 2', 'Shield 1', 'Damage 3'].map(parseSide);
+  HEROES[key] = { name: kind, role: row.role || 'Ally', category: row.type === 'Grunt' ? 'Pawn' : 'Special pawn', pool: null, tag: tagOf(kind), color: '#6a3a1a', portrait: (DISTRICT.find(d => d.kind === kind) || {}).img || MONSTER_ART[kind.toLowerCase()] || null, group: 'Ally', start: false, items: [], dieStyle: null, pics: null,
+    levels: { 1: { hp: Math.round((row.hpMin + row.hpMax) / 2), die: 'd6', mods: [], sides }, 2: null, 3: null }, notes: { 1: 'An enemy, fighting on your side for this test.' } };
+  return key;
+}
+function testScreenHtml() {
+  const t = state.test, B = testBoard(), tab = t.tab || 'heroes';
+  const monPic = name => (DISTRICT.find(d => d.kind === name) || {}).img || MONSTER_ART[name.toLowerCase()] || null;
+  const picOf = e => e.k === 'hero' ? portraitHtml(previewMember(e.id)) : portraitHtml({ name: e.id, color: MONSTER_COLORS[(MONSTERS.find(m => m.name === e.id) || {}).type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: monPic(e.id) });
+  const nameOf = e => e.k === 'hero' ? (HEROES[e.id] || {}).name || e.id : e.id;
+  const cell = (side, row, col) => {
+    const id = `${side}:${row}:${col}`, e = B[side][`${row}:${col}`], held = t.held === `slot:${id}`;
+    const cross = e && ((side === 'F') === (e.k === 'hero')) ? `<i class="tb-swap" title="${side === 'F' ? 'Fights as an enemy' : 'Fights on your side'}">⇄</i>` : '';
+    return `<div class="tb-cell${e ? ' has-unit' : ''}${held ? ' is-held' : ''}${t.held && !held ? ' is-drop' : ''}" data-cell="${id}" data-action="testEdit" data-id="cell:${id}">
+      ${e ? `<div class="tb-unit" data-drag="slot:${id}">${picOf(e)}<b>${nameOf(e)}</b>${cross}</div><button class="tb-del" data-action="testEdit" data-id="del:${id}" aria-label="Remove">✕</button>` : '<span class="tb-plus">+</span>'}</div>`;
+  };
+  const foeBoard = T_FOE_ROWS.map(r => `<div class="tb-row"><span class="tb-lab">${r}</span>${[0, 1, 2].map(c => cell('F', r, c)).join('')}</div>`).join('');
+  const partyBoard = T_PARTY_ROWS.map(r => `<div class="tb-row"><span class="tb-lab">${r}</span>${[0, 1, 2].map(c => cell('P', r, c)).join('')}</div>`).join('');
+  const item = (src, pic, name, sub) => `<button class="tr-item${t.held === src ? ' is-held' : ''}" data-drag="${src}" data-action="testEdit" data-id="hold:${src}">${pic}<b>${name}</b><span>${sub}</span></button>`;
+  const units = Object.entries(HEROES).filter(([, d]) => d.levels[1] && testListed(d));
+  const heroItems = f => units.filter(([, d]) => f(d)).map(([k, d]) => item(`new:hero:${k}`, portraitHtml(previewMember(k)), d.name, d.category === 'Hero' ? d.role : d.category)).join('');
+  const monItem = m => item(`new:mon:${m.name}`, portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: monPic(m.name) }), m.name, `${m.type} · ${m.row}`);
+  const act1 = ACTS[0];
+  const groups = [
+    ['Street criminals', m => MONSTER_DICE[m.name] && !PINK_DICE.has(m.name) && m.name !== 'Luke Simitar' && !m.fromHero],
+    ['Luke Simitar', m => m.name === 'Luke Simitar'],
+    ["Aelita Braum's District", m => m.group === 'Aelita'],
+    ['Elites', m => m.type === 'Elite' && !m.group && m.name !== 'Luke Simitar' && m.act !== '-'],
+    ['Bosses', m => m.group === act1.midBoss || m.group === act1.boss],
+    ['Event: Team Zaza', m => m.group === 'Team Zaza'],
+    ['Old test monsters', m => m.act === '-' && !m.fromHero],
+  ];
+  const roster = tab === 'heroes' ? heroItems(d => d.category === 'Hero')
+    : tab === 'pawns' ? heroItems(d => d.category !== 'Hero')
+    : groups.map(([g, f]) => `<p class="tr-group">${g}</p>${MONSTERS.filter(f).map(monItem).join('')}`).join('');
+  const heldName = t.held ? (t.held.startsWith('slot:') ? 'that unit' : t.held.split(':').slice(2).join(':').replace(/^./, c => c.toUpperCase())) : '';
+  const presets = testPresets().map(f => `<button class="test-chip is-preset" data-action="testEdit" data-id="preset:${f.name}">${f.name}</button>`).join('');
+  return `<div class="sub-screen test-screen">
+    <h2 class="sub-title">Test Mode</h2>
+    <p class="muted" style="text-align:center;margin:0">Drag anyone from the list onto a square, on either side. Or tap them, then tap squares. Nothing here touches your saved run.</p>
+    <section class="test-box frame-sm"><h3>Enemies <span class="muted">${testCount('F')}/6</span> <button class="btn small" data-action="testEdit" data-id="clearMon">Clear</button></h3>
+      <div class="tb-board is-foe">${foeBoard}</div>
+      <p class="muted test-sub">Real fights (one tap replaces the enemy side)</p><div class="test-chips">${presets}</div></section>
+    <section class="test-box frame-sm"><h3>Your side <span class="muted">${testCount('P')}/9</span> <button class="btn small" data-action="testEdit" data-id="fill">Fill with pawns</button> <button class="btn small" data-action="testEdit" data-id="clearUnit">Clear</button></h3>
+      <div class="tb-board is-party">${partyBoard}</div></section>
+    ${t.held ? `<div class="tb-held">Holding <b>${heldName}</b>: tap a square to place${t.held.startsWith('new:') ? ' (tap more to place copies)' : ''}. <button class="btn small" data-action="testEdit" data-id="drop">Done</button></div>` : ''}
+    <section class="test-box frame-sm tr-box">
+      <div class="tr-tabs">${[['heroes', 'Heroes'], ['pawns', 'Pawns'], ['mons', 'Enemies']].map(([k, l]) => `<button class="test-chip${tab === k ? ' is-on' : ''}" data-action="testEdit" data-id="tab:${k}">${l}</button>`).join('')}</div>
+      <div class="tr-list">${roster}</div></section>
+    <section class="test-box frame-sm test-opts">
+      <button class="btn" data-action="testEdit" data-id="level">Hero level: L${t.level}</button>
+      <button class="btn" data-action="testEdit" data-id="hp">Monster HP ×${t.hpX}</button>
+      <button class="btn" data-action="testEdit" data-id="rank">Criminal rank: ${'I'.repeat(t.rank || 1)}</button>
+      <button class="btn" data-action="testEdit" data-id="open">Turn 1 enemies: ${(t.open || 'random') === 'random' ? 'random rolls' : 'everyone who can ' + t.open + 's'}</button>
+      <button class="btn" data-action="testEdit" data-id="reset">Reset</button>
+    </section>
+    <button class="btn primary" data-action="startTest" ${testCount('P') && testCount('F') ? '' : 'disabled'}>${icon('swords')}Start test fight</button>
+    <button class="btn" data-action="leaveTest">Back</button>
+  </div>`;
 }
 // Ready-made enemy lineups: every real fight the act can throw at you.
 const TEST_OPENERS = ['random', 'Seduce', 'Summon', 'Stun', 'Steal', 'Shield'];
@@ -543,25 +671,31 @@ function testPresets() {
   ];
 }
 function startTest() {
-  const t = state.test;
-  if (!t.party.length || !t.monsters.length) return;
-  state.testMode = true;
+  const t = state.test, B = testBoard();
+  if (!testCount('P') || !testCount('F')) return;
+  state.testMode = true; t.held = null;
   pawnCount = {}; state.heroes = []; state.fallen = []; state.fallenFoes = []; state.log = [];
   state.bag = { ...STARTING_BAG }; state.ui = null; state.using = null;
   state.act = 1; state.fight = 0; state.fightInAct = 0; state.chosen = {};
-  const isMelee = k => HEROES[k].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
-  for (const k of [...t.party].sort((a, b) => isMelee(b) - isMelee(a))) { // melee first, so ranged can go behind them
+  for (const [cell, e] of Object.entries(B.P)) {
+    const [row, col] = cell.split(':');
+    const k = e.k === 'mon' ? foeAsAlly(e.id) : e.id;
+    if (!HEROES[k]) continue;
     const lv = HEROES[k].levels[t.level] ? t.level : 1; // undesigned levels fall back to L1
-    const h = makeMember(k, lv, 'front', [...(HEROES[k].items || [])]);
-    if (seat(h, newcomerRow(!isMelee(k)))) state.heroes.push(h);
+    state.heroes.push(makeMember(k, lv, row, [...(HEROES[k].items || [])], Number(col)));
   }
   startBattle('test');
   state.zones = {};
   state.monsters = []; state.met = {}; state.charmSpots = {}; state.awayFoes = []; state.testOpen = t.open || 'random';
-  t.monsters.forEach((name, i) => { // one by one, so District faces don't repeat
-    const m = MONSTERS.find(x => x.name === name);
-    const R = MONSTER_RANKS[t.rank || 1] || MONSTER_RANKS[1];
-    state.monsters.push(makeMonster(m, i, Math.max(1, Math.round((m.hpMin + m.hpMax) / 2 * t.hpX * (MONSTER_DICE[name] && !PINK_DICE.has(name) ? R.hp : 1))), t.rank || 1));
+  const R = MONSTER_RANKS[t.rank || 1] || MONSTER_RANKS[1];
+  Object.entries(B.F).forEach(([cell, e], i) => { // one by one, so District faces don't repeat
+    const [row, col] = cell.split(':');
+    const m = e.k === 'hero' ? heroAsFoe(e.id) : MONSTERS.find(x => x.name === e.id);
+    if (!m) return;
+    const x = makeMonster(m, state.monsters.length, Math.max(1, Math.round((m.hpMin + m.hpMax) / 2 * t.hpX * (MONSTER_DICE[m.name] && !PINK_DICE.has(m.name) && !m.fromHero ? R.hp : 1))), m.fromHero ? 1 : t.rank || 1);
+    x.row = row; x.col = Number(col); x.sub = 0;
+    if (m.fromHero) { const d = HEROES[m.fromHero]; x.portrait = Array.isArray(d.portrait) ? d.portrait[0] : d.portrait; }
+    state.monsters.push(x);
   });
   state.log = [`Test fight: ${state.monsters.map(m => m.label + ' ' + m.name).join(', ')}.`];
   render();
@@ -3548,47 +3682,7 @@ function screenHtml() {
     </div>`;
   }
   if (state.screen === 'map') return stopPopupHtml();
-  if (state.screen === 'test') {
-    const t = state.test;
-    const units = Object.entries(HEROES).filter(([, d]) => d.levels[1]);
-    const unitBtn = ([k, d]) => `<button class="test-pick" data-action="testEdit" data-id="addUnit:${k}" ${t.party.length >= PARTY_MAX ? 'disabled' : ''}>${portraitHtml(previewMember(k))}<b>${d.name}</b><span>${d.category === 'Hero' ? d.role : d.category}</span></button>`;
-    const chip = (label, action) => `<button class="test-chip" data-action="testEdit" data-id="${action}">${label} <b>✕</b></button>`;
-    const party = t.party.map((k, i) => chip(HEROES[k].name, `delUnit:${i}`)).join('') || '<span class="muted">Nobody yet. Tap below to add.</span>';
-    const mons = t.monsters.map((n, i) => chip(n, `delMon:${i}`)).join('') || '<span class="muted">No monsters yet.</span>';
-    const monPic = m => (DISTRICT.find(d => d.kind === m.name) || {}).img || MONSTER_ART[m.name.toLowerCase()] || null;
-    const monBtn = m => `<button class="test-pick is-mon" data-action="testEdit" data-id="addMon:${m.name}" ${t.monsters.length >= 6 ? 'disabled' : ''}>${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: monPic(m) })}<b>${m.name}</b><span>${m.type} · ${m.row} · ${MONSTER_DICE[m.name] ? m.hpMin + '-' + m.hpMax + ' HP' : m.die}</span></button>`;
-    const act1 = ACTS[0];
-    const groups = [
-      ['Street criminals', m => MONSTER_DICE[m.name] && !PINK_DICE.has(m.name) && m.name !== 'Luke Simitar'],
-      ['Luke Simitar', m => m.name === 'Luke Simitar'],
-      ["Aelita Braum's District", m => m.group === 'Aelita'],
-      ['Elites', m => m.type === 'Elite' && !m.group && m.name !== 'Luke Simitar' && m.act !== '-'],
-      ['Bosses', m => m.group === act1.midBoss || m.group === act1.boss],
-      ['Event: Team Zaza', m => m.group === 'Team Zaza'],
-      ['Old test monsters', m => m.act === '-'],
-    ];
-    const monBtns = groups.map(([g, f], gi) => `<details${gi < 3 ? ' open' : ''}><summary>${g}</summary><div class="test-grid">${MONSTERS.filter(f).map(monBtn).join('')}</div></details>`).join('');
-    const presets = testPresets().map(f => `<button class="test-chip is-preset" data-action="testEdit" data-id="preset:${f.name}">${f.name}</button>`).join('');
-    return `<div class="sub-screen test-screen">
-      <h2 class="sub-title">Test Mode</h2>
-      <p class="muted" style="text-align:center;margin:0">Build any fight. Nothing here touches your saved run.</p>
-      <section class="test-box frame-sm"><h3>Party <span class="muted">${t.party.length}/${PARTY_MAX}</span> <button class="btn small" data-action="testEdit" data-id="fill">Fill to ${PARTY_MAX}</button> <button class="btn small" data-action="testEdit" data-id="clearUnit">Clear</button></h3><div class="test-chips">${party}</div>
-        <div class="test-grid">${units.filter(([, d]) => d.category === 'Hero').map(unitBtn).join('')}</div>
-        <details><summary>Pawns</summary><div class="test-grid">${units.filter(([, d]) => d.category !== 'Hero').map(unitBtn).join('')}</div></details></section>
-      <section class="test-box frame-sm"><h3>Monsters <span class="muted">${t.monsters.length}/6</span> <button class="btn small" data-action="testEdit" data-id="clearMon">Clear</button></h3><div class="test-chips">${mons}</div>
-        <p class="muted test-sub">Real fights (one tap replaces the lineup)</p><div class="test-chips">${presets}</div>
-        ${monBtns}</section>
-      <section class="test-box frame-sm test-opts">
-        <button class="btn" data-action="testEdit" data-id="level">Hero level: L${t.level}</button>
-        <button class="btn" data-action="testEdit" data-id="hp">Monster HP ×${t.hpX}</button>
-        <button class="btn" data-action="testEdit" data-id="rank">Criminal rank: ${'I'.repeat(t.rank || 1)}</button>
-        <button class="btn" data-action="testEdit" data-id="open">Turn 1 enemies: ${(t.open || 'random') === 'random' ? 'random rolls' : 'everyone who can ' + t.open + 's'}</button>
-        <button class="btn" data-action="testEdit" data-id="reset">Reset</button>
-      </section>
-      <button class="btn primary" data-action="startTest" ${t.party.length && t.monsters.length ? '' : 'disabled'}>${icon('swords')}Start test fight</button>
-      <button class="btn" data-action="leaveTest">Back</button>
-    </div>`;
-  }
+  if (state.screen === 'test') return testScreenHtml();
   if (state.screen === 'heroes') {
     const cards = Object.entries(HEROES).filter(([, d]) => d.levels[1] && !d.group).map(([k, d]) => `
       <button class="gallery-card frame-sm" data-action="viewHero" data-id="${k}">${portraitHtml(previewMember(k))}<b>${d.name}</b><span>${d.category === 'Hero' ? d.role : d.category}</span></button>`).join('');
@@ -3794,7 +3888,7 @@ window.addEventListener('resize', () => drawAims());
 // ---------- drag and drop (formation) ----------
 var drag = null, dragEndAt = 0; // var: render() reads it and can run before this line
 $app.addEventListener('pointerdown', e => {
-  const canMove = state.phase === 'formation' || state.screen === 'map' || (state.phase === 'intent' && !state.rolling && !state.using);
+  const canMove = state.screen === 'test' || state.phase === 'formation' || state.screen === 'map' || (state.phase === 'intent' && !state.rolling && !state.using);
   if (!canMove || e.target.closest('.info-btn, .item-gem')) return;
   const el = e.target.closest('[data-drag]');
   if (el) { dropGhosts(); drag = { id: el.dataset.drag, el, x: e.clientX, y: e.clientY, ghost: null }; }
@@ -3835,6 +3929,10 @@ window.addEventListener('pointerup', () => {
   if (!d.ghost) return; // just a tap: the click handler does it
   dropGhosts();
   dragEndAt = performance.now();
+  if (state.screen === 'test') { // the test board: drop on a square, or drag a placed unit off the board to remove it
+    if (d.cell) testDrop(d.id, d.cell); else if (d.id.startsWith('slot:')) testRemove(d.id.slice(5));
+    state.test.held = null; return render();
+  }
   if (d.cell) { const [row, pos] = d.cell.split(':'); moveTo(d.id, row, pos === 'any' ? 'any' : Number(pos)); }
   else render();
 });
