@@ -97,7 +97,7 @@ const Bot = (() => {
     // save whoever is still about to die
     const d = livingHeroes().filter(dying).sort((a, b) => (a.pawn ? 1 : 0) - (b.pawn ? 1 : 0) || b.maxHp - a.maxHp)[0];
     if (d) {
-      const u = A('Untargetable')[0]; if (u) { tapHero(u.id); tapHero(d.id); return true; }
+      const u = A('Untargetable').find(x => x === d); if (u) { tapHero(u.id); tapHero(d.id); return true; }
       if (A('Dodge').includes(d)) { tapHero(d.id); tapHero(d.id); return true; }
       const c = A('Confuse')[0], hitter = state.monsters.filter(m => hitsOf(m).some(x => x.hero === d)).sort((a, b) => threat(b) - threat(a))[0];
       if (c && hitter) { tapHero(c.id); hitMonster(hitter.id); return true; }
@@ -119,7 +119,7 @@ const Bot = (() => {
     const hitHard = () => livingHeroes().filter(h => danger(h) > 0).sort((a, b) => danger(b) - danger(a))[0];
     for (const h of A('Shield')) { const t = hitHard() || hurt() || h; tapHero(h.id); tapHero(t.id); return true; }
     for (const h of [...A('DivineHeal'), ...A('Heal')]) { const t = hurt(); if (t) { tapHero(h.id); tapHero(t.id); return true; } }
-    for (const h of A('Untargetable')) { const t = hitHard(); if (t) { tapHero(h.id); tapHero(t.id); return true; } }
+    for (const h of A('Untargetable')) { const t = hitHard(); if (t === h) { tapHero(h.id); tapHero(t.id); return true; } }
     for (const h of A('Dodge')) if (danger(h) > 0) { tapHero(h.id); tapHero(h.id); return true; }
     for (const h of A('Taunt')) { const t = livingMonsters().filter(m => canReach(h, m)).sort((a, b) => threat(b) - threat(a))[0]; if (t && h.hp > 4) { tapHero(h.id); hitMonster(t.id); return true; } }
     for (const h of A('Rewrite')) { // turn someone's dud into their best attack

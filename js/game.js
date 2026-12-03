@@ -289,6 +289,20 @@ function enterNode(i) {
   if (type === 'Shop') return openShop();
 }
 
+// The party is full and someone wants in: pick a member to let go (they leave the run), or turn the newcomer away.
+function askRoom(who, then) { state.makeRoom = { who, then }; render(); }
+function letGo(id) {
+  const r = state.makeRoom, h = hero(id);
+  if (!r || !h) return;
+  state.makeRoom = null;
+  state.heroes = state.heroes.filter(x => x !== h);
+  (state.sold = state.sold || []).push(h);
+  state.undo = [];
+  log(`${h.name} leaves the party to make room.`);
+  if (state.screen === 'battle') { fixFormationAfterDeaths(); if (state.monsters.length) retarget(); }
+  r.then(true);
+}
+function keepTeam() { const r = state.makeRoom; state.makeRoom = null; if (r) r.then(false); }
 function notice(title, text, icon, then) { state.notice = { title, text, icon, then }; render(); }
 function closeNotice() { const n = state.notice; state.notice = null; n && n.then ? n.then() : render(); }
 
@@ -401,7 +415,8 @@ const HIRE = { chance: 0.5, price: 45 }; // placeholder: how often a shop offers
 const LUKE = { arc: 'The Battle for Tops', showChance: 0.5, fights: [2, 3, 4, 5] }; // placeholder: odds Luke's fight is in this run, and which small fight it can be
 function hire() {
   const w = state.hire;
-  if (!w || w.sold || state.gold < w.price || livingHeroes().length >= PARTY_MAX) return;
+  if (!w || w.sold || state.gold < w.price) return;
+  if (livingHeroes().length >= PARTY_MAX) return askRoom(HEROES[w.key].name, ok => ok ? hire() : render());
   const h = makeMember(w.key, 1, 'front');
   if (!seat(h, newcomerRow(false))) return;
   state.gold -= w.price; w.sold = true;
@@ -479,7 +494,7 @@ const SAVE_KEY = 'ladiandice-run';
 // ---------- test mode: build any fight from the main menu ----------
 // Pick heroes/pawns (level 1) and monsters, then fight. Nothing here touches the saved campaign.
 function testDefaults() {
-  return { party: ['laedina', 'akuma', 'gideon', 'stinger'].filter(k => HEROES[k]), monsters: ['Criminal (Knight)', 'Criminal (Ranger)'], hpX: 1, level: 1 };
+  return { party: ['laedina', 'akuma', 'gideon', 'stinger'].filter(k => HEROES[k]), monsters: ['Criminal (Knight)', 'Criminal (Ranger)'], hpX: 1, level: 1, rank: 1, open: 'random' };
 }
 function openTest() {
   state.test = state.test || testDefaults();
@@ -500,7 +515,30 @@ function testEdit(what, id) {
   if (what === 'hp') { const opts = [0.5, 1, 1.5, 2, 3]; t.hpX = opts[(opts.indexOf(t.hpX) + 1) % opts.length]; }
   if (what === 'level') t.level = t.level % 3 + 1;
   if (what === 'reset') state.test = testDefaults();
+  if (what === 'rank') t.rank = (t.rank || 1) % 3 + 1;
+  if (what === 'open') { const o = TEST_OPENERS; t.open = o[(o.indexOf(t.open || 'random') + 1) % o.length]; }
+  if (what === 'preset') { const f = testPresets().find(x => x.name === id); if (f) t.monsters = f.list().slice(0, 6); }
+  if (what === 'clearMon') t.monsters = [];
+  if (what === 'clearUnit') t.party = [];
+  if (what === 'fill') { const pawns = Object.keys(HEROES).filter(k => HEROES[k].category !== 'Hero' && HEROES[k].levels[1]); while (t.party.length < PARTY_MAX) t.party.push(pick(pawns)); }
   render();
+}
+// Ready-made enemy lineups: every real fight the act can throw at you.
+const TEST_OPENERS = ['random', 'Seduce', 'Summon', 'Stun', 'Steal', 'Shield'];
+function testPresets() {
+  const thugs = () => Object.keys(MONSTER_DICE).filter(n => n !== 'Luke Simitar' && !PINK_DICE.has(n));
+  const guards = () => MONSTERS.filter(m => m.group === 'Aelita' && m.type === 'Grunt' && m.row === 'front').map(m => m.name);
+  const act = ACTS[0];
+  return [
+    { name: "Aelita's District", list: () => [pick(guards()), pick(guards()), 'Aelita Braum'] },
+    { name: "Aelita + all specials", list: () => ['Kaho Byuabu', 'Owa Betsy', 'Mano Shishi', 'Aelita Braum'] },
+    { name: "Luke's gang", list: () => ['Luke Simitar', pick(thugs()), pick(thugs())] },
+    ...SQUADS.filter(q => !q.members.includes('Luke Simitar')).map(q => ({ name: q.name, list: () => [...q.members] })),
+    { name: 'Mid boss', list: () => monstersInGroup(act.midBoss).map(m => m.name) },
+    { name: 'Final boss', list: () => monstersInGroup(act.boss).map(m => m.name) },
+    { name: 'Team Zaza', list: () => monstersInGroup('Team Zaza').map(m => m.name) },
+    { name: 'Full board (6)', list: () => ['District Bouncer', 'District Hostess', 'District Bouncer', 'District Teller', 'District Teller', 'Aelita Braum'] },
+  ];
 }
 function startTest() {
   const t = state.test;
@@ -517,9 +555,11 @@ function startTest() {
   }
   startBattle('test');
   state.zones = {};
-  state.monsters = t.monsters.map((name, i) => {
+  state.monsters = []; state.met = {}; state.charmSpots = {}; state.awayFoes = []; state.testOpen = t.open || 'random';
+  t.monsters.forEach((name, i) => { // one by one, so District faces don't repeat
     const m = MONSTERS.find(x => x.name === name);
-    return makeMonster(m, i, Math.max(1, Math.round((m.hpMin + m.hpMax) / 2 * t.hpX)));
+    const R = MONSTER_RANKS[t.rank || 1] || MONSTER_RANKS[1];
+    state.monsters.push(makeMonster(m, i, Math.max(1, Math.round((m.hpMin + m.hpMax) / 2 * t.hpX * (MONSTER_DICE[name] && !PINK_DICE.has(name) ? R.hp : 1))), t.rank || 1));
   });
   state.log = [`Test fight: ${state.monsters.map(m => m.label + ' ' + m.name).join(', ')}.`];
   render();
@@ -633,7 +673,7 @@ function setupFight() {
   state.previews = null;
   state.turn = 1;
   state.phase = 'formation';
-  state.hits = {}; state.heals = {}; state.zones = {};
+  state.hits = {}; state.heals = {}; state.zones = {}; state.charmSpots = {}; state.awayFoes = [];
   Tray.clear();
   const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ' }[state.fightKind] || '';
   log(`${title}Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
@@ -767,11 +807,22 @@ function startTurn() {
   }
   for (const m of state.monsters) { m.shield = 0; m.stunned = false; } // last turn's monster shields fall off, stuns wear off
   for (const h of state.heroes) { h.stunned = !!h.stun; h.stun = 0; } // stunned last turn: no roll this turn
+  returnAway(); state.charmSpots = {};
   for (const h of state.heroes) { h.charmed = !!h.seduce && !h.dead; h.seduce = 0; } // seduced last turn: on their side this turn
+  for (const h of livingHeroes().filter(x => x.charmed)) placeCharmed(h); // they walk over to the enemy board
   for (const m of livingMonsters()) {
     const roll = rollMonster(m);
     const t = isFoeAttack(roll) || foeAct(roll).aims ? aimFor(m, roll) : null;
     m.intent = { targetId: t ? t.id : null, roll };
+  }
+  if (state.testMode && state.turn === 1 && state.testOpen && state.testOpen !== 'random') { // test: everyone who can, opens with this side
+    for (const m of livingMonsters()) {
+      const i = (m.sides || []).findIndex(sd => sd.action === state.testOpen);
+      if (i < 0) continue;
+      const sd = m.sides[i], roll = { thrown: [{ side: i + 1, kept: true }], side: i + 1, action: sd.action, value: sd.value, pink: sd.pink, face: sd.face };
+      const t = isFoeAttack(roll) || foeAct(roll).aims ? aimFor(m, roll) : null;
+      m.intent = { targetId: t ? t.id : null, roll };
+    }
   }
   const shields = () => { // a rolled Shield goes up at once, so it protects them during your turn
     for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Heal')) m.intent.allyId = foeShieldTarget(m).id; // who it'll patch up
@@ -792,7 +843,7 @@ function rollParty() {
   state.warn = null;
   for (const h of livingHeroes().filter(x => x.stunned && !x.roll)) { h.roll = { action: 'Blank', value: 0, thrown: [], tags: [], stunned: true }; h.used = true; }
   for (const h of livingHeroes().filter(x => x.charmed && !x.stunned && !x.roll)) { h.roll = rollHero(h); h.used = true; h.locked = true; } // seduced: rolls, but the die works for them
-  const pawns = livingHeroes().filter(h => h.pawn && !h.stunned), heroes = livingHeroes().filter(h => !h.pawn && !h.stunned);
+  const pawns = livingHeroes().filter(h => h.pawn && !h.stunned && !h.charmed), heroes = livingHeroes().filter(h => !h.pawn && !h.stunned && !h.charmed); // the seduced already rolled, on the other side
   if (pawns.length && !state.pawnsRolled) {
     for (const h of pawns) h.roll = rollHero(h);
     state.pawnsRolled = true;
@@ -887,7 +938,8 @@ function animateRoll(phases, after, opts = {}) {
 
 // ---------- feel: shakes, banners, flying attacks ----------
 
-const pause = ms => new Promise(r => setTimeout(r, ms / Math.sqrt(Tray.speed || 1)));
+const PACE = 0.75; // every in-fight wait is 25% shorter than it was: runs should fit 15-20 minutes
+const pause = ms => new Promise(r => setTimeout(r, ms * PACE / Math.sqrt(Tray.speed || 1)));
 const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const centre = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r }; };
 
@@ -1188,7 +1240,8 @@ function zoneAt(m) { ensureCols(); return (state.zones || {})[cellKey(m)] || 0; 
 // A monster on poison steps off it instead of attacking, unless the gas will kill it anyway next turn.
 function fleeCell(m) {
   const row = m.row === 'back' ? 'back' : 'front', sub = m.sub || 0;
-  const taken = c => state.monsters.some(x => x !== m && x.hp > 0 && (x.row === 'back' ? 'back' : 'front') === row && (x.sub || 0) === sub && x.col === c);
+  const busy = takenCells(m);
+  const taken = c => busy.has(`${row}:${sub}:${c}`);
   const free = [0, 1, 2].filter(c => c !== m.col && !taken(c) && !(state.zones || {})[`${row}:${sub}:${c}`]);
   return free.sort((a, b) => Math.abs(a - m.col) - Math.abs(b - m.col))[0];
 }
@@ -1219,10 +1272,13 @@ function poisonOne(m) {
   if (m.hp === 0) log(`${m.label} ${m.name} drops in the gas.`);
 }
 
-async function recruit(h) {
+async function recruit(h, roomMade) {
   if (state.anim) return;
-  const pool = h.roll.pool;
+  const pool = h.roll.pool, label = h.roll.label;
   h.used = true;
+  if (!roomMade && livingHeroes().length >= PARTY_MAX) { // full: let someone go first, or skip the pull
+    return askRoom(`${h.name}'s ${label || 'Recruit'}`, ok => ok ? recruit(h, true) : (log('The party is full. No one joins.'), afterUse()));
+  }
   if (livingHeroes().length >= PARTY_MAX) { log('The party is full. No one joins.'); return afterUse(); }
   const r = makeMember(drawFromPool(pool), 1, 'front');
   if (!seat(r, newcomerRow(true))) { log('No room on the board. No one joins.'); return afterUse(); }
@@ -1230,7 +1286,7 @@ async function recruit(h) {
   if (!INSTANT) { state.anim = true; render(); await summonShow(r, h); state.anim = false; }
   state.heroes.push(r);
   state.undo = []; // a summon is final: no undoing your way to a better pull
-  log(`${h.name} ${h.roll.label === 'Necromancy' ? 'raises' : 'summons'} ${r.name}${r.category === 'Special pawn' ? ' (special!)' : ''}. They roll next turn.`);
+  log(`${h.name} ${label === 'Necromancy' ? 'raises' : 'summons'} ${r.name}${r.category === 'Special pawn' ? ' (special!)' : ''}. They roll next turn.`);
   afterUse();
 }
 
@@ -1290,6 +1346,7 @@ function summonShow(r, by, o2 = {}) {
 }
 
 function afterUse() {
+  if (!livingMonsters().length && returnAway(true)) { state.selected = null; return render(); } // the ones who stepped aside are still in it
   if (!livingMonsters().length) {
     state.phase = 'won';
     state.selected = null;
@@ -1454,6 +1511,7 @@ function useOnHero(targetId) {
   const h = hero(state.selected);
   const t = hero(targetId);
   if (state.anim || !usable(h) || !t || t.dead) return;
+  if (h.roll.action === 'Untargetable' && t !== h) { state.warn = `${h.name}'s shroud only covers ${h.name}.`; return render(); }
   if (h.roll.action === 'Empower' && !empowerable(t, h)) { state.warn = 'Empower needs an ally with an unused attack die.'; return render(); }
   if (h.roll.action === 'Boost' && !boostable(t, h)) { state.warn = 'Boost needs an ally with an unused attack, shield or heal die.'; return render(); }
   if (h.roll.action === 'Rewrite') {
@@ -1711,6 +1769,42 @@ async function endTurn() {
   state.turn++;
   startTurn();
 }
+// A seduced hero stands on the enemy board for the turn: a free square (front row first). If the board is full,
+// enemies step aside (off the board, out of the fight) for as many squares as are needed, and come back next turn.
+const cellOf = x => `${x.row === 'back' ? 'back' : 'front'}:${x.sub || 0}:${x.col}`;
+function takenCells(except) {
+  ensureCols();
+  const t = new Set(livingMonsters().filter(x => x !== except).map(cellOf));
+  for (const c of Object.values(state.charmSpots || {})) t.add(`${c.row}:${c.sub}:${c.col}`);
+  return t;
+}
+function placeCharmed(h) {
+  const taken = takenCells();
+  for (const row of ['front', 'back']) for (const col of [1, 0, 2]) {
+    if (!taken.has(`${row}:0:${col}`)) { state.charmSpots[h.id] = { row, sub: 0, col }; return; }
+  }
+  // full: the weakest front-liner (never a boss or the one who did the seducing) steps aside
+  const pool = livingMonsters().filter(m => m.row !== 'back' && (m.sub || 0) === 0 && !/boss/i.test(m.type || ''));
+  const out = pool.sort((a, b) => (a.type === 'Grunt' ? 0 : 1) - (b.type === 'Grunt' ? 0 : 1) || a.hp - b.hp)[0] || livingMonsters().filter(m => (m.sub || 0) === 0)[0];
+  if (!out) return;
+  state.monsters = state.monsters.filter(m => m !== out);
+  (state.awayFoes = state.awayFoes || []).push(out);
+  state.charmSpots[h.id] = { row: out.row === 'back' ? 'back' : 'front', sub: 0, col: out.col };
+  log(`${out.label} ${out.name} steps aside to make room for ${h.name}.`);
+}
+// Whoever stepped aside comes back (start of turn, or at once if they're all that's left).
+function returnAway(midTurn) {
+  const back = state.awayFoes || [];
+  if (!back.length) return false;
+  state.awayFoes = [];
+  for (const m of back) {
+    state.monsters.push(m);
+    if (midTurn) { const roll = rollMonster(m); const t = isFoeAttack(roll) || foeAct(roll).aims ? aimFor(m, roll) : null; m.intent = { targetId: t ? t.id : null, roll }; }
+  }
+  state.monsters.sort((a, b) => a.id.localeCompare(b.id));
+  if (midTurn) log(`${back.map(m => m.label + ' ' + m.name).join(' and ')} ${back.length > 1 ? 'step' : 'steps'} back in.`);
+  return true;
+}
 // Seduced heroes: their die works for the monsters this one turn. Attacks hit their own side (front row first),
 // heals and shields go to the most hurt monster. Next turn they come back.
 async function charmedAct() {
@@ -1740,10 +1834,11 @@ async function charmedAct() {
 // Aelita's Summon: a District Worker joins the fight. 50/50 a special one (each special at most once), else a normal one.
 async function foeSummon(m) {
   const alive = livingMonsters();
-  if (alive.length >= 6) { log(`${m.label} ${m.name} calls for help, but there's no room.`); return; }
+  if (alive.length + Object.keys(state.charmSpots || {}).length >= 6) { log(`${m.label} ${m.name} calls for help, but there's no room.`); return; }
   const here = new Set(state.monsters.map(x => x.kind));
   const specials = DISTRICT_SPECIALS.filter(n => !here.has(n));
   const special = specials.length && Math.random() < AELITA.specialChance;
+  state.met = state.met || {};
   const kind = special ? pick(specials) : pick(['District Bouncer', 'District Hostess', 'District Teller']);
   const row = MONSTERS.find(x => x.name === kind);
   const w = makeMonster(row, state.monsters.length, null, 1);
@@ -1753,8 +1848,9 @@ async function foeSummon(m) {
   let r = w.row === 'back' || lane('front').length >= 3 ? 'back' : 'front';
   if (lane(r).length >= 3) r = r === 'back' ? 'front' : 'back';
   w.row = r === 'back' ? 'back' : 'front';
+  const busy = takenCells();
   for (let sub = 0, done = false; sub < 2 && !done; sub++) for (const c of [1, 0, 2]) {
-    if (!alive.some(x => (x.row === 'back') === (w.row === 'back') && (x.sub || 0) === sub && x.col === c)) { w.sub = sub; w.col = c; done = true; break; }
+    if (!busy.has(`${w.row === 'back' ? 'back' : 'front'}:${sub}:${c}`)) { w.sub = sub; w.col = c; done = true; break; }
   }
   if (w.col == null) { w.sub = 0; w.col = 1; }
   if (!INSTANT) { state.anim = true; render(); await summonShow(w, m, { foe: true }); state.anim = false; }
@@ -1783,7 +1879,8 @@ function fixFormationAfterDeaths() {
   }
 }
 
-function chooseHero(key) {
+function chooseHero(key, roomMade) {
+  if (!roomMade && livingHeroes().length >= PARTY_MAX) return askRoom(HEROES[key].name, ok => ok ? chooseHero(key, true) : (state.choice = [], log(`${HEROES[key].name} stays behind.`), offerReward()));
   // Melee heroes go in front. Ranged/support heroes go back if the backline has room.
   const melee = HEROES[key].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
   const h = makeMember(key, 1, 'front', [...HEROES[key].items]);
@@ -1896,6 +1993,16 @@ function monsterHtml(m) {
     </button>`;
 }
 
+// A seduced hero on the enemy board: their face (turned to face your party), their die, their hearts.
+function charmedHtml(h) {
+  return `<div class="monster is-charmed-hero" data-unit="${h.id}" title="${h.name} is seduced: fights for them this turn, comes back next turn.">
+    <div class="tk-name">${h.nick || h.name}</div>
+    <div class="pf-wrap tk">${portraitHtml(h)}${dieBadge(h)}</div>
+    ${hearts(h.hp, h.maxHp, { shield: h.shield })}
+    <div class="tk-tag is-charm">♥ Seduced</div>
+    ${state.hits[h.id] != null ? `<div class="float">-${state.hits[h.id]}</div>` : ''}
+  </div>`;
+}
 // Face token. Uses art if there is any, otherwise an initial on the character's color.
 // Accepts a party member ({hero}) or a plain look ({name, color, portrait, kind}).
 function portraitHtml(u, big) {
@@ -1956,7 +2063,7 @@ function heroHtml(h) {
   const rolling = state.phase === 'rolling' && !usingItem && !busy;
   const assign = state.phase === 'assign' && !usingItem && !busy;
   const a = selectedAction();
-  const targeting = assign && a && a.target === 'hero';
+  const targeting = assign && a && a.target === 'hero' && !(a === ACTIONS.Untargetable && state.selected !== h.id); // the shroud is self-only
   const showRoll = r && !state.hidden.has(h.id) && !formation;
   const aimers = state.monsters.filter(m => aimVisible(m) && m.intent.targetId === h.id);
   const cls = [
@@ -2010,7 +2117,7 @@ function heroHtml(h) {
 }
 
 const SIDE_HELP = {
-  Untargetable: 'Pick someone: they can\'t be attacked this turn.',
+  Untargetable: 'Self only: they can\'t be attacked this turn.',
   Recruit: 'A pawn from this pool joins (sometimes a special one).',
   Rage: 'Tap twice: the next attack deals triple damage and hits the whole column, so the back row gets hit too.',
   Damage: '',
@@ -2205,6 +2312,7 @@ function partyHtml() {
   const row = (name, ri) => {
     const cells = Array.from({ length: ROW_SIZE }, (_, p) => {
       const h = memberAt(name, p) || state.heroes.find(x => x.dead && x.row === name && x.pos === p);
+      if (h && h.charmed && !h.dead) return `<div class="slot empty cell is-charm-gone" title="${h.name} is on their side this turn"><span>♥</span><b>${h.nick || h.name}</b></div>`;
       if (h) return heroHtml(h);
       return moving ? `<button class="slot empty cell is-move-target" data-action="moveHere" data-id="${name}:${p}" aria-label="Move here"></button>` : `<div class="slot empty cell" data-cell="${name}:${p}"></div>`;
     }).join('');
@@ -2221,7 +2329,7 @@ function partyHtml() {
 // (Pawns stay on the board: they're the small fry.) Tap a hero to open their card.
 function lineupHtml() {
   if (state.phase !== 'intent' || state.rolling || state.using || state.ui) return '';
-  const stars = livingHeroes().filter(h => !h.pawn);
+  const stars = livingHeroes().filter(h => !h.pawn && !h.charmed);
   const cards = stars.map((h, i) => {
     const def = HEROES[h.hero];
     const pic = def.card || h.portrait;
@@ -2293,7 +2401,7 @@ function controlsFor() {
         Dodge: `Tap ${h.name} again to dodge this turn.`,
         Shield: `Tap someone to shield them for ${h.roll.value}.`,
         Heal: `Tap someone to heal them for ${h.roll.value}.`,
-        Untargetable: 'Tap someone: monsters can\'t attack them this turn.',
+        Untargetable: `Tap ${h.name} again: monsters can't attack ${h.name} this turn.`,
         Recruit: `Tap ${h.name} again to recruit from ${h.roll.pool}.`,
         Rage: `Tap ${h.name} again to Rage: next attack x3 on a whole column.`,
         Empower: `Tap an ally with an attack die to give it +${h.roll.value}.`,
@@ -2433,7 +2541,7 @@ function overlayHtml() {
       ${state.hire ? (() => { const w = state.hire, d = HEROES[w.key], full = livingHeroes().length >= PARTY_MAX;
         return `<div class="hire-card${w.sold ? ' is-sold' : ''}">${portraitHtml({ hero: w.key })}<div class="hire-text"><b>${d.name}</b> <span class="muted">Special pawn · ${d.levels[1].hp} HP</span><br><span class="muted">Drinking in the back. He'll fight for you, for a price.</span>
           <div class="foe-dice">${d.levels[1].sides.map(sd => faceHtml(sd, 'mini', '', d.dieStyle)).join('')}</div></div>
-          <button class="btn small primary" data-action="hire" ${w.sold || full || state.gold < w.price ? 'disabled' : ''}>${w.sold ? 'Hired' : full ? 'Party full' : `${icon('coin')}${w.price}`}</button></div>`; })() : ''}
+          <button class="btn small primary" data-action="hire" ${w.sold || state.gold < w.price ? 'disabled' : ''}>${w.sold ? 'Hired' : `${icon('coin')}${w.price}${full ? ' (swap)' : ''}`}</button></div>`; })() : ''}
       <button class="btn primary" data-action="leaveShop">Leave</button>
     </div></div>`;
   }
@@ -2446,6 +2554,15 @@ function overlayHtml() {
       <p>${state.rewriteBy ? `Kichiro turns ${h.name}'s die to any side. Which one?` : `Where does ${h.name}'s die land?`}</p>
       <div class="pick-sides-grid">${faces}</div>
       <button class="btn" data-action="cancelPick">Cancel</button>
+    </div></div>`;
+  }
+  if (state.makeRoom) {
+    const list = livingHeroes().map(h => `<button class="room-pick" data-action="letGo" data-id="${h.id}">${portraitHtml(h)}<b>${h.nick || h.name}</b><span>${h.pawn ? h.category : h.role}</span></button>`).join('');
+    return `<div class="overlay"><div class="panel ornate">
+      <h2>The party is full</h2>
+      <p>${state.makeRoom.who} wants in. Pick someone to let go: they leave the run for good.</p>
+      <div class="room-grid">${list}</div>
+      <button class="btn" data-action="keepTeam">Keep the team as it is</button>
     </div></div>`;
   }
   if (state.notice) {
@@ -2645,7 +2762,9 @@ function enemyBoardHtml() {
     const here = state.monsters.filter(m => (m.row === 'back' ? 'back' : 'front') === row && (m.sub || 0) === sub && m.col === c);
     const at = here.find(m => m.hp > 0) || here[0];
     const gas = z[`${row}:${sub}:${c}`];
-    return `<div class="eb-cell ${GRASS(k++)}${gas ? ' has-gas' : ''}">${gas ? `<i class="gas"></i><i class="gas g2"></i><span class="gas-n" title="Poison: ${gas} damage each turn to whoever stands here">☠${gas}</span>` : ''}${at ? monsterHtml(at) : ''}</div>`;
+    const charm = Object.entries(state.charmSpots || {}).find(([id, p]) => p.row === row && p.sub === sub && p.col === c && hero(id) && hero(id).charmed && !hero(id).dead);
+    const body = charm ? charmedHtml(hero(charm[0])) : at && at.hp > 0 ? monsterHtml(at) : at ? monsterHtml(at) : '';
+    return `<div class="eb-cell ${GRASS(k++)}${gas ? ' has-gas' : ''}">${gas ? `<i class="gas"></i><i class="gas g2"></i><span class="gas-n" title="Poison: ${gas} damage each turn to whoever stands here">☠${gas}</span>` : ''}${body}</div>`;
   }).join('')}</div>`);
   // A column attack picks a lane: three tall glowing strips over the board.
   const h = hero(state.selected);
@@ -2726,17 +2845,34 @@ function screenHtml() {
     const chip = (label, action) => `<button class="test-chip" data-action="testEdit" data-id="${action}">${label} <b>✕</b></button>`;
     const party = t.party.map((k, i) => chip(HEROES[k].name, `delUnit:${i}`)).join('') || '<span class="muted">Nobody yet. Tap below to add.</span>';
     const mons = t.monsters.map((n, i) => chip(n, `delMon:${i}`)).join('') || '<span class="muted">No monsters yet.</span>';
-    const monBtns = MONSTERS.map(m => `<button class="test-pick is-mon" data-action="testEdit" data-id="addMon:${m.name}" ${t.monsters.length >= 6 ? 'disabled' : ''}>${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: MONSTER_ART[m.name.toLowerCase()] || null })}<b>${m.name}</b><span>${m.type} · ${m.row} · ${m.die}</span></button>`).join('');
+    const monPic = m => (DISTRICT.find(d => d.kind === m.name) || {}).img || MONSTER_ART[m.name.toLowerCase()] || null;
+    const monBtn = m => `<button class="test-pick is-mon" data-action="testEdit" data-id="addMon:${m.name}" ${t.monsters.length >= 6 ? 'disabled' : ''}>${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: monPic(m) })}<b>${m.name}</b><span>${m.type} · ${m.row} · ${MONSTER_DICE[m.name] ? m.hpMin + '-' + m.hpMax + ' HP' : m.die}</span></button>`;
+    const act1 = ACTS[0];
+    const groups = [
+      ['Street criminals', m => MONSTER_DICE[m.name] && !PINK_DICE.has(m.name) && m.name !== 'Luke Simitar'],
+      ['Luke Simitar', m => m.name === 'Luke Simitar'],
+      ["Aelita Braum's District", m => m.group === 'Aelita'],
+      ['Elites', m => m.type === 'Elite' && !m.group && m.name !== 'Luke Simitar' && m.act !== '-'],
+      ['Bosses', m => m.group === act1.midBoss || m.group === act1.boss],
+      ['Event: Team Zaza', m => m.group === 'Team Zaza'],
+      ['Old test monsters', m => m.act === '-'],
+    ];
+    const monBtns = groups.map(([g, f], gi) => `<details${gi < 3 ? ' open' : ''}><summary>${g}</summary><div class="test-grid">${MONSTERS.filter(f).map(monBtn).join('')}</div></details>`).join('');
+    const presets = testPresets().map(f => `<button class="test-chip is-preset" data-action="testEdit" data-id="preset:${f.name}">${f.name}</button>`).join('');
     return `<div class="sub-screen test-screen">
       <h2 class="sub-title">Test Mode</h2>
       <p class="muted" style="text-align:center;margin:0">Build any fight. Nothing here touches your saved run.</p>
-      <section class="test-box frame-sm"><h3>Party <span class="muted">${t.party.length}/${PARTY_MAX}</span></h3><div class="test-chips">${party}</div>
+      <section class="test-box frame-sm"><h3>Party <span class="muted">${t.party.length}/${PARTY_MAX}</span> <button class="btn small" data-action="testEdit" data-id="fill">Fill to ${PARTY_MAX}</button> <button class="btn small" data-action="testEdit" data-id="clearUnit">Clear</button></h3><div class="test-chips">${party}</div>
         <div class="test-grid">${units.filter(([, d]) => d.category === 'Hero').map(unitBtn).join('')}</div>
         <details><summary>Pawns</summary><div class="test-grid">${units.filter(([, d]) => d.category !== 'Hero').map(unitBtn).join('')}</div></details></section>
-      <section class="test-box frame-sm"><h3>Monsters <span class="muted">${t.monsters.length}/6</span></h3><div class="test-chips">${mons}</div><div class="test-grid">${monBtns}</div></section>
+      <section class="test-box frame-sm"><h3>Monsters <span class="muted">${t.monsters.length}/6</span> <button class="btn small" data-action="testEdit" data-id="clearMon">Clear</button></h3><div class="test-chips">${mons}</div>
+        <p class="muted test-sub">Real fights (one tap replaces the lineup)</p><div class="test-chips">${presets}</div>
+        ${monBtns}</section>
       <section class="test-box frame-sm test-opts">
         <button class="btn" data-action="testEdit" data-id="level">Hero level: L${t.level}</button>
         <button class="btn" data-action="testEdit" data-id="hp">Monster HP ×${t.hpX}</button>
+        <button class="btn" data-action="testEdit" data-id="rank">Criminal rank: ${'I'.repeat(t.rank || 1)}</button>
+        <button class="btn" data-action="testEdit" data-id="open">Turn 1 enemies: ${(t.open || 'random') === 'random' ? 'random rolls' : 'everyone who can ' + t.open + 's'}</button>
         <button class="btn" data-action="testEdit" data-id="reset">Reset</button>
       </section>
       <button class="btn primary" data-action="startTest" ${t.party.length && t.monsters.length ? '' : 'disabled'}>${icon('swords')}Start test fight</button>
@@ -3016,6 +3152,8 @@ $app.addEventListener('click', e => {
     case 'cancelPick': state.picking = null; state.rewriteBy = null; return render();
     case 'colTab': state.colTab = id; return render();
     case 'notice': return closeNotice();
+    case 'letGo': return letGo(id);
+    case 'keepTeam': return keepTeam();
     case 'reward': return takeReward(id);
     case 'speed': Tray.cycleSpeed(); return render();
     case 'erase': clearSave(); return render();

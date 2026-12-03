@@ -102,12 +102,12 @@ const sgePics = set => SGE_PORTRAITS[set].map((name, i) =>
 // Row: Back-row monsters can only be hit by Ranged sides (unless the front row is empty).
 const MONSTER_ROWS = [
   // --- Act 1, LadTown: small enemies (random fights) ---
-  ['Criminal (Ranger)',   'Grunt', 'Back',   6,  8, 'd6', -1, 1, 'Ranger',    null, 'Street criminal with a crossbow.'],
-  ['Criminal (Knight)',   'Grunt', 'Front',  9, 11, 'd6', -2, 1, 'Knight',    null, 'Street criminal in stolen armour.'],
-  ['Criminal (Caster)',   'Grunt', 'Back',   5,  7, 'd6', -1, 1, 'Caster',    null, 'Street criminal with cheap spells.'],
-  ['Corrupted Guard',     'Grunt', 'Front', 10, 12, 'd6', -1, 1, 'Knight',    null, 'A town guard on the take.'],
-  ['Thief',               'Grunt', 'Front',  6,  8, 'd6',  0, 1, 'Rogue',     null, 'Quick hands, quick knife.'],
-  ['Luke Simitar',        'Elite', 'Front', 10, 10, 'd6',  0, 1, 'Fighter',   null, 'Unique to Act 1. Always brings two LadTown thugs. Some shops will hire him out.'],
+  ['Criminal (Ranger)',   'Grunt', 'Back',   4,  5, 'd6', -1, 1, 'Ranger',    null, 'Street criminal with a crossbow.'],
+  ['Criminal (Knight)',   'Grunt', 'Front',  6,  8, 'd6', -2, 1, 'Knight',    null, 'Street criminal in stolen armour.'],
+  ['Criminal (Caster)',   'Grunt', 'Back',   3,  5, 'd6', -1, 1, 'Caster',    null, 'Street criminal with cheap spells.'],
+  ['Corrupted Guard',     'Grunt', 'Front',  7,  9, 'd6', -1, 1, 'Knight',    null, 'A town guard on the take.'],
+  ['Thief',               'Grunt', 'Front',  4,  6, 'd6',  0, 1, 'Rogue',     null, 'Quick hands, quick knife.'],
+  ['Luke Simitar',        'Elite', 'Front',  8,  8, 'd6',  0, 1, 'Fighter',   null, 'Unique to Act 1. Always brings two LadTown thugs. Some shops will hire him out.'],
   ['Jet Set',             'Elite', 'Back',   9, 11, 'd8', -1, 1, 'Ranger',    null, 'Unique to Act 1.'],
   ['Penumbra',            'Elite', 'Back',  11, 13, 'd8', -1, 1, 'Caster',    null, 'Unique to Act 1.'],
   // Aelita Braum's District: her fight is fixed (AELITA in game.js). The workers below only come with her.
@@ -147,12 +147,13 @@ const MONSTER_ROWS = [
 // Stun N: hits like a Sword and that hero doesn't roll next turn.   Heal N: heals the most hurt monster on its turn.
 // Rally N: every other monster's attack this turn gets +N.   Steal N: takes N gold (kill him first to stop it).
 const MONSTER_DICE = {
-  'Thief':             ['Sword 1', 'Steal 3', 'Backstab 2', 'Sword 1', 'Steal 3', 'Blank'],
-  'Criminal (Knight)': ['Sword 2', 'Shield 2', 'Sword 2', 'Sword 1', 'Shield 2', 'Blank'],
-  'Criminal (Ranger)': ['Bow 2', 'Bow 1', 'Bow 3', 'Bow 2', 'Bow 1', 'Blank'],
-  'Criminal (Caster)': ['Fire 2', 'Wave 1', 'Rally 1', 'Fire 1', 'Wave 1', 'Blank'],
-  'Corrupted Guard':   ['Hammer 2', 'Shield 2', 'Sword 2', 'Sword 1', 'Steal 2', 'Blank'],
-  'Luke Simitar':      ['Sword 3', 'Sword 3', 'Stun 2', 'Heal 3', 'Blank', 'Blank'],
+  // Hand-tuned 2026-12-03: criminals hit harder and die faster (glass, not tanks). Placeholders.
+  'Thief':             ['Sword 2', 'Steal 3', 'Backstab 3', 'Sword 2', 'Steal 3', 'Blank'],
+  'Criminal (Knight)': ['Sword 3', 'Shield 2', 'Sword 3', 'Sword 2', 'Shield 1', 'Blank'],
+  'Criminal (Ranger)': ['Bow 3', 'Bow 2', 'Bow 4', 'Bow 3', 'Bow 2', 'Blank'],
+  'Criminal (Caster)': ['Fire 3', 'Wave 2', 'Rally 1', 'Fire 2', 'Wave 2', 'Blank'],
+  'Corrupted Guard':   ['Hammer 3', 'Shield 2', 'Sword 3', 'Sword 2', 'Steal 2', 'Blank'],
+  'Luke Simitar':      ['Sword 4', 'Sword 4', 'Stun 2', 'Heal 3', 'Blank', 'Blank'],
   // Aelita Braum and her District (pink dice). Seduce shows the unit's own portrait. They have no ranks: you meet them once.
   'Aelita Braum':      ['Summon', 'Seduce', 'Fire 4', 'Fire 3', 'Wave 3', 'Wave 2'],
   'Owa Betsy':         ['Seduce', 'Heal 3', 'Heal 2', 'Shield 2', 'Heal 2', 'Sword 1'],
