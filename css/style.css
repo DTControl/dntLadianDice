@@ -1969,3 +1969,11 @@ img { -webkit-user-drag: none; user-drag: none; }
 .zoom.is-on { opacity: 1; }
 .zoom.is-on img { transform: none; }
 @media (prefers-reduced-motion: reduce) { .zoom, .zoom img, .tip { transition: none; } }
+/* PC / wide screens: no more near-black walls either side of the phone-width column.
+   The wood shows through, softly blurred and dimmed, so the eye doesn't jump between pitch black and a bright strip. */
+@media (min-width: 700px) {
+  body { background: #2a180c; }
+  body::before { content: ''; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
+    background: #2a180c var(--wood-bg) center / cover; filter: blur(10px) brightness(.62) saturate(.85); }
+  #app { box-shadow: 0 0 0 1px #00000066, 0 0 48px #000000aa; }
+}
