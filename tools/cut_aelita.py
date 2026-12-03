@@ -54,4 +54,5 @@ for k, n in [('aelita', '1000220751'), ('mano', '1000220748'), ('kaho', '1000220
     im = Image.open(f(n)).convert('RGB'); im.thumbnail((460, 820), Image.LANCZOS)
     im.save(os.path.join(cards, f'{k}.jpg'), quality=74)
 im = Image.open(f('1000220769')).convert('RGB'); im.thumbnail((800, 1400), Image.LANCZOS); im.save(os.path.join(cards, 'aelita_call.jpg'), quality=78)  # near-fullscreen pan in the call
+# Edgar's Necromancy art (cemetery + dig) is cut by hand: art/cards/cemetery.jpg 960w, art/cards/edgar_digs.jpg 680w
 print('ok')

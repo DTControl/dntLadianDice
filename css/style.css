@@ -1806,7 +1806,7 @@ img { -webkit-user-drag: none; user-drag: none; }
 .dc2.s-hand .dc-hand2 img { animation: dc2-pan 3.4s cubic-bezier(.45, 0, .35, 1) both; }
 .dc2.s-hand .dc-hand2 .sm-shine { animation: sm-sweep 0.8s ease-in-out 2.6s both; }
 @keyframes dc2-cut { 0% { opacity: 0; transform: scale(1.06); filter: brightness(2.6); } 35% { opacity: 1; filter: brightness(1.5); } 100% { opacity: 1; transform: scale(1); filter: brightness(1); } }
-@keyframes dc2-pan { from { transform: translateY(-28.6%) scale(1); } to { transform: translateY(-4.5%) scale(1); } }
+@keyframes dc2-pan { from { transform: translateY(-25.5%) scale(1); } to { transform: translateY(-4.5%) scale(1); } }
 .dc2.s-hand.s-push .dc-hand2 { animation: dc2-push .5s cubic-bezier(.5, 0, .9, .4) both; }
 @keyframes dc2-push { from { opacity: 1; transform: scale(1); filter: brightness(1); } to { opacity: 1; transform: scale(1.35); filter: brightness(2.4); } }
 .dc2.s-hand .sm-text, .dc2.s-hand .dc-conf { animation: sm-out .3s ease-out both; }
@@ -1858,3 +1858,68 @@ img { -webkit-user-drag: none; user-drag: none; }
 .dc2 .sm-palace .dc-conf img { height: 170%; top: -35%; }
 .dc2.s-conf .sm-palace .dc-conf img.l { animation: dc-burst-l 1.9s cubic-bezier(.15,.9,.3,1) both; }
 .dc2.s-conf .sm-palace .dc-conf img.r { animation: dc-burst-r 1.9s cubic-bezier(.15,.9,.3,1) both; }
+/* confetti v3: both bursts centred and wider than the bar, soft-masked halves, so no image edge or cut line ever shows */
+.dc2 .sm-palace .dc-conf img, .dc2 .sm-palace .dc-conf img.l, .dc2 .sm-palace .dc-conf img.r { left: 50%; right: auto; top: -12%; height: 124%; width: auto; translate: -50% 0; clip-path: none; }
+.dc2 .sm-palace .dc-conf img.l { -webkit-mask-image: linear-gradient(to right, #000 38%, transparent 56%); mask-image: linear-gradient(to right, #000 38%, transparent 56%); transform-origin: 20% 50%; }
+.dc2 .sm-palace .dc-conf img.r { -webkit-mask-image: linear-gradient(to left, #000 38%, transparent 56%); mask-image: linear-gradient(to left, #000 38%, transparent 56%); transform-origin: 80% 50%; }
+.dc2.s-conf .sm-palace .dc-conf img.l { animation: dc3-burst-l 1.9s cubic-bezier(.15,.9,.3,1) both; }
+.dc2.s-conf .sm-palace .dc-conf img.r { animation: dc3-burst-r 1.9s cubic-bezier(.15,.9,.3,1) both; }
+@keyframes dc3-burst-l { 0% { opacity: 0; transform: translateX(-22%) scale(.6) rotate(-8deg); } 18% { opacity: 1; } 65% { opacity: 1; transform: translateX(2%) scale(1.04) rotate(1deg); } 100% { opacity: 0; transform: translateX(4%) translateY(7%) scale(1.08) rotate(2deg); } }
+@keyframes dc3-burst-r { 0% { opacity: 0; transform: translateX(22%) scale(.6) rotate(8deg); } 18% { opacity: 1; } 65% { opacity: 1; transform: translateX(-2%) scale(1.04) rotate(-1deg); } 100% { opacity: 0; transform: translateX(-4%) translateY(7%) scale(1.08) rotate(-2deg); } }
+
+/* ---------- Edgar's Necromancy: the cemetery call (same frame as Aelita's, purple) ---------- */
+.gv .sm-palace { border-color: #b58cff; }
+.gv .sm-text { translate: 0 calc(min(100vw, 860px) * 0.4 + 40px); }
+.gv .sm-text.gv-text { color: #e6d2ff; font: 400 clamp(22px, 6.6vw, 40px)/1.05 'Pixelify Sans', 'VT323', monospace; text-align: center; padding: 0 16px; text-shadow: 3px 3px 0 #1a0830, 0 0 14px #8a4aff, 0 0 32px #5a1aaa; }
+.gv .gv-text span { display: inline-block; opacity: 0; }
+.gv.s-text .gv-text span:first-child { animation: gv-peek .45s steps(1, end) both, gv-bob 1.2s ease-in-out .45s infinite; }
+.gv.s-text .gv-text span:last-child { animation: gv-type .6s ease-out .7s both; }
+@keyframes gv-peek { 0% { opacity: 0; } 30% { opacity: 1; transform: translateY(-4px); } 60% { opacity: 1; transform: translateY(0); } 100% { opacity: 1; } }
+@keyframes gv-bob { 50% { transform: translateY(-3px); } }
+@keyframes gv-type { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+.gv .sm-shine { background: linear-gradient(115deg, transparent 0 38%, rgba(190, 150, 255, 0) 38%, rgba(200, 160, 255, .85) 42%, #f4ecff 46%, rgba(150, 100, 255, .85) 50%, transparent 54%); background-size: 300% 100%; background-position: 100% 0; }
+.gv-fog { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse 70% 30% at 30% 80%, rgba(200, 170, 255, .28), transparent 70%), radial-gradient(ellipse 60% 25% at 75% 70%, rgba(180, 150, 255, .22), transparent 70%); }
+.gv.s-palace .gv-fog { animation: gv-fog 4s ease-in-out infinite alternate; }
+@keyframes gv-fog { from { transform: translateX(-4%); opacity: .7; } to { transform: translateX(4%); opacity: 1; } }
+.gv.s-hand .sm-text { animation: sm-out .3s ease-out both; }
+/* the dig: pan from his face down to the shovel, a thud shake on each scoop */
+.gv.s-hand .gv-dig img { animation: gv-pan 3.4s cubic-bezier(.45, 0, .35, 1) both; }
+@keyframes gv-pan { from { transform: translateY(-3%); } to { transform: translateY(-26%); } }
+.gv-dirt { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; z-index: 1; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 30% 80%, #3a2414 0 3px, transparent 4px), radial-gradient(circle at 55% 70%, #4a2e18 0 4px, transparent 5px), radial-gradient(circle at 70% 85%, #2a1a0e 0 3px, transparent 4px), radial-gradient(circle at 42% 60%, #5a3a1e 0 2px, transparent 3px), radial-gradient(circle at 62% 50%, #3a2414 0 3px, transparent 4px); }
+.gv.gv-thud .gv-dirt { animation: gv-dirt .6s ease-out; }
+@keyframes gv-dirt { 0% { opacity: 1; transform: translateY(0) scale(.8); } 100% { opacity: 0; transform: translateY(-40%) scale(1.3); } }
+.gv.s-hand.s-push .gv-dig { animation: dc2-push .5s cubic-bezier(.5, 0, .9, .4) both; }
+.gv .sm-glare i { background: #efe4ff; box-shadow: 0 0 0 4px #8a4aff; }
+.gv .sm-card { background: #1e0e34; border-color: #b58cff; }
+.gv.s-info .sm-card { background: linear-gradient(180deg, #2e1450, #120624); border-color: #b58cff; box-shadow: 0 0 0 4px #0b0705, 0 0 34px #8a4aff88; }
+.gv.s-reveal:not(.s-info) .sm-pic { box-shadow: 0 0 0 4px #0b0705, 0 0 0 8px #b58cff, 0 0 40px 10px #8a4aff99; }
+.gv .sm-pic { border-color: #b58cff; background: #1a0a2e; }
+.gv .sm-pic img { filter: saturate(.75) hue-rotate(-12deg) brightness(.95); }
+.gv .sm-pic .tk-skull { position: absolute; right: 6px; top: 6px; width: 28px; height: 26px; z-index: 3; }
+.gv .gv-nopic { display: grid; place-items: center; width: 100%; height: 100%; }
+.gv .gv-nopic svg { width: 50%; }
+.gv .sm-tag { color: #cbb2ff; }
+.gv.is-special .sm-tag { color: #e6d2ff; }
+.gv.is-special .sm-card { border-color: #e6d2ff; }
+.gv:not(.is-special) .sm-card { width: min(60vw, 260px); }
+.gv .dc-big { border-color: #b58cff; }
+.gv.s-reveal .dc-big { animation: dcb-in .6s cubic-bezier(.2, .9, .3, 1) both, gvb-glow 1.1s ease-in-out .6s infinite; }
+.gv .dc-big img { filter: saturate(.8) hue-rotate(-12deg); }
+@keyframes gvb-glow { 0%, 100% { border-color: #b58cff; box-shadow: 0 0 0 4px #0b0705, 0 0 22px 4px #8a4aff88; } 50% { border-color: #f1e6ff; box-shadow: 0 0 0 4px #0b0705, 0 0 54px 16px #8a4affcc, 0 0 110px 30px #5a1aaa66; } }
+
+/* undead on the board: a little skull on the token and a purple aura (they belong to Edgar) */
+.tk-skull { position: absolute; z-index: 4; pointer-events: auto; display: block; }
+.tk-skull svg { width: 100%; height: 100%; display: block; image-rendering: pixelated; filter: drop-shadow(0 0 3px #a06aff); }
+.slot.hero.is-undead .pf-wrap .tk-skull { left: -4px; bottom: -3px; width: 17px; height: 16px; }
+.slot.hero.is-undead .portrait { box-shadow: 0 0 0 2px #9a6aff, 0 0 12px 2px #8a4aff; animation: undead-aura 2.4s ease-in-out infinite; }
+.slot.hero.is-undead .portrait img { filter: saturate(.7) hue-rotate(-14deg) brightness(.95); }
+@keyframes undead-aura { 50% { box-shadow: 0 0 0 2px #c4a2ff, 0 0 20px 5px #8a4aff; } }
+/* confetti v4: the art bursts from its own left and right edges, so it sits exactly on the bar's edges and only ever grows outward */
+.dc2 .sm-palace .dc-conf img, .dc2 .sm-palace .dc-conf img.l, .dc2 .sm-palace .dc-conf img.r { left: 0; top: 0; width: 100%; height: 100%; translate: none; object-fit: fill; }
+.dc2 .sm-palace .dc-conf img.l { transform-origin: 0% 50%; }
+.dc2 .sm-palace .dc-conf img.r { transform-origin: 100% 50%; }
+.dc2.s-conf .sm-palace .dc-conf img.l { animation: dc4-burst-l 2s cubic-bezier(.15,.9,.3,1) both; }
+.dc2.s-conf .sm-palace .dc-conf img.r { animation: dc4-burst-r 2s cubic-bezier(.15,.9,.3,1) both; }
+@keyframes dc4-burst-l { 0% { opacity: 0; transform: translateX(-30%) scale(.7); } 15% { opacity: 1; } 60% { opacity: 1; transform: translateX(0) scale(1); } 100% { opacity: 0; transform: translateX(0) scale(1.1); } }
+@keyframes dc4-burst-r { 0% { opacity: 0; transform: translateX(30%) scale(.7); } 15% { opacity: 1; } 60% { opacity: 1; transform: translateX(0) scale(1); } 100% { opacity: 0; transform: translateX(0) scale(1.1); } }

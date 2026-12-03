@@ -373,6 +373,7 @@ function takeReward(key) {
 // Leaving a node: the route moves one step. The mid boss is skipped if the Snoopo Brothers gave you a ride.
 // Beating the final boss ends the act (and the run, while there is only Act 1).
 function finishNode() {
+  noteFallenFoes();
   // the dead leave the board; the living heal between fights
   state.fallen.push(...state.heroes.filter(h => h.dead));
   state.heroes = state.heroes.filter(h => !h.dead);
@@ -544,7 +545,7 @@ function startTest() {
   const t = state.test;
   if (!t.party.length || !t.monsters.length) return;
   state.testMode = true;
-  pawnCount = {}; state.heroes = []; state.fallen = []; state.log = [];
+  pawnCount = {}; state.heroes = []; state.fallen = []; state.fallenFoes = []; state.log = [];
   state.bag = { ...STARTING_BAG }; state.ui = null; state.using = null;
   state.act = 1; state.fight = 0; state.fightInAct = 0; state.chosen = {};
   const isMelee = k => HEROES[k].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
@@ -569,7 +570,7 @@ function saveRun() {
   if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, luke: state.luke || null, aelita: state.aelita || null }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, luke: state.luke || null, aelita: state.aelita || null, fallenFoes: state.fallenFoes || [] }));
   } catch (e) { /* private mode: no save */ }
 }
 function loadRun() {
@@ -577,11 +578,12 @@ function loadRun() {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (!d || !d.heroes || !d.heroes.length) return false;
     // sides and mods come from the current data, so a sheet change applies to old saves too
+    for (const h of [...d.heroes, ...(d.fallen || [])]) if (h.undeadKind) ensureUndeadDef(h.undeadKind); // raised enemies need their party version back
     const fresh = h => { const lv = HEROES[h.hero] && HEROES[h.hero].levels[h.level]; return lv ? { ...h, sides: lv.sides, mods: lv.mods, roll: null } : null; };
     state.heroes = d.heroes.map(fresh).filter(Boolean);
     state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
     if (!d.route) return false; // a save from before LadTown
-    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, luke: d.luke || null, aelita: d.aelita || null });
+    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, luke: d.luke || null, aelita: d.aelita || null, fallenFoes: d.fallenFoes || [] });
     pawnCount = d.pawnCount || {};
     return true;
   } catch (e) { return false; }
@@ -657,6 +659,7 @@ function pickMonsters() {
 }
 
 function setupFight() {
+  noteFallenFoes();
   // Dead stay dead and leave the board. The living heal to full between fights.
   state.fallen.push(...state.heroes.filter(h => h.dead));
   state.heroes = state.heroes.filter(h => !h.dead);
@@ -1280,6 +1283,7 @@ function poisonOne(m) {
 
 async function recruit(h, roomMade) {
   if (state.anim) return;
+  if (h.roll.label === 'Necromancy') return necromancy(h, roomMade);
   const pool = h.roll.pool, label = h.roll.label;
   h.used = true;
   if (!roomMade && livingHeroes().length >= PARTY_MAX) { // full: let someone go first, or skip the pull
@@ -1287,6 +1291,7 @@ async function recruit(h, roomMade) {
   }
   if (livingHeroes().length >= PARTY_MAX) { log('The party is full. No one joins.'); return afterUse(); }
   const r = makeMember(drawFromPool(pool), 1, 'front');
+  r.owner = h.id; // a commander's unit: if the commander falls, so do they
   if (!seat(r, newcomerRow(true))) { log('No room on the board. No one joins.'); return afterUse(); }
   state.selected = null;
   if (!INSTANT) { state.anim = true; render(); await summonShow(r, h); state.anim = false; }
@@ -1363,6 +1368,7 @@ function summonShow(r, by, o2 = {}) {
 }
 
 function afterUse() {
+  sweepCommanders();
   if (!livingMonsters().length && returnAway(true)) { state.selected = null; return render(); } // the ones who stepped aside are still in it
   if (!livingMonsters().length) {
     state.phase = 'won';
@@ -1770,6 +1776,7 @@ async function endTurn() {
         log(`${t.name} died. Dead stays dead.`);
       } else if (act.stun) { t.stun = 1; log(`${t.name} is stunned: no roll next turn.`); }
     }
+    sweepCommanders();
     if (!INSTANT) { render(); await pause(550); }
     if (!livingHeroes().length) break;
   }
@@ -1926,6 +1933,174 @@ async function foeSummon(m) {
 // Aelita's call: the SGE summon's exact frame, size and beats, in pink. The District bar slides in and slowly zooms,
 // "Come here!" drops in as the confetti bursts, then Aelita's hand-hold picture takes the frame and zooms, a full white
 // flash, and the worker's card. A normal worker is quick; a special one shows her full portrait. Tap skips ahead.
+// ---------- commanders and their units ----------
+// A commander's units fall with the commander: Laedina's SGE, Edgar's undead, Aelita's District, and every commander after them.
+function commanderOf(u, list) { return u.owner ? list.find(x => x.id === u.owner) : null; }
+function sweepCommanders() {
+  if (!state.heroes) return;
+  for (let guard = 0; guard < 5; guard++) {
+    let changed = false;
+    const ours = [...state.heroes, ...(state.fallen || [])];
+    for (const u of state.heroes) {
+      if (u.dead || !u.owner) continue;
+      const c = commanderOf(u, ours);
+      if (c && c.dead) { u.dead = true; u.hp = 0; u.charmed = false; changed = true; log(`${u.name} ${u.undead ? 'crumbles back into the dirt' : 'falls'} with ${c.name}.`); }
+    }
+    const foes = [...(state.monsters || []), ...(state.awayFoes || [])];
+    const aelita = foes.find(x => x.kind === 'Aelita Braum');
+    for (const m of foes) {
+      if (m.hp <= 0) continue;
+      const c = commanderOf(m, foes) || (aelita && m !== aelita && PINK_DICE.has(m.kind) ? aelita : null); // her District works for her
+      if (c && c.hp <= 0) { m.hp = 0; m.intent = null; changed = true; log(`${m.label} ${m.name} falls with ${c.name}.`); }
+    }
+    if (!changed) break;
+  }
+}
+
+// ---------- Edgar's Necromancy ----------
+// What climbs out (user's odds): a skeleton 33%, one of our fallen pawns 33%, a fallen enemy pawn 28%,
+// and 5% a fallen hero, special pawn or special enemy. An empty pick falls back to a skeleton.
+const NECRO = { ours: 0.33, foe: 0.28, rare: 0.05 };
+const SKULL_SVG = (() => {
+  const rows = ['..XXXXXX..', '.XXXXXXXX.', 'XXXXXXXXXX', 'XX..XX..XX', 'XX..XX..XX', 'XXXXXXXXXX', '.XXXX.XXX.', '..XXXXXX..', '..X.XX.X..'];
+  const r = rows.flatMap((row, y) => [...row].map((c, x) => c === 'X' ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : '')).join('');
+  return `<svg viewBox="-1 -1 12 11" shape-rendering="crispEdges"><g fill="#0b0705" transform="translate(.5 .5)">${r}</g><g fill="#efe4ff">${r}</g></svg>`;
+})();
+function undeadMark(h) { const c = commanderOf(h, [...state.heroes, ...(state.fallen || [])]); return `<i class="tk-skull" title="Undead${c ? `, raised by ${c.name}. Falls if ${c.name} falls` : ''}.">${SKULL_SVG}</i>`; }
+// Each enemy kind's party version: its die turned into hero sides, about half its HP.
+const FOE_TO_SIDE = { Sword: 'Damage', Hammer: 'Damage', Backstab: 'Damage', Hit: 'Damage', Bow: 'Damage +Ranged', Fire: 'Damage +Ranged +Fire', Wave: 'Damage +Ranged', Stun: 'Stun', Heal: 'Heal', Shield: 'Shield' };
+function ensureUndeadDef(kind) {
+  const key = 'undead_' + keyOf(kind);
+  if (HEROES[key]) return key;
+  const row = MONSTERS.find(m => m.name === kind) || { hpMin: 4, hpMax: 4, type: 'Grunt' };
+  const fs = foeSides(kind, 1);
+  const sides = fs ? fs.map(sd => { const t = FOE_TO_SIDE[sd.action]; if (!t || !sd.value) return parseSide('Blank'); const [a, ...tags] = t.split(' '); return parseSide([a, Math.max(1, sd.value - 1), ...tags].join(' ')); })
+    : ['Blank', 'Damage 1', 'Damage 1', 'Damage 2', 'Damage 2', 'Shield 1'].map(parseSide);
+  HEROES[key] = { name: kind, role: 'Undead', category: row.type === 'Grunt' ? 'Pawn' : 'Special pawn', pool: null, tag: tagOf(kind), color: '#4e2a72', portrait: MONSTER_ART[kind.toLowerCase()] || null, group: 'Undead', start: false, items: [], dieStyle: null, pics: null,
+    levels: { 1: { hp: Math.max(2, Math.round((row.hpMin + row.hpMax) / 4)), die: 'd6', mods: [], sides }, 2: null, 3: null }, notes: { 1: 'An enemy, raised by Edgar. Weaker than in life.' } };
+  return key;
+}
+function noteFallenFoes() {
+  state.fallenFoes = state.fallenFoes || [];
+  for (const m of [...(state.monsters || []), ...(state.awayFoes || [])]) {
+    if (m.hp > 0 || m.noted || m.raised || /boss/i.test(m.type || '')) continue;
+    m.noted = true;
+    state.fallenFoes.push({ kind: m.kind || m.name, name: m.name, type: m.type, portrait: m.portrait || null });
+  }
+}
+function necroDraw(by) {
+  const ours = [...(state.fallen || []), ...state.heroes.filter(h => h.dead)].filter(h => !h.raised && !h.undead && h.id !== by.id);
+  const fightDead = (state.monsters || []).filter(m => m.hp <= 0 && !m.raised && !m.noted && !/boss/i.test(m.type || '')).map(m => ({ kind: m.kind || m.name, name: m.name, type: m.type, portrait: m.portrait || null, live: m }));
+  const foes = [...(state.fallenFoes || []).filter(f => !f.raised), ...fightDead];
+  const pools = {
+    ours: ours.filter(h => h.category === 'Pawn'),
+    foe: foes.filter(f => (f.type || 'Grunt') === 'Grunt'),
+    rare: [...ours.filter(h => h.category !== 'Pawn'), ...foes.filter(f => f.type && f.type !== 'Grunt')],
+  };
+  let r = Math.random(), tier = 'skeleton';
+  for (const t of ['rare', 'foe', 'ours']) { if (r < NECRO[t]) { tier = t; break; } r -= NECRO[t]; }
+  if (tier !== 'skeleton' && !pools[tier].length) tier = 'skeleton';
+  return { tier, src: tier === 'skeleton' ? null : pick(pools[tier]) };
+}
+// Build the risen one. src: a fallen party member, or a fallen enemy ({kind, name, type, portrait}).
+function raiseFrom(tier, src, by) {
+  let r;
+  if (!src) r = makeMember(drawFromPool('Undead'), 1, 'front');
+  else if (src.hero) { r = makeMember(src.hero, src.level || 1, 'front'); r.name = src.name; r.nick = src.nick || null; r.portrait = src.portrait; }
+  else { r = makeMember(ensureUndeadDef(src.kind), 1, 'front'); r.name = src.name; r.portrait = src.portrait || MONSTER_ART[src.kind.toLowerCase()] || null; r.undeadKind = src.kind; }
+  pawnCount.__undead = (pawnCount.__undead || 0) + 1;
+  r.id = `u${pawnCount.__undead}_${r.id}`;
+  r.cardArt = src && src.hero ? HEROES[src.hero].card || null : src && src.kind ? DISTRICT_CARDS[src.kind] || null : null;
+  r.undead = true; r.owner = by.id;
+  r.rare = tier === 'rare';
+  return r;
+}
+async function necromancy(h, roomMade) {
+  h.used = true;
+  if (!roomMade && livingHeroes().length >= PARTY_MAX) return askRoom(`${h.name}'s Necromancy`, ok => ok ? necromancy(h, true) : (log('The party is full. The dead stay put.'), afterUse()));
+  if (livingHeroes().length >= PARTY_MAX) { log('The party is full. The dead stay put.'); return afterUse(); }
+  const { tier, src } = necroDraw(h);
+  const r = raiseFrom(tier, src, h);
+  if (!seat(r, newcomerRow(true))) { log('No room on the board. The dead stay put.'); return afterUse(); }
+  if (src) { src.raised = true; if (src.live) src.live.raised = true; }
+  state.selected = null;
+  if (!INSTANT) { state.anim = true; render(); await graveCall(r, tier); state.anim = false; }
+  state.heroes.push(r);
+  state.undo = [];
+  log(`${h.name} digs up ${r.name}${tier === 'skeleton' ? '' : tier === 'ours' ? ', back from the dead' : tier === 'foe' ? ', an enemy no more' : ' (rare!)'}. Undead: falls if ${h.name} falls. They roll next turn.`);
+  afterUse();
+}
+// The cemetery call: same frame and beats as Aelita's, in purple.
+// Cemetery zooms in, "Peek peek. Sorry to disturb...", Edgar digging (top to bottom, thuds), a purple flash, then what climbed out.
+function graveCall(r, tier) {
+  const special = tier === 'rare';
+  const fast = reduced();
+  return new Promise(done => {
+    const o = document.createElement('div');
+    o.className = `summon dc2 gv${special ? ' is-special' : ''}`;
+    const faces = heroFaces(r).map(f => `<img src="${f.img}" alt="">`).join('');
+    const pic = r.cardArt ? art(r.cardArt) : r.portrait ? art(r.portrait) : null; // the big art when there is some (heroes, Aelita's specials)
+    const tag = { skeleton: 'RISEN', ours: 'BACK FROM THE DEAD', foe: 'RISEN ENEMY', rare: 'RARE RISEN' }[tier];
+    o.innerHTML = `
+      <div class="sm-palace"><img src="${art('art/cards/cemetery.jpg')}" alt=""><div class="gv-fog"></div><i class="sm-shine"></i></div>
+      <div class="sm-palace dc-hand2 gv-dig"><img src="${art('art/cards/edgar_digs.jpg')}" alt=""><i class="gv-dirt"></i><i class="sm-shine"></i></div>
+      ${special && pic ? `<div class="dc-big"><img src="${pic}" alt=""><i class="sm-shine"></i></div>` : ''}
+      <div class="sm-glare"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="sm-text gv-text"><span>Peek peek.</span> <span>Sorry to disturb...</span></div>
+      <div class="sm-card" style="--pc:#6a3a9a">
+        <div class="sm-pic${special ? ' is-tall' : ''}">${pic ? `<img src="${pic}" alt="">` : `<span class="gv-nopic">${SKULL_SVG}</span>`}<i class="tk-skull">${SKULL_SVG}</i><i class="sm-shine"></i></div>
+        <div class="sm-tag">${tag}</div>
+        <div class="sm-name">${r.name}</div>
+        <div class="sm-meta">${hearts(r.maxHp, r.maxHp)}</div>
+        <div class="sm-dice">${faces}</div>
+      </div>
+      <div class="sm-skip">tap to continue</div>`;
+    document.body.appendChild(o);
+    let step = 0, timer = null, closed = false;
+    const t = ms => fast ? Math.min(ms, 250) : ms;
+    const later = (ms, fn) => setTimeout(() => !closed && fn(), fast ? 0 : ms);
+    const thud = () => { // a scoop of dirt: the picture jolts (its own translate, so the cut-in animation keeps running) and dirt flies
+      Sfx.hit(); o.classList.remove('gv-thud'); void o.offsetWidth; o.classList.add('gv-thud');
+      const dig = o.querySelector('.gv-dig'); if (dig) dig.animate([{ translate: '0 0' }, { translate: '-4px 6px' }, { translate: '3px -2px' }, { translate: '0 0' }], { duration: 300, easing: 'ease-out' });
+    };
+    const steps = [
+      () => { o.classList.add('s-spot'); Sfx.summon(); return t(350); },
+      () => { o.classList.add('s-palace'); Sfx.whoosh(); return t(2200); },                                       // the cemetery gate, zooming in
+      () => { o.classList.add('s-text'); Sfx.select(); later(700, () => Sfx.select()); return t(2000); },        // "Peek peek. Sorry to disturb..."
+      () => { o.classList.add('s-hand'); Sfx.panel(); later(1300, thud); later(2100, thud); later(2900, thud); return t(3400); }, // Edgar digs: pan down to the shovel, three thuds
+      () => { o.classList.add('s-push'); Sfx.summon(); return t(480); },                                         // ...something grabs: push in
+      () => { o.classList.add('s-glare'); Sfx.whiteout(); return t(600); },
+      () => { o.classList.add('s-reveal'); Sfx.reveal(special); return t(special ? 2800 : 900); },
+      () => { o.classList.add('s-info'); if (special) settle(); return t(special ? 2800 : 1500); },
+      () => close(),
+    ];
+    const settle = () => {
+      const big = o.querySelector('.dc-big'), slot = o.querySelector('.sm-pic');
+      if (!big || !slot) return;
+      if (!fast) Sfx.whoosh();
+      const a = big.getBoundingClientRect(), b = slot.getBoundingClientRect();
+      const k = b.width / a.width, dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+      big.classList.add('is-settling');
+      big.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${k})` }], { duration: fast ? 1 : 750, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' })
+        .finished.then(() => { o.classList.add('s-landed'); big.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); }, () => {});
+    };
+    const close = () => {
+      if (closed) return; closed = true; clearTimeout(timer);
+      o.classList.add('s-out');
+      setTimeout(() => { o.remove(); done(); }, fast ? 0 : 260);
+    };
+    const next = () => { if (closed) return; const ms = steps[step++](); if (ms != null) timer = setTimeout(next, ms); };
+    o.addEventListener('click', () => {
+      if (step >= 8) return close();
+      if (step === 7) { clearTimeout(timer); return next(); }
+      if (step === 6) return;
+      clearTimeout(timer);
+      o.classList.add('s-spot', 's-palace', 's-text', 's-hand', 's-push');
+      step = 5; next();
+    });
+    next();
+  });
+}
 function districtCall(w) {
   const special = DISTRICT_SPECIALS.includes(w.kind);
   const fast = reduced();
@@ -2244,6 +2419,7 @@ function heroHtml(h) {
     canMove ? 'is-movable' : '',
     h.untargetable ? 'is-untargetable' : '',
     h.charmed ? 'is-charmed' : '',
+    h.undead ? 'is-undead' : '',
     aimers.length ? 'is-aimed' : '',
     state.spot && state.spot.has(h.id) ? 'is-rolling-now' : '',
     assign && !state.selected && usable(h) ? 'is-ready' : '',
@@ -2261,7 +2437,7 @@ function heroHtml(h) {
       <button class="h-body" data-action="${action}" data-id="${action === 'moveHere' ? `${h.row}:${h.pos}` : h.id}" ${enabled ? '' : 'disabled'}
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
         <div class="h-name">${h.nick || h.name}</div>
-        ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}</div>`; })()}
+        ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}${h.undead ? undeadMark(h) : ''}</div>`; })()}
         ${(() => { const inc = incoming(h); return hearts(h.hp, h.maxHp, { threat: inc.hp, shield: h.shield, shieldThreat: inc.shield, warded: (h.wards || []).length > 0 }); })()}
         ${h.charmed ? '<div class="h-charm" title="Seduced: this turn the die works for the enemy. Back next turn.">♥ Seduced</div>' : ''}
         ${h.untargetable || h.stunned || h.rage || h.reflect || h.regen || (h.wards || []).length ? `<div class="h-foot">
@@ -2805,6 +2981,7 @@ Tray.onTapEmpty = (x, y) => {
 };
 
 function render() {
+  if (state.screen === 'battle') sweepCommanders(); // backup: whoever's commander fell goes with them
   if (!(drag && drag.ghost)) dropGhosts(); // a dragged card can never outlive its drag
   document.body.dataset.screen = state.screen;
   document.body.dataset.bg = (actNow() || {}).bg || '';
@@ -3089,7 +3266,9 @@ const ANIMS = [
   { id: 'aelita_normal', group: "Aelita Braum's District", name: 'Aelita calls a normal worker', note: 'A Bouncer, Hostess or Teller. Less fluff.', pic: 'art/cards/district_bar.jpg' },
   { id: 'sge_normal', group: 'Laedina Lolar', name: 'Recruit SGE member', note: 'A normal SGE pull from the palace.', pic: 'art/cards/sge_palace.jpg' },
   { id: 'sge_special', group: 'Laedina Lolar', name: 'Recruit SGE member: special', note: 'The rare pull, forced.', pic: 'art/cards/sge_palace.jpg' },
-  { id: 'necro', group: 'Edgar', name: 'Necromancy', note: 'Edgar raises one from the Undead pool.', pic: () => HEROES.edgar && HEROES.edgar.card },
+  { id: 'necro', group: 'Edgar', name: 'Necromancy: a skeleton', note: 'The common pull. Cemetery, the dig, then what crawls out.', pic: 'art/cards/edgar_digs.jpg' },
+  { id: 'necro_foe', group: 'Edgar', name: 'Necromancy: a fallen enemy', note: 'A random enemy pawn, turned.', pic: 'art/cards/cemetery.jpg' },
+  { id: 'necro_rare', group: 'Edgar', name: 'Necromancy: the rare pull', note: 'A hero, special pawn or special enemy: the big portrait.', pic: 'art/cards/edgar_digs.jpg' },
   { id: 'book', group: 'Run intro', name: 'The DnT book', note: 'Plays after you pick your first hero.', pic: 'art/intro/book.png' },
   ...ACTS.map(a => ({ id: 'act' + a.act, group: 'Run intro', name: `Act ${ROMAN[a.act]} intro`, note: `${a.area}: ${a.subtitle}. Comic, then the title card.`, pic: 'art/intro/act1_comic.jpg' })),
   ...ACTS.map(a => ({ id: 'title' + a.act, group: 'Run intro', name: `Act ${ROMAN[a.act]} title card`, note: 'The title card alone.', pic: 'art/intro/void.jpg' })),
@@ -3111,10 +3290,16 @@ async function playAnim(id) {
       const w = makeMonster(MONSTERS.find(x => x.name === kind), 0, null, 1);
       state.monsters = saved;
       await districtCall(w);
-    } else if (id === 'sge_normal' || id === 'sge_special' || id === 'necro') {
-      const pool = id === 'necro' ? 'Undead' : 'SGE';
+    } else if (id.startsWith('necro')) {
+      const tier = { necro: 'skeleton', necro_foe: 'foe', necro_rare: 'rare' }[id];
+      const fake = { foe: [pick(MONSTERS.filter(m => m.type === 'Grunt' && MONSTER_DICE[m.name]))], rare: [pick([...MONSTERS.filter(m => m.type === 'Elite' && MONSTER_DICE[m.name]), ...HERO_POOL.map(k => ({ hero: k }))])] }[tier];
+      const src = !fake ? null : fake[0].hero ? makeMember(fake[0].hero, 1, 'front') : { kind: fake[0].name, name: fake[0].name, type: fake[0].type, portrait: (DISTRICT.find(d => d.kind === fake[0].name) || {}).img || null };
+      const r = raiseFrom(tier, src, { id: 'edgar', name: 'Edgar' });
+      await graveCall(r, tier);
+    } else if (id === 'sge_normal' || id === 'sge_special') {
+      const pool = 'SGE';
       const list = (POOLS[pool] || []).map(p => p.key);
-      const want = id === 'sge_special' ? list.filter(k => HEROES[k].category === 'Special pawn') : id === 'sge_normal' ? list.filter(k => HEROES[k].category !== 'Special pawn') : list;
+      const want = id === 'sge_special' ? list.filter(k => HEROES[k].category === 'Special pawn') : list.filter(k => HEROES[k].category !== 'Special pawn');
       const key = pick(want.length ? want : list);
       if (key) await summonShow(makeMember(key, 1, 'front'), null);
     } else if (id === 'book') await new Promise(done => Cine.book(done));
