@@ -1798,16 +1798,20 @@ img { -webkit-user-drag: none; user-drag: none; }
 .dc2 .sm-shine { background: linear-gradient(115deg, transparent 0 38%, rgba(255, 160, 220, 0) 38%, rgba(255, 170, 225, .85) 42%, #fff0fa 46%, rgba(255, 120, 200, .85) 50%, transparent 54%); background-size: 300% 100%; background-position: 100% 0; }
 .dc2.s-palace .sm-palace:not(.dc-hand2) img { animation: dc2-zoom 4.2s ease-out both; }
 @keyframes dc2-zoom { from { transform: scale(1); } to { transform: scale(1.28); } }
-.dc2 .dc-hand2 { z-index: 2; aspect-ratio: 16 / 9; }
-.dc2 .dc-hand2 img { height: 100%; object-fit: cover; object-position: 50% 22%; }
+/* her hand-hold picture: almost the whole screen, panning from her hand at the bottom up to her face, then pushing in to the flash */
+.dc2 .dc-hand2 { z-index: 2; width: min(94vw, 620px); height: min(90vh, 1100px); border-width: 4px; }
+.dc2 .dc-hand2 img { position: absolute; left: 50%; top: 0; width: auto; min-width: 100%; height: 140%; max-width: none; object-fit: cover; translate: -50% 0; will-change: transform; }
 .dc2.s-palace .dc-hand2 { animation: none; opacity: 0; }
-.dc2.s-hand .dc-hand2 { animation: dc2-cut .7s ease-out both; }
-.dc2.s-hand .dc-hand2 img { animation: dc2-zoom-h 3.2s ease-out both; }
-.dc2.s-hand .dc-hand2 .sm-shine { animation: sm-sweep 0.7s ease-in-out 0.5s both; }
-@keyframes dc2-cut { 0% { opacity: 0; transform: scale(1.12); filter: brightness(2.6); } 35% { opacity: 1; filter: brightness(1.6); } 100% { opacity: 1; transform: scale(1.12); filter: brightness(1); } }
-@keyframes dc2-zoom-h { from { transform: scale(1.05); } to { transform: scale(1.35); } }
-.dc2.s-hand .sm-text { animation: sm-out .3s ease-out both; }
-.dc2.s-glare .dc-hand2, .dc2.s-reveal .dc-hand2 { animation: sm-fadeout 0.4s ease-out both; }
+.dc2.s-hand .dc-hand2 { animation: dc2-cut .6s ease-out both; }
+.dc2.s-hand .dc-hand2 img { animation: dc2-pan 3.4s cubic-bezier(.45, 0, .35, 1) both; }
+.dc2.s-hand .dc-hand2 .sm-shine { animation: sm-sweep 0.8s ease-in-out 2.6s both; }
+@keyframes dc2-cut { 0% { opacity: 0; transform: scale(1.06); filter: brightness(2.6); } 35% { opacity: 1; filter: brightness(1.5); } 100% { opacity: 1; transform: scale(1); filter: brightness(1); } }
+@keyframes dc2-pan { from { transform: translateY(-28.6%) scale(1); } to { transform: translateY(0) scale(1); } }
+.dc2.s-hand.s-push .dc-hand2 { animation: dc2-push .5s cubic-bezier(.5, 0, .9, .4) both; }
+@keyframes dc2-push { from { opacity: 1; transform: scale(1); filter: brightness(1); } to { opacity: 1; transform: scale(1.35); filter: brightness(2.4); } }
+.dc2.s-hand .sm-text, .dc2.s-hand .dc-conf { animation: sm-out .3s ease-out both; }
+.dc2.s-glare .dc-hand2, .dc2.s-reveal .dc-hand2, .dc2.s-hand.s-push.s-glare .dc-hand2 { animation: dc2-gone 0.35s ease-out both; }
+@keyframes dc2-gone { from { opacity: 1; transform: scale(1.35); filter: brightness(2.4); } to { opacity: 0; transform: scale(1.4); filter: brightness(3); visibility: hidden; } }
 .dc2 .dc-conf { z-index: 5; }
 .dc2 .sm-card { background: #3a0f2a; border-color: #ff8ccc; }
 .dc2.s-info .sm-card { background: linear-gradient(180deg, #4a1236, #24081a); border-color: #ff8ccc; }
@@ -1820,3 +1824,13 @@ img { -webkit-user-drag: none; user-drag: none; }
 .dc2:not(.is-special) .sm-card { width: min(60vw, 260px); }
 /* the dim is a state, not an animation, so a special's shake can't wipe it */
 .summon.s-spot { animation: none; background: rgba(6, 4, 14, 0.92); transition: background .35s ease-out; }
+
+/* Collection → Animations: every big animation one tap away */
+.anim-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 14px; }
+.anim-card { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 0 0 8px; text-align: left; color: inherit; cursor: pointer; overflow: hidden; }
+.anim-card b, .anim-card > .muted { padding: 0 8px; }
+.anim-card > .muted { font-size: 12px; line-height: 1.3; }
+.anim-pic { display: block; height: 92px; overflow: hidden; background: #120a06; }
+.anim-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; transition: transform .4s ease-out; }
+.anim-card:hover .anim-pic img, .anim-card:focus-visible .anim-pic img { transform: scale(1.08); }
+.anim-play { position: absolute; top: 34px; left: 50%; translate: -50% 0; width: 38px; height: 38px; display: grid; place-items: center; background: rgba(10, 6, 4, .78); border: 2px solid #f6d27a; color: #f6d27a; font-size: 16px; padding-left: 3px; }

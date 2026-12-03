@@ -50,7 +50,8 @@ for k, (r, c) in zip(keys, [(r, c) for r in range(4) for c in range(4)]):
     save(cell.resize((128, 128), Image.LANCZOS), f'seduce_{k}')
     i = int((x1 - x0) * 0.075)
     cell.crop((i, i, cell.width - i, cell.height - i)).resize((320, 320), Image.LANCZOS).save(os.path.join(mon, f'district_{k}.jpg'), quality=80)
-for k, n in [('aelita', '1000220751'), ('mano', '1000220748'), ('kaho', '1000220749'), ('owa', '1000220750'), ('aelita_call', '1000220769')]:
+for k, n in [('aelita', '1000220751'), ('mano', '1000220748'), ('kaho', '1000220749'), ('owa', '1000220750'), ]:
     im = Image.open(f(n)).convert('RGB'); im.thumbnail((460, 820), Image.LANCZOS)
     im.save(os.path.join(cards, f'{k}.jpg'), quality=74)
+im = Image.open(f('1000220769')).convert('RGB'); im.thumbnail((800, 1400), Image.LANCZOS); im.save(os.path.join(cards, 'aelita_call.jpg'), quality=78)  # near-fullscreen pan in the call
 print('ok')

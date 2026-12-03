@@ -1944,7 +1944,8 @@ function districtCall(w) {
       () => { o.classList.add('s-spot'); Sfx.summon(); return t(350); },
       () => { o.classList.add('s-palace'); Sfx.whoosh(); return t(2200); },                                     // the bar, zooming in, lingers
       () => { o.classList.add('s-text'); Sfx.select(); setTimeout(() => { o.classList.add('s-conf'); Sfx.pop(3); setTimeout(() => Sfx.pop(6), 140); setTimeout(() => Sfx.ribbon(), 260); }, fast ? 0 : 280); return t(1700); }, // "Come here!" + confetti
-      () => { o.classList.add('s-hand'); Sfx.panel(); return t(2400); },                                        // her hand-hold picture takes the frame, zooming, lingers
+      () => { o.classList.add('s-hand'); Sfx.panel(); setTimeout(() => !closed && Sfx.whoosh(), fast ? 0 : 1500); return t(3400); }, // her hand-hold picture fills the screen and pans from her hand up to her face
+      () => { o.classList.add('s-push'); Sfx.summon(); return t(480); },                                       // ...then pushes in, into the flash
       () => { o.classList.add('s-glare'); Sfx.whiteout(); return t(600); },                                     // full white flash
       () => { o.classList.add('s-reveal'); Sfx.reveal(special); return t(special ? 1500 : 900); },              // the portrait alone
       () => { o.classList.add('s-info'); return t(special ? 2600 : 1400); },                                    // then the card forms around it
@@ -1957,11 +1958,11 @@ function districtCall(w) {
     };
     const next = () => { if (closed) return; const ms = steps[step++](); if (ms != null) timer = setTimeout(next, ms); };
     o.addEventListener('click', () => {
-      if (step >= 6) return close();
-      if (step === 5) return;
+      if (step >= 7) return close();
+      if (step === 6) return;
       clearTimeout(timer);
-      o.classList.add('s-spot', 's-palace', 's-text', 's-conf', 's-hand');
-      step = 4; next();
+      o.classList.add('s-spot', 's-palace', 's-text', 's-conf', 's-hand', 's-push');
+      step = 5; next();
     });
     next();
   });
@@ -2036,7 +2037,7 @@ function incoming(h) {
       sh -= b; hp += x.dmg - b;
     }
   }
-  for (const c of livingHeroes().filter(x => x.charmed && x.charmTarget === h.id && x.roll && !state.hidden.has(x.id))) { // a seduced ally about to hit
+  for (const c of livingHeroes().filter(x => x.charmed && !x.stunned && x.charmTarget === h.id && x.roll && !state.hidden.has(x.id))) { // a seduced ally about to hit
     const b = Math.min(sh, c.roll.value || 0); sh -= b; hp += (c.roll.value || 0) - b;
   }
   return { hp: Math.min(hp, h.hp), shield: (h.shield || 0) - sh };
@@ -2103,15 +2104,47 @@ function monsterHtml(m) {
     </button>`;
 }
 
+// Can the selected hero's attack reach our own seduced hero over there? Same rules as a monster on that square.
+function canHitCharmed(c) {
+  const h = hero(state.selected), a = selectedAction();
+  if (state.phase !== 'assign' || state.rolling || !a || a.target !== 'monster' || !usable(h) || !c || c.dead || !c.charmed || c === h) return false;
+  if (!['Damage', 'Stun'].includes(h.roll.action) || colAttack(h)) return false;
+  const spot = (state.charmSpots || {})[c.id] || { row: 'front' };
+  return spot.row !== 'back' || isRanged(h.roll) || h.rage || !livingMonsters().some(x => x.row !== 'back');
+}
+// Hitting your own seduced hero: it hurts them, but it can stop what they're about to do to you (Stun, or a knockout).
+function hitCharmed(id) {
+  const h = hero(state.selected), t = hero(id);
+  if (state.anim || !canHitCharmed(t)) return;
+  snapshot();
+  const dmg = h.roll.value * (h.rage ? 3 : 1), stun = h.roll.action === 'Stun';
+  h.used = true; h.rage = false;
+  const land = () => {
+    const blocked = Math.min(t.shield || 0, dmg); t.shield = (t.shield || 0) - blocked;
+    t.hp = Math.max(0, t.hp - (dmg - blocked));
+    state.hits = { [t.id]: dmg - blocked };
+    log(`${h.name} hits ${t.name}, seduced, for ${dmg - blocked}${blocked ? ` (${blocked} blocked)` : ''}.`);
+    if (t.hp === 0) { t.dead = true; log(`${t.name} died. Dead stays dead.`); }
+    else if (stun) { t.stunned = true; log(`${t.name} is knocked dizzy and won't act for them this turn.`); }
+    if (!INSTANT) Sfx.hit();
+    afterUse();
+  };
+  if (INSTANT) return land();
+  state.anim = true;
+  fly(portraitOf(h.id), portraitOf(t.id), (ACTION_FX[h.roll.action] || ACTION_FX.Damage)(h.roll), { size: 52, aim: !isRanged(h.roll) })
+    .then(() => { state.anim = false; land(); });
+}
 // A seduced hero on the enemy board: their face (turned to face your party), their die, their hearts.
+// Tap it with an attack to hit your own hero (they're working for the enemy this turn).
 function charmedHtml(h) {
-  return `<div class="monster is-charmed-hero" data-unit="${h.id}" title="${h.name} is seduced: fights for them this turn, comes back next turn. ${h.roll ? charmIntent(h).replace(/<[^>]+>/g, '') + '.' : ''}">
+  const can = canHitCharmed(h);
+  return `<button class="monster is-charmed-hero ${can ? 'is-target' : ''}" data-action="hitCharm" data-id="${h.id}" ${can ? '' : 'disabled'} data-unit="${h.id}" title="${h.name} is seduced: fights for them this turn, comes back next turn. ${h.roll ? charmIntent(h).replace(/<[^>]+>/g, '') + '.' : ''}${can ? ' Tap to hit them anyway.' : ''}">
     <div class="tk-name">${h.nick || h.name}</div>
     <div class="pf-wrap tk">${portraitHtml(h)}${dieBadge(h)}</div>
     ${hearts(h.hp, h.maxHp, { shield: h.shield })}
     <div class="tk-tag is-charm">♥ Seduced</div>
     ${state.hits[h.id] != null ? `<div class="float">-${state.hits[h.id]}</div>` : ''}
-  </div>`;
+  </button>`;
 }
 // Face token. Uses art if there is any, otherwise an initial on the character's color.
 // Accepts a party member ({hero}) or a plain look ({name, color, portrait, kind}).
@@ -3026,7 +3059,46 @@ function screenHtml() {
 }
 
 // The encyclopedia, as a cabinet with four drawers: Heroes | Pawns | Enemies | Items (events tucked under Enemies).
-const COL_TABS = [['heroes', 'Heroes', 'people'], ['pawns', 'Pawns', 'die'], ['enemies', 'Enemies', 'swords'], ['items', 'Items', 'potion']];
+const COL_TABS = [['heroes', 'Heroes', 'people'], ['pawns', 'Pawns', 'die'], ['enemies', 'Enemies', 'swords'], ['items', 'Items', 'potion'], ['anims', 'Animations', 'star']];
+// The animation archive: every big animation, one tap from playing, with a made-up scenario so you never have to roll for it.
+const ANIMS = [
+  { id: 'aelita_special', group: "Aelita Braum's District", name: 'Aelita calls a special worker', note: 'Her Summon side lands on the 50%: Owa, Kaho or Mano (random).', pic: 'art/cards/aelita_call.jpg' },
+  { id: 'aelita_normal', group: "Aelita Braum's District", name: 'Aelita calls a normal worker', note: 'A Bouncer, Hostess or Teller. Less fluff.', pic: 'art/cards/district_bar.jpg' },
+  { id: 'sge_normal', group: 'Laedina Lolar', name: 'Recruit SGE member', note: 'A normal SGE pull from the palace.', pic: 'art/cards/sge_palace.jpg' },
+  { id: 'sge_special', group: 'Laedina Lolar', name: 'Recruit SGE member: special', note: 'The rare pull, forced.', pic: 'art/cards/sge_palace.jpg' },
+  { id: 'necro', group: 'Edgar', name: 'Necromancy', note: 'Edgar raises one from the Undead pool.', pic: () => HEROES.edgar && HEROES.edgar.card },
+  { id: 'book', group: 'Run intro', name: 'The DnT book', note: 'Plays after you pick your first hero.', pic: 'art/intro/book.png' },
+  ...ACTS.map(a => ({ id: 'act' + a.act, group: 'Run intro', name: `Act ${ROMAN[a.act]} intro`, note: `${a.area}: ${a.subtitle}. Comic, then the title card.`, pic: 'art/intro/act1_comic.jpg' })),
+  ...ACTS.map(a => ({ id: 'title' + a.act, group: 'Run intro', name: `Act ${ROMAN[a.act]} title card`, note: 'The title card alone.', pic: 'art/intro/void.jpg' })),
+];
+function animsHtml() {
+  const groups = [...new Set(ANIMS.map(a => a.group))];
+  return `<p class="muted col-note">Tap one to play it. Each sets up its own scene, so nothing needs to be rolled.</p>` + groups.map(g => `<div class="bag-label">${g}</div><div class="anim-list">${ANIMS.filter(a => a.group === g).map(a => {
+    const pic = typeof a.pic === 'function' ? a.pic() : a.pic;
+    return `<button class="anim-card frame-sm" data-action="playAnim" data-id="${a.id}">${pic ? `<span class="anim-pic"><img src="${art(pic)}" alt=""></span>` : ''}<span class="anim-play">▶</span><b>${a.name}</b><span class="muted">${a.note}</span></button>`;
+  }).join('')}</div>`).join('');
+}
+async function playAnim(id) {
+  if (state.anim) return;
+  state.anim = true;
+  try {
+    if (id === 'aelita_special' || id === 'aelita_normal') {
+      const kind = id === 'aelita_special' ? pick(DISTRICT_SPECIALS) : pick(['District Bouncer', 'District Hostess', 'District Teller']);
+      const saved = state.monsters; state.monsters = [];
+      const w = makeMonster(MONSTERS.find(x => x.name === kind), 0, null, 1);
+      state.monsters = saved;
+      await districtCall(w);
+    } else if (id === 'sge_normal' || id === 'sge_special' || id === 'necro') {
+      const pool = id === 'necro' ? 'Undead' : 'SGE';
+      const list = (POOLS[pool] || []).map(p => p.key);
+      const want = id === 'sge_special' ? list.filter(k => HEROES[k].category === 'Special pawn') : id === 'sge_normal' ? list.filter(k => HEROES[k].category !== 'Special pawn') : list;
+      const key = pick(want.length ? want : list);
+      if (key) await summonShow(makeMember(key, 1, 'front'), null);
+    } else if (id === 'book') await new Promise(done => Cine.book(done));
+    else if (/^act\d/.test(id)) { const n = +id.slice(3); await new Promise(done => Cine.has(n) ? Cine.act(n, done) : Cine.title(n, done)); }
+    else if (/^title\d/.test(id)) { const n = +id.slice(5); await new Promise(done => Cine.title(n, done)); }
+  } finally { state.anim = false; render(); }
+}
 function heroShowcase() {
   const list = Object.entries(HEROES).filter(([, d]) => d.category === 'Hero' && d.levels[1]);
   return `<div class="hero-show">${list.map(([k, d], i) => {
@@ -3113,6 +3185,7 @@ function collectionHtml() {
     sections.push(`<details><summary class="bag-label">Events</summary>${events}</details>`);
     body = sections.join('');
   }
+  if (tab === 'anims') body = animsHtml();
   if (tab === 'items') {
     const all = [...Object.values(ITEMS).map(i => ({ ...i, kind: 'Equip' })), ...Object.values(CONSUMABLES).map(c => ({ ...c, kind: 'Consumable' }))];
     body = Object.keys(RARITY).map(r => `<div class="bag-label" style="color:${RARITY[r].color}">${r} · ${RARITY[r].price} gold</div><ul class="bag">${all.filter(i => i.rarity === r).map(i => `<li class="bag-item rar" style="--rar:${RARITY[r].color}"><div class="bag-icon">${icon(i.icon)}</div><div class="bag-text"><b>${i.name}</b> <span class="muted">${i.kind}</span><br><span class="muted">${i.desc}</span></div></li>`).join('')}</ul>`).join('');
@@ -3149,7 +3222,7 @@ function drawAims() {
     paths.push(`<path${m.intent.roll.action === 'Seduce' ? ' class="is-seduce"' : ''} d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 4}" />`);
     }
   }
-  for (const h of livingHeroes().filter(x => x.charmed && x.charmTarget && x.roll && !state.hidden.has(x.id))) {
+  for (const h of livingHeroes().filter(x => x.charmed && !x.stunned && x.charmTarget && x.roll && !state.hidden.has(x.id))) {
     const from = document.querySelector(`[data-die="${h.id}"]`), to = document.querySelector(`[data-unit="${h.charmTarget}"] .portrait`);
     if (!from || !to) continue;
     const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
@@ -3241,6 +3314,7 @@ $app.addEventListener('click', e => {
     case 'hire': return hire();
     case 'sound': Sfx.toggle(); return render();
     case 'hit': return hitMonster(id);
+    case 'hitCharm': return hitCharmed(id);
     case 'hitcol': return hitColumn(id);
     case 'end': return endTurn();
     case 'next': return afterWin();
@@ -3268,6 +3342,7 @@ $app.addEventListener('click', e => {
     case 'pickSide': return pickSide(id);
     case 'cancelPick': state.picking = null; state.rewriteBy = null; return render();
     case 'colTab': state.colTab = id; return render();
+    case 'playAnim': return playAnim(id);
     case 'notice': return closeNotice();
     case 'letGo': return letGo(id);
     case 'keepTeam': return keepTeam();
