@@ -124,17 +124,65 @@ function heroOfferHtml(k, i) {
     <i class="evs-info" data-action="viewHero" data-id="${k}" title="Full card">i</i>
   </button>`;
 }
-// Euler's desk: the papers she juggles (foreshadowing, few details). One by one each is lifted, read and put back, on a loop.
+// Euler's desk (foreshadowing, few details): yellow sheets of scribbles, only titles and doodled graphs readable.
+// Two piles: she takes the top sheet off one, reads it in the middle, drops it on the other pile. When a pile runs out, she works back the other way.
+const PX = (rects, fill) => rects.map(([x, y, w, h, f]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f || fill}"/>`).join('');
+function scribbleSvg(seed, lines = 5, top = 0) {
+  let r = seed * 9301 + 49297, out = '';
+  const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  for (let l = 0; l < lines; l++) {
+    const y = top + 6 + l * 7, len = l === lines - 1 ? 16 + rnd() * 14 : 30 + rnd() * 10;
+    let d = `M3 ${y}`;
+    for (let x = 3; x < 3 + len; x += 3) d += ` L${x + 3} ${y + (rnd() < .5 ? -1 : 1)}`;
+    out += `<path d="${d}" stroke="#7a5a2a" stroke-width="1" fill="none" opacity=".8"/>`;
+  }
+  return out;
+}
 const REPORT_PAPERS = [
-  { cls: 'rp-cafe', x: 3, y: 4, r: -7, html: `<b class="rp-h">Lolar Café</b><small>Branches: 5</small><span class="rp-bars">${[30, 45, 52, 70, 88].map(h => `<i style="height:${h}%"></i>`).join('')}</span><em class="rp-up">Profit ▲</em>` },
-  { cls: 'rp-necro', x: 61, y: 2, r: 6, html: `<b class="rp-h">Arcane Watch</b><span class="rp-skull">☠</span><small>Necromancy detected<br>in LadTown</small><em class="rp-stamp">Dark magic</em>` },
-  { cls: 'rp-love', x: 33, y: 26, r: -2, html: `<small class="rp-script">My dearest Euler,</small><span class="rp-lines"><i></i><i></i><i></i></span><small class="rp-script">...will you marry me?</small><span class="rp-seal">♥</span>` },
-  { cls: 'rp-comet', x: 6, y: 45, r: 5, html: `<b class="rp-h">Sky Watch</b><span class="rp-sky"><i></i></span><small>Green comet falling</small>` },
-  { cls: 'rp-house', x: 60, y: 44, r: -5, html: `<b class="rp-h">LadTown Housing</b><span class="rp-vs"><i style="--w:48%"></i><small>Homes</small><i class="rp-red" style="--w:94%"></i><small>People</small></span><em class="rp-down">Not enough homes</em>` },
+  { t: 'LOLAR CAFE', g: PX([[6, 30, 5, 6], [13, 26, 5, 10], [20, 22, 5, 14], [27, 16, 5, 20], [34, 10, 5, 26]], '#3a8a2a') + PX([[4, 36, 38, 1]], '#5a3a1a') },
+  { t: 'NECROMANCY', g: PX([[17, 12, 12, 10], [15, 14, 16, 6], [19, 22, 8, 4], [19, 15, 3, 3, '#e8d27a'], [24, 15, 3, 3, '#e8d27a'], [20, 23, 1, 3, '#e8d27a'], [23, 23, 1, 3, '#e8d27a']], '#5a2a6a') + PX([[8, 30, 30, 1], [8, 33, 22, 1]], '#c0382a') },
+  { t: 'PROPOSAL', g: PX([[17, 14, 4, 4], [25, 14, 4, 4], [15, 16, 16, 6], [17, 22, 12, 3], [19, 25, 8, 2], [21, 27, 4, 2]], '#c0382a') },
+  { t: 'GREEN COMET', g: PX([[6, 10, 34, 24]], '#1a2448') + PX([[10, 14, 1, 1], [30, 13, 1, 1], [36, 26, 1, 1], [14, 28, 1, 1]], '#fff') + PX([[12, 14, 3, 2], [15, 16, 3, 2], [18, 18, 3, 2], [21, 20, 3, 3], [24, 22, 5, 5]], '#7aff4a') },
+  { t: 'HOUSING', g: PX([[6, 14, 14, 5, '#4a7a9a'], [6, 24, 34, 5, '#c0382a']]) + PX([[4, 12, 1, 20]], '#5a3a1a') },
 ];
+function sheetHtml(i, d) {
+  const body = d ? `<g transform="translate(0 4)">${d.g}</g>${scribbleSvg(i + 3, 2, 40)}` : scribbleSvg(i + 7, 7, 2);
+  return `<div class="rp-paper${d ? ' is-key' : ''}" data-i="${i}">${d ? `<b>${d.t}</b>` : ''}<svg viewBox="0 0 46 ${d ? 56 : 54}" shape-rendering="crispEdges" preserveAspectRatio="none">${body}</svg></div>`;
+}
 function reportsHtml() {
-  return `<div class="evs-gift evs-reports" data-show="reports"><div class="rp-desk">${REPORT_PAPERS.map((d, i) =>
-    `<div class="rp-paper ${d.cls}" style="--i:${i};--x:${d.x}cqw;--y:${d.y}cqh;--r:${d.r}deg">${d.html}</div>`).join('')}</div></div>`;
+  // key reports mixed in with plain unreadable ones
+  const order = [null, REPORT_PAPERS[0], null, null, REPORT_PAPERS[1], null, REPORT_PAPERS[2], null, REPORT_PAPERS[3], null, null, REPORT_PAPERS[4], null];
+  return `<div class="evs-gift evs-reports" data-show="reports"><div class="rp-desk">${order.map((d, i) => sheetHtml(i, d)).join('')}</div></div>`;
+}
+// Run the piles. Stops by itself once the desk is gone.
+function evsReports() {
+  const desk = document.querySelector('#evs .rp-desk'); if (!desk) return;
+  const sheets = [...desk.querySelectorAll('.rp-paper')];
+  const piles = [sheets.slice(), []], rot = sheets.map((_, i) => ((i * 37) % 11) - 5);
+  const spot = (p, k, i) => { // a sheet's place: pile p at height k, or the middle (p = 2)
+    const W = desk.offsetWidth, H = desk.offsetHeight, w = sheets[0].offsetWidth, h = sheets[0].offsetHeight;
+    if (p === 2) return `translate3d(${(W - w) / 2}px, ${H * .02}px, 0) rotate(-1deg) scale(1.3)`;
+    const x = p === 0 ? W * .05 : W * .95 - w;
+    return `translate3d(${x + (i % 3) * 2}px, ${H - h - 10 - k * 3}px, 0) rotate(${rot[i] + (p ? 3 : -3)}deg)`;
+  };
+  const lay = () => piles.forEach((pile, p) => pile.forEach((el, k) => { const i = sheets.indexOf(el); el.style.transform = spot(p, k, i); el.style.zIndex = k + 1; }));
+  lay();
+  if (reduced()) return;
+  let from = 0;
+  const step = () => {
+    if (!desk.isConnected) return;
+    if (!piles[from].length) from = 1 - from;
+    const el = piles[from].pop(), i = sheets.indexOf(el), key = el.classList.contains('is-key');
+    el.style.zIndex = 60; el.classList.add('is-up'); el.style.transform = spot(2, 0, i);
+    setTimeout(() => {
+      if (!desk.isConnected) return;
+      const to = piles[1 - from]; to.push(el);
+      el.classList.remove('is-up'); el.style.transform = spot(1 - from, to.length - 1, i);
+      setTimeout(() => { el.style.zIndex = to.length; }, 650);
+      setTimeout(step, 500);
+    }, key ? 1900 : 900); // the readable ones get a longer look
+  };
+  setTimeout(step, 900);
 }
 function buildEvs() {
   const el = $('evs'), def = curScene(), a = state.actStart;
@@ -258,7 +306,7 @@ function evsShow(what) {
     evsCountGold(state.gold - (a.gold || 0), state.gold);
     evsTeamFaces();
   } else if (what === 'reports') {
-    [0, 1, 2, 3, 4].forEach(i => setTimeout(() => Sfx.pop(1), 200 + i * 140)); // papers landing
+    evsReports();
   } else {
     Sfx.reveal(true);
     a.heroes.forEach((k, i) => setTimeout(() => Sfx.pop(i + 2), 300 + i * 180));
