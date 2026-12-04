@@ -2108,48 +2108,64 @@ img { -webkit-user-drag: none; user-drag: none; }
 #app > #evs.evs { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain;
   background: #0b0714 var(--void) center / cover no-repeat; visibility: hidden; opacity: 0; transition: opacity .45s ease, visibility 0s .45s; }
 #app > #evs.evs.is-open { visibility: visible; opacity: 1; transition: opacity .45s ease; }
-.evs-col { position: relative; max-width: 480px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; padding: 0 0 18px; }
+.evs-col { position: relative; max-width: 480px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: 0 0 18px; }
 .evs-pano { position: relative; height: clamp(104px, 30vw, 156px); overflow: hidden; flex: none; border-bottom: 3px solid #2a160a; box-shadow: 0 4px 14px #000c; background: #1a1030; }
 .evs-pano-img { position: absolute; inset: 0; width: 200%; background: #1a1030 0% 72% / cover no-repeat; }
 .evs-pano::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #0008, transparent 34%, transparent 62%, #000b); }
 .evs-hud { z-index: 3; }
-.evs-story { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 43%; gap: 12px; padding: 4px 14px 0; cursor: pointer; min-height: 250px; }
-.evs-kicker { font: 700 11px/1 var(--font-body); letter-spacing: .22em; text-transform: uppercase; color: #7fdc8a; text-shadow: 0 1px 0 #000; }
-.evs-title { margin: 8px 0 4px; font: 900 clamp(22px, 6.4vw, 30px)/1.05 var(--font-display); color: var(--gold-hi); text-shadow: 0 2px 0 #3a1c04, 0 0 14px #d9a64655; text-align: left; }
-.evs-who { font: 600 clamp(15px, 4.2vw, 18px)/1.1 'Pixelify Sans', var(--font-body); color: #c9a8ff; text-shadow: 0 1px 0 #000; }
-.evs-say { margin: 12px 0 0; min-height: 7.2em; padding: 10px 12px 10px 14px; border-left: 4px solid var(--gold); background: linear-gradient(90deg, #0b0714e6, #0b071499);
-  font: 500 clamp(14px, 3.9vw, 16px)/1.45 var(--font-body); color: #f3ead6; text-align: left; transition: color .6s, background .6s; }
-.evs-caret { display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--gold-hi); animation: evs-caret .9s steps(1) infinite; }
-@keyframes evs-caret { 50% { opacity: 0; } }
-.evs-tap { margin-top: 6px; font: 600 10px/1 var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: #a99bc8; opacity: .75; transition: opacity .3s; }
-.evs.has-gift .evs-tap, .evs.is-last .evs-tap { opacity: 0; }
-.evs-right { position: relative; }
-.evs-frame { position: relative; aspect-ratio: 1; border: 3px solid var(--gold); box-shadow: 0 0 0 2px #0b0705, 0 0 0 4px var(--gold-dark), 0 10px 26px #000c; background: #120c08; overflow: hidden; }
-.evs-face { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s ease; image-rendering: pixelated; }
-.evs-face.is-on { opacity: 1; }
-.evs-plate { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 4px 6px; text-align: center; font: 700 clamp(11px, 3.2vw, 14px)/1 var(--font-display); color: var(--gold-hi); letter-spacing: .06em;
-  background: linear-gradient(180deg, transparent, #000d 55%); text-shadow: 0 1px 0 #000; }
-/* the drawing she holds up: a scrap of paper that flips in over the bottom of her portrait */
-.evs-sketch { position: relative; margin: -10px 4% 0 6%; padding: 6px 6px 4px; background: #efe3c4; border: 1px solid #b9a27a; box-shadow: 0 8px 18px #000b, inset 0 0 18px #c9b28a;
-  transform: translate3d(-10px, 30px, 0) rotate(-14deg) scale(.6); opacity: 0; transition: transform .55s cubic-bezier(.2, 1.4, .4, 1), opacity .3s; pointer-events: none; z-index: 2; }
-.evs-sketch span { display: block; margin-top: -2px; font: 600 10px/1.1 'Pixelify Sans', var(--font-body); color: #5a4a3a; text-align: center; transform: rotate(-2deg); }
+.evs-pano { height: clamp(84px, 24vw, 120px); }
+/* the speaker: big, breathing, lamp-lit, bobbing while she talks */
+.evs-scene { position: relative; margin: 0 10px; cursor: pointer; }
+.evs-stage { position: relative; aspect-ratio: 1 / .86; overflow: hidden; border: 3px solid var(--gold); background: #120c08;
+  box-shadow: 0 0 0 2px #0b0705, 0 0 0 5px var(--gold-dark), 0 0 0 7px #0b0705, 0 14px 34px #000d; }
+.evs-talk, .evs-breath { position: absolute; inset: 0; }
+.evs-breath { transform-origin: 50% 100%; animation: evs-breathe 4.6s ease-in-out infinite alternate; will-change: transform; }
+@keyframes evs-breathe { from { transform: scale(1.04) translate3d(0, 0, 0); } to { transform: scale(1.065) translate3d(0, -.8%, 0); } }
+.evs.is-talking .evs-talk { animation: evs-talk .32s ease-in-out infinite alternate; }
+@keyframes evs-talk { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -.45%, 0) rotate(.15deg); } }
+.evs-face { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; opacity: 0; transition: opacity .45s ease, transform .6s cubic-bezier(.2, 1.2, .4, 1); transform: scale(.985); image-rendering: pixelated; }
+.evs-face.is-on { opacity: 1; transform: none; }
+.evs-lamp { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(ellipse 45% 40% at 10% 42%, #ffb35a66, transparent 70%), radial-gradient(ellipse 70% 60% at 30% 60%, #ff9a3a22, transparent 70%);
+  animation: evs-lamp 3.2s ease-in-out infinite; }
+@keyframes evs-lamp { 0%, 100% { opacity: .75; } 18% { opacity: 1; } 34% { opacity: .82; } 52% { opacity: .95; } 70% { opacity: .7; } 86% { opacity: .92; } }
+.evs-vig { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #0009, transparent 26%, transparent 58%, #000c); }
+.evs-kick { position: absolute; left: 12px; top: 10px; right: 12px; pointer-events: none; }
+.evs-kick span { font: 700 10px/1 var(--font-body); letter-spacing: .22em; text-transform: uppercase; color: #8fe39a; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+.evs-kick h2 { margin: 4px 0 0; font: 900 clamp(20px, 6vw, 28px)/1.05 var(--font-display); color: var(--gold-hi); text-shadow: 0 2px 0 #3a1c04, 0 0 12px #000; text-align: left; }
+/* dialogue box over the bottom of the picture, with her name on a tab */
+.evs-box { position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 14px 14px 12px; background: linear-gradient(180deg, #120b1ef2, #0b0714f7); border: 2px solid var(--gold); box-shadow: 0 0 0 2px #0b0705, 0 6px 18px #000c; min-height: 4.6em; }
+.evs-name { position: absolute; left: 12px; top: -15px; padding: 4px 12px 3px; background: linear-gradient(180deg, #f4c766, #c58a26); border: 2px solid #0b0705; color: #2a1606; font: 900 14px/1 var(--font-display); letter-spacing: .06em; box-shadow: 0 3px 0 #0007; }
+.evs-say { margin: 0; font: 500 clamp(15px, 4.2vw, 18px)/1.4 var(--font-body); color: #f6eedb; text-align: left; transition: color .6s; }
+.evs-caret { display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--gold-hi); animation: evs-caret .9s ease-in-out infinite alternate; }
+@keyframes evs-caret { from { opacity: 1; } to { opacity: .15; } }
+.evs-more { position: absolute; right: 10px; bottom: 6px; font-style: normal; font-size: 11px; color: var(--gold-hi); opacity: 0; animation: evs-more .7s ease-in-out infinite alternate; }
+@keyframes evs-more { from { transform: translate3d(0, -2px, 0); } to { transform: translate3d(0, 2px, 0); } }
+.evs.is-live:not(.is-talking):not(.is-last):not(.is-leaving) .evs-more { opacity: .9; }
+/* the table: what she shows lands here */
+.evs-table { position: relative; margin: 0 10px; display: grid; padding: 12px; border: 3px solid #2a160a; box-shadow: 0 0 0 2px #7a5a22, 0 10px 24px #000b, inset 0 8px 18px #0009;
+  background: #4a2a14 var(--wood-bg) center / cover; }
+.evs-table::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 30%, #ffc47a22, #0006 80%); pointer-events: none; }
+.evs-sketch, .evs-gift { grid-area: 1 / 1; position: relative; }
+.evs-sketch { justify-self: center; align-self: center; width: min(62%, 260px); padding: 8px 8px 6px; background: #efe3c4; border: 1px solid #b9a27a; box-shadow: 0 10px 20px #000b, inset 0 0 18px #c9b28a; z-index: 2; pointer-events: none;
+  opacity: 0; transform: translate3d(0, -60px, 0) rotate(-18deg) scale(.8); transition: transform .6s cubic-bezier(.2, 1.3, .4, 1), opacity .3s; }
+.evs-sketch span { display: block; margin-top: -2px; font: 600 12px/1.1 'Pixelify Sans', var(--font-body); color: #5a4a3a; text-align: center; transform: rotate(-2deg); }
 .evs-sketch-svg { display: block; width: 100%; height: auto; }
-.evs.has-sketch .evs-sketch { opacity: 1; transform: rotate(-6deg); }
-/* the choice area: hidden until she hands over the guards */
-.evs-choice { margin: 0 14px; padding: 12px 12px 14px; border: 3px solid var(--gold-dark); box-shadow: 0 0 0 2px #0b0705, inset 0 0 0 2px #0b0705, 0 10px 24px #000b;
-  background: linear-gradient(180deg, #24180fef, #140d08f2); display: flex; flex-direction: column; gap: 12px;
-  opacity: 0; transform: translate3d(0, 24px, 0); transition: opacity .4s ease, transform .5s cubic-bezier(.2, 1.2, .4, 1); pointer-events: none; }
-.evs.has-gift .evs-choice { opacity: 1; transform: none; pointer-events: auto; }
-.evs-choice-head { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font: 700 13px/1.2 var(--font-body); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-hi); text-align: center; }
-.evs-gold { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; letter-spacing: 0; font: 700 14px/1 var(--font-num); color: #ffe7a0; background: #0d0907; border: 1px solid var(--gold-dark); border-radius: 3px; }
-.evs-gold img.px { width: 16px; height: 16px; }
+.evs.has-sketch .evs-sketch { opacity: 1; transform: rotate(-5deg); }
+.evs.has-gift .evs-sketch { transform: translate3d(40px, 50px, 0) rotate(12deg) scale(.7); }
+.evs-gift { display: flex; flex-direction: column; gap: 10px; visibility: hidden; }
+.evs.has-gift .evs-gift { visibility: visible; }
+.evs-gift-head { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font: 700 12px/1.2 var(--font-body); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-hi); text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+.evs-gift-head, .evs-yes { opacity: 0; transform: translate3d(0, 12px, 0); transition: opacity .4s ease .7s, transform .5s cubic-bezier(.2, 1.2, .4, 1) .7s; }
+.evs.has-gift .evs-gift-head, .evs.has-gift .evs-yes { opacity: 1; transform: none; }
+.evs.has-gift .evs-gold { animation: evs-coin .6s cubic-bezier(.2, 1.6, .4, 1) .9s both; }
+@keyframes evs-coin { from { transform: scale(.2); opacity: 0; } to { transform: none; opacity: 1; } }
 .evs-guards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .evs-guard { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 0 8px; border: 2px solid var(--gold); background: #0d0907; cursor: pointer; text-align: center;
   box-shadow: 0 0 0 2px #0b0705, 0 6px 14px #000a; opacity: 0; transform: translate3d(0, 16px, 0) rotateY(80deg); }
-.evs.has-gift .evs-guard { animation: evs-card .6s cubic-bezier(.2, 1.3, .4, 1) calc(.35s + var(--i) * .16s) both; }
-@keyframes evs-card { from { opacity: 0; transform: translate3d(0, 16px, 0) rotateY(80deg); } to { opacity: 1; transform: none; } }
+.evs.has-gift .evs-guard { animation: evs-card .7s cubic-bezier(.2, .9, .3, 1) calc(.15s + var(--i) * .2s) both; }
+@keyframes evs-card { 0% { opacity: 0; transform: translate3d(0, -90px, 0) rotate(calc(8deg - var(--i) * 16deg)) scale(1.15); } 60% { opacity: 1; transform: translate3d(0, 4px, 0) rotate(calc(-1deg + var(--i) * 2deg)) scale(.98); } 100% { opacity: 1; transform: rotate(calc(-1.5deg + var(--i) * 3deg)); } }
 .evs-new { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 2px 8px; background: var(--gold-hi); color: #2a1606; font: 800 11px/1.2 var(--font-body); border: 2px solid #0b0705; font-style: normal; }
-.evs-gpic { display: block; width: 100%; aspect-ratio: 1.15; overflow: hidden; border-bottom: 2px solid var(--gold-dark); }
+.evs-gpic { display: block; width: 100%; aspect-ratio: 1.5; overflow: hidden; border-bottom: 2px solid var(--gold-dark); }
 .evs-gpic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; image-rendering: pixelated; }
 .evs-guard b { font: 700 clamp(12px, 3.6vw, 15px)/1.1 var(--font-display); color: var(--fg); padding: 0 4px; }
 .evs-grole { font: 600 11px/1 var(--font-body); color: var(--muted); }
@@ -2158,7 +2174,7 @@ img { -webkit-user-drag: none; user-drag: none; }
 .evs-guard .hearts { --hs: 12px; }
 .evs-yes { min-height: 54px; font: 900 clamp(17px, 5vw, 21px)/1 var(--font-display) !important; letter-spacing: .04em; }
 /* the Team button replaces the old in-event loadout box: it opens the Team screen */
-.evs-team { margin: 0 14px; display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 8px 12px; text-align: left; cursor: pointer;
+.evs-team { margin: 0 10px; display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 8px 12px; text-align: left; cursor: pointer;
   background: #140d08e6; border: 2px solid var(--gold-dark); box-shadow: 0 0 0 2px #0b0705; transition: opacity .4s, transform .4s; }
 .evs-team-faces { grid-row: 1 / 3; display: flex; }
 .evs-team-faces .portrait { width: 34px; height: 34px; margin-right: -6px; --pf: 34px; }
@@ -2167,13 +2183,14 @@ img { -webkit-user-drag: none; user-drag: none; }
 .evs-team em { grid-row: 1 / 3; grid-column: 3; font-style: normal; color: var(--gold); font-size: 18px; }
 /* leaving: everything but her falls away, the room goes dark, she whispers */
 .evs-dark { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 70% 30%, transparent 18%, #000e 70%); opacity: 0; transition: opacity 1.2s ease; }
-.evs.is-leaving .evs-choice, .evs.is-leaving .evs-team { opacity: 0; transform: translate3d(0, 30px, 0); pointer-events: none; }
-.evs.is-leaving .evs-sketch { opacity: 0; transform: translate3d(-20px, 40px, 0) rotate(-20deg) scale(.7); }
-.evs.is-leaving .evs-title, .evs.is-leaving .evs-kicker, .evs.is-leaving .evs-tap { opacity: .25; transition: opacity .8s; }
+.evs-table, .evs-team { transition: opacity .5s ease, transform .6s ease; }
+.evs.is-leaving .evs-table, .evs.is-leaving .evs-team { opacity: 0; transform: translate3d(0, 30px, 0); pointer-events: none; }
+.evs.is-leaving .evs-kick { opacity: .3; transition: opacity .8s; }
 .evs.is-whisper .evs-dark { opacity: 1; }
-.evs.is-whisper .evs-say { font-style: italic; color: #d9cdf6; background: transparent; position: relative; z-index: 1; }
-.evs.is-whisper .evs-frame { position: relative; z-index: 1; animation: evs-lean 3.6s ease-in-out both; }
-@keyframes evs-lean { to { transform: scale(1.06) translate3d(-4%, 3%, 0); } }
+.evs.is-whisper .evs-say { font-style: italic; color: #d9cdf6; }
+.evs.is-whisper .evs-scene { z-index: 1; }
+.evs.is-whisper .evs-stage { animation: evs-lean 3.6s ease-in-out both; }
+@keyframes evs-lean { to { transform: scale(1.04) translate3d(0, 2%, 0); } }
 .evs-white { position: fixed; inset: 0; z-index: 200; background: #fff; pointer-events: none; opacity: 0; }
 body.evs-on #app > #overlays, body.team-on #app > #overlays { z-index: 80; }
 
@@ -2219,7 +2236,7 @@ body.evs-on #app > #overlays, body.team-on #app > #overlays { z-index: 80; }
 .tm-grave b { font: 700 12px/1.1 var(--font-display); }
 .tm-grave span { font-size: 10px; color: var(--muted); }
 .tm-done { margin-top: auto; min-height: 48px; flex: none !important; }
-@media (prefers-reduced-motion: reduce) { .evs-guard, .evs.has-gift .evs-guard { animation: none; opacity: 1; transform: none; } .evs.is-whisper .evs-frame, .tm-item.is-sel { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .evs-guard, .evs.has-gift .evs-guard { animation: none; opacity: 1; transform: none; } .evs-breath, .evs-lamp, .evs.is-talking .evs-talk, .evs.is-whisper .evs-stage, .tm-item.is-sel { animation: none; } }
 /* Team screen: the playing field (same 3x3 as the fight) */
 .tb { display: flex; flex-direction: column; gap: 6px; padding: 10px; background: linear-gradient(180deg, #2c4a22, #1c3315); border: 2px solid var(--gold-dark); box-shadow: 0 0 0 2px #0b0705, inset 0 0 24px #0008; }
 .tb-foe { text-align: center; font: 700 10px/1 var(--font-body); letter-spacing: .18em; text-transform: uppercase; color: #ff9a84; text-shadow: 0 1px 0 #000; }
@@ -2236,3 +2253,4 @@ body.evs-on #app > #overlays, body.team-on #app > #overlays { z-index: 80; }
 .tb-cell.is-target { border-color: var(--gold-hi); background: #2a2410cc; }
 .tb-cell.is-pick { border-color: #fff0b8; box-shadow: 0 0 0 2px #0b0705, 0 0 14px 3px #ffd98a99; transform: translate3d(0, -3px, 0) scale(1.04); z-index: 1; }
 .tb-warn { color: #ff8a74; }
+body.evs-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }

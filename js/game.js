@@ -238,9 +238,11 @@ function startAct() {
   state.cine = !INSTANT && typeof Cine !== 'undefined'; // no walking on while the act's intro plays
   state.actStart = null;
   toMap();
-  // the act's intro: its comic when it has one, else the plain title card. Then the act-start event (Euler in Act 1).
-  if (!state.cine) return openActStart();
-  const done = () => { state.cine = false; openActStart(); };
+  // the act's intro: its comic when it has one, else the plain title card. The act-start event (Euler in Act 1) is
+  // built underneath it right away, so the intro fades straight into her and the board never shows in between.
+  openActStart();
+  if (!state.cine) return;
+  const done = () => { state.cine = false; if (state.actStart) evsStart(); else { render(); assembleBoard(); } };
   if (Cine.has(state.act)) Cine.act(state.act, done); else Cine.title(state.act, done);
 }
 // After an act's intro the board doesn't just appear: it builds itself layer by layer, each with a little pop.

@@ -1,9 +1,9 @@
 // LadianDice — the act-start event screen and the Team screen.
 //
-// Act start (ACT_START in data.js): a full screen over the board. The act's street on top, the speaker's lines on the
-// left (typed out, tap to hurry), their portrait on the right (it changes with their mood), then the choice area with
-// the 2 NEW Ladian guards and the gold. One button. On leaving the speaker gets a last line, then a white flash and
-// the act's first fight. The screen is built once and then only nudged (classes, text), so nothing replays or stutters.
+// Act start (ACT_START in data.js): a full screen over the board, built under the act's intro so the intro fades
+// straight into it. The act's street on top, then the speaker, big and alive (breathing, lamp light, a bob while she
+// talks, a new face for every mood) with a dialogue box. Below her, a table: things she shows land on it, then the
+// 2 NEW Ladian guards and the gold. One button. On leaving she gets a last line, then a white flash and the first fight.
 //
 // Team screen: its own pop-up, opened from a Team button. Tabs Team / Items / Graveyard. Each member holds 2 items:
 // tap an item to pick it up, tap a free slot to hand it over, tap it again to take it off (it goes to Spare gear).
@@ -56,6 +56,7 @@ function openActStart() {
   saveRun();
   buildEvs();
   render();
+  if (!state.cine) evsStart(); // else the act's intro is still playing on top: it starts her when it ends
 }
 
 const SKETCH_SVG = `<svg viewBox="0 0 200 140" class="evs-sketch-svg" aria-hidden="true">
@@ -82,39 +83,42 @@ function guardCardHtml(k, i) {
     ${hearts(lv.hp, lv.hp)}
   </button>`;
 }
-// Built once per act start: later beats only switch classes and text.
+// Built once per act start (before the act's intro ends, so it is already there when the intro fades):
+// later beats only switch classes and text, so nothing re-renders or stutters.
 function buildEvs() {
-  const el = $('evs'), def = actStartDef(), a = state.actStart, act = actNow();
+  const el = $('evs'), def = actStartDef(), a = state.actStart;
   const pics = Object.entries(def.pics).map(([m, p]) => `<img class="evs-face" data-mood="${m}" src="${art(p)}" alt="">`).join('');
   el.innerHTML = `<div class="evs-col">
     <div class="evs-pano"><div class="evs-pano-img" style="background-image:url(${art(PANOS[state.act] || '')})"></div><header class="hud evs-hud">${hudHtml()}</header></div>
-    <div class="evs-story" data-action="evsNext">
-      <div class="evs-left">
-        <div class="evs-kicker">Event · Act start</div>
-        <h2 class="evs-title">${def.title}</h2>
-        <div class="evs-who">${def.who}</div>
-        <p class="evs-say"><span class="evs-text"></span><i class="evs-caret"></i></p>
-        <div class="evs-tap">tap to continue</div>
-      </div>
-      <div class="evs-right">
-        <div class="evs-frame">${pics}<div class="evs-plate">${def.who}</div></div>
-        <div class="evs-sketch">${SKETCH_SVG}<span>it came from up there!!</span></div>
-      </div>
+    <div class="evs-scene" data-action="evsNext">
+      <div class="evs-stage"><div class="evs-talk"><div class="evs-breath">${pics}</div></div><i class="evs-lamp"></i><i class="evs-vig"></i></div>
+      <div class="evs-kick"><span>Event · Act start</span><h2>${def.title}</h2></div>
+      <div class="evs-box"><div class="evs-name">${def.who}</div><p class="evs-say"><span class="evs-text"></span><i class="evs-caret"></i></p><i class="evs-more">▼</i></div>
     </div>
-    <div class="evs-choice">
-      <div class="evs-choice-head">${a.guards.length} Ladian guards join you <span class="evs-gold">${icon('coin')}+${a.gold}</span></div>
-      <div class="evs-guards">${a.guards.map(guardCardHtml).join('')}</div>
-      <button class="btn primary evs-yes" data-action="evsYes">${def.button}</button>
+    <div class="evs-table">
+      <div class="evs-sketch">${SKETCH_SVG}<span>the Green Beacon??</span></div>
+      <div class="evs-gift">
+        <div class="evs-gift-head"><span>${a.guards.length} Ladian guards join you</span><span class="evs-gold">${icon('coin')}+${a.gold}</span></div>
+        <div class="evs-guards">${a.guards.map(guardCardHtml).join('')}</div>
+        <button class="btn primary evs-yes" data-action="evsYes">${def.button}</button>
+      </div>
     </div>
     <button class="evs-team" data-action="team"><span class="evs-team-faces"></span><b>Team</b><small>Customize your team</small><em>▸</em></button>
   </div>
   <div class="evs-dark"></div>`;
   el._act = state.act;
   document.body.classList.add('evs-on');
-  requestAnimationFrame(() => { el.classList.add('is-open'); evsFit(); });
-  setTimeout(evsFit, 600); // after the web fonts settle
+  el.classList.add('is-open');
+  evsSetMood(def.beats[0].mood);
+  evsFit(); setTimeout(evsFit, 600); // again after the web fonts settle
   evsTeamFaces();
-  setTimeout(() => evsBeat(0), 450);
+}
+// The scene comes alive: she starts talking.
+function evsStart() {
+  const a = state.actStart; if (!a || a.started) return;
+  a.started = true;
+  $('evs').classList.add('is-live');
+  setTimeout(() => evsBeat(0), 500);
 }
 // PC: the layout is drawn at its natural size, then zoomed so it fills the window (phones keep 1:1).
 function evsFit() {
@@ -139,7 +143,8 @@ function evsType(text, msPerChar, done) {
   const t = document.querySelector('#evs .evs-text');
   if (!t) return;
   cancelAnimationFrame(EVS.typing); clearTimeout(EVS.auto);
-  EVS.line = text; EVS.shown = 0; EVS.done = done;
+  EVS.line = text; EVS.shown = 0; EVS.done = () => { $('evs').classList.remove('is-talking'); done && done(); };
+  $('evs').classList.add('is-talking');
   const speed = INSTANT || reduced() ? 0 : msPerChar;
   let t0 = performance.now(), blip = 0;
   const step = now => {
@@ -155,11 +160,12 @@ function evsBeat(i) {
   const b = def.beats[i]; if (!b) return;
   a.beat = i;
   evsSetMood(b.mood);
-  if (b.sketch) { root.classList.add('has-sketch'); Sfx.paper(); }
+  if (b.sketch && !root.classList.contains('has-sketch')) Sfx.paper();
+  root.classList.toggle('has-sketch', !!b.sketch); // the drawing lies on the table for its line only
   root.classList.toggle('is-last', i === def.beats.length - 1);
-  evsType(b.text, 26, () => {
+  evsType(b.text, 30, () => {
     if (b.gift) return evsGift();
-    EVS.auto = setTimeout(() => evsBeat(i + 1), 1600);
+    EVS.auto = setTimeout(() => evsBeat(i + 1), 1900);
   });
 }
 // Tap the story: finish the line, or go to the next one.
@@ -186,10 +192,10 @@ function evsGift() {
   setTimeout(() => requestAnimationFrame(tick), 500);
   evsTeamFaces();
   render();
-  // short screens: bring the choice (and its button) into view
-  setTimeout(() => { const c = document.querySelector('#evs .evs-choice'), r = c && c.getBoundingClientRect(); if (r && r.bottom > innerHeight) c.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'end' }); }, 650);
+  // short screens: bring the table (and its button) into view
+  setTimeout(() => { const c = document.querySelector('#evs .evs-table'), r = c && c.getBoundingClientRect(); if (r && r.bottom > innerHeight) c.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'end' }); }, 650);
 }
-// "Yes ma'am": everything but her falls away, her last line, then a white flash into the act's first fight.
+// "Take": everything but her falls away, her last line, then a white flash into the act's first fight.
 function evsYes() {
   const a = state.actStart, def = actStartDef(), root = $('evs');
   if (!a || a.leaving) return;
@@ -221,7 +227,7 @@ function evsBoom() {
 function closeEvs() {
   state.actStart = null;
   const el = $('evs');
-  el.classList.remove('is-open', 'has-sketch', 'has-gift', 'is-leaving', 'is-whisper', 'is-last');
+  el.classList.remove('is-open', 'is-live', 'is-talking', 'has-sketch', 'has-gift', 'is-leaving', 'is-whisper', 'is-last');
   el.innerHTML = ''; el._act = null;
   document.body.classList.remove('evs-on');
   saveRun();
@@ -230,7 +236,7 @@ function closeEvs() {
 function evsUpdate() {
   const el = $('evs');
   if (!el) return;
-  if (state.actStart && !el.innerHTML && state.screen === 'map') { buildEvs(); return; } // came back from a save
+  if (state.actStart && !el.innerHTML && state.screen === 'map' && !state.cine) { buildEvs(); evsStart(); return; } // came back from a save
   if (!state.actStart && el.innerHTML) closeEvs();
 }
 

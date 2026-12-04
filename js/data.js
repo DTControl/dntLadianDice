@@ -309,16 +309,16 @@ const EVENT_CARDS = [
 ];
 // Act-start event (full-screen event screen): who greets the party when an act begins, what they say beat by beat,
 // and what they give. Every act hands over 2 Ladian guards (RULES.startingPawns). Mood = which portrait shows.
-// Act 1: Euler Lolar (user, 2026-12-04). Her lines and the title are Claude's placeholders, except "why father...".
+// Act 1: Euler Lolar. Lines are the user's (2026-12-04). sketch = the spaceship drawing lies on the table for that line;
+// gift = the guards and the gold land on the table, and the button shows.
 const ACT_START = {
   1: {
-    who: 'Euler Lolar', title: 'Something From the Sky', gold: 20, button: 'Yes ma\'am!',
+    who: 'Euler Lolar', title: 'The Green Beacon', gold: 20, button: 'Take',
     pics: { calm: 'art/cards/euler_calm.jpg', thinking: 'art/cards/euler_thinking.jpg', stern: 'art/cards/euler_stern.jpg', smile: 'art/cards/euler_smile.jpg', sad: 'art/cards/euler_sad.jpg' },
     beats: [
-      { mood: 'calm',     text: 'You came. Good. I am Euler Lolar, and I need someone I can trust.' },
-      { mood: 'thinking', text: 'Something fell out of the sky. It came from space. I drew it for you... as best I could.', sketch: true },
-      { mood: 'stern',    text: 'I need you to investigate it. Find out what that thing is.' },
-      { mood: 'smile',    text: 'You won\'t go alone. Two of my Ladian guards go with you, and here is 20 gold for the road.', gift: true },
+      { mood: 'calm',     text: 'Welcome! I am Euler.' },
+      { mood: 'thinking', text: 'Help me find this thing, Hero. The Green Beacon. I think it\'s a ship from space.', sketch: true },
+      { mood: 'smile',    text: 'Take 2 of my men, and here is your first payment.', gift: true },
     ],
     leave: { mood: 'sad', text: 'Why, father...' },
   },
