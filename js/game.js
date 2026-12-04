@@ -697,7 +697,7 @@ function testPresets() {
     { name: "Aelita + all specials", list: () => ['Kaho Byuabu', 'Owa Betsy', 'Mano Shishi', 'Aelita Braum'] },
     { name: "Luke's gang", list: () => ['Luke Simitar', pick(thugs()), pick(thugs())] },
     ...SQUADS.filter(q => !q.members.includes('Luke Simitar')).map(q => ({ name: q.name, list: () => [...q.members] })),
-    { name: 'Mid boss', list: () => monstersInGroup(act.midBoss).map(m => m.name) },
+    { name: 'Act 1 · Fight for Tops mid boss', list: () => ['Geopolitical', 'Stratosphere'] }, // the user's layout: Geopolitical front centre, Stratosphere back centre
     { name: 'Final boss', list: () => monstersInGroup(act.boss).map(m => m.name) },
     { name: 'Team Zaza', list: () => monstersInGroup('Team Zaza').map(m => m.name) },
     { name: 'Full board (6)', list: () => ['District Bouncer', 'District Hostess', 'District Bouncer', 'District Teller', 'District Teller', 'Aelita Braum'] },
@@ -967,6 +967,18 @@ async function pzoneTick() {
     if (h.hp === 0) { h.dead = true; log(`${h.name} died. Dead stays dead.`); }
     if (!INSTANT) { flash(h.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); render(); await pause(500); }
   }
+  sweepCommanders();
+}
+// Poison rule (user, v96, everywhere): poison that lands on someone hurts them at once for its value,
+// and then the gas they stand on hurts them every turn. Poison goes past shields.
+async function poisonLands(list, v) {
+  for (const h of list.filter(x => x && !x.dead && x.hp > 0)) {
+    h.hp = Math.max(0, h.hp - v); state.hits = { [h.id]: v };
+    log(`The poison lands on ${h.name}: ${v} damage.`);
+    if (h.hp === 0) { h.dead = true; log(`${h.name} died. Dead stays dead.`); }
+    if (!INSTANT) { flash(h.id, 'is-poisoned'); render(); await pause(380); }
+  }
+  state.hits = {};
   sweepCommanders();
 }
 // The Stentor button: the next 2 turns they roll Stentor L2's die and wear its look. Then the suit comes off.
@@ -1707,6 +1719,12 @@ function poisonCell(h, m) {
   const land = () => {
     state.zones = { ...(state.zones || {}), [key]: ((state.zones || {})[key] || 0) + v };
     log(`${h.name} shatters a poison vial under ${m.label} ${m.name}. That square now deals ${state.zones[key]} each turn.`);
+    if (m.hp > 0) { // the vial itself hurts on landing (user's poison rule, v96)
+      m.hp = Math.max(0, m.hp - v); state.hits = { [m.id]: v };
+      log(`The poison lands on ${m.label} ${m.name}: ${v} damage.`);
+      if (m.hp === 0) log(`${m.label} ${m.name} drops in the gas.`);
+      if (!INSTANT) flash(m.id, 'is-poisoned');
+    }
     afterUse();
   };
   if (INSTANT) return land();
@@ -2111,6 +2129,7 @@ async function endTurn() {
         ROWS.forEach(r => { for (let p = 0; p < ROW_SIZE; p++) addPzone(`${r}:${p}`, roll.value); });
         log(`${m.label} ${m.name} floods your whole board with gas: +${roll.value} on every square.`);
         if (!INSTANT) { flash(m.id, 'is-attacking'); Sfx.poison && Sfx.poison(); render(); await pause(600); }
+        await poisonLands(livingHeroes().filter(x => !x.charmed), roll.value);
       } else if (roll.action === 'Poison') {
         let t = hero(m.intent.targetId);
         if (t && t.untargetable) { log(`${m.label} ${m.name}'s vial misses ${t.name}.`); continue; }
@@ -2119,7 +2138,7 @@ async function endTurn() {
         if (!INSTANT) { flash(m.id, 'is-attacking'); await pause(300); await fly(portraitOf(m.id), portraitOf(t.id), art(foeFaceArt(roll)), { size: 44, spin: 540 }); Sfx.poison && Sfx.poison(); }
         addPzone(`${t.row}:${t.pos}`, roll.value);
         log(`${m.label} ${m.name} poisons ${t.name}'s square: ${pzoneAt(t.row, t.pos)} damage each turn to whoever stands there.`);
-        if (!INSTANT) { render(); await pause(450); }
+        await poisonLands([t], roll.value);
       }
       else if (roll.action === 'Seduce') {
         let t = hero(m.intent.targetId);
@@ -2663,10 +2682,10 @@ function foeIntentText(m, target) {
   if (a === 'Seduce') return target ? `Seduces <b>${target.name}</b>: fights for them next turn` : 'No one to charm';
   if (a === 'Blank') return 'Does nothing';
   if (a === 'Suit') return m.suit ? 'Already suited up' : `Hits the <b>Stentor button</b>: suited up for ${STENTOR_SUIT.turns} turns`;
-  if (a === 'Gas') return `Gasses your <b>whole board</b>: +${r.value} poison on every square`;
+  if (a === 'Gas') return `Gasses your <b>whole board</b>: <b>${r.value}</b> to everyone, +${r.value} poison on every square`;
   if (a === 'Quake') return `Shakes your <b>whole board</b> for <b>${v}</b>`;
   if (!target) return 'No one to hit';
-  if (a === 'Poison') return `Poisons <b>${target.name}</b>'s square: <b>${r.value}</b> each turn`;
+  if (a === 'Poison') return `Poisons <b>${target.name}</b>: <b>${r.value}</b> now, +${r.value} gas on their square`;
   if (a === 'Crush' || a === 'Smash') return `${foeAct(r).verb} a <b>2x2 block</b> around <b>${target.name}</b> for <b>${v}</b>`;
   if (a === 'Wave') return `Floods your <b>whole ${ROW_NAMES[target.row].toLowerCase()}</b> for <b>${v}</b>`;
   if (a === 'Hammer') return `Smashes <b>${target.name}</b> for <b>${v}</b>, through shields`;
@@ -2922,7 +2941,7 @@ function sideHelp(sd) {
   if (sd.face === 'tentacle') return `Pick a column: a tentacle slams down the whole lane, ${sd.value} damage to every monster in it. Only from the frontline.`;
   if (sd.action === 'Damage' && tg.includes('column')) return `Pick a column: a spear thrust through the whole lane, ${sd.value} damage to every monster in it. Only from the frontline.`;
   if (sd.face === 'chomp') return `Crocodile bite: ${sd.value} damage to a front-row monster. Only from the frontline.`;
-  if (sd.action === 'Poison') return `Throw a poison vial at any monster. That square deals ${sd.value} damage every turn to whoever stands on it, for the rest of the fight. Vials on the same square stack. Monsters may step out of the gas instead of attacking.`;
+  if (sd.action === 'Poison') return `Throw a poison vial at any monster. It takes ${sd.value} as the vial lands, then that square deals ${sd.value} damage every turn to whoever stands on it, for the rest of the fight. Vials on the same square stack. Monsters may step out of the gas instead of attacking.`;
   if (sd.action === 'ThickSkin') return `Tap twice: he hardens up, shield ${sd.value} on himself.`;
   if (sd.action === 'Stun') return `Hit a front-row monster for ${sd.value} and stun it: it loses its turn. Only from the frontline.`;
   if (sd.action === 'Damage' && tg.includes('ranged') && elementOf(sd) === 'Fire') return `Throw a firebolt: ${sd.value} damage and +1 Burn. Ranged: works from any row and reaches the back row.`;
@@ -3001,7 +3020,7 @@ document.addEventListener('pointerup', cubeRelease); document.addEventListener('
 function polyDraw() {
   const c = document.querySelector('.hcard canvas.poly-die');
   if (!c) return false;
-  const h = state.ui && (state.ui.card ? hero(state.ui.card) : previewMember(state.ui.def));
+  const h = uiMember();
   if (!h) return false;
   Tray.drawDie(c, h.die, h.sides.map(sd => sideFace(sd, dieStyleOf(h))), CubeSpin.x, CubeSpin.y);
   return true;
@@ -3019,8 +3038,8 @@ function cubeHtml(sides, style) {
   return `<div class="cube-wrap" aria-hidden="true"><div class="cube"${turned}>${six.map((sd, i) => `<div class="cube-f f${i + 1}">${faceHtml(sd, '', '', style)}</div>`).join('')}</div></div>`;
 }
 function cardHtml() {
-  if (!state.ui || !(state.ui.card || state.ui.def)) return '';
-  const h = state.ui.card ? hero(state.ui.card) : previewMember(state.ui.def);
+  if (!state.ui || !(state.ui.card || state.ui.def || state.ui.foe)) return '';
+  const h = uiMember();
   if (!h) return '';
   const def0 = HEROES[h.hero];
   if (state.ui.pic) { h.portrait = state.ui.pic; h.name = state.ui.name || h.name; } // a face picked from a group page
@@ -3174,7 +3193,7 @@ function controlsFor() {
       const verb = {
         Damage: colAttack(h) ? `Pick a column: ${h.roll.value * (h.rage ? 3 : 1)} damage to every monster in it.` : `Tap a monster to hit it for ${h.roll.value}${isRanged(h.roll) ? ' (ranged, any row)' : ' (front row)'}.`,
         Stun: `Tap a monster: ${h.roll.value} damage and it loses its turn.`,
-        Poison: `Tap a monster: its square turns to gas, ${h.roll.value} damage every turn to whoever stands there.`,
+        Poison: `Tap a monster: it takes ${h.roll.value} as the vial lands, then its square turns to gas, ${h.roll.value} damage every turn to whoever stands there.`,
         ThickSkin: `Tap ${h.name} again: shield ${h.roll.value} on himself.`,
         Dodge: `Tap ${h.name} again to dodge this turn.`,
         Shield: `Tap someone to shield them for ${h.roll.value}.`,
@@ -3507,9 +3526,9 @@ function foeSideHelp(sd) {
     Crush: `A cracking fist: ${v} damage to every hero in a 2x2 block of your board.`,
     Smash: `The Stentor hammer: ${v} damage to every hero in a 2x2 block of your board.`,
     Quake: `Ultimate: ${v} damage to every hero on your board.`,
-    Poison: `Poisons one hero's square: ${v} damage each turn to whoever stands there, for the rest of the fight. Stacks. Move out of it.`,
-    Gas: `Gasses your whole 3x3 board: +${v} poison on every square, each turn, for the rest of the fight.`,
-    Suit: `The Stentor button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (Gas, Smash, Quake), then the suit comes off.`,
+    Poison: `Poisons a hero: ${v} damage as it lands, then their square deals ${v} each turn to whoever stands there, for the rest of the fight. Stacks. Move out of it.`,
+    Gas: `Gasses your whole 3x3 board: ${v} damage to every hero as it lands, then +${v} poison on every square, each turn, for the rest of the fight.`,
+    Suit: `The Stentor button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (${Object.entries(MONSTER_DICE[STENTOR_SUIT.name].reduce((o, f) => (o[f] = (o[f] || 0) + 1, o), {})).map(([f, n]) => n > 1 ? `${f} ×${n}` : f).join(', ')}), then the suit comes off.`,
     Blank: 'Does nothing.',
   }[sd.action] || '';
 }
@@ -3595,11 +3614,30 @@ function sgePageHtml() {
 }
 
 // A District unit seen through the hero card (3D die, net, tap a face). Registered on demand, never in a pool.
+const foeCardSides = fs => fs.map(sd => ({ ...sd, foe: true, face: foeFaceArt(sd).replace(/^art\/dice\//, '').replace(/\.png$/, '') }));
+// A monster in the fight, as a card: its live HP and the die it rolls right now (a suited Stentor shows the L2 die).
+function foeCardMember(m) {
+  const key = m && foeViewDef(m.name); if (!key) return null;
+  const b = previewMember(key); if (!b) return null;
+  return { ...b, name: m.suit ? `${m.name} · ${STENTOR_SUIT.name}` : m.name, hp: m.hp, maxHp: m.maxHp, sides: m.sides ? foeCardSides(m.sides) : b.sides,
+    portrait: m.portrait || b.portrait, row: m.row === 'back' ? 'back' : 'front' };
+}
+// The card on screen: a hero of yours, a monster in the fight, or a preview from a group page.
+const uiMember = () => state.ui && (state.ui.foe ? foeCardMember(state.monsters.find(x => x.id === state.ui.foe)) : state.ui.card ? hero(state.ui.card) : previewMember(state.ui.def));
 function foeViewDef(n) {
   const key = 'view_' + keyOf(n);
   if (HEROES[key]) return key;
   const m = MONSTERS.find(x => x.name === n), fs = foeSides(n, 1);
-  const sides = fs.map(sd => ({ ...sd, foe: true, face: foeFaceArt(sd).replace(/^art\/dice\//, '').replace(/\.png$/, '') }));
+  if (!m || !fs) return null;
+  const sides = foeCardSides(fs);
+  if (!PINK_DICE.has(n)) { // any other monster: its own card (portrait, dice, what each face does)
+    const ultI = fs.findIndex(sd => ['Suit', 'Quake', 'Summon'].includes(sd.action));
+    HEROES[key] = { name: n, role: m.role, category: m.type || 'Grunt', pool: m.group || `Act ${m.act}`, tag: tagOf(n), color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt,
+      fullName: n, ultimate: ultI >= 0 ? foeSideName(sides[ultI]) : null, ultIdx: ultI, foe: true, card: null, portrait: MONSTER_ART[n.toLowerCase()] || null,
+      group: 'View', start: false, items: [], dieStyle: null, pics: null,
+      levels: { 1: { hp: m.hpMax, die: 'd6', mods: [], sides }, 2: null, 3: null }, notes: { 1: m.notes } };
+    return key;
+  }
   const ult = fs.findIndex(sd => sd.action === (n === 'Aelita Braum' ? 'Summon' : 'Seduce'));
   HEROES[key] = { name: n, role: m.role, category: n === 'Aelita Braum' ? 'Boss' : DISTRICT_SPECIALS.includes(n) ? 'Special worker' : 'Worker', pool: "Aelita's District", tag: tagOf(n), color: '#c23a86',
     fullName: n, ultimate: sides[ult] ? foeSideName(sides[ult]) : null, ultIdx: ult, foe: true, card: DISTRICT_CARDS[n] || null, portrait: (DISTRICT.find(d => d.kind === n) || {}).img || null,
@@ -3717,7 +3755,8 @@ function enemyBoardHtml() {
     const at = here.find(m => m.hp > 0) || here[0];
     const gas = z[`${row}:${sub}:${c}`];
     const charm = Object.entries(state.charmSpots || {}).find(([id, p]) => p.row === row && p.sub === sub && p.col === c && hero(id) && hero(id).charmed && !hero(id).dead);
-    const body = charm ? charmedHtml(hero(charm[0])) : at && at.hp > 0 ? monsterHtml(at) : at ? monsterHtml(at) : '';
+    const info = !charm && at && at.hp > 0 && foeViewDef(at.name) ? `<button class="info-btn foe-info" data-action="foeCard" data-id="${at.id}" aria-label="Open ${escA(at.name)}'s card: dice and what each face does">i</button>` : '';
+    const body = (charm ? charmedHtml(hero(charm[0])) : at && at.hp > 0 ? monsterHtml(at) : at ? monsterHtml(at) : '') + info;
     const mv = foeMoveOk(row, sub, c, bands);
     return `<div class="eb-cell ${GRASS(k++)}${gas ? ' has-gas' : ''}">${mv ? `<button class="eb-move" data-action="foeMoveHere" data-id="${row}:${sub}:${c}" aria-label="Move here"><span>${gas ? '☠' : '▼'}</span></button>` : ''}${gas ? `<i class="gas"></i><i class="gas g2"></i><span class="gas-n" title="Poison: ${gas} damage each turn to whoever stands here">☠${gas}</span>` : ''}${body}</div>`;
   }).join('')}</div>`);
@@ -4074,6 +4113,7 @@ $app.addEventListener('click', e => {
     case 'fight': return startFight();
     case 'roll': return rollParty();
     case 'card': state.ui = { card: id }; return render();
+    case 'foeCard': state.ui = { foe: id }; return render();
     case 'closeCard': state.ui = null; return render();
     case 'artOnly': if (state.ui) state.ui.artOnly = !state.ui.artOnly; return render(); // tap the art: just the picture
     case 'side': state.ui = { ...state.ui, side: Number(id) }; return render();

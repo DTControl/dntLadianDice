@@ -1643,7 +1643,7 @@ img { -webkit-user-drag: none; user-drag: none; }
 .eb-cell .gas.g2 { inset: -10% -30% 10% 10%; animation-duration: 2.6s; animation-delay: -1.3s;
   background: radial-gradient(closest-side, rgba(200, 255, 120, 0.45), rgba(110, 200, 60, 0.25) 60%, rgba(60, 140, 30, 0) 100%); }
 @keyframes gas-drift { from { transform: translate(-8%, 6%) scale(0.92); opacity: 0.75; } to { transform: translate(8%, -6%) scale(1.08); opacity: 1; } }
-.gas-n { position: absolute; left: 3px; top: 20%; z-index: 6; pointer-events: none; font: 700 11px/1 var(--font-num); color: #d8ff9a; background: #0a1a04d0; padding: 2px 3px; border-radius: 2px; box-shadow: 0 0 0 1px #6ac040; }
+.gas-n { position: absolute; left: 3px; top: 50%; z-index: 6; pointer-events: none; font: 700 11px/1 var(--font-num); color: #d8ff9a; background: #0a1a04d0; padding: 2px 3px; border-radius: 2px; box-shadow: 0 0 0 1px #6ac040; }
 .gas-burst { position: fixed; z-index: 46; pointer-events: none; border-radius: 50%;
   background: radial-gradient(closest-side, rgba(240, 255, 200, 0.95), rgba(140, 230, 70, 0.75) 40%, rgba(70, 160, 30, 0) 100%); }
 @keyframes poisoned { 0%, 100% { filter: none; } 40% { filter: hue-rotate(70deg) saturate(2) brightness(1.2); } }
@@ -2328,7 +2328,16 @@ body.evs-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .rp-paper { transition: none; } .evs.show-reports .rp-paper { animation: none; opacity: 1; } }
 
 /* The Stentor: gas on your board, and the suit-up flash */
-.slot.has-pgas { box-shadow: inset 0 0 0 2px #7aff4a88, inset 0 0 18px #4aff2a55; }
+/* Green tint on every poisoned square (user, v96), both boards. Opacity-only pulse, no layout work. */
+.slot.has-pgas { box-shadow: inset 0 0 0 2px #7aff4acc, inset 0 0 22px #4aff2a77; }
+.slot.has-pgas::before, .eb-cell.has-gas::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(closest-side, rgba(130, 255, 80, .55), rgba(80, 220, 40, .42) 70%, rgba(60, 180, 30, .34));
+  animation: pgas-tint 2.6s ease-in-out infinite alternate; will-change: opacity; }
+.eb-cell.has-gas { box-shadow: inset 0 0 0 2px #7aff4acc, inset 0 0 22px #4aff2a77; }
+@keyframes pgas-tint { from { opacity: .7; } to { opacity: 1; } }
+/* the i on a monster: its card with the dice and what each face does */
+.eb-cell .foe-info { top: 24%; left: 3px; z-index: 7; width: max(14px, 12cqw); height: max(14px, 12cqw); font-size: max(9px, 8cqw); }
+.eb-cell { container-type: inline-size; }
 .slot.has-pgas::after { content: '☠' attr(data-pgas); position: absolute; left: 3px; bottom: 3px; z-index: 4; padding: 1px 4px; border-radius: 3px; background: #0b1a08e6; color: #9aff6a; font: 700 10px/1.2 var(--font-num, monospace); pointer-events: none; animation: pgas 2.4s ease-in-out infinite alternate; }
 @keyframes pgas { from { opacity: .75; } to { opacity: 1; } }
 [data-unit].is-poisoned { animation: poisoned 0.6s ease-out; }
@@ -2336,7 +2345,7 @@ body.evs-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }
 @keyframes suit-white { to { filter: brightness(3) saturate(0); transform: scale(1.08); } }
 .monster.is-suited { animation: suit-on .7s cubic-bezier(.2, 1.3, .4, 1) both; }
 @keyframes suit-on { from { filter: brightness(3) saturate(0) drop-shadow(0 0 12px #5ff4ff); transform: scale(1.12); } to { filter: drop-shadow(0 0 0 #5ff4ff00); transform: none; } }
-@media (prefers-reduced-motion: reduce) { .slot.has-pgas::after, .monster.is-suiting, .monster.is-suited { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .slot.has-pgas::before, .eb-cell.has-gas::before, .slot.has-pgas::after, .monster.is-suiting, .monster.is-suited { animation: none; } }
 
 /* ===== N. Jacha's Secret Emporium (js/jacha.js): walk-in, then the briefcase hub ===== */
 #app > #jacha.jacha { position: fixed; inset: 0; z-index: 62; background: #07050c; visibility: hidden; opacity: 0; transition: opacity .5s ease, visibility 0s .5s; overflow: hidden; }

@@ -139,7 +139,7 @@ const MONSTER_ROWS = [
   // --- Act 1 mid boss fight ---
   ['Geopolitical',        'Mid boss', 'Front', 14, 16, 'd6',  0, 1, 'Fighter', 'Act 1 mid boss', 'Stentor. Mid boss duo with Stratosphere. His button suits him up as Stentor L2 for 2 turns.'],
   ['Stratosphere',        'Mid boss', 'Back',  11, 13, 'd6', -1, 1, 'Rogue', 'Act 1 mid boss', 'Stentor. Mid boss duo with Geopolitical. Her katana reaches the backline; her button suits her up as Stentor L2 for 2 turns.'],
-  ['Rogues',              'Grunt',    'Front',  7,  9, 'd6', -2, 1, 'Rogue',  'Act 1 mid boss', 'The duo\'s crew.'],
+  ['Rogues',              'Grunt',    'Front',  7,  9, 'd6', -2, '-', 'Rogue', null, 'Was the duo\'s crew. Out of the mid boss fight since v96: the user\'s layout is the duo alone.'],
   // --- Act 1 final boss fight ---
   ['Infinite',            'Boss',  'Back',  22, 26, 'd8', -1, 1, 'Commander', 'Act 1 boss', 'Final boss of Act 1. A Commander.'],
   ['Regicide',            'Elite', 'Front', 12, 14, 'd6',  0, 1, 'Blade',     'Act 1 boss', 'Fights beside Infinite.'],
