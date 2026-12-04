@@ -744,6 +744,7 @@ function startTest() {
     if (m.fromHero) { const d = HEROES[m.fromHero]; x.portrait = Array.isArray(d.portrait) ? d.portrait[0] : d.portrait; }
     state.monsters.push(x);
   });
+  zazaColumn();
   state.log = [`Test fight: ${state.monsters.map(m => m.label + ' ' + m.name).join(', ')}.`];
   render();
 }
@@ -842,6 +843,13 @@ function pickMonsters() {
   return out;
 }
 
+// Team Zaza stands in one column (user): Vod Blod in front, Vestia behind him, Bianca at the back. The enemy board
+// grows an extra back row for it, so Vestia has cover for her crossbow. Test fights too, whatever the test grid says.
+function zazaColumn() {
+  if (!['Vod Blod', 'Vestia', 'Bianca'].every(n => state.monsters.some(m => m.kind === n))) return;
+  const at = { 'Vod Blod': ['front', 0], 'Vestia': ['back', 0], 'Bianca': ['back', 1] };
+  for (const m of state.monsters) { const p = at[m.kind]; if (p) { m.row = p[0]; m.sub = p[1]; m.col = 1; } }
+}
 function setupFight() {
   noteFallenFoes();
   state.moveFoe = null; state.moveBy = null; state.operate = null;
@@ -856,10 +864,7 @@ function setupFight() {
   const list = (shown || pickMonsters()).slice(0, 6);
   state.monsters = [];
   list.forEach((m, i) => state.monsters.push(makeMonster(m, i, null, rankFor(m.name)))); // one by one, so District faces don't repeat
-  if (state.monsters.some(m => ZAZA.has(m.kind))) { // Team Zaza stands in one column: Vod Blod, Vestia behind him, Bianca at the back
-    const at = { 'Vod Blod': ['front', 0], 'Vestia': ['back', 0], 'Bianca': ['back', 1] };
-    for (const m of state.monsters) { const p = at[m.kind]; if (p) { m.row = p[0]; m.sub = p[1]; m.col = 1; } }
-  }
+  zazaColumn();
   state.met = state.met || {};
   for (const n of new Set(list.map(m => m.name))) state.met[n] = (state.met[n] || 0) + 1;
   state.previews = null;
@@ -1205,12 +1210,6 @@ function suitTick() { // at the start of a turn: one more suited turn used up, o
   }
 }
 // Shield: goes to the most hurt monster (by share of HP), itself included.
-// Bianca's Regenerate: the ally standing right in front of her (same column). Nobody there: the most hurt, or herself.
-function regenTarget(m) {
-  ensureCols();
-  const ahead = livingMonsters().filter(x => x !== m && x.col === m.col && foeDepth(x) < foeDepth(m));
-  return ahead.length ? ahead.reduce((a, b) => foeDepth(b) > foeDepth(a) ? b : a) : foeShieldTarget(m);
-}
 function foeShieldTarget(m) {
   const alive = livingMonsters();
   return alive.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] || m;
@@ -1263,7 +1262,6 @@ function startTurn() {
   }
   const shields = () => { // a rolled Shield goes up at once, so it protects them during your turn
     for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Heal')) m.intent.allyId = foeShieldTarget(m).id; // who it'll patch up
-    for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Regenerate')) m.intent.allyId = regenTarget(m).id;
     for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Shield')) {
       const to = foeShieldTarget(m); to.shield = (to.shield || 0) + m.intent.roll.value; m.intent.allyId = to.id;
       log(`${m.label} ${m.name} shields ${to === m ? 'itself' : to.label + ' ' + to.name} for ${m.intent.roll.value}.`);
@@ -2335,10 +2333,9 @@ async function endTurn() {
     if (m.stunned) { log(`${m.label} ${m.name} is stunned and loses its turn.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
     if (m.intent.noCover || foeNoCover(m, roll)) { log(`${m.label} ${m.name} has nobody in front of it: its Ranged side can't be used.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
     if (roll.action === 'Regenerate') {
-      const to = state.monsters.find(x => x.id === m.intent.allyId && x.hp > 0) || regenTarget(m);
-      to.regen = (to.regen || 0) + roll.value;
-      log(`${m.label} ${m.name} casts Regenerate on ${to === m ? 'herself' : to.label + ' ' + to.name}: Regen ${to.regen}.`);
-      if (!INSTANT) { flash(to.id, 'is-confused'); Sfx.reveal && Sfx.reveal(false); render(); await pause(500); }
+      for (const x of livingMonsters()) x.regen = (x.regen || 0) + roll.value; // her whole team (user, v107)
+      log(`${m.label} ${m.name} casts Regenerate: her whole team gets Regen ${roll.value}.`);
+      if (!INSTANT) { livingMonsters().forEach(x => flash(x.id, 'is-confused')); Sfx.reveal && Sfx.reveal(false); render(); await pause(500); }
       continue;
     }
     if (roll.action === 'Heal') {
@@ -2936,7 +2933,7 @@ function foeIntentText0(m, target) {
   const a = r.action || 'Hit';
   if (a === 'Shield') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Shields <b>${to && to !== m ? to.label + ' ' + to.name : 'itself'}</b> for <b>${r.value}</b>`; }
   if (a === 'Rally') return `Rallies: the others hit <b>+${r.value}</b>`;
-  if (a === 'Regenerate') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Regenerate on <b>${to && to !== m ? to.label + ' ' + to.name : 'herself'}</b>: Regen <b>${r.value}</b>`; }
+  if (a === 'Regenerate') return `Regenerate: her whole team gets Regen <b>${r.value}</b>`;
   if (a === 'Heal') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Heals <b>${to && to !== m ? to.label + ' ' + to.name : 'itself'}</b> for <b>${r.value}</b>`; }
   if (a === 'Stun' && target) return `Stuns <b>${target.name}</b> for <b>${v}</b>: no roll next turn`;
   if (a === 'Steal') return `Steals <b>${r.value} gold</b> unless you stop it`;
@@ -3797,7 +3794,7 @@ function foeSideHelp(sd) {
     Suit: `Ultimate. The blue button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (${Object.entries(MONSTER_DICE[STENTOR_SUIT.name].reduce((o, f) => (o[f] = (o[f] || 0) + 1, o), {})).map(([f, n]) => n > 1 ? `${f} ×${n}` : f).join(', ')}), then the suit comes off.`,
     Bolt: `A Heavy crossbow bolt for ${v}: the hero with the most HP, any row. Needs an ally in front of the shooter.`,
     Cleave: `Ultimate. A sweeping blade over a 2x2 block of your board: ${v} to every hero in it. It has to start on a square nobody stands in front of.`,
-    Regenerate: `Ultimate. Regen ${v} on the ally standing in front of her (herself if nobody is): they heal ${v}, then ${Math.max(0, v - 1)}, then ... at the start of their turns. Stacks.`,
+    Regenerate: `Ultimate. Her whole team gets Regen ${v}: each heals ${v}, then ${Math.max(0, v - 1)}, then ... at the start of their turns. Stacks.`,
     Blank: 'Does nothing.',
   }[sd.action] || '';
 }

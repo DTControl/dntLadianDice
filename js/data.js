@@ -148,10 +148,10 @@ const MONSTER_ROWS = [
   ['Stentor Dog',         'Elite', 'Front', 10, 12, 'd6', -1, 1, 'Fighter',   'Act 1 boss', 'Fights beside Infinite.'],
   // --- Event fight (Blue Skirt Sena) ---
   // Team Zaza (user, 2026-12-04): the Snoopo Brothers' special pawns. They stand in one column: Vod Blod in front, Vestia behind
-  // him, Bianca at the back healing and buffing (she loves casting Regenerate on whoever is in front of her). HP is Claude's placeholder.
+  // him, Bianca at the back healing and buffing (she loves casting Regenerate: Regen 3 on her whole team, user v107). HP is Claude's placeholder.
   ['Vod Blod',            'Elite', 'Front', 13, 14, 'd6',  0, 1, 'Fighter',   'Team Zaza', 'Special pawn of Team Zaza. Dragonborn swordsman up front. Ultimate: Cleave, a 2x2 sword sweep.'],
   ['Vestia',              'Elite', 'Back',   9, 10, 'd6',  0, 1, 'Ranger',    'Team Zaza', 'Special pawn of Team Zaza. Crossbow: Heavy Ranged bolts. Ultimate: Venom Bolt, Heavy Ranged Poison 5.'],
-  ['Bianca',              'Elite', 'Back',   8,  9, 'd6',  0, 1, 'Cleric',    'Team Zaza', 'Special pawn of Team Zaza. Elf spellcaster at the back. Ultimate: Regenerate on the ally in front of her.'],
+  ['Bianca',              'Elite', 'Back',   8,  9, 'd6',  0, 1, 'Cleric',    'Team Zaza', 'Special pawn of Team Zaza. Elf spellcaster at the back. Ultimate: Regenerate, Regen 3 on her whole team.'],
   // --- Old test monsters (in no act) ---
   ['Goblin',   'Grunt', 'Front', 12, 16, 'd6', 0, '-', null, null, 'Old prototype monster. Test mode only.'],
   ['Skeleton', 'Grunt', 'Front', 14, 18, 'd6', 1, '-', null, null, 'Old prototype monster. Test mode only.'],
@@ -198,7 +198,7 @@ const MONSTER_DICE = {
 };
 const ZAZA = new Set(['Vod Blod', 'Vestia', 'Bianca']);
 const ZAZA_ULT = { 'Vod Blod': 'Cleave', 'Vestia': 'Poison', 'Bianca': 'Regenerate' };
-const ZAZA_FACE = { Sword: 'sword', Bolt: 'bolt', Cleave: 'cleave', Poison: 'venom', Regenerate: 'regenerate', Heal: 'heal', Shield: 'shield', Rally: 'rally', Fire: 'spark' };
+const ZAZA_FACE = { Sword: 'sword', Bolt: 'bolt', Cleave: 'cleave', Poison: 'venom', Regenerate: 'regenerate', Heal: 'heal', Shield: 'shield', Rally: 'rally', Fire: 'fire' };
 const STENTOR = new Set(['Geopolitical', 'Stratosphere', 'Stentor L2']);
 const STENTOR_SUIT = { name: 'Stentor L2', turns: 2, portrait: 'art/monsters/stentor_l2.jpg' };
 // Aelita's District Workers. The three kinds of normal worker each have 4 faces, and each face has its own name.
@@ -248,7 +248,7 @@ const FOE_ACTIONS = {
   Suit:     { attack: false, verb: 'Suits up' },                          // the Stentor button
   Bolt:     { attack: true,  verb: 'Bolts',   reach: 'R', ranged: true, heavy: true }, // Vestia's crossbow: Heavy Ranged
   Cleave:   { attack: true,  verb: 'Cleaves', reach: 'M', area: [2, 2] }, // Vod Blod's sweep: a 2x2 block
-  Regenerate: { attack: false, verb: 'Regenerates' },                     // Bianca: Regen N on the ally in front of her
+  Regenerate: { attack: false, verb: 'Regenerates' },                     // Bianca: Regen N on her whole team
   Blank:    { attack: false, verb: 'Does nothing' },
 };
 function parseFoeSide(str) {

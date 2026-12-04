@@ -66,6 +66,15 @@ def icon(kind):
         clover(d, 12, 10, 128)
     elif kind == 'rally':  # three rising chevrons
         for y in (4, 10, 16): d.line([(4, y + 6), (12, y), (20, y + 6)], fill=255, width=3)
+    elif kind == 'fire':  # the same flame as the other fire dice (copied from art/dice/sgex/fire_2.png, user v107)
+        src = Image.open('art/dice/sgex/fire_2.png').convert('L')
+        dark = src.point(lambda v: 255 if v < 120 else 0).crop((14, 12, 70, 84))
+        box = dark.getbbox(); dark = dark.crop(box)
+        fl = dark.resize((dark.width // 3, dark.height // 3), Image.NEAREST)  # back to its own pixel grid
+        k = min(66 // fl.width, 68 // fl.height)
+        fl = fl.resize((fl.width * k, fl.height * k), Image.NEAREST)
+        g = Image.new('L', (72, 72), 0); g.paste(255, ((72 - fl.width) // 2, (72 - fl.height) // 2), fl)
+        return g
     elif kind == 'spark':  # Bianca's golden spell, here in green: a 4-point star in a rune ring
         d.ellipse([2, 2, 21, 21], outline=128); d.polygon([(12, 1), (14, 10), (23, 12), (14, 14), (12, 23), (10, 14), (1, 12), (10, 10)], fill=255)
     return g
@@ -95,12 +104,12 @@ for n in range(1, 7):
     face('heal', n).save(f'{OUT}heal_{n}.png')
     face('shield', n).save(f'{OUT}shield_{n}.png')
     face('rally', n).save(f'{OUT}rally_{n}.png')
-    face('spark', n).save(f'{OUT}spark_{n}.png')
+    face('fire', n).save(f'{OUT}fire_{n}.png')
     face('cleave', n, True, '2x2').save(f'{OUT}cleave_{n}.png')
     face('venom', n, True).save(f'{OUT}venom_{n}.png')
     face('regenerate', n, True).save(f'{OUT}regenerate_{n}.png')
 tile(False).save(f'{OUT}blank.png')
 sheet = Image.new('RGB', (128 * 10, 128), 'black')
-for i, f in enumerate(['sword_4', 'cleave_2', 'bolt_3', 'venom_5', 'regenerate_3', 'heal_3', 'shield_2', 'rally_1', 'spark_2', 'blank']):
+for i, f in enumerate(['sword_4', 'cleave_2', 'bolt_3', 'venom_5', 'regenerate_3', 'heal_3', 'shield_2', 'rally_1', 'fire_2', 'blank']):
     sheet.paste(Image.open(f'{OUT}{f}.png'), (i * 128, 0))
 sheet.save('/tmp/claude-0/zaza_dice.png'); print('ok')
