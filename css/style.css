@@ -237,7 +237,7 @@ img.px.big { width: 44px; height: 44px; }
 }
 .slot.hero.is-locked { border-color: var(--gold-hi); }
 .slot.hero.is-selected { border-color: var(--gold-hi); box-shadow: 0 0 0 2px #0b0705, 0 0 0 5px rgba(255, 217, 138, 0.4), 3px 8px 0 2px rgba(0,0,0,0.35); transform: translateY(-3px); }
-.slot.hero.is-used { opacity: 0.45; }
+.slot.hero.is-used { opacity: 0.92; }
 .slot.hero.is-healable { border-color: var(--life); cursor: pointer; }
 .slot.hero.is-healable.is-used { opacity: 1; }
 .slot.hero.is-dead { background: rgba(0,0,0,0.3); border: 1px dashed #6a2a20; box-shadow: none; display: flex; flex-direction: column; align-items: center; padding: 6px 4px; gap: 4px; }
@@ -672,7 +672,7 @@ body.is-final #app::after { content: ''; position: fixed; inset: 0; pointer-even
 .slot.hero.is-selected .die.badge { animation: badge-pop 0.9s ease-in-out infinite; }
 @keyframes badge-pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
 .slot.hero.is-faded { filter: brightness(0.6) saturate(0.7); }
-.slot.hero.is-used { filter: grayscale(0.85) brightness(0.65); }
+.slot.hero.is-used { filter: grayscale(0.4) brightness(0.85); } /* v101: lighter, so the predicted damage stays readable */
 .hint-who { color: var(--gold); font-family: var(--font-display); }
 @keyframes target-pulse { 0%, 100% { box-shadow: 0 0 0 2px #0b0705, 0 0 0 4px #ff8a6a; } 50% { box-shadow: 0 0 0 2px #0b0705, 0 0 0 6px #ffd0b0, 0 0 22px 6px rgba(255, 90, 60, 0.7); } }
 .monster.is-target { animation: target-pulse 0.8s ease-in-out infinite; cursor: crosshair; }
@@ -2474,3 +2474,9 @@ body.jacha-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }
 .stu-say { position: absolute; left: 0; right: 0; bottom: 7%; margin: 0; text-align: center; opacity: 0;
   font: 400 clamp(26px, 8.5vw, 46px)/1 'Pixelify Sans', 'VT323', monospace; letter-spacing: .03em; color: #8ff8ff;
   text-shadow: 0 0 6px #5ff4ff, 0 0 18px #1ab8d8, 3px 3px 0 #031018; }
+
+/* ---- v101: poison is green. Aim, square box, a status chip on the token ---- */
+.aim-lines path.is-tox { stroke: #7dff4a; marker-end: url(#aim-head-tox); filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 4px rgba(125, 255, 74, .7)); }
+.aim-zones rect.is-tox { fill: rgba(125, 255, 74, .14); stroke: #7dff4a; filter: drop-shadow(0 0 4px rgba(125, 255, 74, .8)); }
+.tk-tox { position: absolute; left: -2px; bottom: -2px; z-index: 5; pointer-events: none; padding: 1px 3px; border-radius: 3px;
+  font: 700 max(9px, 7cqw)/1.1 var(--font-num, monospace); font-style: normal; color: #b6ff8a; background: #0b1a08ee; box-shadow: 0 0 0 1px #6ac040, 0 0 6px #4aff2a88; }

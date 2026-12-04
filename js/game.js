@@ -850,6 +850,7 @@ function setupFight() {
   state.turn = 1;
   state.phase = 'formation';
   state.hits = {}; state.heals = {}; state.zones = {}; state.pzones = {}; state.charmSpots = {}; state.awayFoes = [];
+  state.heroes.forEach(h => { h.tox = 0; }); // poison stays for the fight, not the run
   Tray.clear();
   const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ' }[state.fightKind] || '';
   log(`${title}Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
@@ -964,26 +965,23 @@ function areaCells(t, area = [2, 2]) {
 const pzoneAt = (row, pos) => (state.pzones || {})[`${row}:${pos}`] || 0;
 function addPzone(key, n) { (state.pzones = state.pzones || {})[key] = (state.pzones[key] || 0) + n; }
 async function pzoneTick() {
-  for (const h of livingHeroes().filter(x => !x.charmed && pzoneAt(x.row, x.pos) > 0)) {
-    const d = pzoneAt(h.row, h.pos);
+  for (const h of livingHeroes().filter(x => !x.charmed && (pzoneAt(x.row, x.pos) > 0 || x.tox > 0))) {
+    const d = pzoneAt(h.row, h.pos) + (h.tox || 0);
     h.hp = Math.max(0, h.hp - d); state.hits = { [h.id]: d };
-    log(`${h.name} breathes the gas: ${d} damage.`);
+    log(`${h.name} chokes on the poison: ${d} damage.`);
     if (h.hp === 0) { h.dead = true; log(`${h.name} died. Dead stays dead.`); }
     if (!INSTANT) { flash(h.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); render(); await pause(500); }
   }
   sweepCommanders();
 }
-// Poison rule (user, v96, everywhere): poison that lands on someone hurts them at once for its value,
-// and then the gas they stand on hurts them every turn. Poison goes past shields.
+// Poison rule (user, v101, everywhere): poison that lands on someone stays on them (tox) for the fight,
+// and every turn they lose their tox plus the gas on the square they stand on. Poison goes past shields.
 async function poisonLands(list, v) {
   for (const h of list.filter(x => x && !x.dead && x.hp > 0)) {
-    h.hp = Math.max(0, h.hp - v); state.hits = { [h.id]: v };
-    log(`The poison lands on ${h.name}: ${v} damage.`);
-    if (h.hp === 0) { h.dead = true; log(`${h.name} died. Dead stays dead.`); }
-    if (!INSTANT) { flash(h.id, 'is-poisoned'); render(); await pause(380); }
+    h.tox = (h.tox || 0) + v;
+    log(`${h.name} is poisoned: ${h.tox} a turn, wherever they stand.`);
+    if (!INSTANT) { flash(h.id, 'is-poisoned'); render(); await pause(300); }
   }
-  state.hits = {};
-  sweepCommanders();
 }
 // The Stentor button: the next 2 turns they roll Stentor L2's die and wear its look. Then the suit comes off.
 async function suitUp(m) {
@@ -1108,7 +1106,7 @@ function startTurn() {
   for (const m of livingMonsters()) {
     const roll = rollMonster(m);
     const t = isFoeAttack(roll) || foeAct(roll).aims ? aimFor(m, roll) : null;
-    m.intent = { targetId: t ? t.id : null, roll, row: t ? t.row : 'front' };
+    m.intent = { targetId: t ? t.id : null, roll, row: t ? t.row : 'front', cell: t ? `${t.row}:${t.pos}` : null };
   }
   if (state.testMode && state.turn === 1 && state.testOpen && state.testOpen !== 'random') { // test: everyone who can, opens with this side
     for (const m of livingMonsters()) {
@@ -1116,7 +1114,7 @@ function startTurn() {
       if (i < 0) continue;
       const sd = m.sides[i], roll = { thrown: [{ side: i + 1, kept: true }], side: i + 1, action: sd.action, value: sd.value, pink: sd.pink, face: sd.face };
       const t = isFoeAttack(roll) || foeAct(roll).aims ? aimFor(m, roll) : null;
-      m.intent = { targetId: t ? t.id : null, roll, row: t ? t.row : 'front' };
+      m.intent = { targetId: t ? t.id : null, roll, row: t ? t.row : 'front', cell: t ? `${t.row}:${t.pos}` : null };
     }
   }
   const shields = () => { // a rolled Shield goes up at once, so it protects them during your turn
@@ -1574,14 +1572,15 @@ function burnOne(m) {
 }
 async function burnTick() {
   for (const m of livingMonsters().filter(x => x.burn > 0)) { burnOne(m); flash(m.id, 'is-burning'); render(); await pause(650); }
-  for (const m of livingMonsters().filter(x => zoneAt(x) > 0)) { poisonOne(m); flash(m.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); render(); await pause(650); }
+  for (const m of livingMonsters().filter(x => zoneAt(x) > 0 || x.tox > 0)) { poisonOne(m); flash(m.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); render(); await pause(650); }
   state.hits = {};
 }
-function poisonOne(m) {
-  const z = zoneAt(m);
+// Poison (user, v101, everywhere): what landed on you stays on you (tox) and chips every turn, plus the gas you stand on.
+function poisonOne(m, gasOnly) {
+  const z = zoneAt(m) + (gasOnly ? 0 : m.tox || 0);
   m.hp = Math.max(0, m.hp - z);
   state.hits = { [m.id]: z };
-  log(`${m.label} ${m.name} chokes on the gas for ${z}.`);
+  log(`${m.label} ${m.name} chokes on the poison for ${z}.`);
   if (m.hp === 0) log(`${m.label} ${m.name} drops in the gas.`);
 }
 
@@ -1790,10 +1789,9 @@ function poisonCell(h, m) {
   const land = () => {
     state.zones = { ...(state.zones || {}), [key]: ((state.zones || {})[key] || 0) + v };
     log(`${h.name} shatters a poison vial under ${m.label} ${m.name}. That square now deals ${state.zones[key]} each turn.`);
-    if (m.hp > 0) { // the vial itself hurts on landing (user's poison rule, v96)
-      m.hp = Math.max(0, m.hp - v); state.hits = { [m.id]: v };
-      log(`The poison lands on ${m.label} ${m.name}: ${v} damage.`);
-      if (m.hp === 0) log(`${m.label} ${m.name} drops in the gas.`);
+    if (m.hp > 0) { // it stays on them too and chips every turn (user's poison rule, v101)
+      m.tox = (m.tox || 0) + v;
+      log(`${m.label} ${m.name} is poisoned: ${m.tox} a turn, wherever it stands.`);
       if (!INSTANT) flash(m.id, 'is-poisoned');
     }
     afterUse();
@@ -1963,7 +1961,7 @@ function foeMoveHere(cell) {
   m.row = row; m.sub = sub; m.col = col;
   by.used = true; state.moveFoe = null; state.warn = null; state.selected = null;
   log(`${by.name} shoves ${m.label} ${m.name} to the ${row} row.`);
-  if (zoneAt(m) > 0) { poisonOne(m); log('Straight into the gas.'); if (!INSTANT) { flash(m.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); } } // the gas bites on the way in, and again at turn end
+  if (zoneAt(m) > 0) { poisonOne(m, true); log('Straight into the gas.'); if (!INSTANT) { flash(m.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); } } // the gas bites on the way in, and again at turn end
   else if (!INSTANT) Sfx.select();
   afterUse();
 }
@@ -2152,7 +2150,7 @@ async function endTurn() {
   state.phase = 'enemy';
   if (!INSTANT) { render(); await pause(250); }
   const fleeing = new Set(livingMonsters().filter(willFlee).map(m => m.id)); // decided before the gas ticks, as shown
-  if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); livingMonsters().filter(x => zoneAt(x) > 0).forEach(poisonOne); state.hits = {}; } else await burnTick();
+  if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); livingMonsters().filter(x => zoneAt(x) > 0 || x.tox > 0).forEach(m => poisonOne(m)); state.hits = {}; } else await burnTick();
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); }
   await charmedAct(); // the seduced use their die for the other side first
   if (!livingHeroes().length) { state.phase = 'lost'; if (!state.testMode) clearSave(); return render(); }
@@ -2201,15 +2199,18 @@ async function endTurn() {
         log(`${m.label} ${m.name} floods your whole board with gas: +${roll.value} on every square.`);
         if (!INSTANT) { flash(m.id, 'is-attacking'); Sfx.poison && Sfx.poison(); render(); await pause(600); }
         await poisonLands(livingHeroes().filter(x => !x.charmed), roll.value);
-      } else if (roll.action === 'Poison') {
-        let t = hero(m.intent.targetId);
-        if (t && t.untargetable) { log(`${m.label} ${m.name}'s vial misses ${t.name}.`); continue; }
-        if (!t || t.dead) t = aimFor(m, roll);
-        if (!t) continue;
-        if (!INSTANT) { flash(m.id, 'is-attacking'); await pause(300); await fly(portraitOf(m.id), portraitOf(t.id), art(foeFaceArt(roll)), { size: 44, spin: 540 }); Sfx.poison && Sfx.poison(); }
-        addPzone(`${t.row}:${t.pos}`, roll.value);
-        log(`${m.label} ${m.name} poisons ${t.name}'s square: ${pzoneAt(t.row, t.pos)} damage each turn to whoever stands there.`);
-        await poisonLands([t], roll.value);
+      } else if (roll.action === 'Poison') { // it aims at a SQUARE: step out and it lands on empty grass (user, v101)
+        let cell = m.intent.cell;
+        if (!cell) { const t0 = aimFor(m, roll); if (!t0) continue; cell = `${t0.row}:${t0.pos}`; }
+        const [cr, cp] = cell.split(':'), t = memberAt(cr, Number(cp));
+        const at = t && !t.dead && !t.charmed ? t : null;
+        if (!INSTANT) { flash(m.id, 'is-attacking'); await pause(300); const to = at ? portraitOf(at.id) : partyCellEl(cell); if (to) await fly(portraitOf(m.id), to, art(foeFaceArt(roll)), { size: 44, spin: 540 }); Sfx.poison && Sfx.poison(); }
+        addPzone(cell, roll.value);
+        log(`${m.label} ${m.name} poisons a square: ${pzoneAt(cr, Number(cp))} damage each turn to whoever stands there.`);
+        if (at && at.untargetable) log(`${at.name} slips the vial.`);
+        else if (at) await poisonLands([at], roll.value);
+        else log('Nobody was standing there.');
+        if (!INSTANT) { render(); await pause(300); }
       }
       else if (roll.action === 'Seduce') {
         let t = hero(m.intent.targetId);
@@ -2274,7 +2275,7 @@ async function endTurn() {
     if (!INSTANT) { render(); await pause(550); }
     if (!livingHeroes().length) break;
   }
-  if (livingHeroes().length && state.pzones && Object.keys(state.pzones).length) await pzoneTick();
+  if (livingHeroes().some(h => h.tox > 0) || (livingHeroes().length && state.pzones && Object.keys(state.pzones).length)) await pzoneTick();
   state.hits = {};
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); } // they beat themselves
   if (!livingHeroes().length) {
@@ -2319,7 +2320,7 @@ function returnAway(midTurn) {
   state.awayFoes = [];
   for (const m of back) {
     state.monsters.push(m);
-    if (midTurn) { const roll = rollMonster(m); const t = isFoeAttack(roll) || foeAct(roll).aims ? aimFor(m, roll) : null; m.intent = { targetId: t ? t.id : null, roll }; }
+    if (midTurn) { const roll = rollMonster(m); const t = isFoeAttack(roll) || foeAct(roll).aims ? aimFor(m, roll) : null; m.intent = { targetId: t ? t.id : null, roll, cell: t ? `${t.row}:${t.pos}` : null }; }
   }
   state.monsters.sort((a, b) => a.id.localeCompare(b.id));
   if (midTurn) log(`${back.map(m => m.label + ' ' + m.name).join(' and ')} ${back.length > 1 ? 'step' : 'steps'} back in.`);
@@ -2717,6 +2718,19 @@ function hearts(hp, max, o = {}) {
 }
 
 // What the visible enemy intents will do to this hero: HP lost after shields, and shield used up.
+// The poison this hero will lose at the end of this turn: what's on them, the gas under them, and the visible
+// Poison / Gas intents that will land first (each adds to both). Green in the hearts (user, v101).
+function toxNext(h) {
+  if (h.dead || h.charmed || state.phase === 'enemy' || state.phase === 'formation') return 0;
+  const key = `${h.row}:${h.pos}`;
+  let tox = h.tox || 0, gas = pzoneAt(h.row, h.pos);
+  for (const m of state.monsters) {
+    if (!aimVisible(m) || m.confused || m.stunned || willFlee(m)) continue;
+    const r = m.intent.roll;
+    if (r.action === 'Gas' || (r.action === 'Poison' && m.intent.cell === key && !h.untargetable)) { tox += r.value; gas += r.value; }
+  }
+  return tox + gas;
+}
 function incoming(h) {
   if (h.untargetable || h.dead || state.phase === 'enemy') return { hp: 0, shield: 0 }; // once you end the turn, the real hits play out
   let sh = h.shield || 0, hp = 0;
@@ -2754,10 +2768,10 @@ function foeIntentText(m, target) {
   if (a === 'Seduce') return target ? `Seduces <b>${target.name}</b>: fights for them next turn` : 'No one to charm';
   if (a === 'Blank') return 'Does nothing';
   if (a === 'Suit') return m.suit ? 'Already suited up' : `<b>Activates the Stentor Suit</b> for ${STENTOR_SUIT.turns} turns`;
-  if (a === 'Gas') return `Gasses your <b>whole board</b>: <b>${r.value}</b> to everyone, +${r.value} poison on every square`;
+  if (a === 'Gas') return `Gasses your <b>whole board</b>: everyone poisoned <b>+${r.value}</b>, every square +${r.value}`;
   if (a === 'Quake') return `Shakes your <b>whole board</b> for <b>${v}</b>`;
   if (!target) return 'No one to hit';
-  if (a === 'Poison') return `Poisons <b>${target.name}</b>: <b>${r.value}</b> now, +${r.value} gas on their square`;
+  if (a === 'Poison') return `Poisons <b>${target ? target.name + '\'s square' : 'a square'}</b>: <b>+${r.value}</b> a turn on whoever is there`;
   if (foeAct(r).area && target) return `${foeAct(r).verb} a <b>${foeAct(r).area.join('x')} block</b> at <b>${target.name}</b> for <b>${v}</b>`;
   if (a === 'Wave') return `Floods your <b>whole ${ROW_NAMES[target.row].toLowerCase()}</b> for <b>${v}</b>`;
   if (a === 'Hammer') return `Smashes <b>${target.name}</b> for <b>${v}</b>, through shields`;
@@ -2794,8 +2808,8 @@ function monsterHtml(m) {
     <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
-      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
-      ${hearts(m.hp, m.maxHp, { shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m)), m.intent.roll.value || 0) : 0 })}
+      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
+      ${hearts(m.hp, m.maxHp, { shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m) + (m.tox || 0)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 })}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
       ${m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
       ${hit ? `<div class="float">-${hit}</div>` : ''}
@@ -2908,7 +2922,7 @@ function heroHtml(h) {
   const a = selectedAction();
   const targeting = assign && a && a.target === 'hero' && !(a === ACTIONS.Untargetable && state.selected !== h.id); // the shroud is self-only
   const showRoll = r && !state.hidden.has(h.id) && !formation;
-  const aimers = state.monsters.filter(m => aimVisible(m) && m.intent.targetId === h.id);
+  const aimers = state.monsters.filter(m => aimVisible(m) && m.intent.targetId === h.id && m.intent.roll.action !== 'Poison'); // poison aims at a square, not a hero
   const cls = [
     'slot', 'hero', kindClass(h),
     h.locked && state.phase === 'rolling' ? 'is-locked' : '',
@@ -2944,8 +2958,8 @@ function heroHtml(h) {
       <button class="h-body" data-action="${action}" data-id="${action === 'moveHere' ? `${h.row}:${h.pos}` : h.id}" ${enabled ? '' : 'disabled'}
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
         <div class="h-name">${h.nick || h.name}</div>
-        ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}${h.undead ? undeadMark(h) : ''}${laeBuffed(h) ? '<i class="tk-lae" title="Next to Laedina: +2 to her skills">+2</i>' : ''}</div>`; })()}
-        ${(() => { const inc = incoming(h); return hearts(h.hp, h.maxHp, { threat: inc.hp, shield: h.shield, shieldThreat: inc.shield, warded: (h.wards || []).length > 0 }); })()}
+        ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}${h.undead ? undeadMark(h) : ''}${laeBuffed(h) ? '<i class="tk-lae" title="Next to Laedina: +2 to her skills">+2</i>' : ''}${h.tox ? `<i class="tk-tox" title="Poisoned: loses ${h.tox} every turn, plus the gas on their square">☠${h.tox}</i>` : ''}</div>`; })()}
+        ${(() => { const inc = incoming(h), px = toxNext(h); return hearts(h.hp, h.maxHp, { threat: inc.hp, poison: Math.min(Math.max(0, h.hp - inc.hp), px), shield: h.shield, shieldThreat: inc.shield, warded: (h.wards || []).length > 0 }); })()}
         ${h.charmed ? '<div class="h-charm" title="Seduced: this turn the die works for the enemy. Back next turn.">♥ Seduced</div>' : ''}
         ${h.untargetable || h.stunned || h.rage || h.reflect || h.regen || (h.wards || []).length ? `<div class="h-foot">
           ${h.rage ? '<span class="h-rage" title="Rage: next attack x3, hits the whole column">RAGE</span>' : ''}
@@ -3013,7 +3027,7 @@ function sideHelp(sd) {
   if (sd.face === 'tentacle') return `Pick a column: a tentacle slams down the whole lane, ${sd.value} damage to every monster in it. Only from the frontline.`;
   if (sd.action === 'Damage' && tg.includes('column')) return `Pick a column: a spear thrust through the whole lane, ${sd.value} damage to every monster in it. Only from the frontline.`;
   if (sd.face === 'chomp') return `Crocodile bite: ${sd.value} damage to a front-row monster. Only from the frontline.`;
-  if (sd.action === 'Poison') return `Throw a poison vial at any monster. It takes ${sd.value} as the vial lands, then that square deals ${sd.value} damage every turn to whoever stands on it, for the rest of the fight. Vials on the same square stack. Monsters may step out of the gas instead of attacking.`;
+  if (sd.action === 'Poison') return `Throw a poison vial at any monster. It's poisoned for ${sd.value} a turn wherever it goes, and that square deals ${sd.value} damage every turn to whoever stands on it, for the rest of the fight. Vials on the same square stack. Monsters may step out of the gas instead of attacking.`;
   if (sd.action === 'ThickSkin') return `Tap twice: he hardens up, shield ${sd.value} on himself.`;
   if (sd.action === 'Stun') return `Hit a front-row monster for ${sd.value} and stun it: it loses its turn. Only from the frontline.`;
   if (sd.action === 'Damage' && tg.includes('ranged') && elementOf(sd) === 'Fire') return `Throw a firebolt: ${sd.value} damage and +1 Burn. Ranged: works from any row and reaches the back row.`;
@@ -3266,7 +3280,7 @@ function controlsFor() {
       const verb = {
         Damage: colAttack(h) ? `Pick a column: ${h.roll.value * (h.rage ? 3 : 1)} damage to every monster in it.` : `Tap a monster to hit it for ${h.roll.value}${isRanged(h.roll) ? ' (ranged, any row)' : ' (front row)'}.`,
         Stun: `Tap a monster: ${h.roll.value} damage and it loses its turn.`,
-        Poison: `Tap a monster: it takes ${h.roll.value} as the vial lands, then its square turns to gas, ${h.roll.value} damage every turn to whoever stands there.`,
+        Poison: `Tap a monster: it's poisoned for ${h.roll.value} a turn wherever it goes, and its square turns to gas, ${h.roll.value} a turn to whoever stands there.`,
         ThickSkin: `Tap ${h.name} again: shield ${h.roll.value} on himself.`,
         Dodge: `Tap ${h.name} again to dodge this turn.`,
         Shield: `Tap someone to shield them for ${h.roll.value}.`,
@@ -3602,8 +3616,8 @@ function foeSideHelp(sd) {
     Crush: `A cracking fist: ${v} damage to every hero in a 2x2 block of your board.`,
     Smash: `The Stentor fist: ${v} damage to every hero in a 2x2 block of your board.`,
     Quake: `Ultimate: ${v} damage to every hero on your board.`,
-    Poison: `Poisons a hero: ${v} damage as it lands, then their square deals ${v} each turn to whoever stands there, for the rest of the fight. Stacks. Move out of it.`,
-    Gas: `Gasses your whole 3x3 board: ${v} damage to every hero as it lands, then +${v} poison on every square, each turn, for the rest of the fight.`,
+    Poison: `Throws poison at a square. Whoever stands there when it lands is poisoned: they lose ${v} every turn for the rest of the fight, wherever they go. The square also deals ${v} each turn to whoever stands on it. Both stack. Move out before it lands to dodge it.`,
+    Gas: `Gasses your whole 3x3 board: every hero is poisoned for ${v} more a turn, and every square deals +${v} a turn, for the rest of the fight.`,
     Suit: `Ultimate. The blue button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (${Object.entries(MONSTER_DICE[STENTOR_SUIT.name].reduce((o, f) => (o[f] = (o[f] || 0) + 1, o), {})).map(([f, n]) => n > 1 ? `${f} ×${n}` : f).join(', ')}), then the suit comes off.`,
     Blank: 'Does nothing.',
   }[sd.action] || '';
@@ -4081,12 +4095,14 @@ function enemyRow(m) {
     ${MONSTER_DICE[m.name] ? `<div class="foe-dice">${foeSides(m.name).map(sd => `<img src="${art(foeFaceArt(sd))}" alt="${sd.action} ${sd.value || ''}" title="${sd.action}${sd.value ? ' ' + sd.value : ''}">`).join('')}</div>` : ''}</div></li>`;
 }
 
-// The squares of your board an area intent covers (null for a single-target one).
+const partyCellEl = k => { const [r, p] = k.split(':'); const row = document.querySelector(`.party .row[data-g="${ROWS.indexOf(r)}"]`); return row && row.children[Number(p)]; };
+// The squares of your board an area intent covers (null for a single-target one). Poison aims at a square, so it's here too.
 function aoeCells(m) {
   const r = m.intent && m.intent.roll, fa = foeAct(r);
   if (!r || m.confused || m.stunned || willFlee(m)) return null;
   const all = () => new Set(ROWS.flatMap(row => Array.from({ length: ROW_SIZE }, (_, p) => `${row}:${p}`)));
   if (r.action === 'Gas' || (fa.attack && fa.all)) return all();
+  if (r.action === 'Poison') return m.intent.cell ? new Set([m.intent.cell]) : null;
   if (!fa.attack) return null;
   const t = hero(m.intent.targetId);
   if (fa.row) { const row = m.intent.row || (t ? t.row : 'front'); return new Set(Array.from({ length: ROW_SIZE }, (_, p) => `${row}:${p}`)); }
@@ -4102,19 +4118,19 @@ function drawAims() {
   svg.setAttribute('height', $app.scrollHeight);
   if (state.phase === 'formation' || state.phase === 'won' || state.phase === 'lost') { svg.innerHTML = ''; return; }
   const paths = [], zones = [];
-  const cellEl = k => { const [r, p] = k.split(':'); const row = document.querySelector(`.party .row[data-g="${ROWS.indexOf(r)}"]`); return row && row.children[Number(p)]; };
   for (const m of state.monsters) {
     if (!aimVisible(m)) continue;
     // Area attacks (user, v98): a yellow arrow and a yellow box over every square they hit
     const cells = aoeCells(m);
     if (cells) {
-      const from = document.querySelector(`[data-die="${m.id}"]`), rs = [...cells].map(cellEl).filter(Boolean).map(e => e.getBoundingClientRect());
+      const from = document.querySelector(`[data-die="${m.id}"]`), rs = [...cells].map(partyCellEl).filter(Boolean).map(e => e.getBoundingClientRect());
       if (!from || !rs.length) continue;
       const L = Math.min(...rs.map(r => r.left)) - box.left, T = Math.min(...rs.map(r => r.top)) - box.top, R = Math.max(...rs.map(r => r.right)) - box.left, B = Math.max(...rs.map(r => r.bottom)) - box.top;
-      zones.push(`<rect x="${L + 2}" y="${T + 2}" width="${R - L - 4}" height="${B - T - 4}" rx="6" />`);
+      const tox = ['Poison', 'Gas'].includes(m.intent.roll.action); // poison is green, other areas yellow
+      zones.push(`<rect${tox ? ' class="is-tox"' : ''} x="${L + 2}" y="${T + 2}" width="${R - L - 4}" height="${B - T - 4}" rx="6" />`);
       const a = from.getBoundingClientRect(), x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top, x2 = (L + R) / 2, y2 = T;
       const bend = (x2 - x1) * 0.25;
-      paths.push(`<path class="is-aoe" d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 6}" />`);
+      paths.push(`<path class="${tox ? 'is-tox' : 'is-aoe'}" d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 6}" />`);
       continue;
     }
     if (!(isFoeAttack(m.intent.roll) || foeAct(m.intent.roll).aims)) continue;
@@ -4138,7 +4154,8 @@ function drawAims() {
     paths.push(`<path class="is-seduce" d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 4}" />`);
   }
   svg.innerHTML = `<defs><marker id="aim-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e0483a"/></marker>` +
-    `<marker id="aim-head-aoe" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd23a"/></marker></defs>` +
+    `<marker id="aim-head-aoe" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd23a"/></marker>` +
+    `<marker id="aim-head-tox" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7dff4a"/></marker></defs>` +
     `<g class="aim-zones">${zones.join('')}</g><g class="aim-lines">${paths.join('')}</g>`;
 }
 window.addEventListener('resize', () => drawAims());
