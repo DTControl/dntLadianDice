@@ -124,6 +124,18 @@ function heroOfferHtml(k, i) {
     <i class="evs-info" data-action="viewHero" data-id="${k}" title="Full card">i</i>
   </button>`;
 }
+// Euler's desk: the papers she juggles (foreshadowing, few details). One by one each is lifted, read and put back, on a loop.
+const REPORT_PAPERS = [
+  { cls: 'rp-cafe', x: 3, y: 4, r: -7, html: `<b class="rp-h">Lolar Café</b><small>Branches: 5</small><span class="rp-bars">${[30, 45, 52, 70, 88].map(h => `<i style="height:${h}%"></i>`).join('')}</span><em class="rp-up">Profit ▲</em>` },
+  { cls: 'rp-necro', x: 61, y: 2, r: 6, html: `<b class="rp-h">Arcane Watch</b><span class="rp-skull">☠</span><small>Necromancy detected<br>in LadTown</small><em class="rp-stamp">Dark magic</em>` },
+  { cls: 'rp-love', x: 33, y: 26, r: -2, html: `<small class="rp-script">My dearest Euler,</small><span class="rp-lines"><i></i><i></i><i></i></span><small class="rp-script">...will you marry me?</small><span class="rp-seal">♥</span>` },
+  { cls: 'rp-comet', x: 6, y: 45, r: 5, html: `<b class="rp-h">Sky Watch</b><span class="rp-sky"><i></i></span><small>Green comet falling</small>` },
+  { cls: 'rp-house', x: 60, y: 44, r: -5, html: `<b class="rp-h">LadTown Housing</b><span class="rp-vs"><i style="--w:48%"></i><small>Homes</small><i class="rp-red" style="--w:94%"></i><small>People</small></span><em class="rp-down">Not enough homes</em>` },
+];
+function reportsHtml() {
+  return `<div class="evs-gift evs-reports" data-show="reports"><div class="rp-desk">${REPORT_PAPERS.map((d, i) =>
+    `<div class="rp-paper ${d.cls}" style="--i:${i};--x:${d.x}cqw;--y:${d.y}cqh;--r:${d.r}deg">${d.html}</div>`).join('')}</div></div>`;
+}
 function buildEvs() {
   const el = $('evs'), def = curScene(), a = state.actStart;
   const pics = Object.entries(def.pics).map(([m, p]) => `<img class="evs-face" data-mood="${m}" src="${art(p)}" alt="">`).join('');
@@ -135,6 +147,7 @@ function buildEvs() {
   if (a.heroes.length) table.push(`<div class="evs-gift" data-show="heroes">
         <div class="evs-gift-head"><span>Pick your new teammate</span></div>
         <div class="evs-heroes n${a.heroes.length}">${a.heroes.map(heroOfferHtml).join('')}</div></div>`);
+  if (def.beats.some(b => b.show === 'reports')) table.push(reportsHtml());
   el.innerHTML = `<div class="evs-col">
     <div class="evs-pano"><div class="evs-pano-img" style="background-image:url(${art(PANOS[state.act] || '')})"></div><header class="hud evs-hud">${hudHtml()}</header></div>
     <div class="evs-scene" data-action="evsNext">
@@ -244,6 +257,8 @@ function evsShow(what) {
     a.guards.forEach((k, i) => setTimeout(() => Sfx.pop(i + 2), 300 + i * 200));
     evsCountGold(state.gold - (a.gold || 0), state.gold);
     evsTeamFaces();
+  } else if (what === 'reports') {
+    [0, 1, 2, 3, 4].forEach(i => setTimeout(() => Sfx.pop(1), 200 + i * 140)); // papers landing
   } else {
     Sfx.reveal(true);
     a.heroes.forEach((k, i) => setTimeout(() => Sfx.pop(i + 2), 300 + i * 180));

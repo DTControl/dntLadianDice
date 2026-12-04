@@ -336,7 +336,7 @@ const ACT_SCENES = {
         beats: [
           { mood: 'smile',    text: 'Hello hero! I am choosing a new teammate for you! Exciting, isn\'t it?[pause] I narrowed our options down to 3. Take a look.', show: 'heroes', wait: 'pick', button: 'This one looks good' },
           { mood: 'smile',    text: 'I was thinking of that one too! Very well, it shall be done.', wait: 'place' },
-          { mood: 'thinking', text: 'I have lots of reports to read, so you go out and explore a bit.', wait: 'button', button: 'Go out' },
+          { mood: 'thinking', text: 'I have lots of reports to read, so you go out and explore a bit.', show: 'reports', wait: 'button', button: 'Go out' },
         ],
       },
     },
