@@ -4028,6 +4028,7 @@ $app.addEventListener('click', e => {
     case 'teamTab': return teamTab(id);
     case 'teamItem': return teamItem(id);
     case 'teamSlot': return teamSlot(id);
+    case 'teamPos': return teamPos(id);
     case 'stashItem': return stashItem(id);
     case 'eventChoice': return eventChoice(id);
     case 'eventPick': return eventPick(id);

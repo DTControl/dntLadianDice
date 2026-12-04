@@ -34,6 +34,14 @@ function actGift() {
     state.heroes.push(m);
     log(`${m.name} joins the party.`);
   }
+  // the guards now hold the front: a hero who fights from range steps back (the start had to put them in front, alone)
+  for (const h of livingHeroes().filter(x => !x.pawn && x.row === 'front')) {
+    const melee = h.sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
+    const p = freePos('back');
+    if (melee || p == null) continue;
+    const was = [h.row, h.pos]; h.row = 'back'; h.pos = p;
+    if (formationProblem()) [h.row, h.pos] = was;
+  }
   addGold(a.gold || 0, a.who);
   saveRun();
 }
@@ -216,7 +224,7 @@ function evsUpdate() {
 
 // ---------- Team screen ----------
 function openTeam() { state.team = { tab: 'team' }; state.teamSel = null; Sfx.select(); render(); }
-function closeTeam() { state.team = null; state.teamSel = null; render(); }
+function closeTeam() { state.team = null; state.teamSel = null; state.teamPick = null; render(); }
 function teamTab(t) { if (state.team) { state.team.tab = t; render(); } }
 function holderOf(sel) { return sel.id === 'stash' ? null : hero(sel.id); }
 function selItem(sel) { if (!sel) return null; const list = sel.id === 'stash' ? (state.stash || []) : ((hero(sel.id) || {}).items || []); return list[sel.i]; }
@@ -263,7 +271,7 @@ function teamHtml() {
       </div>`;
     }).join('');
     const hint = holding ? `Holding <b>${ITEMS[holding].name}</b>: tap a free slot to hand it over, or tap it again to take it off.` : `Tap an item to move it. Tap a portrait for the full card. ${ITEM_SLOTS} items each.`;
-    body = `<p class="tm-hint">${hint}</p><div class="tm-list">${list}</div>`;
+    body = `${teamBoardHtml()}<p class="tm-hint">${hint}</p><div class="tm-list">${list}</div>`;
   } else if (t.tab === 'items') {
     const gear = (state.stash || []).map((k, i) => `<li class="bag-item rar" style="--rar:${RARITY[ITEMS[k].rarity].color}"><div class="bag-icon equip">${icon(ITEMS[k].icon)}</div><div class="bag-text"><b>${ITEMS[k].name}</b><br><span class="muted">${ITEMS[k].desc}</span></div><button class="btn small primary" data-action="stashItem" data-id="${i}">Give</button></li>`).join('');
     const bag = Object.entries(CONSUMABLES).filter(([id]) => state.bag[id]).map(([id, c]) => `<li class="bag-item rar" style="--rar:${RARITY[c.rarity].color}"><div class="bag-icon">${icon(c.icon)}</div><div class="bag-text"><b>${c.name}</b> <span class="muted">×${state.bag[id]}</span><br><span class="muted">${c.desc}</span></div></li>`).join('');
@@ -280,6 +288,27 @@ function teamHtml() {
     <div class="tm-body">${body}</div>
     <button class="btn primary tm-done" data-action="closeTeam">Done</button>
   </div>`;
+}
+// The playing field: the same 3x3 grid as the fight (enemies are above the Frontline). Tap someone, then a square.
+function teamBoardHtml() {
+  const pick = state.teamPick && hero(state.teamPick), c = rowCounts();
+  const rows = ROWS.map(r => `<div class="tb-row"><span class="tb-label">${ROW_NAMES[r]} <b>${c[r]}</b></span><div class="tb-cells">${Array.from({ length: ROW_SIZE }, (_, p) => {
+    const h = memberAt(r, p);
+    if (h) return `<button class="tb-cell has-unit${pick === h ? ' is-pick' : ''}${pick && pick !== h ? ' is-target' : ''}" data-action="teamPos" data-id="${r}:${p}">${portraitHtml(h)}<b>${h.nick || h.name}</b></button>`;
+    return `<button class="tb-cell${pick ? ' is-target' : ''}" data-action="teamPos" data-id="${r}:${p}" ${pick ? '' : 'disabled'} aria-label="Empty square"></button>`;
+  }).join('')}</div></div>`).join('');
+  const warn = formationProblem();
+  const hint = pick ? `Moving <b>${pick.nick || pick.name}</b>: tap a square (someone there swaps places), or tap them again to cancel.` : 'Tap someone to move them.';
+  return `<div class="tb"><div class="tb-foe">▲ Enemies this way ▲</div>${rows}<p class="tm-hint${warn ? ' tb-warn' : ''}">${warn ? warn + ' Fix it before the fight.' : hint}</p></div>`;
+}
+function teamPos(cell) {
+  const [row, p] = cell.split(':'), pos = Number(p), at = memberAt(row, pos), pick = state.teamPick && hero(state.teamPick);
+  if (!pick) { if (at) { state.teamPick = at.id; Sfx.select(); } return render(); }
+  state.teamPick = null;
+  if (at === pick) return render();
+  if (at) { at.row = pick.row; at.pos = pick.pos; }
+  pick.row = row; pick.pos = pos;
+  Sfx.pop(2); saveRun(); render();
 }
 function teamUpdate() {
   const el = $('teamScr'); if (!el) return;
