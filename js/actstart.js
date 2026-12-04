@@ -270,21 +270,17 @@ function evsPick(k) {
   if (a.button === 'pick') evsButton(curScene().beats[a.beat].button, 'pick', false);
 }
 function addHeroFromScene(k) {
-  const melee = HEROES[k].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
   const h = makeMember(k, 1, 'front', [...HEROES[k].items]);
-  if (!seat(h, newcomerRow(!melee))) return null;
-  state.heroes.push(h);
-  log(`${h.name} joins the party.`);
+  welcome(h, 'evs');
   return h;
 }
-// The newcomer joins and the Team screen opens with them in hand: tap a square to put them down.
+// The newcomer waits on the platform under the field: drag them onto a square, or into the trash.
 function evsPlace() {
   const a = state.actStart; if (!a || a.waiting !== 'place') return;
   const h = !a.placed && a.picked ? addHeroFromScene(a.picked) : null;
   a.placed = true;
   saveRun(); evsTeamFaces();
   if (!h) return evsAfterPlace();
-  state.team = { tab: 'team', place: h.id }; state.teamSel = null; state.teamPick = h.id;
   Sfx.summon(); render();
 }
 function evsAfterPlace() {
@@ -352,11 +348,21 @@ function evsUpdate() {
 }
 
 // ---------- Team screen ----------
-function openTeam() { state.team = { tab: 'team' }; state.teamSel = null; Sfx.select(); render(); }
+function openTeam() { state.team = { tab: 'team' }; state.teamSel = null; state.teamPick = null; Sfx.select(); render(); }
+// Anyone who joins outside a fight lands on the platform and the Team screen opens: you put them down (or bin them) yourself.
+function welcome(h, after) {
+  (state.dock = state.dock || []).push(h);
+  const was = state.team && state.team.after;
+  state.team = { tab: 'team', place: true, after: was || after || null };
+  state.teamSel = null; state.teamPick = h.id;
+  log(`${h.name} joins the party.`);
+  saveRun();
+}
 function closeTeam() {
-  const placing = state.team && state.team.place;
+  if ((state.dock || []).length) { Sfx.cancel && Sfx.cancel(); const el = document.querySelector('#teamScr .tb-dock'); if (el) { el.classList.remove('is-nudge'); void el.offsetWidth; el.classList.add('is-nudge'); } return; } // the platform must be empty first
+  const after = state.team && state.team.after;
   state.team = null; state.teamSel = null; state.teamPick = null; render();
-  if (placing) evsAfterPlace();
+  if (after === 'evs') evsAfterPlace();
 }
 function teamTab(t) { if (state.team) { state.team.tab = t; render(); } }
 function holderOf(sel) { return sel.id === 'stash' ? null : hero(sel.id); }
@@ -404,8 +410,8 @@ function teamHtml() {
       </div>`;
     }).join('');
     const hint = holding ? `Holding <b>${ITEMS[holding].name}</b>: tap a free slot to hand it over, or tap it again to take it off.` : `Tap an item to move it. Tap a portrait for the full card. ${ITEM_SLOTS} items each.`;
-    const newbie = t.place && hero(t.place);
-    body = `${newbie ? `<div class="tm-place">${portraitHtml(newbie)}<div><b>${newbie.nick || newbie.name} joins the team!</b><span>Tap a square on the field to put them where you want, then Done.</span></div></div>` : ''}${teamBoardHtml()}<p class="tm-hint">${hint}</p><div class="tm-list">${list}</div>`;
+    const newbie = (state.dock || [])[0];
+    body = `${newbie ? `<div class="tm-place">${portraitHtml(newbie)}<div><b>${state.dock.length > 1 ? state.dock.length + ' newcomers wait' : (newbie.nick || newbie.name) + ' joins the team!'}</b><span>Drag them from the platform onto the field. No room, or no need? Drop them in the trash.</span></div></div>` : ''}${teamBoardHtml()}<p class="tm-hint">${hint}</p><div class="tm-list">${list}</div>`;
   } else if (t.tab === 'items') {
     const gear = (state.stash || []).map((k, i) => `<li class="bag-item rar" style="--rar:${RARITY[ITEMS[k].rarity].color}"><div class="bag-icon equip">${icon(ITEMS[k].icon)}</div><div class="bag-text"><b>${ITEMS[k].name}</b><br><span class="muted">${ITEMS[k].desc}</span></div><button class="btn small primary" data-action="stashItem" data-id="${i}">Give</button></li>`).join('');
     const bag = Object.entries(CONSUMABLES).filter(([id]) => state.bag[id]).map(([id, c]) => `<li class="bag-item rar" style="--rar:${RARITY[c.rarity].color}"><div class="bag-icon">${icon(c.icon)}</div><div class="bag-text"><b>${c.name}</b> <span class="muted">×${state.bag[id]}</span><br><span class="muted">${c.desc}</span></div></li>`).join('');
@@ -420,29 +426,73 @@ function teamHtml() {
     <div class="tm-head"><h2>Your team</h2><span class="hud-chip">${icon('coin')}<b>${state.gold}</b></span><button class="tm-x" data-action="closeTeam" aria-label="Close">✕</button></div>
     <div class="tm-tabs">${tab('team', 'Team', livingHeroes().length)}${tab('items', 'Items')}${tab('graves', 'Graveyard', (state.fallen || []).length)}</div>
     <div class="tm-body">${body}</div>
-    <button class="btn primary tm-done" data-action="closeTeam">Done</button>
+    <button class="btn primary tm-done${(state.dock || []).length ? ' is-off' : ''}" data-action="closeTeam">${(state.dock || []).length ? 'Place or trash the newcomer first' : 'Done'}</button>
   </div>`;
 }
-// The playing field: the same 3x3 grid as the fight (enemies are above the Frontline). Tap someone, then a square.
+// The playing field: the same 3x3 grid as the fight (enemies are above the Frontline). Drag someone, or tap them then a square.
+// Under it: the platform where newcomers wait, and the trash can.
+function tmFind(id) { return state.heroes.find(h => h.id === id && h.hp > 0) || (state.dock || []).find(h => h.id === id) || null; }
+function tmUnit(h, pick, where) {
+  return `<button class="tb-cell has-unit${pick === h ? ' is-pick' : ''}${pick && pick !== h ? ' is-target' : ''}${where === 'dock' ? ' tb-new' : ''}" data-action="teamPos" data-id="${where}" data-drag="tm:${h.id}"${where === 'dock' ? '' : ` data-cell="tm:${where}"`}>${portraitHtml(h)}<b>${h.nick || h.name}</b></button>`;
+}
 function teamBoardHtml() {
-  const pick = state.teamPick && hero(state.teamPick), c = rowCounts();
+  const pick = state.teamPick && tmFind(state.teamPick), c = rowCounts(), dock = state.dock || [];
   const rows = ROWS.map(r => `<div class="tb-row"><span class="tb-label">${ROW_NAMES[r]} <b>${c[r]}</b></span><div class="tb-cells">${Array.from({ length: ROW_SIZE }, (_, p) => {
     const h = memberAt(r, p);
-    if (h) return `<button class="tb-cell has-unit${pick === h ? ' is-pick' : ''}${pick && pick !== h ? ' is-target' : ''}" data-action="teamPos" data-id="${r}:${p}">${portraitHtml(h)}<b>${h.nick || h.name}</b></button>`;
-    return `<button class="tb-cell${pick ? ' is-target' : ''}" data-action="teamPos" data-id="${r}:${p}" ${pick ? '' : 'disabled'} aria-label="Empty square"></button>`;
+    if (h) return tmUnit(h, pick, `${r}:${p}`);
+    return `<button class="tb-cell${pick ? ' is-target' : ''}" data-action="teamPos" data-id="${r}:${p}" data-cell="tm:${r}:${p}" ${pick ? '' : 'disabled'} aria-label="Empty square"></button>`;
   }).join('')}</div></div>`).join('');
   const warn = formationProblem();
-  const hint = pick ? `Moving <b>${pick.nick || pick.name}</b>: tap a square (someone there swaps places), or tap them again to cancel.` : 'Tap someone to move them.';
-  return `<div class="tb"><div class="tb-foe">▲ Enemies this way ▲</div>${rows}<p class="tm-hint${warn ? ' tb-warn' : ''}">${warn ? warn + ' Fix it before the fight.' : hint}</p></div>`;
+  const hint = pick ? `Moving <b>${pick.nick || pick.name}</b>: tap a square (someone there swaps places), the platform, or the trash. Tap them again to cancel.` : 'Drag someone to move them, or tap them and then a square.';
+  const dockHtml = `<div class="tb-dock${dock.length ? ' has-new' : ''}">
+      <div class="tb-plat${pick && !dock.includes(pick) ? ' is-target' : ''}" data-cell="tm:dock" data-action="teamPos" data-id="dock"><span class="tb-plat-label">Platform</span>
+        <div class="tb-plat-units">${dock.map(h => tmUnit(h, pick, 'dock')).join('') || '<span class="tb-plat-empty">Drop someone here to bench them</span>'}</div></div>
+      <button class="trash-can tb-trash${pick ? ' is-armed' : ''}" data-cell="tm:trash" data-action="teamTrash" aria-label="Trash">${TRASH_SVG}<span>Send home</span></button>
+    </div>`;
+  return `<div class="tb"><div class="tb-foe">▲ Enemies this way ▲</div>${rows}${dockHtml}<p class="tm-hint${warn ? ' tb-warn' : ''}">${warn ? warn + ' Fix it before the fight.' : hint}</p></div>`;
 }
-function teamPos(cell) {
-  const [row, p] = cell.split(':'), pos = Number(p), at = memberAt(row, pos), pick = state.teamPick && hero(state.teamPick);
-  if (!pick) { if (at) { state.teamPick = at.id; Sfx.select(); } return render(); }
-  state.teamPick = null;
-  if (at === pick) return render();
-  if (at) { at.row = pick.row; at.pos = pick.pos; }
-  pick.row = row; pick.pos = pos;
-  Sfx.pop(2); saveRun(); render();
+// Tap: pick someone up, or put the one you hold down here.
+function teamPos(where) {
+  const pick = state.teamPick && tmFind(state.teamPick);
+  if (!pick) {
+    const at = where === 'dock' ? null : memberAt(...where.split(':').map((v, i) => i ? Number(v) : v));
+    if (at) { state.teamPick = at.id; Sfx.select(); }
+    return render();
+  }
+  if (where === 'dock' && (state.dock || []).includes(pick)) { state.teamPick = null; return render(); }
+  teamDrop(pick.id, where);
+}
+function teamTrash() { const pick = state.teamPick && tmFind(state.teamPick); if (pick) teamDrop(pick.id, 'trash'); }
+// Move someone (from the field or the platform) to a square, the platform, or the trash.
+function teamDrop(id, where) {
+  const m = tmFind(id); state.teamPick = null;
+  $('teamScr')._html = null; // redraw even if nothing changed (clears the drag look)
+  if (!m) return render();
+  const dock = state.dock = state.dock || [], onDock = dock.includes(m);
+  const off = x => { state.heroes = state.heroes.filter(y => y !== x); };
+  if (where === 'trash') {
+    if (state.heroes.filter(x => x.hp > 0 && x !== m).length + dock.filter(x => x !== m).length < 1) { Sfx.cancel && Sfx.cancel(); return render(); } // someone has to stay
+    if (onDock) dock.splice(dock.indexOf(m), 1); else off(m);
+    (state.sold = state.sold || []).push(m);
+    log(`${m.name} ${m.undead ? 'is put back in the grave' : 'is sent home'}.`);
+    Sfx.cancel && Sfx.cancel();
+  } else if (where === 'dock') {
+    if (onDock) return render();
+    off(m); dock.push(m); Sfx.select();
+  } else {
+    const [row, p] = where.split(':'), pos = Number(p), at = memberAt(row, pos);
+    if (at === m) return render();
+    if (onDock) {
+      dock.splice(dock.indexOf(m), 1);
+      if (at) { off(at); dock.push(at); } // the one standing there steps onto the platform
+      m.row = row; m.pos = pos; state.heroes.push(m);
+      Sfx.pop(3);
+    } else {
+      if (at) { at.row = m.row; at.pos = m.pos; }
+      m.row = row; m.pos = pos; Sfx.pop(2);
+    }
+  }
+  saveRun(); render();
 }
 function teamUpdate() {
   const el = $('teamScr'); if (!el) return;

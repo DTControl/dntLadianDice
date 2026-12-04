@@ -154,7 +154,7 @@ function newRun() {
   state.ui = null;
   state.using = null;
   state.fight = 0; state.fightInAct = 0;
-  state.chosen = {}; state.sold = []; state.stash = []; state.actStart = null; state.team = null; state.seenEvents = []; state.met = {}; state.luke = null; state.aelita = null;
+  state.chosen = {}; state.sold = []; state.stash = []; state.dock = []; state.actStart = null; state.team = null; state.seenEvents = []; state.met = {}; state.luke = null; state.aelita = null;
   state.gold = GOLD.start;
   state.monsters = [];
   const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && !/^Hero \d/.test(HEROES[k].name)); // placeholder "Hero N" rows are not offered
@@ -428,12 +428,9 @@ const LUKE = { arc: 'The Battle for Tops', showChance: 0.5, fights: [2, 3, 4, 5]
 function hire() {
   const w = state.hire;
   if (!w || w.sold || state.gold < w.price) return;
-  if (livingHeroes().length >= PARTY_MAX) return askRoom(HEROES[w.key].name, ok => ok ? hire() : render());
   const h = makeMember(w.key, 1, 'front');
-  if (!seat(h, newcomerRow(false))) return;
   state.gold -= w.price; w.sold = true;
-  state.heroes.push(h);
-  log(`${h.name} joins the party for ${w.price} gold.`);
+  welcome(h); // onto the platform: the Team screen opens to place them
   Sfx.reveal && Sfx.reveal(true);
   render();
 }
@@ -716,7 +713,7 @@ function saveRun() {
   if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, stash: state.stash || [], actStart: state.actStart ? (({ act, scene, guards, heroes, gold, who, given, picked, placed }) => ({ act, scene, guards, heroes, gold, who, given, picked, placed }))(state.actStart) : null, luke: state.luke || null, aelita: state.aelita || null, fallenFoes: state.fallenFoes || [] }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, stash: state.stash || [], dock: (state.dock || []).map(({ roll, ...h }) => h), actStart: state.actStart ? (({ act, scene, guards, heroes, gold, who, given, picked, placed }) => ({ act, scene, guards, heroes, gold, who, given, picked, placed }))(state.actStart) : null, luke: state.luke || null, aelita: state.aelita || null, fallenFoes: state.fallenFoes || [] }));
   } catch (e) { /* private mode: no save */ }
 }
 function loadRun() {
@@ -729,8 +726,9 @@ function loadRun() {
     state.heroes = d.heroes.map(fresh).filter(Boolean);
     state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
     if (!d.route) return false; // a save from before LadTown
-    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, stash: d.stash || [], actStart: d.actStart || null, luke: d.luke || null, aelita: d.aelita || null, fallenFoes: d.fallenFoes || [] });
+    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, stash: d.stash || [], dock: (d.dock || []).map(fresh).filter(Boolean), actStart: d.actStart || null, luke: d.luke || null, aelita: d.aelita || null, fallenFoes: d.fallenFoes || [] });
     pawnCount = d.pawnCount || {};
+    if (state.dock.length) state.team = { tab: 'team', place: true }; // someone was still waiting on the platform
     return true;
   } catch (e) { return false; }
 }
@@ -2516,12 +2514,8 @@ function fixFormationAfterDeaths() {
 }
 
 function chooseHero(key, roomMade) {
-  if (!roomMade && livingHeroes().length >= PARTY_MAX) return askRoom(HEROES[key].name, ok => ok ? chooseHero(key, true) : (state.choice = [], log(`${HEROES[key].name} stays behind.`), offerReward()));
-  // Melee heroes go in front. Ranged/support heroes go back if the backline has room.
-  const melee = HEROES[key].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
   const h = makeMember(key, 1, 'front', [...HEROES[key].items]);
-  if (seat(h, newcomerRow(!melee))) state.heroes.push(h);
-  log(`${h.name} joins the party.`);
+  welcome(h); // onto the platform: the Team screen opens to place them (or bin them)
   state.choice = [];
   offerReward();
 }
@@ -3916,7 +3910,7 @@ window.addEventListener('resize', () => drawAims());
 // ---------- drag and drop (formation) ----------
 var drag = null, dragEndAt = 0; // var: render() reads it and can run before this line
 $app.addEventListener('pointerdown', e => {
-  const canMove = state.screen === 'test' || placingOn() || state.phase === 'formation' || state.screen === 'map' || (state.phase === 'intent' && !state.rolling && !state.using);
+  const canMove = !!state.team || state.screen === 'test' || placingOn() || state.phase === 'formation' || state.screen === 'map' || (state.phase === 'intent' && !state.rolling && !state.using);
   if (!canMove || e.target.closest('.info-btn, .item-gem')) return;
   const el = e.target.closest('[data-drag]');
   if (el) { dropGhosts(); drag = { id: el.dataset.drag, el: el.dataset.drag === 'seat' ? el.querySelector('.pf-wrap') || el : el, x: e.clientX, y: e.clientY, ghost: null }; } // the seat: carry just the portrait
@@ -3957,6 +3951,10 @@ window.addEventListener('pointerup', () => {
   if (!d.ghost) return; // just a tap: the click handler does it
   dropGhosts();
   dragEndAt = performance.now();
+  if (d.id.startsWith('tm:')) { // the Team screen: a square, the platform, or the trash
+    if (d.cell && d.cell.startsWith('tm:')) return teamDrop(d.id.slice(3), d.cell.slice(3));
+    $('teamScr')._html = null; return render();
+  }
   if (state.screen === 'test') { // the test board: drop on a square, or drag a placed unit off the board to remove it
     if (d.cell) testDrop(d.id, d.cell); else if (d.id.startsWith('slot:')) testRemove(d.id.slice(5));
     state.test.held = null; return render();
@@ -4039,6 +4037,7 @@ $app.addEventListener('click', e => {
     case 'teamTab': return teamTab(id);
     case 'teamItem': return teamItem(id);
     case 'teamSlot': return teamSlot(id);
+    case 'teamTrash': return teamTrash();
     case 'teamPos': return teamPos(id);
     case 'stashItem': return stashItem(id);
     case 'eventChoice': return eventChoice(id);
