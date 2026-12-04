@@ -29,9 +29,13 @@ function openJacha(opts = {}) {
   if (!opts.preview) state.phase = 'jacha';
   jcBuild(); render();
   if (INSTANT || reduced()) return jcShop();
+  // black, then only rain and a blur, then "HEY! YOU!" in pixel letters, then he steps out of the rain. His line waits for the shop.
+  const live = () => state.jacha && state.jacha.stage === 'walk';
   Sfx.rumble && Sfx.rumble();
-  [700, 1250, 1800, 2350].forEach((t, i) => setTimeout(() => state.jacha && state.jacha.stage === 'walk' && Sfx.knock && Sfx.knock(.5), t)); // footsteps on wet stone
-  setTimeout(() => { if (state.jacha && state.jacha.stage === 'walk') jcType('.jc-cap .jc-say', JACHA.hello, 34, () => { state.jacha && (state.jacha.walkTimer = setTimeout(jcShop, 2200)); }); }, 2300);
+  setTimeout(() => live() && Sfx.shock && Sfx.shock(), 2300);  // HEY!
+  setTimeout(() => live() && Sfx.shock && Sfx.shock(), 2900);  // YOU!
+  [4300, 4900, 5500, 6100].forEach(t => setTimeout(() => live() && Sfx.knock && Sfx.knock(.5), t)); // footsteps on wet stone
+  state.jacha.walkTimer = setTimeout(jcShop, 8600);
 }
 function jcBuild() {
   const el = $('jacha'), j = state.jacha;
@@ -42,8 +46,8 @@ function jcBuild() {
   }).join('');
   el.innerHTML = `<div class="jc-col">
     <div class="jc-bg" style="background-image:url(${art('art/jacha/alley.jpg')})"></div>
-    <div class="jc-walk"><img src="${art('art/jacha/walk.jpg')}" alt=""><i class="jc-rain"></i><i class="jc-rain r2"></i>
-      <div class="jc-cap"><span class="jc-who">${JACHA.who}</span><p class="jc-say"></p></div><button class="jc-skip" data-action="jcSkip">Tap to skip ▸</button></div>
+    <div class="jc-walk"><img src="${art('art/jacha/walk.jpg')}" alt=""><i class="jc-blur"></i><i class="jc-rain"></i><i class="jc-rain r2"></i>
+      <div class="jc-hey"><span>HEY!</span><span>YOU!</span></div><button class="jc-skip" data-action="jcSkip">Tap to skip ▸</button></div>
     <div class="jc-shop">
       <img class="jc-smoke s1" src="${art('art/jacha/smoke1.png')}" alt=""><img class="jc-smoke s2" src="${art('art/jacha/smoke2.png')}" alt="">
       <div class="jc-banner"><img src="${art('art/jacha/banner.png')}" alt=""><h2>${JACHA.title}</h2><small>${JACHA.sub}</small></div>
@@ -82,7 +86,7 @@ function jcShop() {
   j.stage = 'shop';
   const el = $('jacha'); el.classList.remove('is-walk'); el.classList.add('is-shop');
   if (!INSTANT) { Sfx.knock && Sfx.knock(.5); setTimeout(() => Sfx.reveal && Sfx.reveal(false), 700); j.items.forEach((_, i) => setTimeout(() => Sfx.pop(i + 1), 1100 + i * 110)); }
-  setTimeout(() => jcType('.jc-sign .jc-say', JACHA.deal, 38), INSTANT ? 0 : 900);
+  setTimeout(() => jcType('.jc-sign .jc-say', JACHA.hello, 36, () => setTimeout(() => state.jacha && state.jacha.sel == null && jcType('.jc-sign .jc-say', JACHA.deal, 38), INSTANT ? 0 : 1600)), INSTANT ? 0 : 900);
 }
 function jcSel(i) {
   const j = state.jacha; i = Number(i); const it = j && j.items[i];
