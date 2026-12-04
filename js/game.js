@@ -124,7 +124,28 @@ function hero(id) { return state.heroes.find(h => h.id === id); }
 const ROWS = ['front', 'mid', 'back'];
 const ROW_NAMES = { front: 'Frontline', mid: 'Midline', back: 'Backline' };
 
-// The living own a cell; a fallen unit only leaves a tomb there until someone steps in.
+// Death (user, v108, every fight): a unit that dies dazzles and phases out, then its square is simply empty.
+// noteDeaths stamps the order of death (for the graveyard) and when the phase-out started (for the effect).
+const PHASE_MS = 1300;
+function noteDeaths() {
+  const now = performance.now(); let fresh = false;
+  for (const u of [...state.heroes.filter(h => h.dead), ...state.monsters.filter(m => m.hp <= 0)]) {
+    if (u.diedAt) continue;
+    state.deathSeq = (state.deathSeq || 0) + 1;
+    u.diedAt = state.deathSeq; u.diedFight = state.fight; u.diedT = INSTANT ? -1e9 : now; fresh = true;
+  }
+  if (fresh && !INSTANT) setTimeout(() => state.screen === 'battle' && render(), PHASE_MS + 60); // clear the square once it's gone
+}
+const phasing = u => !!(u && u.diedT && performance.now() - u.diedT < PHASE_MS);
+// The dead of this fight join the graveyard in the order they fell, exactly as they were (a cut or stitched die stays that way).
+function buryDead() {
+  noteDeaths();
+  const dead = state.heroes.filter(h => h.dead).sort((a, b) => (a.diedAt || 0) - (b.diedAt || 0));
+  for (const h of dead) { h.roll = null; h.diedT = null; }
+  state.fallen.push(...dead);
+  state.heroes = state.heroes.filter(h => !h.dead);
+}
+// The living own a cell; the dead only show while they phase out.
 function memberAt(row, pos) { return state.heroes.find(h => !h.dead && h.row === row && h.pos === pos); }
 function freePos(row) {
   for (let p = 0; p < ROW_SIZE; p++) if (!memberAt(row, p)) return p;
@@ -400,8 +421,7 @@ function takeReward(key) {
 function finishNode() {
   noteFallenFoes();
   // the dead leave the board; the living heal between fights
-  state.fallen.push(...state.heroes.filter(h => h.dead));
-  state.heroes = state.heroes.filter(h => !h.dead);
+  buryDead();
   if (RULES.healBetweenFights) for (const h of state.heroes) h.hp = h.maxHp;
   const wasBoss = state.fightKind === 'boss' && state.route[state.step] === 'Boss';
   state.fightKind = null;
@@ -763,8 +783,9 @@ function loadRun() {
     // sides and mods come from the current data, so a sheet change applies to old saves too
     for (const h of [...d.heroes, ...(d.fallen || [])]) if (h.undeadKind) ensureUndeadDef(h.undeadKind); // raised enemies need their party version back
     const fresh = h => { const lv = HEROES[h.hero] && HEROES[h.hero].levels[h.level]; return lv ? { ...h, sides: lv.sides, mods: lv.mods, roll: null } : null; };
-    state.heroes = d.heroes.map(fresh).filter(h => h && !h.escort); // an escort only lives for its one fight
-    state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
+    const asWas = h => { const f = fresh(h); return f && h.operated && h.sides ? { ...f, sides: h.sides, mods: h.mods || f.mods } : f; }; // a cut or stitched die stays that way
+    state.heroes = d.heroes.map(asWas).filter(h => h && !h.escort); // an escort only lives for its one fight
+    state.fallen = (d.fallen || []).map(asWas).filter(Boolean);
     if (!d.route) return false; // a save from before LadTown
     Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, stash: d.stash || [], dock: (d.dock || []).map(fresh).filter(Boolean), actStart: d.actStart || null, luke: d.luke || null, aelita: d.aelita || null, fallenFoes: d.fallenFoes || [], zazaAt: d.zazaAt ?? null });
     pawnCount = d.pawnCount || {};
@@ -854,8 +875,7 @@ function setupFight() {
   noteFallenFoes();
   state.moveFoe = null; state.moveBy = null; state.operate = null;
   // Dead stay dead and leave the board. The living heal to full between fights.
-  state.fallen.push(...state.heroes.filter(h => h.dead));
-  state.heroes = state.heroes.filter(h => !h.dead);
+  buryDead();
   state.hidden = new Set();
   for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; h.reflect = 0; h.regen = 0; h.seduce = 0; h.charmed = false; h.stun = 0; h.stunned = false; }
 
@@ -2670,7 +2690,7 @@ function necroDraw(by) {
 function raiseFrom(tier, src, by) {
   let r;
   if (!src) r = makeMember(drawFromPool('Undead'), 1, 'front');
-  else if (src.hero) { r = makeMember(src.hero, src.level || 1, 'front'); r.name = src.name; r.nick = src.nick || null; r.portrait = src.portrait; }
+  else if (src.hero) { r = makeMember(src.hero, src.level || 1, 'front'); r.name = src.name; r.nick = src.nick || null; r.portrait = src.portrait; if (src.sides) { r.sides = src.sides.map(x => ({ ...x })); r.mods = src.mods || r.mods; r.operated = src.operated; } } // back exactly as they fell
   else { r = makeMember(ensureUndeadDef(src.kind), 1, 'front'); r.name = src.name; r.portrait = src.portrait || MONSTER_ART[src.kind.toLowerCase()] || null; r.undeadKind = src.kind; }
   pawnCount.__undead = (pawnCount.__undead || 0) + 1;
   r.id = `u${pawnCount.__undead}_${r.id}`;
@@ -2954,6 +2974,7 @@ const MONSTER_COLORS = { Grunt: '#7a4a32', Elite: '#9a6a1c', 'Mid boss': '#6a2a7
 
 function monsterHtml(m) {
   const dead = m.hp <= 0;
+  if (dead) return phaseOutHtml(m, 'monster', portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null }));
   const target = m.intent && hero(m.intent.targetId);
   const a = selectedAction();
   const sel = hero(state.selected);
@@ -3075,18 +3096,18 @@ function tokenShift(id, bare) {
   return { cls: cls + (bare ? ' just-cleared' : ' just-rolled'), style: ` style="--shift-t:-${Math.round(el)}ms"` };
 }
 
+// The phase-out: a white dazzle, sparkles spinning out, and the unit shrinks away. Transform/opacity only; the negative
+// delay keeps it smooth across re-renders.
+function phaseOutHtml(u, cls, pic) {
+  const t = Math.max(0, performance.now() - (u.diedT || 0));
+  return `<div class="${cls} is-phasing" data-id="${u.id}" data-unit="${u.id}" style="--ph-t:-${Math.round(t)}ms" aria-label="${escA(u.name)} falls"><div class="h-name">${u.nick || u.name}</div><div class="pf-wrap is-bare">${pic}</div><i class="ph-flash"></i><i class="ph-spark"></i><i class="ph-spark s2"></i></div>`;
+}
 function heroHtml(h) {
   const formation = state.phase === 'formation';
   const canMove = formation || (state.screen === 'map' && !state.choosing); // in a fight, moving costs the unit's die (Move button)
   const info = `<button class="info-btn" data-action="card" data-id="${h.id}" aria-label="Open ${h.name}'s card">i</button>`;
   const drag = canMove ? `data-drag="${h.id}" data-cell="${h.row}:${h.pos}"` : '';
-  if (h.dead) {
-    return `<div class="slot hero ${kindClass(h)} is-dead" aria-label="${h.name} dead">
-      <div class="h-name">${h.name}</div>
-      <div class="pf-wrap is-bare">${portraitHtml(h)}<div class="tomb">✝</div></div>
-      <div class="h-dead">dead</div>
-    </div>`;
-  }
+  if (h.dead) return phaseOutHtml(h, `slot hero ${kindClass(h)}`, portraitHtml(h));
   const r = h.roll;
   const usingItem = !!state.using;
   const busy = state.rolling;
@@ -3363,7 +3384,7 @@ function partyHtml() {
   const moving = moveTargetsOn();
   const row = (name, ri) => {
     const cells = Array.from({ length: ROW_SIZE }, (_, p) => {
-      const h = memberAt(name, p) || state.heroes.find(x => x.dead && x.row === name && x.pos === p);
+      const h = memberAt(name, p) || state.heroes.find(x => x.dead && x.row === name && x.pos === p && phasing(x));
       if (h && placingOn() && h.id === state.placing) return `<button class="slot empty cell is-move-target is-place-target" data-action="placeHere" data-id="${name}:${p}" data-cell="${name}:${p}" aria-label="Place here"></button>`;
       if (h && h.charmed && !h.dead) return `<div class="slot empty cell is-charm-gone" title="${h.name} is on their side this turn"><span>♥</span><b>${h.nick || h.name}</b></div>`;
       if (h) return heroHtml(h);
@@ -3731,7 +3752,7 @@ function applyPassives() {
   }
 }
 function render() {
-  if (state.screen === 'battle') { sweepCommanders(); applyPassives(); } // backup: whoever's commander fell goes with them
+  if (state.screen === 'battle') { sweepCommanders(); applyPassives(); noteDeaths(); } // backup: whoever's commander fell goes with them
   if (!(drag && drag.ghost)) dropGhosts(); // a dragged card can never outlive its drag
   document.body.dataset.screen = state.screen;
   document.body.dataset.bg = (actNow() || {}).bg || '';
@@ -4018,7 +4039,7 @@ function enemyBoardHtml() {
   const rows = bands.map(([row, sub]) => `<div class="eb-row">${[0, 1, 2].map(c => {
     // the living stand on top of the fallen if they share a square
     const here = state.monsters.filter(m => (m.row === 'back' ? 'back' : 'front') === row && (m.sub || 0) === sub && m.col === c);
-    const at = here.find(m => m.hp > 0) || here[0];
+    const at = here.find(m => m.hp > 0) || here.find(phasing);
     const gas = z[`${row}:${sub}:${c}`];
     const charm = Object.entries(state.charmSpots || {}).find(([id, p]) => p.row === row && p.sub === sub && p.col === c && hero(id) && hero(id).charmed && !hero(id).dead);
     const info = !charm && at && at.hp > 0 && foeViewDef(at.name) ? `<button class="info-btn foe-info" data-action="foeCard" data-id="${at.id}" aria-label="Open ${escA(at.name)}'s card: dice and what each face does">i</button>` : '';
@@ -4079,25 +4100,57 @@ function startHtml() {
     </div>${state.picked ? '<div class="sp-flash"></div>' : ''}</div>`;
 }
 
+// ---------- title screen (v108, user: D&D, dice and spells, spinning dice, a hero in front, better organized) ----------
+// A hero steps out of a turning magic circle, their own dice spin around them, sparks rise. A new hero each visit.
+// Menu: Continue / New Run up top; then four tiles that each go somewhere different: Collection, Rules, Test Mode, Settings.
+// (Heroes used to be its own item, but it opened the Collection's Heroes drawer: it lives there now.)
+function titleHero() {
+  const list = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].card && HEROES[k].levels[1]);
+  if (!state.titleHero || !list.includes(state.titleHero)) state.titleHero = pick(list.length ? list : ['laedina']);
+  return state.titleHero;
+}
+function titleCube(sides, style, i) {
+  const faces = sides.slice(0, 6).map((sd, k) => `<i class="tc-f f${k}"><img src="${art(faceArt(sd, style) || 'art/dice/blank.png')}" alt=""></i>`).join('');
+  return `<div class="tc-wrap c${i}"><div class="tc">${faces}</div></div>`;
+}
+function titleHtml() {
+  const canContinue = (state.heroes.length && !['lost', 'victory'].includes(state.phase)) || hasSave();
+  const k = titleHero(), d = HEROES[k], lv = d.levels[1];
+  // three dice: the hero's own, and two more heroes' dice tumbling further back
+  const others = shuffle(Object.keys(HEROES).filter(x => x !== k && HEROES[x].category === 'Hero' && HEROES[x].levels[1])).slice(0, 2);
+  const cubes = [titleCube(lv.sides, d.dieStyle, 0), ...others.map((x, i) => titleCube(HEROES[x].levels[1].sides, HEROES[x].dieStyle, i + 1))].join('');
+  const sparks = Array.from({ length: 16 }, (_, i) => `<i class="ts-spark" style="--x:${(i * 37) % 100}%;--d:${4 + (i * 7) % 5}s;--w:-${(i * 1.3) % 6}s;--s:${0.6 + (i % 3) * 0.3}"></i>`).join('');
+  const tile = (action, sprite, label, sub) => `<button class="tt-tile" data-action="${action}">${icon(sprite)}<b>${label}</b><span>${sub}</span></button>`;
+  return `<div class="title-screen ts2" style="--hc:${d.color || '#d9a646'}">
+    <div class="ts-sky"><img src="${art('art/intro/void.jpg')}" alt=""></div>
+    <svg class="ts-circle" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="currentColor">
+      <circle cx="100" cy="100" r="96" stroke-width="1.2"/><circle cx="100" cy="100" r="88" stroke-width=".6" stroke-dasharray="2 4"/>
+      <circle cx="100" cy="100" r="62" stroke-width="1"/><polygon points="100,12 176,144 24,144" stroke-width=".9"/><polygon points="100,188 24,56 176,56" stroke-width=".9"/>
+      ${Array.from({ length: 24 }, (_, i) => { const a = i * 15 * Math.PI / 180; return `<line x1="${100 + 88 * Math.cos(a)}" y1="${100 + 88 * Math.sin(a)}" x2="${100 + 96 * Math.cos(a)}" y2="${100 + 96 * Math.sin(a)}" stroke-width="1"/>`; }).join('')}
+    </g></svg>
+    <div class="ts-hero"><img src="${art(d.card)}" alt="${escA(d.fullName || d.name)}"></div>
+    <div class="ts-dice">${cubes}</div>
+    <div class="ts-sparks">${sparks}</div>
+    <div class="ts-top">
+      <div class="title-banner">${D20}</div>
+      <h1 class="logo ts-logo">LadianDice</h1>
+      <p class="ts-who">${escA(d.fullName || d.name)}</p>
+    </div>
+    <nav class="ts-menu">
+      ${canContinue ? `<button class="tt-big is-main" data-action="continue">${icon('play')}<span>Continue Run</span></button>` : ''}
+      <button class="tt-big${canContinue ? '' : ' is-main'}" data-action="restart">${icon('swords')}<span>New Run</span></button>
+      <div class="tt-grid">
+        ${tile('collection', 'book', 'Collection', 'Heroes, pawns, enemies, items')}
+        ${tile('rules', 'question', 'Rules', 'The board and keywords')}
+        ${tile('test', 'die', 'Test Mode', 'Set up any fight')}
+        ${tile('settings', 'gear', 'Settings', 'Dice speed, sound, save')}
+      </div>
+    </nav>
+  </div>`;
+}
 function screenHtml() {
   if (state.screen === 'start') return startHtml();
-  if (state.screen === 'title') {
-    const canContinue = (state.heroes.length && !['lost', 'victory'].includes(state.phase)) || hasSave();
-    const item = (action, sprite, label, on = true) => `<button class="menu-item" data-action="${action}" ${on ? '' : 'disabled'}>${icon(sprite)}<span>${label}</span></button>`;
-    return `<div class="title-screen">
-      <div class="title-banner">${D20}</div>
-      <h1 class="logo">LadianDice</h1>
-      <nav class="menu frame">
-        ${canContinue ? item('continue', 'play', 'Continue Run') : ''}
-        ${item('restart', 'swords', 'New Run')}
-        ${item('heroes', 'people', 'Heroes')}
-        ${item('collection', 'book', 'Collection')}
-        ${item('rules', 'book', 'Rules')}
-        ${item('test', 'die', 'Test Mode')}
-        ${item('settings', 'gear', 'Settings')}
-      </nav>
-    </div>`;
-  }
+  if (state.screen === 'title') return titleHtml();
   if (state.screen === 'map') return stopPopupHtml();
   if (state.screen === 'test') return testScreenHtml();
   if (state.screen === 'heroes') {
@@ -4445,16 +4498,17 @@ $app.addEventListener('click', e => {
     case 'end': return endTurn();
     case 'next': return afterWin();
     case 'continue': return continueRun();
-    case 'title': if (state.testMode) return leaveTest(); state.screen = 'title'; state.ui = null; return render();
+    case 'title': if (state.testMode) return leaveTest(); state.screen = 'title'; state.ui = null; state.titleHero = null; return render();
     case 'test': return openTest();
     case 'leaveTest': return leaveTest();
     case 'startTest': return startTest();
     case 'testEdit': { const [w, ...rest] = id.split(':'); return testEdit(w, rest.join(':')); }
     case 'heroes': state.screen = 'collection'; state.colTab = 'heroes'; return render();
-    case 'collection': case 'settings': state.screen = el.dataset.action; return render();
+    case 'collection': state.screen = 'collection'; state.colTab = state.colTab || 'heroes'; return render();
+    case 'settings': state.screen = el.dataset.action; return render();
     case 'sge': state.sgeBack = state.screen; state.screen = 'sge'; return render();
     case 'district': state.screen = 'district'; return render();
-    case 'back': state.screen = 'title'; state.ui = null; return render();
+    case 'back': state.screen = 'title'; state.ui = null; state.titleHero = null; return render();
     case 'rules': state.rules = { at: id || null }; render(); { const t = id && document.querySelector(`#rules-${id}`); if (t) t.scrollIntoView({ block: 'start' }); } return;
     case 'closeRules': state.rules = null; return render();
     case 'zoom': return openZoom(id, el.dataset.cap);

@@ -482,7 +482,8 @@ function teamHtml() {
     body = `<div class="bag-label">Spare gear</div><ul class="bag">${gear || '<li class="muted">Nothing unequipped. Take an item off someone and it waits here.</li>'}</ul>
       <div class="bag-label">Bag</div><ul class="bag">${bag || '<li class="muted">Empty.</li>'}</ul>`;
   } else {
-    const dead = (state.fallen || []).map(h => `<div class="tm-grave">${portraitHtml(h)}<b>${h.nick || h.name}</b><span>${h.pawn ? h.category : h.role}</span></div>`).join('');
+    // in the order they fell, as they were (user, v108): a die that was cut or stitched shows it
+    const dead = (state.fallen || []).map((h, i) => `<div class="tm-grave"><i class="gv-n">#${i + 1}</i>${portraitHtml(h)}<b>${h.nick || h.name}</b><span>${h.pawn ? h.category : h.role}${h.diedFight ? ` · fight ${h.diedFight}` : ''}</span>${h.operated ? '<span class="gv-mod">✂ altered die</span>' : ''}</div>`).join('');
     body = dead ? `<div class="tm-graves">${dead}</div>` : '<p class="tm-hint">No one has fallen. Yet.</p>';
   }
   const tab = (id, name, n) => `<button class="tm-tab${t.tab === id ? ' is-on' : ''}" data-action="teamTab" data-id="${id}">${name}${n != null ? ` <small>${n}</small>` : ''}</button>`;
