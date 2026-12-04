@@ -75,6 +75,9 @@ Object.assign(MONSTER_ART, {
   'criminal (caster)': 'art/monsters/criminal_caster.jpg', 'corrupted guard': 'art/monsters/corrupted_guard.jpg', 'luke simitar': 'art/monsters/luke_simitar.jpg',
   'geopolitical': 'art/monsters/geopolitical.jpg', 'stratosphere': 'art/monsters/stratosphere.jpg', 'stentor l2': 'art/monsters/stentor_l2.jpg',
 });
+// Full-body portraits (like a hero's card art): the monster's card and its panel in the tray when it rolls (user, v98).
+const MONSTER_CARDS = { 'geopolitical': 'art/monsters/full/geopolitical.jpg', 'stratosphere': 'art/monsters/full/stratosphere.jpg', 'stentor l2': 'art/monsters/full/stentor_l2.jpg' };
+const foeCardArt = m => MONSTER_CARDS[(m.suit ? STENTOR_SUIT.name : m.name).toLowerCase()] || null;
 const short = h => h.tag;
 let pawnCount = {};
 
@@ -947,14 +950,15 @@ function hitsOf(m) {
   const fa = foeAct(roll), open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
   const who = fa.row ? open.filter(h => h.row === (m.intent.row || (t ? t.row : 'front')))
     : fa.all ? open
-    : fa.area && t && !t.dead ? open.filter(h => areaCells(t).has(`${h.row}:${h.pos}`))
+    : fa.area && t && !t.dead ? open.filter(h => areaCells(t, fa.area).has(`${h.row}:${h.pos}`))
     : t && !t.dead ? [t] : [];
   return who.map(h => ({ hero: h, dmg, pierce: !!foeAct(roll).pierce, el }));
 }
-// A 2x2 block of your board that holds the target: it and the square beside it, in its row and the row behind (or in front, at the back).
-function areaCells(t) {
+// A block of your board that holds the target, [rows, cols]: 1x2 = it and the square beside it, 2x2 adds the row behind (or in front, at the back).
+function areaCells(t, area = [2, 2]) {
   const ri = ROWS.indexOf(t.row), r2 = ROWS[ri + 1] || ROWS[ri - 1], p2 = t.pos + 1 < ROW_SIZE ? t.pos + 1 : t.pos - 1;
-  return new Set([t.row, r2].flatMap(r => [t.pos, p2].map(p => `${r}:${p}`)));
+  const rows = area[0] > 1 ? [t.row, r2] : [t.row], cols = area[1] > 1 ? [t.pos, p2] : [t.pos];
+  return new Set(rows.flatMap(r => cols.map(p => `${r}:${p}`)));
 }
 // Gas on your board (the Stentor's poison): square "row:pos" -> damage each turn to whoever stands there. Stacks.
 const pzoneAt = (row, pos) => (state.pzones || {})[`${row}:${pos}`] || 0;
@@ -2627,16 +2631,17 @@ function hearts(hp, max, o = {}) {
   const aBurn = Math.max(0, n - (o.burn || 0)), aPois = Math.max(0, aBurn - (o.poison || 0));
   const after = Math.max(0, aPois - (o.threat || 0));
   const half = p => p > n ? 'e' : p > aBurn ? 'b' : p > aPois ? 'p' : p > after ? 't' : 'f'; // HP point p: empty, burning, poisoned, threatened, full
+  // Shield = grey hearts in front of the red ones (user, v98). Hits take them first, so the leftmost greys go first.
   let out = '';
-  for (let i = 0; i < Math.ceil(max / 2); i++) {
-    const a = 2 * i + 1, b = 2 * i + 2;
-    out += `<i class="ht l-${half(a)} r-${b > max ? 'x' : half(b)}${b > max ? ' is-half' : ''}"></i>`;
-  }
-  const sh = Math.max(0, o.shield || 0), keep = Math.max(0, sh - (o.shieldThreat || 0));
-  const sHalf = p => p > keep ? 't' : 'f';
+  const sh = Math.max(0, o.shield || 0), used = Math.min(sh, o.shieldThreat || 0);
+  const sHalf = p => p <= used ? 't' : 'f';
   for (let i = 0; i < Math.ceil(sh / 2); i++) {
     const a = 2 * i + 1, b = 2 * i + 2;
     out += `<i class="ht sh l-${sHalf(a)} r-${b > sh ? 'x' : sHalf(b)}${b > sh ? ' is-half' : ''}${o.warded ? ' is-warded' : ''}"></i>`;
+  }
+  for (let i = 0; i < Math.ceil(max / 2); i++) {
+    const a = 2 * i + 1, b = 2 * i + 2;
+    out += `<i class="ht l-${half(a)} r-${b > max ? 'x' : half(b)}${b > max ? ' is-half' : ''}"></i>`;
   }
   const low = n > 0 && n <= Math.max(2, Math.ceil(max / 4));
   const tip = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.burn ? `, ${o.burn} will burn away` : ''}${o.poison ? `, ${o.poison} to the gas` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
@@ -2646,7 +2651,7 @@ function hearts(hp, max, o = {}) {
 
 // What the visible enemy intents will do to this hero: HP lost after shields, and shield used up.
 function incoming(h) {
-  if (h.untargetable || h.dead) return { hp: 0, shield: 0 };
+  if (h.untargetable || h.dead || state.phase === 'enemy') return { hp: 0, shield: 0 }; // once you end the turn, the real hits play out
   let sh = h.shield || 0, hp = 0;
   for (const m of state.monsters) {
     if (!aimVisible(m)) continue;
@@ -2681,12 +2686,12 @@ function foeIntentText(m, target) {
   if (a === 'Summon') return livingMonsters().length >= 6 ? 'Calls for help (no room)' : 'Calls a <b>District Worker</b> (50% a special one)';
   if (a === 'Seduce') return target ? `Seduces <b>${target.name}</b>: fights for them next turn` : 'No one to charm';
   if (a === 'Blank') return 'Does nothing';
-  if (a === 'Suit') return m.suit ? 'Already suited up' : `Hits the <b>Stentor button</b>: suited up for ${STENTOR_SUIT.turns} turns`;
+  if (a === 'Suit') return m.suit ? 'Already suited up' : `<b>Activates the Stentor Suit</b> for ${STENTOR_SUIT.turns} turns`;
   if (a === 'Gas') return `Gasses your <b>whole board</b>: <b>${r.value}</b> to everyone, +${r.value} poison on every square`;
   if (a === 'Quake') return `Shakes your <b>whole board</b> for <b>${v}</b>`;
   if (!target) return 'No one to hit';
   if (a === 'Poison') return `Poisons <b>${target.name}</b>: <b>${r.value}</b> now, +${r.value} gas on their square`;
-  if (a === 'Crush' || a === 'Smash') return `${foeAct(r).verb} a <b>2x2 block</b> around <b>${target.name}</b> for <b>${v}</b>`;
+  if (foeAct(r).area && target) return `${foeAct(r).verb} a <b>${foeAct(r).area.join('x')} block</b> at <b>${target.name}</b> for <b>${v}</b>`;
   if (a === 'Wave') return `Floods your <b>whole ${ROW_NAMES[target.row].toLowerCase()}</b> for <b>${v}</b>`;
   if (a === 'Hammer') return `Smashes <b>${target.name}</b> for <b>${v}</b>, through shields`;
   return `${foeAct(r).verb} <b>${target.name}</b> for <b>${v}</b>`;
@@ -3070,8 +3075,9 @@ function cardHtml() {
   const caption = sd
     ? `${faceHtml(sd, 'mini', '', def.dieStyle)}<div>${ult && pick === ult.i ? '<b class="ult-tag">Ultimate</b> ' : ''}<b>${sideName(sd)}</b> ${sideHelp(sd)} ${tags}</div>`
     : `<div>${roleHelp ? roleHelp + '<br>' : ''}Tap a face to see what it does.${extra ? ` <span class="muted">${extra}</span>` : ''}</div>`;
-  const bg = def.card
-    ? `<div class="hc-bg" data-action="artOnly" style="background-image:url('${art(def.card)}')"></div>`
+  const cardArt = h.card || def.card;
+  const bg = cardArt
+    ? `<div class="hc-bg" data-action="artOnly" style="background-image:url('${art(cardArt)}')"></div>`
     : `<div class="hc-bg is-plain" data-action="artOnly" style="--pc:${def.color}">${portraitHtml(h, true)}</div>`;
   return `<div class="overlay hc-overlay" data-action="closeCard"><div class="hc-stack" data-stop>
     <div class="hcard${state.ui.artOnly ? ' is-art-only' : ''}" style="--pc:${def.color}">
@@ -3404,11 +3410,13 @@ function sideHeroUpdate() {
   const el = $('sideHero'); if (!el) return;
   const pawnsLeft = livingHeroes().some(h => h.pawn) && !state.pawnsRolled;
   const on = state.screen === 'battle' && !state.using && ((state.phase === 'intent' && !state.rolling && !pawnsLeft) || state.phase === 'rolling');
-  const stars = on ? livingHeroes().filter(h => !h.pawn && !h.charmed) : []; // the seduced roll for the other side
-  const key = stars.map(h => h.id).join(',');
+  // monsters with full art stand in the tray too while their dice roll (user, v98)
+  const foes = state.screen === 'battle' && state.rolling && state.spot ? livingMonsters().filter(m => state.spot.has(m.id) && foeCardArt(m)) : [];
+  const stars = foes.length ? foes : on ? livingHeroes().filter(h => !h.pawn && !h.charmed) : []; // the seduced roll for the other side
+  const key = stars.map(h => h.id + (h.suit ? 's' : '')).join(',');
   if (el._key !== key) {
     el._key = key;
-    el.innerHTML = stars.map((h, i) => {
+    el.innerHTML = foes.length ? foes.map((m, i) => `<div class="sh-fig is-foe" data-id="${m.id}" style="--i:${i};--n:${foes.length};--pc:${MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt}"><img src="${art(foeCardArt(m))}" alt=""><b>${m.suit ? STENTOR_SUIT.name : m.name}</b></div>`).join('') : stars.map((h, i) => {
       const def = HEROES[h.hero], pic = def.card || h.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
       return `<div class="sh-fig${def.card ? '' : ' is-px'}" data-id="${h.id}" style="--i:${i};--n:${stars.length};--pc:${def.color}">${pic ? `<img src="${art(pic)}" alt="">` : ''}<b>${h.nick || h.name}</b><span class="sh-kept">Kept</span></div>`;
     }).join('');
@@ -3523,16 +3531,17 @@ function foeSideHelp(sd) {
     Seduce: 'Charms one of your heroes: they fight on her side next turn, then come back. You can hit your own charmed hero.',
     Summon: `Calls one more District Worker: ${Math.round(AELITA.specialChance * 100)}% a special one (Owa, Kaho or Mano), else a normal worker.`,
     Katana: `Slices any hero for ${v}, backline included.`,
+    Bash: `A fist: ${v} damage to every hero in a 1x2 strip of your board (the target and the square beside it).`,
     Crush: `A cracking fist: ${v} damage to every hero in a 2x2 block of your board.`,
-    Smash: `The Stentor hammer: ${v} damage to every hero in a 2x2 block of your board.`,
+    Smash: `The Stentor fist: ${v} damage to every hero in a 2x2 block of your board.`,
     Quake: `Ultimate: ${v} damage to every hero on your board.`,
     Poison: `Poisons a hero: ${v} damage as it lands, then their square deals ${v} each turn to whoever stands there, for the rest of the fight. Stacks. Move out of it.`,
     Gas: `Gasses your whole 3x3 board: ${v} damage to every hero as it lands, then +${v} poison on every square, each turn, for the rest of the fight.`,
-    Suit: `The Stentor button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (${Object.entries(MONSTER_DICE[STENTOR_SUIT.name].reduce((o, f) => (o[f] = (o[f] || 0) + 1, o), {})).map(([f, n]) => n > 1 ? `${f} ×${n}` : f).join(', ')}), then the suit comes off.`,
+    Suit: `Ultimate. The blue button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (${Object.entries(MONSTER_DICE[STENTOR_SUIT.name].reduce((o, f) => (o[f] = (o[f] || 0) + 1, o), {})).map(([f, n]) => n > 1 ? `${f} ×${n}` : f).join(', ')}), then the suit comes off.`,
     Blank: 'Does nothing.',
   }[sd.action] || '';
 }
-const foeSideName = sd => `${sd.action}${sd.value ? ' ' + sd.value : ''}`;
+const foeSideName = sd => sd.action === 'Suit' ? 'Activate Stentor Suit' : `${sd.action}${sd.value ? ' ' + sd.value : ''}`;
 // A die laid out flat, ultimate first. look = { face(sd), name(sd), help(sd) }.
 function diceRowHtml(sides, ult, look) {
   const order = ult >= 0 ? [ult, ...sides.map((_, i) => i).filter(i => i !== ult)] : sides.map((_, i) => i);
@@ -3620,7 +3629,7 @@ function foeCardMember(m) {
   const key = m && foeViewDef(m.name); if (!key) return null;
   const b = previewMember(key); if (!b) return null;
   return { ...b, name: m.suit ? `${m.name} · ${STENTOR_SUIT.name}` : m.name, hp: m.hp, maxHp: m.maxHp, sides: m.sides ? foeCardSides(m.sides) : b.sides,
-    portrait: m.portrait || b.portrait, row: m.row === 'back' ? 'back' : 'front' };
+    portrait: m.portrait || b.portrait, card: foeCardArt(m), row: m.row === 'back' ? 'back' : 'front' };
 }
 // The card on screen: a hero of yours, a monster in the fight, or a preview from a group page.
 const uiMember = () => state.ui && (state.ui.foe ? foeCardMember(state.monsters.find(x => x.id === state.ui.foe)) : state.ui.card ? hero(state.ui.card) : previewMember(state.ui.def));
@@ -3633,7 +3642,7 @@ function foeViewDef(n) {
   if (!PINK_DICE.has(n)) { // any other monster: its own card (portrait, dice, what each face does)
     const ultI = fs.findIndex(sd => ['Suit', 'Quake', 'Summon'].includes(sd.action));
     HEROES[key] = { name: n, role: m.role, category: m.type || 'Grunt', pool: m.group || `Act ${m.act}`, tag: tagOf(n), color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt,
-      fullName: n, ultimate: ultI >= 0 ? foeSideName(sides[ultI]) : null, ultIdx: ultI, foe: true, card: null, portrait: MONSTER_ART[n.toLowerCase()] || null,
+      fullName: n, ultimate: ultI >= 0 ? foeSideName(sides[ultI]) : null, ultIdx: ultI, foe: true, card: MONSTER_CARDS[n.toLowerCase()] || null, portrait: MONSTER_ART[n.toLowerCase()] || null,
       group: 'View', start: false, items: [], dieStyle: null, pics: null,
       levels: { 1: { hp: m.hpMax, die: 'd6', mods: [], sides }, 2: null, 3: null }, notes: { 1: m.notes } };
     return key;
@@ -4003,6 +4012,18 @@ function enemyRow(m) {
     ${MONSTER_DICE[m.name] ? `<div class="foe-dice">${foeSides(m.name).map(sd => `<img src="${art(foeFaceArt(sd))}" alt="${sd.action} ${sd.value || ''}" title="${sd.action}${sd.value ? ' ' + sd.value : ''}">`).join('')}</div>` : ''}</div></li>`;
 }
 
+// The squares of your board an area intent covers (null for a single-target one).
+function aoeCells(m) {
+  const r = m.intent && m.intent.roll, fa = foeAct(r);
+  if (!r || m.confused || m.stunned || willFlee(m)) return null;
+  const all = () => new Set(ROWS.flatMap(row => Array.from({ length: ROW_SIZE }, (_, p) => `${row}:${p}`)));
+  if (r.action === 'Gas' || (fa.attack && fa.all)) return all();
+  if (!fa.attack) return null;
+  const t = hero(m.intent.targetId);
+  if (fa.row) { const row = m.intent.row || (t ? t.row : 'front'); return new Set(Array.from({ length: ROW_SIZE }, (_, p) => `${row}:${p}`)); }
+  if (fa.area && t && !t.dead && !t.charmed) return areaCells(t, fa.area);
+  return null;
+}
 // Dotted line from each monster to whoever it's going to hit.
 function drawAims() {
   if (placingOn()) { $('aims').innerHTML = ''; return; } // placing the newcomer: nothing else on top of the seat
@@ -4011,9 +4032,23 @@ function drawAims() {
   svg.setAttribute('width', box.width);
   svg.setAttribute('height', $app.scrollHeight);
   if (state.phase === 'formation' || state.phase === 'won' || state.phase === 'lost') { svg.innerHTML = ''; return; }
-  const paths = [];
+  const paths = [], zones = [];
+  const cellEl = k => { const [r, p] = k.split(':'); const row = document.querySelector(`.party .row[data-g="${ROWS.indexOf(r)}"]`); return row && row.children[Number(p)]; };
   for (const m of state.monsters) {
-    if (!aimVisible(m) || !(isFoeAttack(m.intent.roll) || foeAct(m.intent.roll).aims)) continue;
+    if (!aimVisible(m)) continue;
+    // Area attacks (user, v98): a yellow arrow and a yellow box over every square they hit
+    const cells = aoeCells(m);
+    if (cells) {
+      const from = document.querySelector(`[data-die="${m.id}"]`), rs = [...cells].map(cellEl).filter(Boolean).map(e => e.getBoundingClientRect());
+      if (!from || !rs.length) continue;
+      const L = Math.min(...rs.map(r => r.left)) - box.left, T = Math.min(...rs.map(r => r.top)) - box.top, R = Math.max(...rs.map(r => r.right)) - box.left, B = Math.max(...rs.map(r => r.bottom)) - box.top;
+      zones.push(`<rect x="${L + 2}" y="${T + 2}" width="${R - L - 4}" height="${B - T - 4}" rx="6" />`);
+      const a = from.getBoundingClientRect(), x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top, x2 = (L + R) / 2, y2 = T;
+      const bend = (x2 - x1) * 0.25;
+      paths.push(`<path class="is-aoe" d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 6}" />`);
+      continue;
+    }
+    if (!(isFoeAttack(m.intent.roll) || foeAct(m.intent.roll).aims)) continue;
     const from = document.querySelector(`[data-die="${m.id}"]`);
     const ids = foeAct(m.intent.roll).row && hitsOf(m).length ? hitsOf(m).map(x => x.hero.id) : [m.intent.targetId];
     for (const id of ids) {
@@ -4033,8 +4068,9 @@ function drawAims() {
     const x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top, x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top, bend = (x2 - x1) * 0.25;
     paths.push(`<path class="is-seduce" d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 4}" />`);
   }
-  svg.innerHTML = `<defs><marker id="aim-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d2483a"/></marker></defs>` +
-    `<g class="aim-lines">${paths.join('')}</g>`;
+  svg.innerHTML = `<defs><marker id="aim-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e0483a"/></marker>` +
+    `<marker id="aim-head-aoe" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd23a"/></marker></defs>` +
+    `<g class="aim-zones">${zones.join('')}</g><g class="aim-lines">${paths.join('')}</g>`;
 }
 window.addEventListener('resize', () => drawAims());
 

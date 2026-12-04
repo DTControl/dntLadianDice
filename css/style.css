@@ -295,7 +295,11 @@ img.px.big { width: 44px; height: 44px; }
 
 /* ---- monster aim lines ---- */
 .aims { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3 !important; overflow: visible; }
-.aim-lines path { fill: none; stroke: var(--blood); stroke-width: 2; stroke-dasharray: 3 5; stroke-linecap: round; marker-end: url(#aim-head); filter: drop-shadow(0 1px 1px #000); animation: march 0.9s linear infinite; }
+.aim-lines path { fill: none; stroke: #e0483a; stroke-width: 4.5; stroke-dasharray: 10 6; stroke-linecap: round; marker-end: url(#aim-head); filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 3px rgba(224, 72, 58, .55)); animation: march 0.9s linear infinite; }
+/* area attacks: yellow arrow and a yellow box over the squares they hit (user, v98) */
+.aim-lines path.is-aoe { stroke: #ffd23a; marker-end: url(#aim-head-aoe); filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 4px rgba(255, 210, 58, .7)); }
+.aim-zones rect { fill: rgba(255, 210, 58, .13); stroke: #ffd23a; stroke-width: 3; stroke-dasharray: 11 5; filter: drop-shadow(0 0 4px rgba(255, 210, 58, .8)); animation: march 0.9s linear infinite, aoe-pulse 1.4s ease-in-out infinite alternate; }
+@keyframes aoe-pulse { from { opacity: .7; } to { opacity: 1; } }
 @keyframes march { to { stroke-dashoffset: -16; } }
 
 /* ---- damage flash ---- */
@@ -455,7 +459,7 @@ body:not([data-screen="battle"]):not([data-screen="map"]) #app > :is(.pano, .boa
 .setting { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; font: 700 15px/1 var(--font-display); }
 
 @media (prefers-reduced-motion: reduce) {
-  .is-hit, .float, .die.is-pending, .aim-lines path, .node.is-open, .wall .torch::before, .wall .torch::after { animation: none; }
+  .is-hit, .float, .die.is-pending, .aim-lines path, .aim-zones rect, .node.is-open, .wall .torch::before, .wall .torch::after { animation: none; }
   .float { opacity: 0; }
 }
 #app > #overlays { z-index: 50; }
@@ -1476,12 +1480,13 @@ body[data-bg="town"] .wall .window { display: none; }
 .ht.is-half { width: calc(var(--hs) * 0.5); background-size: 200% 100%; background-position: left center; }
 .ht.is-half::before { width: 100%; }
 .ht.is-half::after { display: none; }
+/* v98: shield = grey hearts in front of the red ones; the part a hit will eat glows orange like HP does */
 .ht.sh { background: none; }
-.ht.sh.l-f::before, .ht.sh.r-f::after { background-image: var(--shield-full); }
-.ht.sh.is-warded.l-f::before, .ht.sh.is-warded.r-f::after { background-image: var(--shield-warded); }
-.ht.sh.l-t::before, .ht.sh.r-t::after { background-image: var(--shield-threat); }
-.hearts .ht.sh { filter: drop-shadow(0 0 2px rgba(90, 160, 255, 0.7)); }
-.ht:not(.sh) + .ht.sh { margin-left: calc(var(--hs) * 0.3); }
+.ht.sh.l-f::before, .ht.sh.r-f::after { background-image: var(--heart-full); filter: grayscale(1) brightness(1.35) contrast(.9); }
+.ht.sh.is-warded.l-f::before, .ht.sh.is-warded.r-f::after { filter: grayscale(1) brightness(1.35) drop-shadow(0 0 2px #9adfff); }
+.ht.sh.l-t::before, .ht.sh.r-t::after { background-image: var(--heart-threat); animation: threat-glow 0.9s ease-in-out infinite alternate; }
+.hearts .ht.sh { filter: drop-shadow(0 0 1px rgba(230, 230, 240, 0.6)); }
+.ht.sh + .ht:not(.sh) { margin-left: calc(var(--hs) * 0.25); }
 @keyframes threat-glow { from { opacity: 0.5; } to { opacity: 1; } }
 .hp-n { display: none; }
 

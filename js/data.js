@@ -182,7 +182,7 @@ const MONSTER_DICE = {
   'District Teller':   ['Seduce', 'Fire 2', 'Fire 1', 'Wave 1', 'Rally 1', 'Fire 1'],
   // The Stentor (blue/black neon dice): Act 1's mid boss duo. Sides are the user's (2026-12-04); Crush's 2 is Claude's placeholder.
   // Suit = the button: next 2 turns they roll Stentor L2's die (and look like it), then the suit comes off.
-  'Geopolitical':      ['Sword 4', 'Sword 4', 'Suit', 'Stun 1', 'Wave 2', 'Crush 2'],
+  'Geopolitical':      ['Sword 4', 'Sword 4', 'Suit', 'Stun 1', 'Bash 2', 'Crush 2'],
   'Stratosphere':      ['Katana 4', 'Katana 4', 'Suit', 'Poison 3', 'Poison 2', 'Poison 1'],
   'Stentor L2':        ['Gas 1', 'Gas 1', 'Gas 1', 'Smash 1', 'Smash 1', 'Quake 1'],
 };
@@ -223,8 +223,9 @@ const FOE_ACTIONS = {
   Seduce:   { attack: false, verb: 'Seduces', aims: true }, // that hero fights for them next turn, then comes back
   Summon:   { attack: false, verb: 'Calls' },               // a District Worker joins: 50% a special one
   Katana:   { attack: true,  verb: 'Slices', any: true },        // reaches anyone, backline included
-  Crush:    { attack: true,  verb: 'Crushes', area: 2 },         // a 2x2 block of your board around the target
-  Smash:    { attack: true,  verb: 'Smashes', area: 2 },         // same 2x2, the Stentor L2 hammer
+  Bash:     { attack: true,  verb: 'Bashes',  area: [1, 2] },    // the fist on a 1x2 strip: the target and the square beside it (v98)
+  Crush:    { attack: true,  verb: 'Crushes', area: [2, 2] },    // a 2x2 block of your board around the target
+  Smash:    { attack: true,  verb: 'Smashes', area: [2, 2] },    // same 2x2 fist (Stentor L2). The hammer face means a heavy hit, so not here
   Quake:    { attack: true,  verb: 'Shakes', all: true },        // your whole 3x3 board
   Poison:   { attack: false, verb: 'Poisons', aims: true },      // that hero's square turns to gas: N each turn to whoever stands there
   Gas:      { attack: false, verb: 'Gasses' },                   // every square of your board gets +N gas
@@ -253,7 +254,7 @@ function foeSides(name, rank = 1, look = null) {
     return sd;
   });
 }
-const NEON_FACE = { Sword: 'sword', Katana: 'sword', Stun: 'stun', Wave: 'wave', Crush: 'crush', Smash: 'smash', Quake: 'quake', Poison: 'poison', Gas: 'gas' };
+const NEON_FACE = { Sword: 'sword', Katana: 'sword', Stun: 'stun', Wave: 'wave', Bash: 'bash', Crush: 'crush', Smash: 'smash', Quake: 'quake', Poison: 'poison', Gas: 'gas' };
 function foeFaceArt(sd) {
   if (sd && sd.face) return sd.face;
   if (sd && sd.neon) {
