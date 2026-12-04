@@ -85,7 +85,7 @@ function evsAutoplay() {
   if (a.guards.length) actGift();
   if (a.heroes.length) { const k = a.heroes[0]; a.heroes = []; addHeroFromScene(k); }
   state.actStart = null;
-  if (def.then === 'explore') { const o = nextOptions(); return chooseStop(pick(o)); }
+  if (def.then === 'explore') return openPoolEvent('fight1');
   render();
 }
 
@@ -385,7 +385,7 @@ function evsBoom() {
   w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-in', fill: 'forwards' }).finished.then(() => {
     closeEvs();
     const opts = nextOptions();
-    if (def && def.then === 'explore') chooseStop(pick(opts));
+    if (def && def.then === 'explore') openPoolEvent('fight1');
     else if (opts.length === 1) chooseStop(opts[0]); else render();
     w.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' }).finished.then(() => w.remove());
   });

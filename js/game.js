@@ -60,7 +60,7 @@ $app.innerHTML = `
   <p class="hint-bar" id="hint"></p>
   <svg class="aims" id="aims" aria-hidden="true"></svg>
   <div id="screen"></div>
-  <div id="evs" class="evs"></div>
+  <div id="evs" class="evs"></div><div id="jacha" class="jacha"></div>
   <div id="teamScr" class="team-scr"></div>
   <div id="overlays"></div>`;
 Tray.init(document.getElementById('tray'));
@@ -73,6 +73,7 @@ const $ = id => document.getElementById(id);
 Object.assign(MONSTER_ART, {
   'thief': 'art/monsters/thief.jpg', 'criminal (knight)': 'art/monsters/criminal_knight.jpg', 'criminal (ranger)': 'art/monsters/criminal_ranger.jpg',
   'criminal (caster)': 'art/monsters/criminal_caster.jpg', 'corrupted guard': 'art/monsters/corrupted_guard.jpg', 'luke simitar': 'art/monsters/luke_simitar.jpg',
+  'geopolitical': 'art/monsters/geopolitical.jpg', 'stratosphere': 'art/monsters/stratosphere.jpg', 'stentor l2': 'art/monsters/stentor_l2.jpg',
 });
 const short = h => h.tag;
 let pawnCount = {};
@@ -154,6 +155,7 @@ function newRun() {
   state.ui = null;
   state.using = null;
   state.fight = 0; state.fightInAct = 0;
+  state.detour = false; if (typeof closeJacha === 'function') closeJacha();
   state.chosen = {}; state.sold = []; state.stash = []; state.dock = []; state.actStart = null; state.team = null; state.seenEvents = []; state.met = {}; state.luke = null; state.aelita = null;
   state.gold = GOLD.start;
   state.monsters = [];
@@ -275,7 +277,7 @@ function closeIntro() { state.intro = null; render(); }
 function toMap() {
   state.screen = 'map';
   state.phase = 'map';
-  state.monsters = []; state.zones = {};
+  state.monsters = []; state.zones = {}; state.pzones = {};
   state.event = null; state.shop = null;
   Tray.clear();
   saveRun();
@@ -316,8 +318,7 @@ function startBattle(kind) {
   state.fightKind = kind;
   state.boss = kind === 'mid' || kind === 'boss';
   state.fight++;
-  state.fightInAct++;
-  if (kind === 'fight') state.smallFight++;
+  if (!state.detour) { state.fightInAct++; if (kind === 'fight') state.smallFight++; } // a detour (bounty) fight is as strong as the last one
   state.screen = 'battle';
   setupFight();
 }
@@ -328,7 +329,7 @@ function fightGold() {
   const k = state.fightKind;
   if (k === 'mid') return GOLD.midBoss;
   if (k === 'boss') return GOLD.boss;
-  if (state.fightInAct === 1 && sceneDef('afterFight1')) return GOLD.firstFight; // the first act fight's criminals drop a little purse
+  if (state.fightInAct === 1 && !state.detour && sceneDef('afterFight1')) return GOLD.firstFight; // the first act fight's criminals drop a little purse
   const [lo, hi] = GOLD.fight;
   return lo + Math.floor(Math.random() * (hi - lo + 1)) + GOLD.elite * state.monsters.filter(m => m.type === 'Elite').length;
 }
@@ -338,13 +339,13 @@ function afterWin() {
   if (state.testMode) return openTest(); // test fights go back to the setup
   if (state.luke && state.monsters.some(m => m.name === 'Luke Simitar')) { state.luke.beaten = true; log('Luke Simitar is beaten. He might turn up in a shop later, looking for work.'); }
   const key = `${state.act}:${state.fightInAct}`;
-  if (state.fightInAct === 1 && state.fightKind === 'fight' && !state.chosen[key] && sceneDef('afterFight1')) { // back to Euler: she picks a teammate with you
+  if (!state.detour && state.fightInAct === 1 && state.fightKind === 'fight' && !state.chosen[key] && sceneDef('afterFight1')) { // back to Euler: she picks a teammate with you
     state.chosen[key] = true;
     finishNode();
     return openScene('afterFight1');
   }
   const ev = EVENTS.find(e => e.act === state.act && e.afterFight === state.fightInAct);
-  if (ev && /choose a hero/i.test(ev.event) && !state.chosen[key]) {
+  if (ev && !state.detour && /choose a hero/i.test(ev.event) && !state.chosen[key]) {
     state.chosen[key] = true;
     const have = new Set([...state.heroes, ...state.fallen, ...(state.sold || [])].map(h => h.hero));
     const offer = HERO_POOL.filter(k => !have.has(k));
@@ -392,6 +393,7 @@ function finishNode() {
   const wasBoss = state.fightKind === 'boss' && state.route[state.step] === 'Boss';
   state.fightKind = null;
   if (state.fromEvent) state.fromEvent = false; // the event fight belonged to the event node
+  if (state.detour) { state.detour = false; return toMap(); } // a detour: the route stays put
   state.step++;
   state.walkUntil = performance.now() + 2300; // the street slides to the next stop
   if (state.skipMid && state.route[state.step] === 'Mid boss') { state.step++; log('The Snoopo Brothers drive you past the mid boss.'); }
@@ -440,8 +442,8 @@ function leaveShop() { state.shop = null; state.hire = null; finishNode(); }
 // One event card per Event node: drawn from the act's events, never the same one twice in a run.
 function openEvent() {
   const seen = state.seenEvents || (state.seenEvents = []);
-  let pool = EVENT_DEFS.filter(e => e.act === state.act && !seen.includes(e.id));
-  if (!pool.length) pool = EVENT_DEFS.filter(e => e.act === state.act);
+  let pool = EVENT_DEFS.filter(e => e.act === state.act && !e.pool && !seen.includes(e.id));
+  if (!pool.length) pool = EVENT_DEFS.filter(e => e.act === state.act && !e.pool);
   const ev = pick(pool);
   seen.push(ev.id);
   state.event = { id: ev.id, stage: 'card' };
@@ -449,6 +451,23 @@ function openEvent() {
   render();
 }
 const eventDef = () => state.event && EVENT_DEFS.find(e => e.id === state.event.id);
+// A pool event (e.g. after the act's first fight): a detour, so the route stays where it is.
+function openPoolEvent(pool) {
+  const list = EVENT_DEFS.filter(e => e.act === state.act && e.pool === pool);
+  if (!list.length) { const o = nextOptions(); return chooseStop(pick(o)); }
+  state.detour = true;
+  state.screen = 'map';
+  state.event = { id: pick(list).id, stage: 'card' };
+  state.phase = 'event';
+  render();
+}
+// "Explore LadTown": one of the act's exploration events (only N. Jacha's emporium so far).
+function openExplore() {
+  const id = pick(EXPLORE_POOL[state.act] || ['jacha']);
+  state.event = null;
+  if (id === 'jacha') return openJacha();
+  eventDone();
+}
 function eventDone(title, text, icon) {
   state.event = null;
   if (title) return notice(title, text, icon || 'question', () => finishNode());
@@ -459,6 +478,12 @@ function eventChoice(c) {
   const ev = eventDef();
   if (!ev) return;
   c = Number(c);
+  if (ev.id === 'crossroads') {
+    if (c === 0) { state.event = null; log('You go looking for bounties.'); return startBattle('fight'); } // a detour fight, as strong as the act's first
+    if (c === 1) return openExplore();
+    for (const h of livingHeroes()) h.hp = h.maxHp;
+    return eventDone('Rested', 'Everyone rests up and heals to full.', 'heart');
+  }
   if (c === 1) return eventDone(); // walk away
   switch (ev.id) {
     case 'sena':
@@ -821,7 +846,7 @@ function setupFight() {
   state.previews = null;
   state.turn = 1;
   state.phase = 'formation';
-  state.hits = {}; state.heals = {}; state.zones = {}; state.charmSpots = {}; state.awayFoes = [];
+  state.hits = {}; state.heals = {}; state.zones = {}; state.pzones = {}; state.charmSpots = {}; state.awayFoes = [];
   Tray.clear();
   const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ' }[state.fightKind] || '';
   log(`${title}Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
@@ -900,7 +925,7 @@ function aimFor(m, roll) {
   const a = roll && roll.action;
   if (a === 'Seduce') { const heroes = open.filter(h => !h.pawn); return pick(heroes.length ? heroes : open); } // goes for a real hero first
   if (a === 'Bow') { for (const r of [...ROWS].reverse()) { const inRow = open.filter(h => h.row === r); if (inRow.length) return pick(inRow); } }
-  if (a === 'Fire') return pick(open);
+  if (a === 'Fire' || a === 'Katana' || a === 'Poison') return pick(open); // these reach anyone, backline included
   if (a === 'Backstab') { const low = Math.min(...open.map(h => h.hp)); return pick(open.filter(h => h.hp === low)); }
   return pickTarget();
 }
@@ -919,8 +944,44 @@ function hitsOf(m) {
   if (t && t.untargetable) return [];
   const dmg = roll.value + rallyFor(m);
   const el = foeAct(roll).element || m.element;
-  const who = foeAct(roll).row ? livingHeroes().filter(h => h.row === (m.intent.row || (t ? t.row : 'front')) && !h.untargetable && !h.charmed) : t && !t.dead ? [t] : [];
+  const fa = foeAct(roll), open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
+  const who = fa.row ? open.filter(h => h.row === (m.intent.row || (t ? t.row : 'front')))
+    : fa.all ? open
+    : fa.area && t && !t.dead ? open.filter(h => areaCells(t).has(`${h.row}:${h.pos}`))
+    : t && !t.dead ? [t] : [];
   return who.map(h => ({ hero: h, dmg, pierce: !!foeAct(roll).pierce, el }));
+}
+// A 2x2 block of your board that holds the target: it and the square beside it, in its row and the row behind (or in front, at the back).
+function areaCells(t) {
+  const ri = ROWS.indexOf(t.row), r2 = ROWS[ri + 1] || ROWS[ri - 1], p2 = t.pos + 1 < ROW_SIZE ? t.pos + 1 : t.pos - 1;
+  return new Set([t.row, r2].flatMap(r => [t.pos, p2].map(p => `${r}:${p}`)));
+}
+// Gas on your board (the Stentor's poison): square "row:pos" -> damage each turn to whoever stands there. Stacks.
+const pzoneAt = (row, pos) => (state.pzones || {})[`${row}:${pos}`] || 0;
+function addPzone(key, n) { (state.pzones = state.pzones || {})[key] = (state.pzones[key] || 0) + n; }
+async function pzoneTick() {
+  for (const h of livingHeroes().filter(x => !x.charmed && pzoneAt(x.row, x.pos) > 0)) {
+    const d = pzoneAt(h.row, h.pos);
+    h.hp = Math.max(0, h.hp - d); state.hits = { [h.id]: d };
+    log(`${h.name} breathes the gas: ${d} damage.`);
+    if (h.hp === 0) { h.dead = true; log(`${h.name} died. Dead stays dead.`); }
+    if (!INSTANT) { flash(h.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); render(); await pause(500); }
+  }
+  sweepCommanders();
+}
+// The Stentor button: the next 2 turns they roll Stentor L2's die and wear its look. Then the suit comes off.
+async function suitUp(m) {
+  m.suit = { turns: STENTOR_SUIT.turns, name: m.name, portrait: m.portrait || null, sides: m.sides };
+  m.sides = foeSides(STENTOR_SUIT.name); m.portrait = STENTOR_SUIT.portrait;
+  log(`${m.label} ${m.name} hits the button: the Stentor suit closes over them for ${STENTOR_SUIT.turns} turns.`);
+  if (!INSTANT) { flash(m.id, 'is-suiting'); Sfx.whiteout ? Sfx.whiteout() : Sfx.reveal(true); await pause(380); render(); flash(m.id, 'is-suited'); await pause(700); }
+}
+function suitTick() { // at the start of a turn: one more suited turn used up, or the suit comes off
+  for (const m of livingMonsters().filter(x => x.suit)) {
+    if (m.suit.turns > 0) { m.suit.turns--; continue; }
+    m.sides = m.suit.sides; m.portrait = m.suit.portrait; m.suit = null;
+    log(`${m.label} ${m.name}'s Stentor suit powers down.`);
+  }
 }
 // Shield: goes to the most hurt monster (by share of HP), itself included.
 function foeShieldTarget(m) {
@@ -960,6 +1021,7 @@ function startTurn() {
   returnAway(); state.charmSpots = {};
   for (const h of state.heroes) { h.charmed = !!h.seduce && !h.dead; h.seduce = 0; } // seduced last turn: on their side this turn
   for (const h of livingHeroes().filter(x => x.charmed)) placeCharmed(h); // they walk over to the enemy board
+  suitTick();
   for (const m of livingMonsters()) {
     const roll = rollMonster(m);
     const t = isFoeAttack(roll) || foeAct(roll).aims ? aimFor(m, roll) : null;
@@ -1044,7 +1106,7 @@ function heroFaces(h) { const st = dieStyleOf(h); return h.sides.map(sd => sideF
 const NO_NUMBER = { Untargetable: 'U', Recruit: '+' };
 
 function monsterFaces(m) {
-  if (m.sides) return m.sides.map(sd => ({ img: art(foeFaceArt(sd)), text: sd.value || '', bg: '#8e2a20', fg: '#fae8be' }));
+  if (m.sides) return m.sides.map(sd => ({ img: art(foeFaceArt(sd)), text: sd.value || '', bg: sd.neon ? '#04121a' : '#8e2a20', fg: sd.neon ? '#5ff4ff' : '#fae8be' }));
   return Array.from({ length: DICE[m.die].sides }, (_, i) => ({
     img: art(monsterFaceArt(i + 1)), text: i + 1, bg: '#a8342a', fg: '#fbeee6', mark: i + 1 === 6 || i + 1 === 9,
   }));
@@ -2044,6 +2106,21 @@ async function endTurn() {
         if (!INSTANT && took) { flash(m.id, 'is-attacking'); Sfx.claw(); render(); await pause(550); }
       } else if (roll.action === 'Rally') log(`${m.label} ${m.name} rallies the others: +${roll.value} to their attacks.`);
       else if (roll.action === 'Summon') await foeSummon(m);
+      else if (roll.action === 'Suit') { if (!m.suit) await suitUp(m); }
+      else if (roll.action === 'Gas') {
+        ROWS.forEach(r => { for (let p = 0; p < ROW_SIZE; p++) addPzone(`${r}:${p}`, roll.value); });
+        log(`${m.label} ${m.name} floods your whole board with gas: +${roll.value} on every square.`);
+        if (!INSTANT) { flash(m.id, 'is-attacking'); Sfx.poison && Sfx.poison(); render(); await pause(600); }
+      } else if (roll.action === 'Poison') {
+        let t = hero(m.intent.targetId);
+        if (t && t.untargetable) { log(`${m.label} ${m.name}'s vial misses ${t.name}.`); continue; }
+        if (!t || t.dead) t = aimFor(m, roll);
+        if (!t) continue;
+        if (!INSTANT) { flash(m.id, 'is-attacking'); await pause(300); await fly(portraitOf(m.id), portraitOf(t.id), art(foeFaceArt(roll)), { size: 44, spin: 540 }); Sfx.poison && Sfx.poison(); }
+        addPzone(`${t.row}:${t.pos}`, roll.value);
+        log(`${m.label} ${m.name} poisons ${t.name}'s square: ${pzoneAt(t.row, t.pos)} damage each turn to whoever stands there.`);
+        if (!INSTANT) { render(); await pause(450); }
+      }
       else if (roll.action === 'Seduce') {
         let t = hero(m.intent.targetId);
         if (t && t.untargetable) { log(`${m.label} ${m.name}'s wink at ${t.name} misses.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); Sfx.block(); await pause(500); } continue; }
@@ -2107,6 +2184,7 @@ async function endTurn() {
     if (!INSTANT) { render(); await pause(550); }
     if (!livingHeroes().length) break;
   }
+  if (livingHeroes().length && state.pzones && Object.keys(state.pzones).length) await pzoneTick();
   state.hits = {};
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); } // they beat themselves
   if (!livingHeroes().length) {
@@ -2584,7 +2662,12 @@ function foeIntentText(m, target) {
   if (a === 'Summon') return livingMonsters().length >= 6 ? 'Calls for help (no room)' : 'Calls a <b>District Worker</b> (50% a special one)';
   if (a === 'Seduce') return target ? `Seduces <b>${target.name}</b>: fights for them next turn` : 'No one to charm';
   if (a === 'Blank') return 'Does nothing';
+  if (a === 'Suit') return m.suit ? 'Already suited up' : `Hits the <b>Stentor button</b>: suited up for ${STENTOR_SUIT.turns} turns`;
+  if (a === 'Gas') return `Gasses your <b>whole board</b>: +${r.value} poison on every square`;
+  if (a === 'Quake') return `Shakes your <b>whole board</b> for <b>${v}</b>`;
   if (!target) return 'No one to hit';
+  if (a === 'Poison') return `Poisons <b>${target.name}</b>'s square: <b>${r.value}</b> each turn`;
+  if (a === 'Crush' || a === 'Smash') return `${foeAct(r).verb} a <b>2x2 block</b> around <b>${target.name}</b> for <b>${v}</b>`;
   if (a === 'Wave') return `Floods your <b>whole ${ROW_NAMES[target.row].toLowerCase()}</b> for <b>${v}</b>`;
   if (a === 'Hammer') return `Smashes <b>${target.name}</b> for <b>${v}</b>, through shields`;
   return `${foeAct(r).verb} <b>${target.name}</b> for <b>${v}</b>`;
@@ -3007,7 +3090,7 @@ function partyHtml() {
       if (h) return heroHtml(h);
       if (placingOn()) return `<button class="slot empty cell is-move-target is-place-target" data-action="placeHere" data-id="${name}:${p}" data-cell="${name}:${p}" aria-label="Place here"></button>`;
       return moving && inMoveRange(name, p) ? `<button class="slot empty cell is-move-target" data-action="moveHere" data-id="${name}:${p}" aria-label="Move here"></button>` : `<div class="slot empty cell" data-cell="${name}:${p}"></div>`;
-    }).join('');
+    }).map((html, p) => { const g = pzoneAt(name, p); return g ? html.replace('class="slot', `data-pgas="${g}" class="slot has-pgas`) : html; }).join('');
     return `
     <div class="row-wrap">
       <div class="row-label">${ROW_NAMES[name]} <span class="muted">${c[name]}</span></div>
@@ -3164,7 +3247,7 @@ function itemCard(key, action, id, disabled = false, foot = '') {
   </button>`;
 }
 // The standard event card: image window, who, title, text, choices.
-const EVENT_PICS = { euler: 'art/cards/euler_smile.jpg' }; // speakers who have a portrait elsewhere
+const EVENT_PICS = { euler: 'art/cards/euler_smile.jpg', crossroads: 'art/jacha/alley.jpg' }; // speakers who have a portrait elsewhere
 function eventPic(id) {
   const file = EVENT_PICS[id] || `art/events/${id}.png`;
   return typeof ART_DATA !== 'undefined' && ART_DATA[file] ? `<img src="${art(file)}" alt="">` : `<img class="px" src="${NPC_ART[id] || SPRITES.question}" alt="">`;
@@ -3190,7 +3273,7 @@ function overlayHtml() {
     const fallen = state.heroes.filter(h => h.dead).length;
     return `<div class="overlay"><div class="panel">
       <h2>${{ mid: 'Mid boss defeated', boss: 'Final boss defeated' }[state.fightKind] || 'Victory'}</h2>
-      ${state.wonGold ? `<p class="gold-win">${icon('coin')} +${state.wonGold} gold</p>${state.fightInAct === 1 && state.fightKind === 'fight' && sceneDef('afterFight1') ? '<p>The criminals drop their purse.</p>' : ''}` : ''}
+      ${state.wonGold ? `<p class="gold-win">${icon('coin')} +${state.wonGold} gold</p>${state.fightInAct === 1 && !state.detour && state.fightKind === 'fight' && sceneDef('afterFight1') ? '<p>The criminals drop their purse.</p>' : ''}` : ''}
       <p>${state.testMode ? 'Test fight won.' : `${fallen ? `${fallen} fallen stay dead. ` : ''}The rest heal to full.`}</p>
       <button class="btn primary" data-action="next">${state.testMode ? 'Back to test setup' : 'Continue'}</button>
     </div></div>`;
@@ -3420,6 +3503,13 @@ function foeSideHelp(sd) {
     Steal: `Steals ${v} gold unless you kill or stop it first.`,
     Seduce: 'Charms one of your heroes: they fight on her side next turn, then come back. You can hit your own charmed hero.',
     Summon: `Calls one more District Worker: ${Math.round(AELITA.specialChance * 100)}% a special one (Owa, Kaho or Mano), else a normal worker.`,
+    Katana: `Slices any hero for ${v}, backline included.`,
+    Crush: `A cracking fist: ${v} damage to every hero in a 2x2 block of your board.`,
+    Smash: `The Stentor hammer: ${v} damage to every hero in a 2x2 block of your board.`,
+    Quake: `Ultimate: ${v} damage to every hero on your board.`,
+    Poison: `Poisons one hero's square: ${v} damage each turn to whoever stands there, for the rest of the fight. Stacks. Move out of it.`,
+    Gas: `Gasses your whole 3x3 board: +${v} poison on every square, each turn, for the rest of the fight.`,
+    Suit: `The Stentor button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (Gas, Smash, Quake), then the suit comes off.`,
     Blank: 'Does nothing.',
   }[sd.action] || '';
 }
@@ -4031,6 +4121,10 @@ $app.addEventListener('click', e => {
     case 'leaveShop': return leaveShop();
     case 'evsNext': return evsNext();
     case 'evsYes': return evsYes();
+    case 'jcSel': return jcSel(id);
+    case 'jcDeal': return jcDeal();
+    case 'jcBack': return jcBack();
+    case 'jcSkip': return jcSkip();
     case 'evsPick': return evsPick(id);
     case 'team': return openTeam();
     case 'closeTeam': return closeTeam();

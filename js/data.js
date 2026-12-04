@@ -137,8 +137,8 @@ const MONSTER_ROWS = [
   ['District Hostess',    'Grunt', 'Front',  3,  4, 'd6',  0, 1, 'Cleric',    'Aelita', 'District Worker. Pours drinks, patches wounds.'],
   ['District Teller',     'Grunt', 'Back',   3,  3, 'd6',  0, 1, 'Caster',    'Aelita', 'District Worker. Reads fortunes, throws small spells.'],
   // --- Act 1 mid boss fight ---
-  ['Geopolitical',        'Mid boss', 'Front', 14, 16, 'd6',  0, 1, 'Knight', 'Act 1 mid boss', 'Mid boss duo with Stratosphere.'],
-  ['Stratosphere',        'Mid boss', 'Back',  11, 13, 'd6', -1, 1, 'Caster', 'Act 1 mid boss', 'Mid boss duo with Geopolitical.'],
+  ['Geopolitical',        'Mid boss', 'Front', 14, 16, 'd6',  0, 1, 'Fighter', 'Act 1 mid boss', 'Stentor. Mid boss duo with Stratosphere. His button suits him up as Stentor L2 for 2 turns.'],
+  ['Stratosphere',        'Mid boss', 'Back',  11, 13, 'd6', -1, 1, 'Rogue', 'Act 1 mid boss', 'Stentor. Mid boss duo with Geopolitical. Her katana reaches the backline; her button suits her up as Stentor L2 for 2 turns.'],
   ['Rogues',              'Grunt',    'Front',  7,  9, 'd6', -2, 1, 'Rogue',  'Act 1 mid boss', 'The duo\'s crew.'],
   // --- Act 1 final boss fight ---
   ['Infinite',            'Boss',  'Back',  22, 26, 'd8', -1, 1, 'Commander', 'Act 1 boss', 'Final boss of Act 1. A Commander.'],
@@ -180,7 +180,14 @@ const MONSTER_DICE = {
   'District Bouncer':  ['Seduce', 'Sword 2', 'Sword 1', 'Hammer 1', 'Shield 1', 'Sword 1'],
   'District Hostess':  ['Seduce', 'Heal 1', 'Shield 1', 'Sword 1', 'Rally 1', 'Sword 1'],
   'District Teller':   ['Seduce', 'Fire 2', 'Fire 1', 'Wave 1', 'Rally 1', 'Fire 1'],
+  // The Stentor (blue/black neon dice): Act 1's mid boss duo. Sides are the user's (2026-12-04); Crush's 2 is Claude's placeholder.
+  // Suit = the button: next 2 turns they roll Stentor L2's die (and look like it), then the suit comes off.
+  'Geopolitical':      ['Sword 4', 'Sword 4', 'Suit', 'Stun 1', 'Wave 2', 'Crush 2'],
+  'Stratosphere':      ['Katana 4', 'Katana 4', 'Suit', 'Poison 3', 'Poison 2', 'Poison 1'],
+  'Stentor L2':        ['Gas 1', 'Gas 1', 'Gas 1', 'Smash 1', 'Smash 1', 'Quake 1'],
 };
+const STENTOR = new Set(['Geopolitical', 'Stratosphere', 'Stentor L2']);
+const STENTOR_SUIT = { name: 'Stentor L2', turns: 2, portrait: 'art/monsters/stentor_l2.jpg' };
 // Aelita's District Workers. The three kinds of normal worker each have 4 faces, and each face has its own name.
 // [Kind, portrait key (art/monsters/district_<key>.jpg and art/dice/pink/seduce_<key>.png), Name]
 const DISTRICT_ROWS = [
@@ -215,6 +222,13 @@ const FOE_ACTIONS = {
   Steal:    { attack: false, verb: 'Steals' },
   Seduce:   { attack: false, verb: 'Seduces', aims: true }, // that hero fights for them next turn, then comes back
   Summon:   { attack: false, verb: 'Calls' },               // a District Worker joins: 50% a special one
+  Katana:   { attack: true,  verb: 'Slices', any: true },        // reaches anyone, backline included
+  Crush:    { attack: true,  verb: 'Crushes', area: 2 },         // a 2x2 block of your board around the target
+  Smash:    { attack: true,  verb: 'Smashes', area: 2 },         // same 2x2, the Stentor L2 hammer
+  Quake:    { attack: true,  verb: 'Shakes', all: true },        // your whole 3x3 board
+  Poison:   { attack: false, verb: 'Poisons', aims: true },      // that hero's square turns to gas: N each turn to whoever stands there
+  Gas:      { attack: false, verb: 'Gasses' },                   // every square of your board gets +N gas
+  Suit:     { attack: false, verb: 'Suits up' },                 // the Stentor button
   Blank:    { attack: false, verb: 'Does nothing' },
 };
 function parseFoeSide(str) {
@@ -234,12 +248,19 @@ function foeSides(name, rank = 1, look = null) {
     const sd = parseFoeSide(str === 'Blank' && r.blank ? r.blank : str);
     if (sd.value) sd.value += r.plus;
     if (pink) sd.pink = true;
+    if (STENTOR.has(name)) sd.neon = true;
     if (sd.action === 'Seduce' && look) sd.face = look.seduce; // Seduce shows that unit's own face
     return sd;
   });
 }
+const NEON_FACE = { Sword: 'sword', Katana: 'sword', Stun: 'stun', Wave: 'wave', Crush: 'crush', Smash: 'smash', Quake: 'quake', Poison: 'poison', Gas: 'gas' };
 function foeFaceArt(sd) {
   if (sd && sd.face) return sd.face;
+  if (sd && sd.neon) {
+    if (sd.action === 'Suit') return 'art/dice/stentor/suit.png';
+    const f = NEON_FACE[sd.action];
+    return f ? `art/dice/stentor/${f}_${Math.max(1, Math.min(5, sd.value))}.png` : 'art/dice/stentor/blank.png';
+  }
   if (sd && sd.pink && sd.action !== 'Blank') {
     if (sd.action === 'Steal') return 'art/dice/pink/steal.png';
     if (sd.action === 'Summon') return 'art/dice/pink/summon.png';
@@ -306,7 +327,12 @@ const EVENT_CARDS = [
   [1, 'wuscas',  'Wuscas Muscas',     'An offer',          'Wuscas Muscas eyes your party. "That one. I\'ll pay 50 gold, no questions."', 'Sell a hero (+50 gold)', 'No deal'],
   [1, 'horse',   'Divination Horse',  'The future',        'A horse stares into your soul and neighs a prophecy. Somehow you understand. You get a Roll Picker.', 'Take the Roll Picker', null],
   [1, 'lucia',   'Lucia Nancia',      'Useful information','Lucia Nancia tells you a lot of things. None of it is useful. She insists you take something.', 'Pick 1 of 3 junk items', null],
+  // Pool events: not drawn at Event stops. 'fight1' = what can happen when Euler sends you out after the act's first fight
+  // (a detour: the route doesn't move). Event 1 is the user's (2026-12-04); its text is Claude's placeholder.
+  [1, 'crossroads', 'LadTown', 'An afternoon in LadTown', 'Euler is buried in her reports. The rain eases off and the streets of LadTown are yours for a while. What now?', 'Hunt criminal bounties (fight)', 'Explore LadTown', 'Rest and heal everyone', 'fight1'],
 ];
+// LadTown exploration: what "Explore LadTown" can lead to. Only N. Jacha so far.
+const EXPLORE_POOL = { 1: ['jacha'] };
 // Act scenes (full-screen, js/actstart.js): the act's quest-giver, and the scenes you come back to her for.
 // Every act hands over 2 Ladian guards (RULES.startingPawns) in its 'start' scene. Mood = which portrait shows.
 // A beat is one line. [pause] in a line = a short stop while typing. show = what lands on the table with that line
@@ -675,7 +701,7 @@ const HERO_POOL = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' 
 const ACTS = ACT_ROWS.map(([act, area, subtitle, bg, music, midBoss, boss]) => ({ act, area, subtitle, bg, music, midBoss, boss }));
 const EVENTS = EVENT_ROWS.map(([act, afterFight, event]) => ({ act, afterFight, event }));
 const ENCOUNTERS = ENCOUNTER_ROWS.map(([act, fight, min, max, elite, group]) => ({ act, fight, min, max, elite, group }));
-const EVENT_DEFS = EVENT_CARDS.map(([act, id, who, title, text, a, b]) => ({ act, id, who, title, text, choices: [a, b].filter(Boolean) }));
+const EVENT_DEFS = EVENT_CARDS.map(([act, id, who, title, text, a, b, c, pool]) => ({ act, id, who, title, text, choices: [a, b, c].filter(Boolean), pool: pool || null }));
 
 const MONSTERS = MONSTER_ROWS.map(([name, type, row, hpMin, hpMax, die, bonus, act, role, group, notes]) => ({
   name, type, row: String(row || 'Front').toLowerCase(), hpMin, hpMax, die, act, role, group, notes, mods: bonus ? [{ type: 'bonus', value: bonus }] : [],

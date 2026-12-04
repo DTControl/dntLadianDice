@@ -28,7 +28,7 @@ for f in os.listdir(OUT):
 for i, c in enumerate(chunks, 1):
     open(OUT + f'art-{i}.js', 'w').write('Object.assign(ART_DATA, {\n' + '\n'.join(c) + '\n});\n')
     out += f'<script src="art-{i}.js"></script>\n'
-for f in ['look', 'data', 'dice', 'sfx', 'tray', 'game', 'actstart', 'bot', 'cine']:
+for f in ['look', 'data', 'dice', 'sfx', 'tray', 'game', 'actstart', 'jacha', 'bot', 'cine']:
     out += '<script>\n' + open(R + 'js/' + f + '.js').read() + '\n</script>\n'
 open(OUT + 'ladiandice.html', 'w').write(out)
 print('page', len(out), 'art files', [os.path.getsize(OUT + f'art-{i}.js') for i in range(1, len(chunks) + 1)])
