@@ -207,29 +207,32 @@ const PINK_DICE = new Set(Object.keys(MONSTER_DICE).filter(n => DISTRICT.some(d 
 //   Rank I: as above.  Rank II: HP x1.3, every number +1, Blank becomes Sword 1.
 //   Rank III (veteran): HP x1.6, every number +1, Blank becomes Sword 2.
 const MONSTER_RANKS = { 1: { hp: 1, plus: 0, blank: null }, 2: { hp: 1.3, plus: 1, blank: 'Sword 1' }, 3: { hp: 1.6, plus: 1, blank: 'Sword 2' } };
+// Keywords (user, v103): reach M = Melee (only the first unit in a column) or R = Ranged (anyone, but the user needs an
+// ally standing in front of them, same column). H = Heavy (must hit the most HP it can reach), else L = Light (free pick).
+// area = a block of squares: a Melee area must start on a square nobody stands in front of; a Ranged one goes anywhere.
 const FOE_ACTIONS = {
-  Sword:    { attack: true,  verb: 'Slashes' },
-  Hammer:   { attack: true,  verb: 'Smashes', pierce: true },
-  Bow:      { attack: true,  verb: 'Shoots',  ranged: true },
-  Fire:     { attack: true,  verb: 'Burns',   ranged: true, element: 'Fire' },
-  Wave:     { attack: true,  verb: 'Floods',  row: true },
-  Backstab: { attack: true,  verb: 'Backstabs' },
-  Stun:     { attack: true,  verb: 'Stuns', stun: true }, // a pommel to the head: that hero doesn't roll next turn
-  Hit:      { attack: true,  verb: 'Hits' }, // old plain-number monsters
+  Sword:    { attack: true,  verb: 'Slashes', reach: 'M' },
+  Hammer:   { attack: true,  verb: 'Smashes', reach: 'M', heavy: true },  // the hammer means Heavy, everywhere
+  Bow:      { attack: true,  verb: 'Shoots',  reach: 'R', ranged: true },
+  Fire:     { attack: true,  verb: 'Burns',   reach: 'R', ranged: true, element: 'Fire' },
+  Wave:     { attack: true,  verb: 'Floods',  reach: 'R', row: true },
+  Backstab: { attack: true,  verb: 'Backstabs', reach: 'R' },              // goes for the weakest hero
+  Stun:     { attack: true,  verb: 'Stuns', reach: 'M', stun: true },     // that hero doesn't roll next turn
+  Hit:      { attack: true,  verb: 'Hits', reach: 'M' },                  // old plain-number monsters
   Heal:     { attack: false, verb: 'Heals' },
   Shield:   { attack: false, verb: 'Shields' },
   Rally:    { attack: false, verb: 'Rallies' },
   Steal:    { attack: false, verb: 'Steals' },
-  Seduce:   { attack: false, verb: 'Seduces', aims: true }, // that hero fights for them next turn, then comes back
-  Summon:   { attack: false, verb: 'Calls' },               // a District Worker joins: 50% a special one
-  Katana:   { attack: true,  verb: 'Slices', any: true },        // reaches anyone, backline included
-  Bash:     { attack: true,  verb: 'Bashes',  area: [1, 2] },    // the fist on a 1x2 strip: the target and the square beside it (v98)
-  Crush:    { attack: true,  verb: 'Crushes', area: [2, 2] },    // a 2x2 block of your board around the target
-  Smash:    { attack: true,  verb: 'Smashes', area: [2, 2] },    // same 2x2 fist (Stentor L2). The hammer face means a heavy hit, so not here
-  Quake:    { attack: true,  verb: 'Shakes', all: true },        // your whole 3x3 board
-  Poison:   { attack: false, verb: 'Poisons', aims: true },      // that hero's square turns to gas: N each turn to whoever stands there
-  Gas:      { attack: false, verb: 'Gasses' },                   // every square of your board gets +N gas
-  Suit:     { attack: false, verb: 'Suits up' },                 // the Stentor button
+  Seduce:   { attack: false, verb: 'Seduces', aims: true, reach: 'R' },   // that hero fights for them next turn, then comes back
+  Summon:   { attack: false, verb: 'Calls' },                             // a District Worker joins: 50% a special one
+  Katana:   { attack: true,  verb: 'Slices', reach: 'R', any: true },     // reaches anyone, backline included
+  Bash:     { attack: true,  verb: 'Bashes',  reach: 'M', area: [1, 2] }, // the fist on a 1x2 strip
+  Crush:    { attack: true,  verb: 'Crushes', reach: 'M', area: [2, 2] }, // a 2x2 block of your board
+  Smash:    { attack: true,  verb: 'Smashes', reach: 'M', area: [2, 2] }, // same 2x2 fist (Stentor L2)
+  Quake:    { attack: true,  verb: 'Shakes', all: true },                 // your whole 3x3 board
+  Poison:   { attack: false, verb: 'Poisons', aims: true, reach: 'R' },   // a square turns to gas, whoever is there is poisoned
+  Gas:      { attack: false, verb: 'Gasses' },                            // every square and every hero
+  Suit:     { attack: false, verb: 'Suits up' },                          // the Stentor button
   Blank:    { attack: false, verb: 'Does nothing' },
 };
 function parseFoeSide(str) {

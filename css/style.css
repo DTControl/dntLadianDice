@@ -2480,3 +2480,48 @@ body.jacha-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }
 .aim-zones rect.is-tox { fill: rgba(125, 255, 74, .14); stroke: #7dff4a; filter: drop-shadow(0 0 4px rgba(125, 255, 74, .8)); }
 .tk-tox { position: absolute; left: -2px; bottom: -2px; z-index: 5; pointer-events: none; padding: 1px 3px; border-radius: 3px;
   font: 700 max(9px, 7cqw)/1.1 var(--font-num, monospace); font-style: normal; color: #b6ff8a; background: #0b1a08ee; box-shadow: 0 0 0 1px #6ac040, 0 0 6px #4aff2a88; }
+
+/* ---- v103: keyword chips (gamey, colour-coded) and the Rules screen ---- */
+.kw { display: inline-grid; place-items: center; min-width: 1.45em; height: 1.45em; padding: 0 .18em; margin: 0 .12em; vertical-align: .05em;
+  font: 700 .82em/1 'Pixelify Sans', var(--font-num, monospace); font-style: normal; color: #120a04; border-radius: 3px; cursor: pointer;
+  box-shadow: inset 0 -2px 0 rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.6); text-shadow: none; }
+.kw.is-sm { font-size: .72em; cursor: default; }
+.kw-M { background: #ff9a3c; } .kw-R { background: #5fd0ff; } .kw-L { background: #ffd23a; } .kw-H { background: #ff4a4a; color: #fff; }
+.kw-A { background: #ffe680; outline: 1px dashed #b38600; outline-offset: -3px; } .kw-P { background: #7dff4a; } .kw-X { background: #a07850; color: #fff; }
+.kw-name { font: 700 1em/1 'Pixelify Sans', monospace; margin-right: .4em; }
+.kw-t-M { color: #ff9a3c; } .kw-t-R { color: #5fd0ff; } .kw-t-L { color: #ffd23a; } .kw-t-H { color: #ff5a5a; } .kw-t-A { color: #ffe680; } .kw-t-P { color: #7dff4a; } .kw-t-X { color: #c89a70; }
+.ru-ov { z-index: 70; align-items: flex-start; overflow-y: auto; }
+.ru { position: relative; width: min(94vw, 520px); margin: 14px auto 40px; padding: 18px 16px 20px; background: linear-gradient(#1c120c, #120b07); border: 2px solid var(--gold-dark, #8a6a2a);
+  border-radius: 6px; box-shadow: 0 0 0 1px #000, 0 18px 50px #000; color: #efe3cf; font-size: 14px; line-height: 1.45; }
+.ru-title { margin: 0 0 6px; font: 400 clamp(26px, 8vw, 38px)/1 'Jacquard 24', 'VT323', monospace; color: #ffe9a0; text-shadow: 2px 2px 0 #000; }
+.ru-lead { margin: 0 0 10px; color: #d8c8b0; }
+.ru-legend { list-style: none; margin: 0 0 6px; padding: 8px; display: grid; gap: 6px; background: #0b0705; border: 1px solid #3a2a1a; border-radius: 4px; }
+.ru-legend li { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 2px 4px; }
+.ru-legend li span { color: #cbbba3; font-size: 12.5px; }
+.ru-sec { margin-top: 14px; padding-top: 10px; border-top: 1px solid #3a2a1a; }
+.ru-sec h3 { margin: 0 0 6px; font: 700 18px/1.1 'Pixelify Sans', monospace; color: #fff2d6; }
+.ru-sec p { margin: 6px 0; }
+.ru-done { display: block; margin: 18px auto 0; }
+.rb { margin: 8px auto; width: min(100%, 210px); }
+.rb-grid { display: grid; gap: 3px; padding: 6px; background: #1d3a14; border: 2px solid #8a6a2a; border-radius: 4px; }
+.rb.is-foe .rb-grid { background: #2a1d14; }
+.rb-row { display: grid; grid-template-columns: 34px repeat(3, 1fr); gap: 3px; align-items: center; }
+.rb-lab { font: 700 9px/1 var(--font-num, monospace); font-style: normal; color: #b8d8a0; text-transform: uppercase; }
+.rb-cell { position: relative; aspect-ratio: 1; border-radius: 3px; background: #2f5a20; box-shadow: inset 0 0 0 1px #0006; overflow: hidden; }
+.rb.is-foe .rb-cell { background: #4a3626; }
+.rb-cell img { position: absolute; inset: 8%; width: 84%; height: 84%; object-fit: cover; border-radius: 3px; box-shadow: 0 0 0 1px #000; }
+.rb-cell.is-front { box-shadow: inset 0 0 0 2px #ffe9a0; }
+.rb-cell.is-hit { box-shadow: inset 0 0 0 3px #7dff4a, 0 0 10px #7dff4a88; }
+.rb-cell.is-safe img { filter: grayscale(.7) brightness(.65); }
+.rb-cell.is-light { box-shadow: inset 0 0 0 3px #ffd23a; }
+.rb-cell.is-heavy { box-shadow: inset 0 0 0 3px #ff4a4a, 0 0 12px #ff4a4a88; }
+.rb-cell.is-area { background: #6a5a14; box-shadow: inset 0 0 0 3px #ffd23a; }
+.rb-cell.is-tox { background: #2c6a14; box-shadow: inset 0 0 0 3px #7dff4a; }
+.rb-mark { position: absolute; right: 2px; bottom: 1px; z-index: 2; font: 700 12px/1 'Pixelify Sans', monospace; font-style: normal; color: #fff; text-shadow: 1px 1px 0 #000, 0 0 4px #000; }
+.rb-cell.is-anchor .rb-mark { inset: 0; display: grid; place-items: center; font-size: 22px; color: #ffe680; }
+.rb-hp { position: absolute; left: 2px; top: 2px; z-index: 2; font: 700 10px/1 var(--font-num, monospace); color: #fff; background: #000a; padding: 1px 2px; border-radius: 2px; }
+.rb figcaption, .rb > figcaption { margin-top: 4px; font-size: 12px; color: #bba98f; text-align: center; }
+.monster .kw, .hc-caption .kw { font-size: .78em; }
+/* chips keep their own ink inside captions and hints (those style every <b>) */
+b.kw { color: #120a04 !important; font-variant: normal !important; text-transform: none !important; letter-spacing: 0 !important; font-family: 'Pixelify Sans', monospace !important; }
+b.kw.kw-H, b.kw.kw-X { color: #fff !important; }
