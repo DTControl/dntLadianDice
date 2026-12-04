@@ -111,10 +111,22 @@ function buildEvs() {
   <div class="evs-dark"></div>`;
   el._act = state.act;
   document.body.classList.add('evs-on');
-  requestAnimationFrame(() => el.classList.add('is-open'));
+  requestAnimationFrame(() => { el.classList.add('is-open'); evsFit(); });
+  setTimeout(evsFit, 600); // after the web fonts settle
   evsTeamFaces();
   setTimeout(() => evsBeat(0), 450);
 }
+// PC: the layout is drawn at its natural size, then zoomed so it fills the window (phones keep 1:1).
+function evsFit() {
+  const col = document.querySelector('#evs .evs-col'); if (!col) return;
+  col.style.zoom = '';
+  if (innerWidth < 600) return;
+  const top = col.getBoundingClientRect().top;
+  const h = Math.max(...[...col.children].map(c => c.getBoundingClientRect().bottom)) - top + 18, w = col.offsetWidth;
+  const z = Math.max(1, Math.min(2.4, (innerHeight - 4) / h, (innerWidth - 24) / w));
+  col.style.zoom = z.toFixed(3);
+}
+addEventListener('resize', () => { if (state.actStart) evsFit(); });
 function evsTeamFaces() {
   const f = document.querySelector('#evs .evs-team-faces');
   if (f) f.innerHTML = livingHeroes().map(h => portraitHtml(h)).join('');

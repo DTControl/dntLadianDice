@@ -2220,9 +2220,9 @@ body.evs-on #app > #overlays, body.team-on #app > #overlays { z-index: 80; }
 .tm-grave span { font-size: 10px; color: var(--muted); }
 .tm-done { margin-top: auto; min-height: 48px; flex: none !important; }
 @media (prefers-reduced-motion: reduce) { .evs-guard, .evs.has-gift .evs-guard { animation: none; opacity: 1; transform: none; } .evs.is-whisper .evs-frame, .tm-item.is-sel { animation: none; } }
-/* wide screens: story on the left, the choice on the right, so "Yes ma'am" never needs a scroll */
-@media (min-width: 900px) {
-  .evs-col { max-width: 980px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 18px; align-content: start; }
+/* wide (landscape) screens: story on the left, the choice on the right. Tall windows keep the phone layout, zoomed to fit. */
+@media (min-width: 900px) and (min-aspect-ratio: 23/20) {
+  .evs-col { max-width: 980px; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 18px; align-content: start; }
   .evs-pano { grid-column: 1 / 3; height: 150px; }
   .evs-story { grid-column: 1; grid-row: 2; }
   .evs-choice { grid-column: 2; grid-row: 2 / 4; align-self: start; margin: 4px 14px 0 0; }
