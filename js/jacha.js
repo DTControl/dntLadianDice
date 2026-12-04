@@ -23,9 +23,10 @@ function jcStock() {
   while (gear.length < 2 && gearKeys.length) gear.push({ kind: 'gear', key: gearKeys.splice(Math.floor(Math.random() * gearKeys.length), 1)[0] });
   return shuffle([...bag, ...gear]).map(x => ({ ...x, sold: false }));
 }
-function openJacha() {
-  state.jacha = { stage: 'walk', items: jcStock(), sel: null };
-  state.phase = 'jacha';
+// opts.preview (the Animations tab): nothing is bought for real and the run isn't touched; opts.done runs when he's gone.
+function openJacha(opts = {}) {
+  state.jacha = { stage: 'walk', items: jcStock(), sel: null, preview: !!opts.preview, done: opts.done || null, phase: state.phase };
+  if (!opts.preview) state.phase = 'jacha';
   jcBuild(); render();
   if (INSTANT || reduced()) return jcShop();
   Sfx.rumble && Sfx.rumble();
@@ -100,17 +101,20 @@ function jcDeal() {
   const j = state.jacha; const it = j && j.sel != null && j.items[j.sel];
   if (!it || it.sold) return;
   const price = jcPrice(it);
-  if (state.gold < price) { Sfx.cancel && Sfx.cancel(); return jcType('.jc-sign .jc-say', JACHA.broke, 30); }
-  state.gold -= price; it.sold = true;
-  if (it.kind === 'gear') (state.stash = state.stash || []).push(it.key); else state.bag[it.key] = (state.bag[it.key] || 0) + 1;
-  log(`Bought ${jcDef(it).name} from N. Jacha for ${price} gold.`);
+  if (!j.preview && state.gold < price) { Sfx.cancel && Sfx.cancel(); return jcType('.jc-sign .jc-say', JACHA.broke, 30); }
+  it.sold = true;
+  if (!j.preview) {
+    state.gold -= price;
+    if (it.kind === 'gear') (state.stash = state.stash || []).push(it.key); else state.bag[it.key] = (state.bag[it.key] || 0) + 1;
+    log(`Bought ${jcDef(it).name} from N. Jacha for ${price} gold.`);
+  }
   const slot = document.querySelectorAll('#jacha .jc-slot')[j.sel];
   if (slot) { slot.classList.remove('is-sel'); slot.classList.add('is-sold'); }
   j.sel = null;
   document.querySelector('#jacha .jc-deal').disabled = true;
   document.querySelector('#jacha .jc-gold b').textContent = state.gold;
   Sfx.block && Sfx.block(); Sfx.pop(4);
-  saveRun();
+  if (!j.preview) saveRun();
   jcType('.jc-sign .jc-say', pick(JACHA.sold), 30);
 }
 function jcBack() {
@@ -119,7 +123,7 @@ function jcBack() {
   jcType('.jc-sign .jc-say', JACHA.bye, 26);
   setTimeout(() => {
     $('jacha').classList.add('is-leaving');
-    setTimeout(() => { closeJacha(); eventDone(); }, INSTANT ? 0 : 650);
+    setTimeout(() => { const pv = j.preview, done = j.done; closeJacha(); if (pv) { if (done) done(); } else eventDone(); }, INSTANT ? 0 : 650);
   }, INSTANT ? 0 : 1400);
 }
 function closeJacha() {

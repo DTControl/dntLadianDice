@@ -2244,19 +2244,19 @@ body.evs-on #app > #overlays, body.team-on #app > #overlays { z-index: 80; }
 /* Team screen: the playing field (same 3x3 as the fight) */
 .tb { display: flex; flex-direction: column; gap: 6px; padding: 10px; background: linear-gradient(180deg, #2c4a22, #1c3315); border: 2px solid var(--gold-dark); box-shadow: 0 0 0 2px #0b0705, inset 0 0 24px #0008; }
 .tb-foe { text-align: center; font: 700 10px/1 var(--font-body); letter-spacing: .18em; text-transform: uppercase; color: #ff9a84; text-shadow: 0 1px 0 #000; }
-.tb-row { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 6px; }
-.tb-label { font: 700 10px/1.1 var(--font-display); color: var(--gold-hi); text-transform: uppercase; letter-spacing: .04em; text-shadow: 0 1px 0 #000; }
-.tb-label b { font-family: var(--font-num); color: var(--fg); }
-.tb-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.tb-cell { position: relative; aspect-ratio: 1.05; padding: 4px 2px 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
+.tb .tb-row { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 6px; }
+.tb .tb-label { font: 700 10px/1.1 var(--font-display); color: var(--gold-hi); text-transform: uppercase; letter-spacing: .04em; text-shadow: 0 1px 0 #000; }
+.tb .tb-label b { font-family: var(--font-num); color: var(--fg); }
+.tb .tb-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tb .tb-cell { position: relative; aspect-ratio: 1.05; padding: 4px 2px 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
   background: #0d1a0bb3; border: 2px dashed #5a7a44; transition: transform .15s, border-color .15s; }
-.tb-cell:disabled { cursor: default; }
-.tb-cell.has-unit { border: 2px solid var(--gold-dark); background: #140d08e6; }
-.tb-cell .portrait { width: 64%; height: auto; aspect-ratio: 1; --pf: 44px; }
-.tb-cell b { font: 700 10px/1 var(--font-display); color: var(--fg); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
-.tb-cell.is-target { border-color: var(--gold-hi); background: #2a2410cc; }
-.tb-cell.is-pick { border-color: #fff0b8; box-shadow: 0 0 0 2px #0b0705, 0 0 14px 3px #ffd98a99; transform: translate3d(0, -3px, 0) scale(1.04); z-index: 1; }
-.tb-warn { color: #ff8a74; }
+.tb .tb-cell:disabled { cursor: default; }
+.tb .tb-cell.has-unit { border: 2px solid var(--gold-dark); background: #140d08e6; }
+.tb .tb-cell .portrait { width: 64%; height: auto; aspect-ratio: 1; --pf: 44px; }
+.tb .tb-cell b { font: 700 10px/1 var(--font-display); color: var(--fg); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+.tb .tb-cell.is-target { border-color: var(--gold-hi); background: #2a2410cc; }
+.tb .tb-cell.is-pick { border-color: #fff0b8; box-shadow: 0 0 0 2px #0b0705, 0 0 14px 3px #ffd98a99; transform: translate3d(0, -3px, 0) scale(1.04); z-index: 1; }
+.tb .tb-warn { color: #ff8a74; }
 body.evs-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }
 
 /* scenes v3: the title lingers, then fades; a blurred secret; heroes to pick on the table; placing a newcomer */
@@ -2308,7 +2308,7 @@ body.evs-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }
 .tm-done.is-off { filter: saturate(.3) brightness(.75); font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .tb-cell.tb-new, .tb-dock.is-nudge .tb-plat { animation: none; } }
 .drag-ghost.tb-cell { position: fixed; left: 0; top: 0; margin: 0; z-index: 9999; pointer-events: none; animation: none; opacity: .95; box-shadow: 0 12px 24px #000c; }
-.tb-cell.is-over, .tb-cell.has-unit.is-over { border-color: #fff3c4; background: #4a3c14cc; }
+.tb .tb-cell.is-over, .tb .tb-cell.has-unit.is-over { border-color: #fff3c4; background: #4a3c14cc; }
 .tb-cell.is-dragging { opacity: .35; }
 .trash-can.tb-trash.is-over { border-color: #e2584a; }
 

@@ -3816,6 +3816,7 @@ function screenHtml() {
 const COL_TABS = [['heroes', 'Heroes', 'people'], ['pawns', 'Pawns', 'die'], ['enemies', 'Enemies', 'swords'], ['items', 'Items', 'potion'], ['anims', 'Animations', 'star']];
 // The animation archive: every big animation, one tap from playing, with a made-up scenario so you never have to roll for it.
 const ANIMS = [
+  { id: 'jacha', group: 'Events', name: "N. Jacha's Secret Emporium", note: 'He walks up out of the rain, then opens his briefcase. Preview: buying costs nothing.', pic: 'art/jacha/face.jpg' },
   { id: 'aelita_special', group: "Aelita Braum's District", name: 'Aelita calls a special worker', note: 'Her Summon side lands on the 50%: Owa, Kaho or Mano (random).', pic: 'art/cards/aelita_call.jpg' },
   { id: 'aelita_normal', group: "Aelita Braum's District", name: 'Aelita calls a normal worker', note: 'A Bouncer, Hostess or Teller. Less fluff.', pic: 'art/cards/district_bar.jpg' },
   { id: 'sge_normal', group: 'Laedina Lolar', name: 'Recruit SGE member', note: 'A normal SGE pull from the palace.', pic: 'art/cards/sge_palace.jpg' },
@@ -3859,6 +3860,7 @@ async function playAnim(id) {
     } else if (id === 'book') await new Promise(done => Cine.book(done));
     else if (/^act\d/.test(id)) { const n = +id.slice(3); await new Promise(done => Cine.has(n) ? Cine.act(n, done) : Cine.title(n, done)); }
     else if (/^title\d/.test(id)) { const n = +id.slice(5); await new Promise(done => Cine.title(n, done)); }
+    else if (id === 'jacha') { state.anim = false; await new Promise(done => openJacha({ preview: true, done })); }
   } finally { state.anim = false; render(); }
 }
 function heroShowcase() {
