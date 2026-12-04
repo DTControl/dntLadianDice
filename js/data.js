@@ -75,6 +75,8 @@ const PAWN_ROWS = [
   ['Undead Knight', 'Pawn',        'Undead',  30, 3, 'd6', ['Blank', 'Blank', 'Blank', 'Shield 2', 'Shield 2', 'Damage 1'], 'Holds the line: two shields, one small hit.'],
   ['Undead Horse',  'Pawn',        'Undead',  15, 2, 'd6', ['Blank', 'Blank', 'Blank', 'Blank', 'Charge 2', 'Charge 2'], 'Charge: 2 to a whole column, and 2 to itself. Usually its last ride.'],
   ['Undead Caster', 'Pawn',        'Undead',  25, 2, 'd6', ['Blank', 'Blank', 'Evil 1', 'Empower 1', 'Empower 1', 'Empower 1'], 'Evil bolt and three Empowers. You listed 3 blanks + 1 + 3 = 7 sides, so it has 2 blanks.'],
+  // The Snoopo Brothers' Head of Labor (user, 2026-12-04): a horse you escort for one fight. 2 HP is the user's; the sides are Claude's placeholders.
+  ['Head of Labor', 'Special pawn', 'Snoopo', 1, 2, 'd6', ['Blank', 'Blank', 'Blank', 'Shield 1', 'Shield 1', 'Heal 1'], 'The Snoopo Brothers\' horse. Escort him through one fight: alive at the end, they pay 25 gold. Can\'t be sent home.'],
   ['Luke Simitar', 'Special pawn', 'LadTown', 1, 10, 'd6', ['Damage 3', 'Damage 3', 'Stun 2', 'Heal 3', 'Blank', 'Blank'], 'Fighter of LadTown. Met as an enemy with two thugs; some shops hire him out. Stun: hit, and that monster loses its turn.'],
   // SGE special pawns (user, 2026-12-03): 10% of SGE pulls, 2% each. HP and the odd filler side are Claude's placeholders.
   ['Grey',          'Special pawn', 'SGE', 2, 4, 'd6', ['Crossbow 1', 'Crossbow 1', 'Crossbow 2', 'Stealth', 'Stealth', 'Stab 4'], 'Rogue. Low HP, a weak crossbow that reaches the back row, two Stealth sides, and Stab: 4 damage to anyone, back row included.'],
@@ -335,8 +337,8 @@ const EVENT_CARDS = [
   // (a detour: the route doesn't move). Event 1 is the user's (2026-12-04); its text is Claude's placeholder.
   [1, 'crossroads', 'LadTown', 'An afternoon in LadTown', 'Euler is buried in her reports. The rain eases off and the streets of LadTown are yours for a while. What now?', 'Hunt criminal bounties (fight)', 'Explore LadTown', 'Rest and heal everyone', 'fight1'],
 ];
-// LadTown exploration: what "Explore LadTown" can lead to. Only N. Jacha so far.
-const EXPLORE_POOL = { 1: ['jacha'] };
+// LadTown exploration: what "Explore LadTown" can lead to: N. Jacha's shop or the Snoopo Brothers' contract (js/snoopo.js).
+const EXPLORE_POOL = { 1: ['jacha', 'snoopo'] };
 // Act scenes (full-screen, js/actstart.js): the act's quest-giver, and the scenes you come back to her for.
 // Every act hands over 2 Ladian guards (RULES.startingPawns) in its 'start' scene. Mood = which portrait shows.
 // A beat is one line. [pause] in a line = a short stop while typing. show = what lands on the table with that line
@@ -531,6 +533,7 @@ const HERO_LOOKS = {
     passive: { id: 'undeadBoost', name: 'Lord of the Dead', text: 'His sides get +1 for every undead on the field, his and the enemy\'s (up to +14).' } },
   'Rodrik':  { color: '#1d5f8e', fullName: 'Rodrik Redwall', portrait: 'art/rodrik.png', dieStyle: 'rodrik', ultimate: 'Tentacle Slam 3' },
   'Kichiro': { color: '#8a6414', fullName: 'Ezume Kichiro', portrait: 'art/kichiro.png', dieStyle: 'kichiro', ultimate: 'Rewrite Fate' },
+  'Head of Labor': { color: '#5a3a8a', portrait: 'art/snoopo/horse_face.jpg', card: 'art/snoopo/horse.jpg', role: 'Escort' },
   'Luke Simitar': { color: '#8a4a1e', portrait: 'art/lukesimitar.png', dieStyle: 'luke' },
   'Kalius':  { color: '#b8501a', fullName: 'Kalius Rainiac', portrait: 'art/kalius.png', dieStyle: 'kalius', ultimate: 'Poison Vial 4' },
   'Dundee':  { color: '#3a6a22', fullName: 'Dundee', portrait: 'art/dundee.png', dieStyle: 'dundee', ultimate: 'Chomp 7' },

@@ -60,7 +60,7 @@ $app.innerHTML = `
   <p class="hint-bar" id="hint"></p>
   <svg class="aims" id="aims" aria-hidden="true"></svg>
   <div id="screen"></div>
-  <div id="evs" class="evs"></div><div id="jacha" class="jacha"></div>
+  <div id="evs" class="evs"></div><div id="jacha" class="jacha"></div><div id="snoopo" class="snoopo"></div>
   <div id="teamScr" class="team-scr"></div>
   <div id="overlays"></div>`;
 Tray.init(document.getElementById('tray'));
@@ -159,6 +159,7 @@ function newRun() {
   state.using = null;
   state.fight = 0; state.fightInAct = 0;
   state.detour = false; if (typeof closeJacha === 'function') closeJacha();
+  state.snoopoJob = null; if (typeof closeSnoopo === 'function') closeSnoopo();
   state.chosen = {}; state.sold = []; state.stash = []; state.dock = []; state.actStart = null; state.team = null; state.seenEvents = []; state.met = {}; state.luke = null; state.aelita = null;
   state.gold = GOLD.start;
   state.monsters = [];
@@ -340,6 +341,7 @@ function fightGold() {
 // After a won fight: gold, then the hero choice (if this is the spot for it), then a reward, then the map.
 function afterWin() {
   if (state.testMode) return openTest(); // test fights go back to the setup
+  if (state.snoopoJob) return snoopoOutcome(); // the Snoopo Brothers pay up (or sulk), then the reward
   if (state.luke && state.monsters.some(m => m.name === 'Luke Simitar')) { state.luke.beaten = true; log('Luke Simitar is beaten. He might turn up in a shop later, looking for work.'); }
   const key = `${state.act}:${state.fightInAct}`;
   if (!state.detour && state.fightInAct === 1 && state.fightKind === 'fight' && !state.chosen[key] && sceneDef('afterFight1')) { // back to Euler: she picks a teammate with you
@@ -469,6 +471,7 @@ function openExplore() {
   const id = pick(EXPLORE_POOL[state.act] || ['jacha']);
   state.event = null;
   if (id === 'jacha') return openJacha();
+  if (id === 'snoopo') return openSnoopo();
   eventDone();
 }
 function eventDone(title, text, icon) {
@@ -751,7 +754,7 @@ function loadRun() {
     // sides and mods come from the current data, so a sheet change applies to old saves too
     for (const h of [...d.heroes, ...(d.fallen || [])]) if (h.undeadKind) ensureUndeadDef(h.undeadKind); // raised enemies need their party version back
     const fresh = h => { const lv = HEROES[h.hero] && HEROES[h.hero].levels[h.level]; return lv ? { ...h, sides: lv.sides, mods: lv.mods, roll: null } : null; };
-    state.heroes = d.heroes.map(fresh).filter(Boolean);
+    state.heroes = d.heroes.map(fresh).filter(h => h && !h.escort); // an escort only lives for its one fight
     state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
     if (!d.route) return false; // a save from before LadTown
     Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, stash: d.stash || [], dock: (d.dock || []).map(fresh).filter(Boolean), actStart: d.actStart || null, luke: d.luke || null, aelita: d.aelita || null, fallenFoes: d.fallenFoes || [] });
@@ -797,6 +800,7 @@ function pickMonsters() {
   if (state.fightKind === 'mid') return monstersInGroup(act.midBoss);
   if (state.fightKind === 'boss') return monstersInGroup(act.boss);
   if (state.fightKind === 'zaza') return monstersInGroup('Team Zaza');
+  if (state.fightKind === 'snoopo') { const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name)); return Array.from({ length: SNOOPO.foes }, () => pick(crooks)); } // the escort: 3 random criminals
   const enc = ENCOUNTERS.filter(e => e.act === act.act).find(e => e.fight === state.smallFight) || ENCOUNTERS.filter(e => e.act === act.act).slice(-1)[0];
   const mine = MONSTERS.filter(m => m.act === act.act);
   // A crew that fits this fight, made only of kinds you haven't already beaten 3 times.
@@ -852,7 +856,7 @@ function setupFight() {
   state.hits = {}; state.heals = {}; state.zones = {}; state.pzones = {}; state.charmSpots = {}; state.awayFoes = [];
   state.heroes.forEach(h => { h.tox = 0; }); // poison stays for the fight, not the run
   Tray.clear();
-  const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ' }[state.fightKind] || '';
+  const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ', snoopo: 'Escort job! ' }[state.fightKind] || '';
   log(`${title}Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
   render();
   // No formation step: the party stands where the Team screen put them. (Test fights keep it; a broken formation too.)
@@ -915,6 +919,9 @@ function tryMove(change) {
   }
   render();
 }
+
+// Lost: nobody left but an escort (the Snoopo horse can't win a fight alone). A TPK is a defeat.
+const wiped = () => !livingHeroes().some(h => !h.escort);
 
 function startFight() {
   if (formationProblem()) return;
@@ -2277,7 +2284,7 @@ async function endTurn() {
   if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); livingMonsters().filter(x => zoneAt(x) > 0 || x.tox > 0).forEach(m => poisonOne(m)); state.hits = {}; } else await burnTick();
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); }
   await charmedAct(); // the seduced use their die for the other side first
-  if (!livingHeroes().length) { state.phase = 'lost'; if (!state.testMode) clearSave(); return render(); }
+  if (wiped()) { state.phase = 'lost'; if (!state.testMode) clearSave(); return render(); }
   for (const m of livingMonsters()) {
     if (!m.intent) continue; // joined this turn: rolls next turn
     if (fleeing.has(m.id) && zoneAt(m) && fleeCell(m) != null) {
@@ -2408,12 +2415,12 @@ async function endTurn() {
     }
     sweepCommanders();
     if (!INSTANT) { render(); await pause(550); }
-    if (!livingHeroes().length) break;
+    if (wiped()) break;
   }
   if (livingHeroes().some(h => h.tox > 0) || (livingHeroes().length && state.pzones && Object.keys(state.pzones).length)) await pzoneTick();
   state.hits = {};
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); } // they beat themselves
-  if (!livingHeroes().length) {
+  if (wiped()) {
     state.phase = 'lost';
     if (!state.testMode) clearSave();
     render();
@@ -3634,7 +3641,7 @@ function sideHeroUpdate() {
   const key = stars.map(h => h.id + (h.suit ? 's' : '')).join(',');
   if (el._key !== key) {
     el._key = key;
-    el.innerHTML = foes.length ? foes.map((m, i) => `<div class="sh-fig is-foe" data-id="${m.id}" style="--i:${i};--n:${foes.length};--pc:${MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt}"><img src="${art(foeCardArt(m))}" alt=""><b>${m.suit ? STENTOR_SUIT.name : m.name}</b></div>`).join('') : stars.map((h, i) => {
+    el.innerHTML = foes.length ? foes.map((m, i) => `<div class="sh-fig is-foe" data-id="${m.id}" style="--i:${i};--n:${foes.length};--pc:${MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt}"><img src="${art(foeCardArt(m))}" alt=""><b>${m.name}</b></div>`).join('') : stars.map((h, i) => {
       const def = HEROES[h.hero], pic = def.card || h.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
       return `<div class="sh-fig${def.card ? '' : ' is-px'}" data-id="${h.id}" style="--i:${i};--n:${stars.length};--pc:${def.color}">${pic ? `<img src="${art(pic)}" alt="">` : ''}<b>${h.nick || h.name}</b><span class="sh-kept">Kept</span></div>`;
     }).join('');
@@ -3846,7 +3853,7 @@ const foeCardSides = fs => fs.map(sd => ({ ...sd, foe: true, face: foeFaceArt(sd
 function foeCardMember(m) {
   const key = m && foeViewDef(m.name); if (!key) return null;
   const b = previewMember(key); if (!b) return null;
-  return { ...b, name: m.suit ? `${m.name} · ${STENTOR_SUIT.name}` : m.name, hp: m.hp, maxHp: m.maxHp, sides: m.sides ? foeCardSides(m.sides) : b.sides,
+  return { ...b, name: m.name, hp: m.hp, maxHp: m.maxHp, sides: m.sides ? foeCardSides(m.sides) : b.sides,
     portrait: m.portrait || b.portrait, card: foeCardArt(m), row: m.row === 'back' ? 'back' : 'front' };
 }
 // The card on screen: a hero of yours, a monster in the fight, or a preview from a group page.
@@ -4084,6 +4091,7 @@ const COL_TABS = [['heroes', 'Heroes', 'people'], ['pawns', 'Pawns', 'die'], ['e
 // The animation archive: every big animation, one tap from playing, with a made-up scenario so you never have to roll for it.
 const ANIMS = [
   { id: 'stentor', group: 'Ultimates', name: 'Stentor suit-up', note: 'One of the duo hits the blue button: full portrait, "For my homeland...", smoke, the suit.', pic: 'art/monsters/stentor_l2.jpg' },
+  { id: 'snoopo', group: 'Events', name: "The Snoopo Brothers' contract", note: 'Brogo and Droggo roll in, tip you 5 gold and offer a job. Preview: no gold, no fight.', pic: 'art/snoopo/brothers.jpg' },
   { id: 'jacha', group: 'Events', name: "N. Jacha's Secret Emporium", note: 'He walks up out of the rain, then opens his briefcase. Preview: buying costs nothing.', pic: 'art/jacha/face.jpg' },
   { id: 'aelita_special', group: "Aelita Braum's District", name: 'Aelita calls a special worker', note: 'Her Summon side lands on the 50%: Owa, Kaho or Mano (random).', pic: 'art/cards/aelita_call.jpg' },
   { id: 'aelita_normal', group: "Aelita Braum's District", name: 'Aelita calls a normal worker', note: 'A Bouncer, Hostess or Teller. Less fluff.', pic: 'art/cards/district_bar.jpg' },
@@ -4130,6 +4138,7 @@ async function playAnim(id) {
     else if (/^title\d/.test(id)) { const n = +id.slice(5); await new Promise(done => Cine.title(n, done)); }
     else if (id === 'stentor') await stentorUlt(pick(['Geopolitical', 'Stratosphere']), null, null);
     else if (id === 'jacha') { state.anim = false; await new Promise(done => openJacha({ preview: true, done })); }
+    else if (id === 'snoopo') { state.anim = false; await new Promise(done => openSnoopo({ preview: true, done })); }
   } finally { state.anim = false; render(); }
 }
 function heroShowcase() {
@@ -4429,6 +4438,8 @@ $app.addEventListener('click', e => {
     case 'jcDeal': return jcDeal();
     case 'jcBack': return jcBack();
     case 'jcSkip': return jcSkip();
+    case 'snTap': return snTap();
+    case 'snSkip': return snSkip();
     case 'evsPick': return evsPick(id);
     case 'team': return openTeam();
     case 'closeTeam': return closeTeam();

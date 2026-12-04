@@ -2525,3 +2525,49 @@ body.jacha-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }
 /* chips keep their own ink inside captions and hints (those style every <b>) */
 b.kw { color: #120a04 !important; font-variant: normal !important; text-transform: none !important; letter-spacing: 0 !important; font-family: 'Pixelify Sans', monospace !important; }
 b.kw.kw-H, b.kw.kw-X { color: #fff !important; }
+
+/* v105: Rules close button: a small square in the corner, the title keeps clear of it */
+.ru .hc-close { top: 10px; right: 10px; width: 34px; height: 34px; min-width: 0; min-height: 0; font-size: 16px; }
+.ru > h2, .ru > h1, .ru .ru-title { padding-right: 44px; }
+
+/* ===== The Snoopo Brothers' contract (js/snoopo.js): a talking scene over their art ===== */
+#app > #snoopo.snoopo { position: fixed; inset: 0; z-index: 62; background: #050308; visibility: hidden; opacity: 0; transition: opacity .5s ease, visibility 0s .5s; overflow: hidden; }
+#app > #snoopo.snoopo.is-open { visibility: visible; opacity: 1; transition: opacity .5s ease; }
+#app > #snoopo.snoopo.is-leaving { opacity: 0; }
+body.snoopo-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }
+.sn-col { position: relative; height: 100%; max-height: 100dvh; aspect-ratio: 2 / 3; max-width: 100vw; margin: 0 auto; overflow: hidden; container-type: size; cursor: pointer; user-select: none; }
+.sn-art { position: absolute; inset: 0; transform: scale(1.04); transition: transform 1.4s cubic-bezier(.25, .8, .25, 1); will-change: transform; }
+.sn-art img { width: 100%; height: 100%; object-fit: cover; display: block; animation: sn-rise 2.2s cubic-bezier(.2, .8, .2, 1) both; will-change: transform, opacity; }
+@keyframes sn-rise { from { opacity: 0; transform: translate3d(0, 9%, 0) scale(1.28); } 55% { opacity: 1; } to { opacity: 1; transform: none; } }
+/* the camera drifts to whoever is talking; the other brother sinks into shadow */
+.snoopo[data-speak="l"] .sn-art { transform: translate3d(7%, 2%, 0) scale(1.16); }
+.snoopo[data-speak="r"] .sn-art { transform: translate3d(-7%, 2%, 0) scale(1.16); }
+.sn-art::before, .sn-art::after { content: ''; position: absolute; top: 0; bottom: 0;  z-index: 1; width: 55%; opacity: 0; transition: opacity .8s ease; pointer-events: none; }
+.sn-art::before { left: 0; background: linear-gradient(90deg, #05030ae0, #05030a90 70%, #05030a00); }
+.sn-art::after { right: 0; background: linear-gradient(270deg, #05030ae0, #05030a90 70%, #05030a00); }
+.snoopo[data-speak="l"] .sn-art::after, .snoopo[data-speak="r"] .sn-art::before { opacity: .75; }
+.sn-vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 60% at 50% 40%, #0000 50%, #05030ab0 100%), linear-gradient(#0000 55%, #05030ae8 88%); }
+.snoopo.is-sad .sn-vig { background: radial-gradient(ellipse 80% 60% at 50% 40%, #0a1a3a40 30%, #05030ad0 100%), linear-gradient(#0a14304a, #05030af0 88%); }
+.snoopo.is-happy .sn-vig { background: radial-gradient(ellipse 70% 50% at 50% 42%, #ffcf5a2e 0, #0000 60%, #05030ab0 100%), linear-gradient(#0000 55%, #05030ae8 88%); }
+.snoopo.is-sad .sn-art img { opacity: .78; }
+.sn-gold { position: absolute; top: 2.5cqh; right: 3cqw; z-index: 3; }
+.sn-gold.is-pop { animation: sn-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes sn-pop { 40% { transform: scale(1.25); } }
+.sn-box { position: absolute; left: 4cqw; right: 4cqw; bottom: 4cqh; z-index: 3; min-height: 17cqh; padding: 5.5cqw 5cqw 4cqw; box-sizing: border-box;
+  background: linear-gradient(#1d0f2ef2, #0e0718f2); border: 2px solid #d9a640; border-radius: 8px; box-shadow: 0 0 0 2px #3a1f0a, 0 10px 30px #000c;
+  opacity: 0; transform: translate3d(0, 20%, 0); transition: opacity .45s ease, transform .55s cubic-bezier(.2, 1.2, .4, 1); }
+.sn-box.is-on { opacity: 1; transform: none; }
+.sn-name { position: absolute; left: 4cqw; top: 0; transform: translateY(-55%); padding: 1cqw 3.5cqw; background: var(--sc, #9a4ad8); color: #fff6dc; border: 2px solid #f2c25a; border-radius: 4px;
+  font: 700 clamp(13px, 4.4cqw, 22px)/1 'Pixelify Sans', var(--font-num); text-shadow: 0 2px 0 #0008; letter-spacing: .04em; }
+.sn-say { margin: 0; min-height: 3.6em; color: #f7ecd6; font: 600 clamp(14px, 4.2cqw, 21px)/1.35 'Pixelify Sans', var(--font-num); text-shadow: 0 2px 0 #000; }
+.sn-next { position: absolute; right: 3.5cqw; bottom: 2cqw; color: #f2c25a; font-style: normal; animation: sn-blink 1s ease-in-out infinite; }
+@keyframes sn-blink { 50% { opacity: .2; } }
+.sn-skip { position: absolute; top: 2.5cqh; left: 3cqw; z-index: 4; border: 1px solid #d9a64099; background: #0e0718b0; color: #f2c25a; font: 600 12px/1 var(--font-num); padding: 7px 10px; border-radius: 4px; cursor: pointer; }
+.sn-coin { position: absolute; left: 0; top: 0; z-index: 5; width: 26px; height: 26px; margin: -13px 0 0 -13px; color: #ffd23a; pointer-events: none; will-change: transform, opacity; filter: drop-shadow(0 0 4px #ffcf5a); }
+.sn-coin svg, .sn-coin img { width: 100%; height: 100%; }
+.sn-plus { position: absolute; left: 50%; top: 40%; z-index: 5; display: flex; align-items: center; gap: 6px; color: #ffd23a; font: 700 clamp(28px, 11cqw, 56px)/1 'Pixelify Sans', var(--font-num); text-shadow: 0 3px 0 #5a3000, 0 0 16px #ffb000aa; pointer-events: none; opacity: 0; }
+.sn-plus svg, .sn-plus img { width: .8em; height: .8em; }
+.sn-black { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 0 8cqw; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.1s ease; }
+.snoopo.is-black .sn-black { opacity: 1; pointer-events: auto; }
+.sn-black p { margin: 0; text-align: center; color: #f0e6ff; font: 600 clamp(16px, 5.4cqw, 28px)/1.4 'Pixelify Sans', var(--font-num); text-shadow: 0 0 12px #9a4ad8aa; }
+@media (prefers-reduced-motion: reduce) { .sn-art img, .sn-next { animation: none; } .sn-art { transition: none; } }

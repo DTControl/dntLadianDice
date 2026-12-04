@@ -426,6 +426,7 @@ function closeTeam() {
   const after = state.team && state.team.after;
   state.team = null; state.teamSel = null; state.teamPick = null; render();
   if (after === 'evs') evsAfterPlace();
+  if (after === 'snoopo') snoopoFight();
 }
 function teamTab(t) { if (state.team) { state.team.tab = t; render(); } }
 function holderOf(sel) { return sel.id === 'stash' ? null : hero(sel.id); }
@@ -534,6 +535,7 @@ function teamDrop(id, where) {
   const dock = state.dock = state.dock || [], onDock = dock.includes(m);
   const off = x => { state.heroes = state.heroes.filter(y => y !== x); };
   if (where === 'trash') {
+    if (m.escort) { Sfx.cancel && Sfx.cancel(); state.warn = null; return render(); } // the job is to escort him
     if (state.heroes.filter(x => x.hp > 0 && x !== m).length + dock.filter(x => x !== m).length < 1) { Sfx.cancel && Sfx.cancel(); return render(); } // someone has to stay
     if (onDock) dock.splice(dock.indexOf(m), 1); else off(m);
     (state.sold = state.sold || []).push(m);
