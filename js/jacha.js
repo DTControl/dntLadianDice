@@ -18,9 +18,10 @@ const JACHA = {
 const jcPrice = it => RARITY[(it.kind === 'gear' ? ITEMS : CONSUMABLES)[it.key].rarity].price;
 const jcDef = it => (it.kind === 'gear' ? ITEMS : CONSUMABLES)[it.key];
 function jcStock() {
-  const bag = drawItems(4, () => true, { Garbage: 1, Decent: 3, Good: 3, Legendary: 1.2 }).map(key => ({ kind: 'bag', key }));
   const gearKeys = Object.keys(ITEMS), gear = [];
   while (gear.length < 2 && gearKeys.length) gear.push({ kind: 'gear', key: gearKeys.splice(Math.floor(Math.random() * gearKeys.length), 1)[0] });
+  // bag items fill the rest, so all 6 compartments always hold something
+  const bag = drawItems(6 - gear.length, () => true, { Garbage: 1, Decent: 3, Good: 3, Legendary: 1.2 }).map(key => ({ kind: 'bag', key }));
   return shuffle([...bag, ...gear]).map(x => ({ ...x, sold: false }));
 }
 // opts.preview (the Animations tab): nothing is bought for real and the run isn't touched; opts.done runs when he's gone.
@@ -56,8 +57,6 @@ function jcBuild() {
       <div class="jc-face">${['sly', 'laugh', 'facepalm'].map(m => `<img class="jc-face-pic${m === 'sly' ? ' is-on' : ''}" data-mood="${m}" src="${art(`art/jacha/face_${m}.jpg`)}" alt="">`).join('')}<img class="jc-frame" src="${art('art/jacha/frame.png')}" alt=""></div>
       <img class="jc-cloth" src="${art('art/jacha/cloth.png')}" alt="">
       <div class="jc-case"><img src="${art('art/jacha/case.png')}" alt="">${slots}</div>
-      <img class="jc-chest" src="${art('art/jacha/chest.png')}" alt=""><img class="jc-coins" src="${art('art/jacha/coins.png')}" alt="">
-      <div class="jc-candle"><img src="${art('art/jacha/candle.png')}" alt=""><i class="jc-flame"></i></div>
       <span class="jc-gold hud-chip">${icon('coin')}<b>${state.gold}</b></span>
       <button class="jc-btn jc-back" data-action="jcBack"><img src="${art('art/jacha/btn_purple.png')}" alt=""><span>← Back</span></button>
       <button class="jc-btn jc-deal" data-action="jcDeal" disabled><img src="${art('art/jacha/btn_gold.png')}" alt=""><span>${icon('coin')} Deal</span></button>

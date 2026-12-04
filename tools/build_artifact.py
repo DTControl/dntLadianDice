@@ -2,7 +2,7 @@
 (art-1.js, art-2.js, ...) published next to it, so the art can grow past the 16 MB single-page cap.
 Usage: python3 tools/make_art.py && python3 tools/build_artifact.py [out_dir]
 Publish out_dir/ladiandice.html with the art-N.js files as supporting files (each file must stay under 16 MB)."""
-import os, sys
+import hashlib, os, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
 OUT = (sys.argv[1] if len(sys.argv) > 1 else R + 'build').rstrip('/') + '/'
 os.makedirs(OUT, exist_ok=True)
@@ -26,9 +26,12 @@ if cur: chunks.append(cur)
 for f in os.listdir(OUT):
     if f.startswith('art-') and f.endswith('.js'): os.remove(OUT + f)
 for i, c in enumerate(chunks, 1):
-    open(OUT + f'art-{i}.js', 'w').write('Object.assign(ART_DATA, {\n' + '\n'.join(c) + '\n});\n')
-    out += f'<script src="art-{i}.js"></script>\n'
+    body = 'Object.assign(ART_DATA, {\n' + '\n'.join(c) + '\n});\n'
+    # the content hash is in the name, so a phone never mixes a new page with old cached art
+    name = f'art-{i}-{hashlib.md5(body.encode()).hexdigest()[:8]}.js'
+    open(OUT + name, 'w').write(body)
+    out += f'<script src="{name}"></script>\n'
 for f in ['look', 'data', 'dice', 'sfx', 'tray', 'game', 'actstart', 'jacha', 'bot', 'cine']:
     out += '<script>\n' + open(R + 'js/' + f + '.js').read() + '\n</script>\n'
 open(OUT + 'ladiandice.html', 'w').write(out)
-print('page', len(out), 'art files', [os.path.getsize(OUT + f'art-{i}.js') for i in range(1, len(chunks) + 1)])
+print('page', len(out), 'art files', [os.path.getsize(OUT + f) for f in sorted(os.listdir(OUT)) if f.startswith('art-')])
