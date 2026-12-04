@@ -887,6 +887,14 @@ function swapRow(id) {
 function moveTo(id, row, pos) {
   const h = hero(id);
   if (!h) return render();
+  if (state.screen === 'battle' && state.phase !== 'formation' && !placingOn()) { // mid-fight drag: one step, once a turn
+    if (pos === 'any') return render();
+    const o = memberAt(row, pos);
+    if (h.rooted || (o && o.rooted)) { state.warn = `${h.rooted ? h.name : o.name} is Rooted and can't move.`; Sfx.cancel(); return render(); }
+    if (h.moved) { state.warn = `${h.name} already moved this turn.`; Sfx.cancel(); return render(); }
+    if (!stepOk(h, row, pos)) { state.warn = `${h.name} can only step one square: up, down, left or right.`; Sfx.cancel(); return render(); }
+    h.moved = true;
+  }
   if (pos === 'any') { if (h.row === row) return render(); pos = freePos(row); if (pos == null) return render(); }
   if (h.row === row && h.pos === pos) return render();
   const other = memberAt(row, pos);
@@ -972,7 +980,7 @@ function rulesHtml() {
       ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'mid:1': { who: 'gideon' }, 'back:1': { who: 'laedina', cls: 'is-area' }, 'back:2': { cls: 'is-area is-anchor', mark: '★' } }, 'Laedina is covered in her column, but the right column is open all the way back. A Melee 1x2 can start on the empty square ★ and reach her.')}`)}
     ${sec('P', 'Poison', kwChips(['P']), `<p>Poison aims at a <b>square</b> (green). Whoever stands there when it lands is poisoned: it <b>stays on them</b> (☠N on their portrait) and every turn they lose that much, <b>plus</b> the gas of the square they stand on. Step out before it lands and it only gasses empty grass. The green hearts show what poison will take this turn.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'front:2': { who: 'gideon', cls: 'is-tox', mark: '☠3' } }, 'Poison 3 lands on Gideon: 3 a turn on him, and the square deals 3 to whoever stands on it.')}`)}
-    ${sec('X', 'Moving', kwChips(['X']), `<p>Anyone can move, unless they're <b>Rooted</b>. In a fight, a unit can skip its die to move: step into any square or swap with someone. Before a fight, place your team freely on the Team screen. Just remember: whoever has nobody in front can get hit by Melee.</p>`)}
+    ${sec('X', 'Moving', kwChips(['X']), `<p>Anyone can move, unless they're <b>Rooted</b>. In a fight a unit moves <b>one square</b>: up, down, left or right (swapping with whoever is there), once a turn. Do it before the roll by dragging, or after the roll by skipping its die. Before a fight, place your team freely on the Team screen. Just remember: whoever has nobody in front can get hit by Melee.</p>`)}
     <button class="btn primary ru-done" data-action="closeRules">Got it</button>
   </div></div>`;
 }
@@ -1202,7 +1210,7 @@ function startTurn() {
   state.rerolls = REROLLS_PER_TURN;
   state.pawnsRolled = false;
   state.selected = null; state.moving = null;
-  for (const h of state.heroes) { h.locked = false; h.used = false; h.roll = null; h.shield = 0; h.untargetable = false; h.wards = []; }
+  for (const h of state.heroes) { h.locked = false; h.used = false; h.moved = false; h.roll = null; h.shield = 0; h.untargetable = false; h.wards = []; }
   for (const h of livingHeroes().filter(x => x.regen > 0)) { // Regen: heal, then it drops by 1
     const healed = Math.min(h.regen, h.maxHp - h.hp);
     h.hp += healed; state.heals[h.id] = healed;
@@ -1560,12 +1568,14 @@ function selectedAction() {
 
 // In the assign phase a tap on a hero either picks their die, or (with a Shield/Heal die picked) targets them.
 // Any unit with an unspent die can skip it and move instead: swap with a unit or step into an empty cell.
-function canMoveNow(h) { return state.phase === 'assign' && h && !h.dead && !h.used && !h.rooted && !!h.roll; } // Rooted: can't move (keyword, no source yet)
+function canMoveNow(h) { return state.phase === 'assign' && h && !h.dead && !h.used && !h.moved && !h.rooted && !!h.roll; } // Rooted: can't move (keyword, no source yet)
 function moveTargetsOn() { return state.phase === 'assign' && !!state.moving && !state.anim; }
 const ROW_IDX = { front: 0, mid: 1, back: 2 };
 // With a Move die, only squares within its range light up.
+// A unit moving itself in a fight: one square up, down, left or right, and that's it (user, v104). Swapping counts.
+const stepOk = (h, row, pos) => !!h && Math.abs(ROW_IDX[row] - ROW_IDX[h.row]) + Math.abs(pos - h.pos) === 1;
 function inMoveRange(row, pos) {
-  if (!state.moveBy) return true;
+  if (!state.moveBy) { const h = hero(state.moving), o = memberAt(row, pos); return stepOk(h, row, pos) && !(o && o.rooted); }
   const by = hero(state.moveBy), h = hero(state.moving);
   return !!(by && h) && Math.abs(ROW_IDX[row] - ROW_IDX[h.row]) + Math.abs(pos - h.pos) <= by.roll.value;
 }
@@ -1582,6 +1592,7 @@ function moveHere(cell) {
   if (!moveTargetsOn() || !h || h.dead || (!by && !canMoveNow(h))) return;
   const [row, posS] = cell.split(':'); const pos = Number(posS);
   if (h.row === row && h.pos === pos) return;
+  if (!by && !stepOk(h, row, pos)) { state.warn = `${h.name} can only step one square: up, down, left or right.`; Sfx.cancel(); return render(); }
   if (by && Math.abs(ROW_IDX[row] - ROW_IDX[h.row]) + Math.abs(pos - h.pos) > by.roll.value) { state.warn = `${by.name} can move ${h.name} up to ${by.roll.value} square${by.roll.value > 1 ? 's' : ''}.`; Sfx.cancel(); return render(); }
   snapshot();
   const other = memberAt(row, pos);
@@ -1596,7 +1607,7 @@ function moveHere(cell) {
     state.warn = bad; Sfx.cancel(); return render();
   }
   state.warn = null;
-  if (by) { by.used = true; state.moveBy = null; } else h.used = true;
+  if (by) { by.used = true; state.moveBy = null; } else { h.used = true; h.moved = true; }
   log((by && by !== h ? `${by.name} moves ${h.name}: ` : '') + (other ? `${h.name} swaps places with ${other.name}.` : `${h.name} moves to the ${ROW_NAMES[row].toLowerCase()}.`));
   state.moving = null; state.selected = null;
   Sfx.select();
