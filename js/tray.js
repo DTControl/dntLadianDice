@@ -474,7 +474,8 @@ const Tray = (() => {
       const A = frames[Math.min(idx, frames.length - 1)];
       const B = frames[Math.min(idx + 1, frames.length - 1)];
       throws.forEach((t, i) => {
-        const m = dice.get(t.key).mesh;
+        const d = dice.get(t.key); if (!d) return; // die cleared mid-roll (fight torn down)
+        const m = d.mesh;
         m.position.set(A[i][0] + (B[i][0] - A[i][0]) * a, A[i][1] + (B[i][1] - A[i][1]) * a, A[i][2] + (B[i][2] - A[i][2]) * a);
         const qa = new THREE.Quaternion(A[i][3], A[i][4], A[i][5], A[i][6]);
         const qb = new THREE.Quaternion(B[i][3], B[i][4], B[i][5], B[i][6]);

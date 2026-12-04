@@ -163,7 +163,7 @@ function newRun() {
   Tray.clear();
   render();
 }
-// The chosen hero starts alone: the act's opening event (ACT_START) hands over 2 Ladian guards.
+// The chosen hero starts alone: the act's opening scene (ACT_SCENES) hands over 2 Ladian guards.
 function pickStarter(key) {
   if (state.picked || !HEROES[key]) return;
   state.picked = key;
@@ -328,6 +328,7 @@ function fightGold() {
   const k = state.fightKind;
   if (k === 'mid') return GOLD.midBoss;
   if (k === 'boss') return GOLD.boss;
+  if (state.fightInAct === 1 && sceneDef('afterFight1')) return GOLD.firstFight; // the first act fight's criminals drop a little purse
   const [lo, hi] = GOLD.fight;
   return lo + Math.floor(Math.random() * (hi - lo + 1)) + GOLD.elite * state.monsters.filter(m => m.type === 'Elite').length;
 }
@@ -337,6 +338,11 @@ function afterWin() {
   if (state.testMode) return openTest(); // test fights go back to the setup
   if (state.luke && state.monsters.some(m => m.name === 'Luke Simitar')) { state.luke.beaten = true; log('Luke Simitar is beaten. He might turn up in a shop later, looking for work.'); }
   const key = `${state.act}:${state.fightInAct}`;
+  if (state.fightInAct === 1 && state.fightKind === 'fight' && !state.chosen[key] && sceneDef('afterFight1')) { // back to Euler: she picks a teammate with you
+    state.chosen[key] = true;
+    finishNode();
+    return openScene('afterFight1');
+  }
   const ev = EVENTS.find(e => e.act === state.act && e.afterFight === state.fightInAct);
   if (ev && /choose a hero/i.test(ev.event) && !state.chosen[key]) {
     state.chosen[key] = true;
@@ -710,7 +716,7 @@ function saveRun() {
   if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, stash: state.stash || [], actStart: state.actStart && !state.actStart.given ? { act: state.actStart.act, guards: state.actStart.guards, gold: state.actStart.gold, who: state.actStart.who, beat: 0 } : null, luke: state.luke || null, aelita: state.aelita || null, fallenFoes: state.fallenFoes || [] }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, stash: state.stash || [], actStart: state.actStart ? (({ act, scene, guards, heroes, gold, who, given, picked, placed }) => ({ act, scene, guards, heroes, gold, who, given, picked, placed }))(state.actStart) : null, luke: state.luke || null, aelita: state.aelita || null, fallenFoes: state.fallenFoes || [] }));
   } catch (e) { /* private mode: no save */ }
 }
 function loadRun() {
@@ -822,6 +828,8 @@ function setupFight() {
   const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ' }[state.fightKind] || '';
   log(`${title}Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
   render();
+  // No formation step: the party stands where the Team screen put them. (Test fights keep it; a broken formation too.)
+  if (!state.testMode && !formationProblem()) startFight();
 }
 
 // ---------- formation ----------
@@ -3188,7 +3196,7 @@ function overlayHtml() {
     const fallen = state.heroes.filter(h => h.dead).length;
     return `<div class="overlay"><div class="panel">
       <h2>${{ mid: 'Mid boss defeated', boss: 'Final boss defeated' }[state.fightKind] || 'Victory'}</h2>
-      ${state.wonGold ? `<p class="gold-win">${icon('coin')} +${state.wonGold} gold</p>` : ''}
+      ${state.wonGold ? `<p class="gold-win">${icon('coin')} +${state.wonGold} gold</p>${state.fightInAct === 1 && state.fightKind === 'fight' && sceneDef('afterFight1') ? '<p>The criminals drop their purse.</p>' : ''}` : ''}
       <p>${state.testMode ? 'Test fight won.' : `${fallen ? `${fallen} fallen stay dead. ` : ''}The rest heal to full.`}</p>
       <button class="btn primary" data-action="next">${state.testMode ? 'Back to test setup' : 'Continue'}</button>
     </div></div>`;
@@ -3648,7 +3656,7 @@ function walkOn() {
   const opts = nextOptions(), step = state.step;
   const wait = Math.max(0, (state.walkUntil || 0) - performance.now());
   walkTimer = setTimeout(() => {
-    if (state.screen !== 'map' || state.phase !== 'map' || state.step !== step) return;
+    if (state.screen !== 'map' || state.phase !== 'map' || state.step !== step || state.actStart) return;
     $('pano').classList.remove('is-walking');
     if (opts.length === 1) return chooseStop(opts[0]);
     state.choosing = true; render();
@@ -4025,6 +4033,7 @@ $app.addEventListener('click', e => {
     case 'leaveShop': return leaveShop();
     case 'evsNext': return evsNext();
     case 'evsYes': return evsYes();
+    case 'evsPick': return evsPick(id);
     case 'team': return openTeam();
     case 'closeTeam': return closeTeam();
     case 'teamTab': return teamTab(id);

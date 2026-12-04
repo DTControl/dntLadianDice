@@ -1,18 +1,24 @@
-// LadianDice — the act-start event screen and the Team screen.
+// LadianDice — Euler's scenes (the act's quest-giver screen you come back to) and the Team screen.
 //
-// Act start (ACT_START in data.js): a full screen over the board, built under the act's intro so the intro fades
-// straight into it. The act's street on top, then the speaker, big and alive (breathing, lamp light, a bob while she
-// talks, a new face for every mood) with a dialogue box. Below her, a table: things she shows land on it, then the
-// 2 NEW Ladian guards and the gold. One button. On leaving she gets a last line, then a white flash and the first fight.
+// Scenes (ACT_SCENES in data.js): a full screen over the board. The act's street on top, then the speaker, big and alive
+// (breathing, lamp light, a bob while she talks, a new face for every mood) with a dialogue box and the scene's title,
+// which lingers a few seconds and fades. Below her, a table where what she gives or shows lands: the 2 Ladian guards
+// and the gold, or 3 heroes to pick from. Each line either moves on by itself (tap to hurry) or waits: for a button,
+// for a pick, or for you to place a newcomer on the Team screen. The last button leaves: into the first fight, or out
+// exploring (a random next stop). The act-start scene is built under the act's intro, so the intro fades straight into it.
+// Scenes are built once and then only nudged (classes, text), so nothing re-renders or stutters.
 //
-// Team screen: its own pop-up, opened from a Team button. Tabs Team / Items / Graveyard. Each member holds 2 items:
-// tap an item to pick it up, tap a free slot to hand it over, tap it again to take it off (it goes to Spare gear).
+// Team screen: its own pop-up, opened from a Team button. Tabs Team / Items / Graveyard. The playing field on top
+// (where everyone stands: fights start from it, there is no formation step). 2 items per member.
 
 const ITEM_SLOTS = 2;
 const EVS = { typing: 0, auto: 0, line: '', shown: 0 };
 
-// ---------- act start ----------
-function actStartDef() { return ACT_START[state.act] || null; }
+// ---------- scenes ----------
+const sceneSet = () => ACT_SCENES[state.act] || null;
+const sceneDef = key => { const s = sceneSet(); return s && s.scenes[key] ? { ...s, ...s.scenes[key], key } : null; };
+const curScene = () => state.actStart && sceneDef(state.actStart.scene);
+function actStartDef() { return sceneDef('start'); }
 // Two different guards nobody in the party is yet.
 function drawGuards(n) {
   const have = new Set(state.heroes.map(h => h.hero)), out = [];
@@ -22,12 +28,19 @@ function drawGuards(n) {
   }
   return out;
 }
-// The gift itself: the guards stand in front, the gold goes in the purse. Safe to call twice.
+// Three heroes the run hasn't had yet.
+function drawHeroes(n) {
+  const have = new Set([...state.heroes, ...(state.fallen || []), ...(state.sold || [])].map(h => h.hero));
+  const offer = HERO_POOL.filter(k => !have.has(k)), out = [];
+  while (out.length < n && offer.length) out.push(offer.splice(Math.floor(Math.random() * offer.length), 1)[0]);
+  return out;
+}
+// The guards' gift: they stand in front, the gold goes in the purse. Safe to call twice.
 function actGift() {
   const a = state.actStart;
   if (!a || a.given) return;
   a.given = true;
-  for (const k of a.guards) {
+  for (const k of a.guards || []) {
     if (livingHeroes().length >= PARTY_MAX) break;
     const m = makeMember(k, 1, 'front');
     if (!seat(m, newcomerRow(false))) continue;
@@ -45,18 +58,35 @@ function actGift() {
   addGold(a.gold || 0, a.who);
   saveRun();
 }
-function openActStart() {
-  const def = actStartDef();
-  if (!def) { // an act with no opening scene still hands over its guards
-    state.actStart = { act: state.act, guards: drawGuards(RULES.startingPawns), gold: 0, who: 'Ladian guards' };
-    actGift(); state.actStart = null; render(); return assembleBoard();
-  }
-  state.actStart = { act: state.act, beat: 0, guards: drawGuards(RULES.startingPawns), gold: def.gold || 0, who: def.who };
-  if (INSTANT) { actGift(); state.actStart = null; return render(); }
+// Open one of the act's scenes ('start' when the act begins, 'afterFight1' after its first fight).
+function openScene(key) {
+  const def = sceneDef(key);
+  if (!def) return false;
+  const shows = def.beats.map(b => b.show).filter(Boolean);
+  state.actStart = { act: state.act, scene: key, beat: 0, who: def.who, gold: def.gold || 0,
+    guards: shows.includes('guards') ? drawGuards(RULES.startingPawns) : [], heroes: shows.includes('heroes') ? drawHeroes(3) : [] };
+  if (INSTANT) { evsAutoplay(); return true; }
   saveRun();
   buildEvs();
   render();
   if (!state.cine) evsStart(); // else the act's intro is still playing on top: it starts her when it ends
+  return true;
+}
+function openActStart() {
+  if (openScene('start')) return;
+  // an act with no scene still hands over its guards
+  state.actStart = { act: state.act, guards: drawGuards(RULES.startingPawns), gold: 0, who: 'Ladian guards' };
+  actGift(); state.actStart = null; render();
+  if (!state.cine) assembleBoard();
+}
+// Tests / no animation: take what the scene gives and move on.
+function evsAutoplay() {
+  const a = state.actStart, def = curScene();
+  if (a.guards.length) actGift();
+  if (a.heroes.length) { const k = a.heroes[0]; a.heroes = []; addHeroFromScene(k); }
+  state.actStart = null;
+  if (def.then === 'explore') { const o = nextOptions(); return chooseStop(pick(o)); }
+  render();
 }
 
 const SKETCH_SVG = `<svg viewBox="0 0 200 140" class="evs-sketch-svg" aria-hidden="true">
@@ -83,26 +113,36 @@ function guardCardHtml(k, i) {
     ${hearts(lv.hp, lv.hp)}
   </button>`;
 }
-// Built once per act start (before the act's intro ends, so it is already there when the intro fades):
-// later beats only switch classes and text, so nothing re-renders or stutters.
+// A hero on offer: tap to pick (the card art if they have one, else the portrait).
+function heroOfferHtml(k, i) {
+  const d = HEROES[k], lv = d.levels[1], pic = d.card || (Array.isArray(d.portrait) ? d.portrait[0] : d.portrait);
+  return `<button class="evs-hero" style="--i:${i};--hc:${d.color}" data-action="evsPick" data-id="${k}">
+    <span class="evs-hpic">${pic ? `<img src="${art(pic)}" alt="">` : ''}</span>
+    <b>${d.fullName || d.name}</b><span class="evs-grole">${d.role}</span>
+    <span class="evs-gdice">${lv.sides.map(sd => faceHtml(sd, 'mini', '', d.dieStyle)).join('')}</span>
+    ${hearts(lv.hp, lv.hp)}
+    <i class="evs-info" data-action="viewHero" data-id="${k}" title="Full card">i</i>
+  </button>`;
+}
 function buildEvs() {
-  const el = $('evs'), def = actStartDef(), a = state.actStart;
+  const el = $('evs'), def = curScene(), a = state.actStart;
   const pics = Object.entries(def.pics).map(([m, p]) => `<img class="evs-face" data-mood="${m}" src="${art(p)}" alt="">`).join('');
+  const table = [];
+  if (def.beats.some(b => b.sketch)) table.push(`<div class="evs-sketch">${SKETCH_SVG}<span>the Green Beacon??</span></div>`);
+  if (a.guards.length) table.push(`<div class="evs-gift" data-show="guards">
+        <div class="evs-gift-head"><span>${a.guards.length} Ladian guards join you</span><span class="evs-gold">${icon('coin')}+${a.gold}</span></div>
+        <div class="evs-guards">${a.guards.map(guardCardHtml).join('')}</div></div>`);
+  if (a.heroes.length) table.push(`<div class="evs-gift" data-show="heroes">
+        <div class="evs-gift-head"><span>Pick your new teammate</span></div>
+        <div class="evs-heroes n${a.heroes.length}">${a.heroes.map(heroOfferHtml).join('')}</div></div>`);
   el.innerHTML = `<div class="evs-col">
     <div class="evs-pano"><div class="evs-pano-img" style="background-image:url(${art(PANOS[state.act] || '')})"></div><header class="hud evs-hud">${hudHtml()}</header></div>
     <div class="evs-scene" data-action="evsNext">
       <div class="evs-stage"><div class="evs-talk"><div class="evs-breath">${pics}</div></div><i class="evs-lamp"></i><i class="evs-vig"></i></div>
-      <div class="evs-kick"><span>Event · Act start</span><h2>${def.title}</h2></div>
+      <div class="evs-kick"><span>${def.kicker || 'Event'}</span><h2>${def.title}</h2></div>
       <div class="evs-box"><div class="evs-name">${def.who}</div><p class="evs-say"><span class="evs-text"></span><i class="evs-caret"></i></p><i class="evs-more">▼</i></div>
     </div>
-    <div class="evs-table">
-      <div class="evs-sketch">${SKETCH_SVG}<span>the Green Beacon??</span></div>
-      <div class="evs-gift">
-        <div class="evs-gift-head"><span>${a.guards.length} Ladian guards join you</span><span class="evs-gold">${icon('coin')}+${a.gold}</span></div>
-        <div class="evs-guards">${a.guards.map(guardCardHtml).join('')}</div>
-        <button class="btn primary evs-yes" data-action="evsYes">${def.button}</button>
-      </div>
-    </div>
+    <div class="evs-table">${table.join('')}<button class="btn primary evs-yes" data-action="evsYes"></button></div>
     <button class="evs-team" data-action="team"><span class="evs-team-faces"></span><b>Team</b><small>Customize your team</small><em>▸</em></button>
   </div>
   <div class="evs-dark"></div>`;
@@ -138,111 +178,186 @@ function evsTeamFaces() {
 function evsSetMood(mood) {
   document.querySelectorAll('#evs .evs-face').forEach(img => img.classList.toggle('is-on', img.dataset.mood === mood));
 }
-// Type a line out, a few letters a frame. Returns when it's all there.
-function evsType(text, msPerChar, done) {
+// Type a line out, a few letters a frame. A [pause] in the text waits a moment. Calls done when it's all there.
+function evsType(text, msPerChar, done, secret) {
   const t = document.querySelector('#evs .evs-text');
   if (!t) return;
   cancelAnimationFrame(EVS.typing); clearTimeout(EVS.auto);
-  EVS.line = text; EVS.shown = 0; EVS.done = () => { $('evs').classList.remove('is-talking'); done && done(); };
+  const PAUSE = 650, parts = text.split('[pause]'), plain = parts.join('');
+  const pauseAt = []; let acc = 0; for (const p of parts.slice(0, -1)) { acc += p.length; pauseAt.push(acc); }
+  const tail = secret ? `<span class="evs-secret" title="Locked. Something to uncover later.">${secret}</span>.` : '';
+  EVS.line = plain; EVS.tail = tail; EVS.shown = 0;
+  EVS.done = () => { $('evs').classList.remove('is-talking'); if (tail) t.insertAdjacentHTML('beforeend', tail); done && done(); };
   $('evs').classList.add('is-talking');
   const speed = INSTANT || reduced() ? 0 : msPerChar;
   let t0 = performance.now(), blip = 0;
+  const at = ms => { let n = Math.floor(ms / speed); for (const p of pauseAt) if (n > p) n = Math.max(p, n - Math.floor(PAUSE / speed)); return n; };
   const step = now => {
-    const n = speed ? Math.min(text.length, Math.floor((now - t0) / speed)) : text.length;
-    if (n !== EVS.shown) { EVS.shown = n; t.textContent = text.slice(0, n); if (n - blip >= 3) { blip = n; Sfx.typeBlip(); } }
-    if (n < text.length) EVS.typing = requestAnimationFrame(step); else { EVS.typing = 0; const d = EVS.done; EVS.done = null; d && d(); }
+    const n = speed ? Math.min(plain.length, at(now - t0)) : plain.length;
+    if (n !== EVS.shown) { EVS.shown = n; t.textContent = plain.slice(0, n); if (n - blip >= 3) { blip = n; Sfx.typeBlip(); } }
+    if (n < plain.length) EVS.typing = requestAnimationFrame(step); else { EVS.typing = 0; const d = EVS.done; EVS.done = null; d && d(); }
   };
   EVS.typing = requestAnimationFrame(step);
 }
+// One line. What happens after it: wait for the button, for a pick, for a placement, or move on by itself.
 function evsBeat(i) {
-  const a = state.actStart, def = actStartDef(), root = $('evs');
+  const a = state.actStart, def = curScene(), root = $('evs');
   if (!a || !def || a.leaving) return;
   const b = def.beats[i]; if (!b) return;
-  a.beat = i;
+  a.beat = i; a.waiting = null;
   evsSetMood(b.mood);
   if (b.sketch && !root.classList.contains('has-sketch')) Sfx.paper();
   root.classList.toggle('has-sketch', !!b.sketch); // the drawing lies on the table for its line only
-  root.classList.toggle('is-last', i === def.beats.length - 1);
+  root.classList.toggle('is-last', !!b.wait);
+  evsButton(null);
+  if (b.show) evsShow(b.show);
   evsType(b.text, 30, () => {
-    if (b.gift) return evsGift();
-    EVS.auto = setTimeout(() => evsBeat(i + 1), 1900);
-  });
+    if (b.wait === 'button') return evsButton(b.button || def.button, 'go');
+    if (b.wait === 'pick') return (a.waiting = 'pick', evsButton(b.button, 'pick', !a.picked));
+    if (b.wait === 'place') return (a.waiting = 'place', setTimeout(evsPlace, 700));
+    EVS.auto = setTimeout(() => evsBeat(i + 1), b.hold || 1900);
+  }, b.secret);
 }
-// Tap the story: finish the line, or go to the next one.
+function evsButton(label, what, disabled) {
+  const btn = document.querySelector('#evs .evs-yes'); if (!btn) return;
+  const a = state.actStart; if (a) a.button = what || null;
+  btn.classList.toggle('is-on', !!label);
+  if (label) btn.textContent = label;
+  btn.disabled = !!disabled;
+}
+// Tap the story: finish the line, or go to the next one (lines that wait for you don't skip).
 function evsNext() {
-  const a = state.actStart, def = actStartDef();
+  const a = state.actStart, def = curScene();
   if (!a || a.leaving) return;
   if (EVS.typing) { cancelAnimationFrame(EVS.typing); EVS.typing = 0; const t = document.querySelector('#evs .evs-text'); if (t) t.textContent = EVS.line; const d = EVS.done; EVS.done = null; d && d(); return; }
-  if (a.beat < def.beats.length - 1) { clearTimeout(EVS.auto); evsBeat(a.beat + 1); }
+  const b = def.beats[a.beat];
+  if (b && !b.wait && a.beat < def.beats.length - 1) { clearTimeout(EVS.auto); evsBeat(a.beat + 1); }
 }
-function evsGift() {
+// Something lands on the table: the guards (and the gold), or the heroes to pick from.
+function evsShow(what) {
   const root = $('evs'), a = state.actStart;
-  if (!a || root.classList.contains('has-gift')) return;
-  actGift();
-  root.classList.add('has-gift');
-  Sfx.reveal(false);
-  a.guards.forEach((k, i) => setTimeout(() => Sfx.pop(i + 2), 380 + i * 160));
-  // the purse counts up in the street strip
-  const from = state.gold - (a.gold || 0), to = state.gold, t0 = performance.now();
+  if (!a || root.classList.contains('show-' + what)) return;
+  root.classList.add('has-gift', 'show-' + what);
+  if (what === 'guards') {
+    actGift();
+    Sfx.reveal(false);
+    a.guards.forEach((k, i) => setTimeout(() => Sfx.pop(i + 2), 300 + i * 200));
+    evsCountGold(state.gold - (a.gold || 0), state.gold);
+    evsTeamFaces();
+  } else {
+    Sfx.reveal(true);
+    a.heroes.forEach((k, i) => setTimeout(() => Sfx.pop(i + 2), 300 + i * 180));
+  }
+  // short screens: bring the table into view
+  setTimeout(() => { const c = document.querySelector('#evs .evs-table'), r = c && c.getBoundingClientRect(); if (r && r.bottom > innerHeight) c.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'end' }); }, 650);
+}
+function evsCountGold(from, to) {
+  const t0 = performance.now();
   const tick = now => {
     const p = Math.min(1, (now - t0) / 700), v = Math.round(from + (to - from) * p);
     const chip = document.querySelector('#evs .hud-chip b'); if (chip) chip.textContent = v;
     if (p < 1) requestAnimationFrame(tick);
   };
   setTimeout(() => requestAnimationFrame(tick), 500);
-  evsTeamFaces();
-  render();
-  // short screens: bring the table (and its button) into view
-  setTimeout(() => { const c = document.querySelector('#evs .evs-table'), r = c && c.getBoundingClientRect(); if (r && r.bottom > innerHeight) c.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'end' }); }, 650);
 }
-// "Take": everything but her falls away, her last line, then a white flash into the act's first fight.
+// Picking a hero on the table: the chosen card lifts, the others dim.
+function evsPick(k) {
+  const a = state.actStart; if (!a || !a.heroes.includes(k) || a.placed || a.leaving) return;
+  a.picked = k;
+  document.querySelectorAll('#evs .evs-hero').forEach(c => c.classList.toggle('is-picked', c.dataset.id === k));
+  $('evs').classList.add('has-pick');
+  Sfx.select();
+  if (a.button === 'pick') evsButton(curScene().beats[a.beat].button, 'pick', false);
+}
+function addHeroFromScene(k) {
+  const melee = HEROES[k].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
+  const h = makeMember(k, 1, 'front', [...HEROES[k].items]);
+  if (!seat(h, newcomerRow(!melee))) return null;
+  state.heroes.push(h);
+  log(`${h.name} joins the party.`);
+  return h;
+}
+// The newcomer joins and the Team screen opens with them in hand: tap a square to put them down.
+function evsPlace() {
+  const a = state.actStart; if (!a || a.waiting !== 'place') return;
+  const h = !a.placed && a.picked ? addHeroFromScene(a.picked) : null;
+  a.placed = true;
+  saveRun(); evsTeamFaces();
+  if (!h) return evsAfterPlace();
+  state.team = { tab: 'team', place: h.id }; state.teamSel = null; state.teamPick = h.id;
+  Sfx.summon(); render();
+}
+function evsAfterPlace() {
+  const a = state.actStart; if (!a || a.waiting !== 'place') return;
+  a.waiting = null;
+  document.querySelector('#evs .evs-table')?.classList.add('is-cleared');
+  evsTeamFaces();
+  setTimeout(() => evsBeat(a.beat + 1), 400);
+}
+// The button: confirm a pick, or leave the scene.
 function evsYes() {
-  const a = state.actStart, def = actStartDef(), root = $('evs');
+  const a = state.actStart, def = curScene(), root = $('evs');
   if (!a || a.leaving) return;
-  if (!a.given) evsGift();
+  if (a.button === 'pick') {
+    if (!a.picked) return;
+    Sfx.select(); evsButton(null);
+    root.classList.add('is-chosen');
+    return evsBeat(a.beat + 1);
+  }
+  if (a.button !== 'go') return;
   a.leaving = true;
   clearTimeout(EVS.auto); cancelAnimationFrame(EVS.typing); EVS.typing = 0;
   Sfx.select();
   root.classList.add('is-leaving');
   const leave = def.leave;
+  if (!leave) return setTimeout(evsBoom, 500);
   setTimeout(() => {
-    if (leave) evsSetMood(leave.mood);
+    evsSetMood(leave.mood);
     root.classList.add('is-whisper');
-    if (!leave) return evsBoom();
     setTimeout(() => evsType(leave.text, 95, () => setTimeout(evsBoom, 1300)), 700);
   }, 650);
 }
+// A white flash, then where the scene sends you: the act's first fight, or out exploring (a random next stop).
 function evsBoom() {
-  const w = document.createElement('div');
+  const def = curScene(), w = document.createElement('div');
   w.className = 'evs-white';
   document.body.appendChild(w);
   Sfx.panel(); Sfx.whoosh();
   w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-in', fill: 'forwards' }).finished.then(() => {
     closeEvs();
-    const first = nextOptions();
-    if (first.length === 1) chooseStop(first[0]); else render();
+    const opts = nextOptions();
+    if (def && def.then === 'explore') chooseStop(pick(opts));
+    else if (opts.length === 1) chooseStop(opts[0]); else render();
     w.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' }).finished.then(() => w.remove());
   });
 }
 function closeEvs() {
   state.actStart = null;
   const el = $('evs');
-  el.classList.remove('is-open', 'is-live', 'is-talking', 'has-sketch', 'has-gift', 'is-leaving', 'is-whisper', 'is-last');
+  el.className = 'evs';
   el.innerHTML = ''; el._act = null;
   document.body.classList.remove('evs-on');
   saveRun();
 }
-// Keep the street strip's gold and pips current while the screen is up (the rest is never re-rendered).
+// Coming back from a save mid-scene: rebuild it from its first line.
 function evsUpdate() {
   const el = $('evs');
   if (!el) return;
-  if (state.actStart && !el.innerHTML && state.screen === 'map' && !state.cine) { buildEvs(); evsStart(); return; } // came back from a save
+  if (state.actStart && !el.innerHTML && state.screen === 'map' && !state.cine) {
+    const a = state.actStart; Object.assign(a, { beat: 0, started: false, leaving: false, waiting: null });
+    if (a.placed) a.heroes = [];
+    buildEvs(); evsStart(); return;
+  }
   if (!state.actStart && el.innerHTML) closeEvs();
 }
 
 // ---------- Team screen ----------
 function openTeam() { state.team = { tab: 'team' }; state.teamSel = null; Sfx.select(); render(); }
-function closeTeam() { state.team = null; state.teamSel = null; state.teamPick = null; render(); }
+function closeTeam() {
+  const placing = state.team && state.team.place;
+  state.team = null; state.teamSel = null; state.teamPick = null; render();
+  if (placing) evsAfterPlace();
+}
 function teamTab(t) { if (state.team) { state.team.tab = t; render(); } }
 function holderOf(sel) { return sel.id === 'stash' ? null : hero(sel.id); }
 function selItem(sel) { if (!sel) return null; const list = sel.id === 'stash' ? (state.stash || []) : ((hero(sel.id) || {}).items || []); return list[sel.i]; }
@@ -289,7 +404,8 @@ function teamHtml() {
       </div>`;
     }).join('');
     const hint = holding ? `Holding <b>${ITEMS[holding].name}</b>: tap a free slot to hand it over, or tap it again to take it off.` : `Tap an item to move it. Tap a portrait for the full card. ${ITEM_SLOTS} items each.`;
-    body = `${teamBoardHtml()}<p class="tm-hint">${hint}</p><div class="tm-list">${list}</div>`;
+    const newbie = t.place && hero(t.place);
+    body = `${newbie ? `<div class="tm-place">${portraitHtml(newbie)}<div><b>${newbie.nick || newbie.name} joins the team!</b><span>Tap a square on the field to put them where you want, then Done.</span></div></div>` : ''}${teamBoardHtml()}<p class="tm-hint">${hint}</p><div class="tm-list">${list}</div>`;
   } else if (t.tab === 'items') {
     const gear = (state.stash || []).map((k, i) => `<li class="bag-item rar" style="--rar:${RARITY[ITEMS[k].rarity].color}"><div class="bag-icon equip">${icon(ITEMS[k].icon)}</div><div class="bag-text"><b>${ITEMS[k].name}</b><br><span class="muted">${ITEMS[k].desc}</span></div><button class="btn small primary" data-action="stashItem" data-id="${i}">Give</button></li>`).join('');
     const bag = Object.entries(CONSUMABLES).filter(([id]) => state.bag[id]).map(([id, c]) => `<li class="bag-item rar" style="--rar:${RARITY[c.rarity].color}"><div class="bag-icon">${icon(c.icon)}</div><div class="bag-text"><b>${c.name}</b> <span class="muted">×${state.bag[id]}</span><br><span class="muted">${c.desc}</span></div></li>`).join('');

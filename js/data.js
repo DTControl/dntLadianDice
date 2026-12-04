@@ -290,7 +290,7 @@ const ENCOUNTER_ROWS = [
   [1, 5, 2, 3, 0.5,  0.35],
 ];
 // Gold: what fights pay. Prices in the shop come from ITEM rarity.
-const GOLD = { start: 0, fight: [8, 14], elite: 5, midBoss: 40, boss: 60 };
+const GOLD = { start: 0, firstFight: 5, fight: [8, 14], elite: 5, midBoss: 40, boss: 60 };
 // After which fight of the act you choose a new hero (1 of 3).
 const EVENT_ROWS = [
   [1, 1, 'Choose a hero (1 of 3)'],
@@ -307,20 +307,39 @@ const EVENT_CARDS = [
   [1, 'horse',   'Divination Horse',  'The future',        'A horse stares into your soul and neighs a prophecy. Somehow you understand. You get a Roll Picker.', 'Take the Roll Picker', null],
   [1, 'lucia',   'Lucia Nancia',      'Useful information','Lucia Nancia tells you a lot of things. None of it is useful. She insists you take something.', 'Pick 1 of 3 junk items', null],
 ];
-// Act-start event (full-screen event screen): who greets the party when an act begins, what they say beat by beat,
-// and what they give. Every act hands over 2 Ladian guards (RULES.startingPawns). Mood = which portrait shows.
-// Act 1: Euler Lolar. Lines are the user's (2026-12-04). sketch = the spaceship drawing lies on the table for that line;
-// gift = the guards and the gold land on the table, and the button shows.
-const ACT_START = {
+// Act scenes (full-screen, js/actstart.js): the act's quest-giver, and the scenes you come back to her for.
+// Every act hands over 2 Ladian guards (RULES.startingPawns) in its 'start' scene. Mood = which portrait shows.
+// A beat is one line. [pause] in a line = a short stop while typing. show = what lands on the table with that line
+// ('guards' + the gold, or 'heroes' to pick from). wait = what the line waits for: 'button' (leaves the scene),
+// 'pick' (pick a hero, then its button), 'place' (the newcomer is put down on the Team screen). No wait = moves on.
+// secret = blurred words at the end of the line, unlocked later (see below). then = where the last button goes:
+// 'fight' (the act's first stop) or 'explore' (a random next stop). leave = her last line after the button.
+// Act 1, Euler Lolar: lines are the user's (2026-12-04).
+// The blurred "...my new team for ?????" is a secret for later: at the end of a run the game reveals which characters
+// belong in canon; this one unlocks by playing Arc 1 with all Season 3 heroes. Not built yet (after Arc 1 is done).
+const ACT_SCENES = {
   1: {
-    who: 'Euler Lolar', title: 'The Green Beacon', gold: 20, button: 'Take',
+    who: 'Euler Lolar',
     pics: { calm: 'art/cards/euler_calm.jpg', thinking: 'art/cards/euler_thinking.jpg', stern: 'art/cards/euler_stern.jpg', smile: 'art/cards/euler_smile.jpg', sad: 'art/cards/euler_sad.jpg' },
-    beats: [
-      { mood: 'calm',     text: 'Welcome! I am Euler.' },
-      { mood: 'thinking', text: 'Help me find this thing, Hero. The Green Beacon. I think it\'s a ship from space.', sketch: true },
-      { mood: 'smile',    text: 'Take 2 of my men, and here is your first payment.', gift: true },
-    ],
-    leave: { mood: 'sad', text: 'Why, father...' },
+    scenes: {
+      start: {
+        kicker: 'Event · Act start', title: 'The Green Beacon', gold: 20, then: 'fight',
+        beats: [
+          { mood: 'calm',  text: 'Welcome! I am Euler Lolar.', hold: 1300 },
+          { mood: 'calm',  text: 'Yes, the firstborn daughter of Laedo Lolar.[pause] In my dad\'s name I am managing a team of heroes, and you have been chosen to join my new team for ', secret: 'the Eternal Crown', hold: 2400 },
+          { mood: 'stern', text: 'Firstly, destroy these criminals nearby to test the waters.[pause] Take 2 of my men, and here is your first payment.', show: 'guards', wait: 'button', button: 'Take and go' },
+        ],
+        leave: { mood: 'sad', text: 'Why, father...' },
+      },
+      afterFight1: {
+        kicker: 'Event · A new teammate', title: 'Choosing Day', then: 'explore',
+        beats: [
+          { mood: 'smile',    text: 'Hello hero! I am choosing a new teammate for you! Exciting, isn\'t it?[pause] I narrowed our options down to 3. Take a look.', show: 'heroes', wait: 'pick', button: 'This one looks good' },
+          { mood: 'smile',    text: 'I was thinking of that one too! Very well, it shall be done.', wait: 'place' },
+          { mood: 'thinking', text: 'I have lots of reports to read, so you go out and explore a bit.', wait: 'button', button: 'Go out' },
+        ],
+      },
+    },
   },
 };
 
@@ -358,7 +377,7 @@ const RULES = {
   healBetweenFights: true,
   deadStayDead: true,
   startingHero: null,        // the player picks 1 of 3 heroes at the start of a run
-  startingPawns: 2,          // Ladian guards, handed over by each act's opening event (ACT_START)
+  startingPawns: 2,          // Ladian guards, handed over by each act's opening scene (ACT_SCENES)
   pawnsCanReroll: false,
 };
 
