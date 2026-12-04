@@ -60,7 +60,7 @@ $app.innerHTML = `
   <p class="hint-bar" id="hint"></p>
   <svg class="aims" id="aims" aria-hidden="true"></svg>
   <div id="screen"></div>
-  <div id="evs" class="evs"></div><div id="jacha" class="jacha"></div><div id="snoopo" class="snoopo"></div>
+  <div id="evs" class="evs"></div><div id="jacha" class="jacha"></div><div id="snoopo" class="snoopo"></div><div id="luke" class="luke"></div>
   <div id="teamScr" class="team-scr"></div>
   <div id="overlays"></div>`;
 Tray.init(document.getElementById('tray'));
@@ -77,7 +77,7 @@ Object.assign(MONSTER_ART, {
   'geopolitical': 'art/monsters/geopolitical.jpg', 'stratosphere': 'art/monsters/stratosphere.jpg', 'stentor l2': 'art/monsters/stentor_l2.jpg',
 });
 // Full-body portraits (like a hero's card art): the monster's card and its panel in the tray when it rolls (user, v98).
-const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art/zaza/vestia_full.jpg', 'bianca': 'art/zaza/bianca_full.jpg', 'geopolitical': 'art/monsters/full/geopolitical.jpg', 'stratosphere': 'art/monsters/full/stratosphere.jpg', 'stentor l2': 'art/monsters/full/stentor_l2.jpg' };
+const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art/zaza/vestia_full.jpg', 'bianca': 'art/zaza/bianca_full.jpg', 'geopolitical': 'art/monsters/full/geopolitical.jpg', 'stratosphere': 'art/monsters/full/stratosphere.jpg', 'stentor l2': 'art/monsters/full/stentor_l2.jpg', 'luke simitar': 'art/luke/full.jpg' };
 const foeCardArt = m => MONSTER_CARDS[(m.suit ? STENTOR_SUIT.name : m.name).toLowerCase()] || null;
 const short = h => h.tag;
 let pawnCount = {};
@@ -357,6 +357,9 @@ function fightGold() {
   if (k === 'mid') return GOLD.midBoss;
   if (k === 'zaza' && state.zazaRevenge) return SNOOPO.zazaGold;
   if (k === 'boss') return GOLD.boss;
+  if (k === 'bounty') return BOUNTY.gold;
+  if (k === 'arena') return ARENA.purse;
+  if (k === 'luke') return LUKE_TALK.gold;
   if (state.fightInAct === 1 && !state.detour && sceneDef('afterFight1')) return GOLD.firstFight; // the first act fight's criminals drop a little purse
   const [lo, hi] = GOLD.fight;
   return lo + Math.floor(Math.random() * (hi - lo + 1)) + GOLD.elite * state.monsters.filter(m => m.type === 'Elite').length;
@@ -366,6 +369,8 @@ function fightGold() {
 function afterWin() {
   if (state.testMode) return openTest(); // test fights go back to the setup
   if (state.snoopoJob) return snoopoOutcome(); // the Snoopo Brothers pay up (or sulk), then the reward
+  if (state.arena) return arenaWon();
+  if (state.fightKind === 'luke') return lukeBeaten();
   if (state.zazaRevenge) { // Team Zaza beaten: their purse (fightGold) and a rare item, 1 of 3 Legendaries
     state.zazaRevenge = false; state.zazaAt = null;
     log('Team Zaza is beaten. They drop their purse and something rare.');
@@ -426,7 +431,11 @@ function finishNode() {
   const wasBoss = state.fightKind === 'boss' && state.route[state.step] === 'Boss';
   state.fightKind = null;
   if (state.fromEvent) state.fromEvent = false; // the event fight belonged to the event node
-  if (state.detour) { state.detour = false; return toMap(); } // a detour: the route stays put
+  if (state.detour) { // a detour: the route stays put
+    state.detour = false;
+    if (state.townTrip) { state.townTrip = false; toMap(); openScene('afterTown'); return; } // back to Euler
+    return toMap();
+  }
   state.step++;
   state.walkUntil = performance.now() + 2300; // the street slides to the next stop
   if (state.skipMid && state.route[state.step] === 'Mid boss') { state.step++; log('The Snoopo Brothers drive you past the mid boss.'); }
@@ -513,7 +522,8 @@ function eventChoice(c) {
   if (!ev) return;
   c = Number(c);
   if (ev.id === 'crossroads') {
-    if (c === 0) { state.event = null; log('You go looking for bounties.'); return startBattle('fight'); } // a detour fight, as strong as the act's first
+    state.townTrip = true; // whatever you pick, Euler wants you back after (user, v109)
+    if (c === 0) { state.event = null; log('You go looking for bounties.'); return startBattle('bounty'); } // 3+ criminals, harder, about 10 gold
     if (c === 1) return openExplore();
     for (const h of livingHeroes()) h.hp = h.maxHp;
     return eventDone('Rested', 'Everyone rests up and heals to full.', 'heart');
@@ -773,7 +783,7 @@ function saveRun() {
   if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, stash: state.stash || [], dock: (state.dock || []).map(({ roll, ...h }) => h), actStart: state.actStart ? (({ act, scene, guards, heroes, gold, who, given, picked, placed }) => ({ act, scene, guards, heroes, gold, who, given, picked, placed }))(state.actStart) : null, luke: state.luke || null, aelita: state.aelita || null, fallenFoes: state.fallenFoes || [], zazaAt: state.zazaAt ?? null }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, stash: state.stash || [], dock: (state.dock || []).map(({ roll, ...h }) => h), actStart: state.actStart ? (({ act, scene, guards, heroes, gold, who, given, picked, placed, items, itemPick, itemGiven, gotGear }) => ({ act, scene, guards, heroes, gold, who, given, picked, placed, items, itemPick, itemGiven, gotGear }))(state.actStart) : null, luke: state.luke || null, aelita: state.aelita || null, fallenFoes: state.fallenFoes || [], zazaAt: state.zazaAt ?? null }));
   } catch (e) { /* private mode: no save */ }
 }
 function loadRun() {
@@ -830,6 +840,9 @@ function pickMonsters() {
   if (state.fightKind === 'mid') return monstersInGroup(act.midBoss);
   if (state.fightKind === 'boss') return monstersInGroup(act.boss);
   if (state.fightKind === 'zaza') return monstersInGroup('Team Zaza');
+  if (state.fightKind === 'bounty') return bountyCrew();
+  if (state.fightKind === 'luke') return lukeCrew();
+  if (state.fightKind === 'arena') return [state.arena.foe];
   if (state.fightKind === 'snoopo') { const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name)); return Array.from({ length: SNOOPO.foes }, () => pick(crooks)); } // the escort: 3 random criminals
   const enc = ENCOUNTERS.filter(e => e.act === act.act).find(e => e.fight === state.smallFight) || ENCOUNTERS.filter(e => e.act === act.act).slice(-1)[0];
   const mine = MONSTERS.filter(m => m.act === act.act);
@@ -840,7 +853,7 @@ function pickMonsters() {
     const front = MONSTERS.filter(m => m.group === 'Aelita' && m.type === 'Grunt' && m.row === 'front');
     return [...Array.from({ length: AELITA.guards }, () => pick(front)), MONSTERS.find(m => m.name === 'Aelita Braum')];
   }
-  const lukeHere = state.luke && !state.luke.beaten && state.luke.act === act.act && state.luke.fight === state.smallFight && !state.heroes.some(h => h.hero === 'lukesimitar');
+  const lukeHere = false && state.luke && !state.luke.beaten && state.luke.act === act.act && state.luke.fight === state.smallFight && !state.heroes.some(h => h.hero === 'lukesimitar');
   const crews = lukeHere ? SQUADS.filter(q => q.members.includes('Luke Simitar'))
     : SQUADS.filter(q => q.act === act.act && !q.members.includes('Luke Simitar') && state.smallFight >= q.from && state.smallFight <= q.to && q.members.every(fresh));
   if (crews.length && (lukeHere || !(Math.random() < enc.group && mine.some(m => m.group && m.group !== act.midBoss && m.group !== act.boss && m.group !== 'Team Zaza' && m.group !== 'Aelita')))) {
@@ -877,7 +890,7 @@ function setupFight() {
   // Dead stay dead and leave the board. The living heal to full between fights.
   buryDead();
   state.hidden = new Set();
-  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; h.reflect = 0; h.regen = 0; h.seduce = 0; h.charmed = false; h.stun = 0; h.stunned = false; }
+  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; h.reflect = 0; h.regen = 0; h.seduce = 0; h.charmed = false; h.stun = 0; h.stunned = false; h.silence = 0; }
 
   const type = { fight: 'Fight', mid: 'Mid boss', boss: 'Boss' }[state.fightKind];
   const shown = type && state.previews && state.previews[type] && state.previews.key === `${state.act}:${state.step}` ? state.previews[type] : null;
@@ -893,7 +906,7 @@ function setupFight() {
   state.hits = {}; state.heals = {}; state.zones = {}; state.pzones = {}; state.charmSpots = {}; state.awayFoes = [];
   state.heroes.forEach(h => { h.tox = 0; }); // poison stays for the fight, not the run
   Tray.clear();
-  const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ', snoopo: 'Escort job! ' }[state.fightKind] || '';
+  const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ', snoopo: 'Escort job! ', bounty: 'Bounty hunt! ', arena: 'The Arena! ', luke: 'Luke Simitar! ' }[state.fightKind] || '';
   log(`${title}Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
   render();
   // No formation step: the party stands where the Team screen put them. (Test fights keep it; a broken formation too.)
@@ -1087,7 +1100,7 @@ function aimFor(m, roll) {
   const open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
   if (!open.length) return null;
   const a = roll && roll.action;
-  if (a === 'Seduce') { const heroes = open.filter(h => !h.pawn); return pick(heroes.length ? heroes : open); } // goes for a real hero first
+  if (a === 'Seduce' || a === 'Silence') { const heroes = open.filter(h => !h.pawn); return pick(heroes.length ? heroes : open); } // goes for a real hero first
   if (a === 'Bow') { for (const r of [...ROWS].reverse()) { const inRow = open.filter(h => h.row === r); if (inRow.length) return pick(inRow); } }
   if (a === 'Backstab') { const low = Math.min(...open.map(h => h.hp)); return pick(open.filter(h => h.hp === low)); }
   const pool = foeTargets(m, roll); // Melee: the front of a column; Ranged: anyone. Heavy: the most HP.
@@ -1264,7 +1277,7 @@ function startTurn() {
     h.regen--;
   }
   for (const m of state.monsters) { m.shield = 0; m.stunned = false; m.silenced = false; } // last turn's monster shields fall off, stuns wear off
-  for (const h of state.heroes) { h.stunned = !!h.stun; h.stun = 0; } // stunned last turn: no roll this turn
+  for (const h of state.heroes) { h.stunned = !!h.stun || h.silence > 0; h.stun = 0; if (h.silence > 0) h.silence--; } // stunned last turn (or silenced): no roll this turn
   returnAway(); state.charmSpots = {};
   for (const h of state.heroes) { h.charmed = !!h.seduce && !h.dead; h.seduce = 0; } // seduced last turn: on their side this turn
   for (const h of livingHeroes().filter(x => x.charmed)) placeCharmed(h); // they walk over to the enemy board
@@ -1563,8 +1576,10 @@ function outOfReach(h) {
   return heroCovered(h); // melee: someone stands in front of them
 }
 // The monsters a hero's single attack may pick: Melee the front of each column, Ranged anyone; Heavy the most HP of those.
+// Hide (Luke): a monster showing Hide can't be picked by your heroes this turn.
+const foeHiding = m => !!(m && m.hp > 0 && m.intent && m.intent.roll && m.intent.roll.action === 'Hide' && !m.stunned && !m.confused);
 function heroTargets(h) {
-  let pool = isRanged(h.roll) ? livingMonsters() : livingMonsters().filter(foeIsFront);
+  let pool = (isRanged(h.roll) ? livingMonsters() : livingMonsters().filter(foeIsFront)).filter(m => !foeHiding(m));
   if (h.roll.heavy || h.roll.action === 'Colossus') { const top = Math.max(...pool.map(m => m.hp)); pool = pool.filter(m => m.hp === top); }
   return pool;
 }
@@ -1574,6 +1589,7 @@ function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !
 // Who a hero can hit with the die they hold (see heroTargets): Melee the front of a column, Ranged anyone.
 function canReach(h, m) {
   if (!h || !m || m.hp <= 0) return false;
+  if (foeHiding(m)) return false; // hidden this turn
   if (h.roll.action === 'Confuse' || h.roll.action === 'Silence' || h.roll.action === 'Move') return true; // any monster
   if (h.roll.action === 'Taunt') return !!(m.intent && isFoeAttack(m.intent.roll) && !foeAct(m.intent.roll).row); // only something that's about to attack
   if (colAttack(h)) return true; // a whole column: any of them
@@ -1883,6 +1899,10 @@ function summonShow(r, by, o2 = {}) {
   });
 }
 
+function lose() {
+  if (state.arena && !state.testMode) return arenaLost();
+  state.phase = 'lost'; if (!state.testMode) clearSave(); render();
+}
 function afterUse() {
   sweepCommanders();
   if (!livingMonsters().length && returnAway(true)) { state.selected = null; return render(); } // the ones who stepped aside are still in it
@@ -2330,7 +2350,7 @@ async function endTurn() {
   if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); livingMonsters().filter(x => zoneAt(x) > 0 || x.tox > 0).forEach(m => poisonOne(m)); state.hits = {}; } else await burnTick();
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); }
   await charmedAct(); // the seduced use their die for the other side first
-  if (wiped()) { state.phase = 'lost'; if (!state.testMode) clearSave(); return render(); }
+  if (wiped()) return lose();
   for (const m of livingMonsters().filter(x => x.regen > 0)) { // Regen: heal, then it drops by 1 (same as heroes)
     const healed = Math.min(m.regen, m.maxHp - m.hp); m.hp += healed; m.regen--;
     if (healed) { log(`${m.label} ${m.name} regenerates ${healed}.`); if (!INSTANT) { flash(m.id, 'is-confused'); render(); await pause(300); } }
@@ -2360,6 +2380,7 @@ async function endTurn() {
     const roll = m.intent.roll, act = foeAct(roll);
     if (m.stunned) { log(`${m.label} ${m.name} is stunned and loses its turn.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
     if (m.intent.noCover || foeNoCover(m, roll)) { log(foeAct(roll).reach === 'M' ? `${m.label} ${m.name} has an ally in front of it: its Melee side can't be used.` : `${m.label} ${m.name} has nobody in front of it: its Ranged side can't be used.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
+    if (roll.action === 'Hide') { log(`${m.label} ${m.name} slips back into the shadows.`); continue; } // it already worked: nobody could pick it this turn
     if (roll.action === 'Regenerate') {
       for (const x of livingMonsters()) x.regen = (x.regen || 0) + roll.value; // her whole team (user, v107)
       log(`${m.label} ${m.name} casts Regenerate: her whole team gets Regen ${roll.value}.`);
@@ -2399,6 +2420,16 @@ async function endTurn() {
         else if (at) await poisonLands([at], roll.value);
         else log('Nobody was standing there.');
         if (!INSTANT) { render(); await pause(300); }
+      }
+      else if (roll.action === 'Silence') { // Luke's ultimate: that hero's die is dead for the next turns
+        let t = hero(m.intent.targetId);
+        if (t && t.untargetable) { log(`${m.label} ${m.name} can't find ${t.name}.`); continue; }
+        if (!t || t.dead) t = aimFor(m, roll);
+        if (!t) continue;
+        if (!INSTANT) { flash(m.id, 'is-attacking'); await pause(350); await fly(portraitOf(m.id), portraitOf(t.id), art(foeFaceArt(roll)), { size: 52 }); flash(t.id, 'is-fizzle'); Sfx.block && Sfx.block(); }
+        t.silence = Math.max(t.silence || 0, roll.value || 2);
+        log(`${m.label} ${m.name} silences ${t.name}: no die for ${t.silence} turns.`);
+        if (!INSTANT) { render(); await pause(500); }
       }
       else if (roll.action === 'Seduce') {
         let t = hero(m.intent.targetId);
@@ -2476,12 +2507,7 @@ async function endTurn() {
   if (livingHeroes().some(h => h.tox > 0) || (livingHeroes().length && state.pzones && Object.keys(state.pzones).length)) await pzoneTick();
   state.hits = {};
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); } // they beat themselves
-  if (wiped()) {
-    state.phase = 'lost';
-    if (!state.testMode) clearSave();
-    render();
-    return;
-  }
+  if (wiped()) return lose();
   for (const h of state.heroes) if (h.reflect > 0) h.reflect--;
   state.turn++;
   startTurn();
@@ -2961,6 +2987,8 @@ function foeIntentText0(m, target) {
   const a = r.action || 'Hit';
   if (a === 'Shield') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Shields <b>${to && to !== m ? to.label + ' ' + to.name : 'itself'}</b> for <b>${r.value}</b>`; }
   if (a === 'Rally') return `Rallies: the others hit <b>+${r.value}</b>`;
+  if (a === 'Hide') return 'Hides: <b>can\'t be targeted</b> this turn';
+  if (a === 'Silence') return target ? `Silences <b>${target.name}</b>: no die for <b>${r.value}</b> turns` : 'No one to silence';
   if (a === 'Regenerate') return `Regenerate: her whole team gets Regen <b>${r.value}</b>`;
   if (a === 'Heal') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Heals <b>${to && to !== m ? to.label + ' ' + to.name : 'itself'}</b> for <b>${r.value}</b>`; }
   if (a === 'Stun' && target) return `Stuns <b>${target.name}</b> for <b>${v}</b>: no roll next turn`;
@@ -3013,7 +3041,7 @@ function monsterHtml(m) {
       ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
       ${hearts(m.hp, m.maxHp, { shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m) + (m.tox || 0)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 })}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
-      ${m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
+      ${foeHiding(m) && !dead && state.phase !== 'formation' ? '<div class="tk-tag is-hide">Hidden</div>' : m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
       ${hit ? `<div class="float">-${hit}</div>` : ''}
     </button>`;
 }
@@ -3671,7 +3699,7 @@ function overlayHtml() {
       <button class="btn primary" data-action="leaveShop">Leave</button>
     </div></div>`;
   }
-  if (state.phase === 'event' && state.event) return eventHtml();
+  if (state.phase === 'event' && state.event) return state.event.id === 'crossroads' && state.event.stage === 'card' ? townHtml() : eventHtml();
   if (state.picking) {
     const h = hero(state.picking);
     const faces = h.sides.map((sd, i) => `<button class="pick-side" data-action="pickSide" data-id="${i + 1}">${faceHtml(sd, 'big', '', dieStyleOf(h))}<span>${sideName(sd)}</span></button>`).join('');
@@ -3822,6 +3850,7 @@ function render() {
   if (state.screen === 'battle') drawAims(); else $('aims').innerHTML = '';
   if (typeof evsUpdate === 'function') { evsUpdate(); teamUpdate(); }
   if (state.screen === 'map') walkOn();
+  if (typeof townFit === 'function') townFit();
   if (document.querySelector('.hcard canvas.poly-die')) polyLoop();
   if (state.auto && state.placing) state.placing = null; // Auto keeps newcomers where they land
   if (state.auto && typeof Bot !== 'undefined') Bot.tick();
@@ -3861,6 +3890,8 @@ function foeSideHelp(sd) {
     Suit: `Ultimate. The blue button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (${Object.entries(MONSTER_DICE[STENTOR_SUIT.name].reduce((o, f) => (o[f] = (o[f] || 0) + 1, o), {})).map(([f, n]) => n > 1 ? `${f} ×${n}` : f).join(', ')}), then the suit comes off.`,
     Bolt: `A Heavy crossbow bolt for ${v}: the hero with the most HP, any row. Needs an ally in front of the shooter.`,
     Cleave: `Ultimate. A sweeping blade over a 2x2 block of your board: ${v} to every hero in it. It has to start on a square nobody stands in front of.`,
+    Hide: 'Hides: your heroes can\'t pick this enemy while it shows this side.',
+    Silence: `Ultimate. Silences a hero: their die is dead for ${v} turns.`,
     Regenerate: `Ultimate. Her whole team gets Regen ${v}: each heals ${v}, then ${Math.max(0, v - 1)}, then ... at the start of their turns. Stacks.`,
     Blank: 'Does nothing.',
   }[sd.action] || '';
@@ -4577,6 +4608,12 @@ $app.addEventListener('click', e => {
     case 'snTap': return snTap();
     case 'snSkip': return snSkip();
     case 'evsPick': return evsPick(id);
+    case 'evsItem': return evsItem(id);
+    case 'lkTap': return lkTap();
+    case 'lkSkip': return lkSkip();
+    case 'lkPick': return lkPick(id);
+    case 'arPick': return arPick(id);
+    case 'arGo': return arenaGo();
     case 'team': return openTeam();
     case 'closeTeam': return closeTeam();
     case 'teamTab': return teamTab(id);

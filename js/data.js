@@ -127,7 +127,7 @@ const MONSTER_ROWS = [
   ['Criminal (Caster)',   'Grunt', 'Back',   3,  5, 'd6', -1, 1, 'Caster',    null, 'Street criminal with cheap spells.'],
   ['Corrupted Guard',     'Grunt', 'Front',  7,  9, 'd6', -1, 1, 'Knight',    null, 'A town guard on the take.'],
   ['Thief',               'Grunt', 'Front',  4,  6, 'd6',  0, 1, 'Rogue',     null, 'Quick hands, quick knife.'],
-  ['Luke Simitar',        'Elite', 'Front',  8,  8, 'd6',  0, 1, 'Fighter',   null, 'Unique to Act 1. Always brings two LadTown thugs. Some shops will hire him out.'],
+  ['Luke Simitar',        'Elite', 'Front', 12, 12, 'd6',  0, 1, 'Fighter',   null, 'Unique to Act 1. Fight him and he brings 4 LadTown criminals. Some shops will hire him out once he is beaten.'],
   ['Jet Set',             'Elite', 'Back',   9, 11, 'd8', -1, 1, 'Ranger',    null, 'Unique to Act 1.'],
   ['Penumbra',            'Elite', 'Back',  11, 13, 'd8', -1, 1, 'Caster',    null, 'Unique to Act 1.'],
   // Aelita Braum's District: her fight is fixed (AELITA in game.js). The workers below only come with her.
@@ -176,7 +176,7 @@ const MONSTER_DICE = {
   'Criminal (Ranger)': ['Bow 3', 'Bow 2', 'Bow 4', 'Bow 3', 'Bow 2', 'Blank'],
   'Criminal (Caster)': ['Fire 3', 'Wave 2', 'Rally 1', 'Fire 2', 'Wave 2', 'Blank'],
   'Corrupted Guard':   ['Hammer 3', 'Shield 2', 'Sword 3', 'Sword 2', 'Steal 2', 'Blank'],
-  'Luke Simitar':      ['Sword 4', 'Sword 4', 'Stun 2', 'Heal 3', 'Blank', 'Blank'],
+  'Luke Simitar':      ['Hammer 4', 'Hammer 4', 'Hide', 'Hide', 'Sword 2', 'Silence 2'], // user v109: 2 Heavy 4s, 2 Hides, a normal 2, ult Silence (2 turns)
   // Aelita Braum and her District (pink dice). Seduce shows the unit's own portrait. They have no ranks: you meet them once.
   'Aelita Braum':      ['Summon', 'Seduce', 'Fire 4', 'Fire 3', 'Wave 3', 'Wave 2'],
   'Owa Betsy':         ['Seduce', 'Heal 3', 'Heal 2', 'Shield 2', 'Heal 2', 'Sword 1'],
@@ -236,7 +236,9 @@ const FOE_ACTIONS = {
   Shield:   { attack: false, verb: 'Shields' },
   Rally:    { attack: false, verb: 'Rallies' },
   Steal:    { attack: false, verb: 'Steals' },
-  Seduce:   { attack: false, verb: 'Seduces', aims: true, reach: 'R' },   // that hero fights for them next turn, then comes back
+  Seduce:   { attack: false, verb: 'Seduces', aims: true, reach: 'R' },
+  Hide:     { attack: false, verb: 'Hides' },                             // Luke: can't be targeted while it shows
+  Silence:  { attack: false, verb: 'Silences', aims: true },              // Luke's ult: a hero's die is dead for N turns   // that hero fights for them next turn, then comes back
   Summon:   { attack: false, verb: 'Calls' },                             // a District Worker joins: 50% a special one
   Katana:   { attack: true,  verb: 'Slices', reach: 'R', any: true },     // reaches anyone, backline included
   Bash:     { attack: true,  verb: 'Bashes',  reach: 'M', area: [1, 2] }, // the fist on a 1x2 strip
@@ -292,6 +294,8 @@ function foeFaceArt(sd) {
   }
   if (!sd || sd.action === 'Blank') return 'art/dice/foe/blank.png';
   if (sd.action === 'Steal') return 'art/dice/foe/steal.png';
+  if (sd.action === 'Hide') return 'art/dice/foe/hide.png';
+  if (sd.action === 'Silence') return 'art/dice/foe/silence.png';
   if (sd.action === 'Hit') return monsterFaceArt(sd.value);
   const face = sd.action === 'Backstab' ? 'sword' : sd.action.toLowerCase();
   return `art/dice/foe/${face}_${Math.max(1, Math.min(5, sd.value))}.png`;
@@ -357,6 +361,11 @@ const EVENT_CARDS = [
 ];
 // LadTown exploration: what "Explore LadTown" can lead to: N. Jacha's shop or the Snoopo Brothers' contract (js/snoopo.js).
 const EXPLORE_POOL = { 1: ['jacha', 'snoopo'] };
+// Bounty hunt (crossroads, user v109): harder than the act's first fight, at least 3 criminals, about 10 gold.
+const BOUNTY = { min: 3, max: 4, gold: 10 };
+// The Arena (Luke's favor, user v109): one of yours vs one special enemy. Win: the purse (then Luke takes his 100).
+// Lose: that hero stays dead and all your gold is gone.
+const ARENA = { purse: 100, fee: 100 };
 // Act scenes (full-screen, js/actstart.js): the act's quest-giver, and the scenes you come back to her for.
 // Every act hands over 2 Ladian guards (RULES.startingPawns) in its 'start' scene. Mood = which portrait shows.
 // A beat is one line. [pause] in a line = a short stop while typing. show = what lands on the table with that line
@@ -387,6 +396,17 @@ const ACT_SCENES = {
           { mood: 'smile',    text: 'Hello hero! I am choosing a new teammate for you! Exciting, isn\'t it?[pause] I narrowed our options down to 3. Take a look.', show: 'heroes', wait: 'pick', button: 'This one looks good' },
           { mood: 'smile',    text: 'I was thinking of that one too! Very well, it shall be done.', wait: 'place' },
           { mood: 'thinking', text: 'I have lots of reports to read, so you go out and explore a bit.', show: 'reports', wait: 'button', button: 'Go out' },
+        ],
+      },
+      // Back from the LadTown afternoon, whatever you did there (user, v109; the lines are the user's, spelling fixed).
+      afterTown: {
+        kicker: 'Event · Back at the office', title: 'A Small Reward', then: 'luke',
+        beats: [
+          { mood: 'smile',    text: 'Well done! I am impressed!', hold: 1400 },
+          { mood: 'calm',     text: 'I have procured a few items, here they are:', show: 'items', wait: 'pickItem', button: 'I\'ll take this one' },
+          { mood: 'smile',    text: 'Of course you were gonna choose that one!', wait: 'equip' },
+          { mood: 'thinking', text: 'Ok, so I have a report here from the SGE...', show: 'reports', hold: 1800 },
+          { mood: 'stern',    text: 'I heard there is a girl called TOPS with information in the red lights district.[pause] She came out of a comet, they say! Meet Luke Simitar there, he will help you.', wait: 'button', button: 'Go find Luke Simitar' },
         ],
       },
     },
@@ -552,7 +572,7 @@ const HERO_LOOKS = {
   'Rodrik':  { color: '#1d5f8e', fullName: 'Rodrik Redwall', portrait: 'art/rodrik.png', dieStyle: 'rodrik', ultimate: 'Tentacle Slam 3' },
   'Kichiro': { color: '#8a6414', fullName: 'Ezume Kichiro', portrait: 'art/kichiro.png', dieStyle: 'kichiro', ultimate: 'Rewrite Fate' },
   'Head of Labor': { color: '#5a3a8a', portrait: 'art/snoopo/horse_face.jpg', card: 'art/snoopo/horse.jpg', role: 'Escort' },
-  'Luke Simitar': { color: '#8a4a1e', portrait: 'art/lukesimitar.png', dieStyle: 'luke' },
+  'Luke Simitar': { color: '#8a4a1e', portrait: 'art/lukesimitar.png', card: 'art/luke/full.jpg', dieStyle: 'luke' },
   'Kalius':  { color: '#b8501a', fullName: 'Kalius Rainiac', portrait: 'art/kalius.png', dieStyle: 'kalius', ultimate: 'Poison Vial 4' },
   'Dundee':  { color: '#3a6a22', fullName: 'Dundee', portrait: 'art/dundee.png', dieStyle: 'dundee', ultimate: 'Chomp 7' },
   'Undead Rogue':  { color: '#2f3a2a', portrait: 'art/heroes/undead_rogue/face.jpg', dieStyle: 'undead', role: 'Rogue' },

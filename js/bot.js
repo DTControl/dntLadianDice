@@ -138,7 +138,7 @@ const Bot = (() => {
 
   // While dice are in the tray: lock what's good, reroll the rest.
   function rolling() {
-    const can = h => h.roll && (!h.pawn || RULES.pawnsCanReroll);
+    const can = h => h.roll && !h.stunned && (!h.pawn || RULES.pawnsCanReroll); // a stunned or silenced die can't be rerolled
     const weak = h => isBossFight() && state.rerolls > 1 && h.roll.action === 'Damage' && h.roll.value <= 1 && h.sides.some(sd => sd.action === 'Damage' && sd.value > 1);
     const pickIt = bag().includes('rollpicker') && isBossFight();
     if (pickIt) { // Roll Picker: fix the worst die in a boss fight

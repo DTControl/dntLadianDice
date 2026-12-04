@@ -64,7 +64,8 @@ function openScene(key) {
   if (!def) return false;
   const shows = def.beats.map(b => b.show).filter(Boolean);
   state.actStart = { act: state.act, scene: key, beat: 0, who: def.who, gold: def.gold || 0,
-    guards: shows.includes('guards') ? drawGuards(RULES.startingPawns) : [], heroes: shows.includes('heroes') ? drawHeroes(3) : [] };
+    guards: shows.includes('guards') ? drawGuards(RULES.startingPawns) : [], heroes: shows.includes('heroes') ? drawHeroes(3) : [],
+    items: shows.includes('items') ? eulerItems() : [] };
   if (INSTANT) { evsAutoplay(); return true; }
   saveRun();
   buildEvs();
@@ -84,8 +85,10 @@ function evsAutoplay() {
   const a = state.actStart, def = curScene();
   if (a.guards.length) actGift();
   if (a.heroes.length) { const k = a.heroes[0]; a.heroes = []; addHeroFromScene(k); }
+  if ((a.items || []).length) { a.itemPick = 0; evsGiveItem(); }
   state.actStart = null;
   if (def.then === 'explore') return openPoolEvent('fight1');
+  if (def.then === 'luke') return openLuke();
   render();
 }
 
@@ -195,6 +198,9 @@ function buildEvs() {
   if (a.heroes.length) table.push(`<div class="evs-gift" data-show="heroes">
         <div class="evs-gift-head"><span>Pick your new teammate</span></div>
         <div class="evs-heroes n${a.heroes.length}">${a.heroes.map(heroOfferHtml).join('')}</div></div>`);
+  if ((a.items || []).length) table.push(`<div class="evs-gift" data-show="items">
+        <div class="evs-gift-head"><span>Euler's gifts: pick one</span></div>
+        <div class="evs-items">${a.items.map(eulerItemHtml).join('')}</div></div>`);
   if (def.beats.some(b => b.show === 'reports')) table.push(reportsHtml());
   el.innerHTML = `<div class="evs-col">
     <div class="evs-pano"><div class="evs-pano-img" style="background-image:url(${art(PANOS[state.act] || '')})"></div><header class="hud evs-hud">${hudHtml()}</header></div>
@@ -276,6 +282,8 @@ function evsBeat(i) {
     if (b.wait === 'button') return evsButton(b.button || def.button, 'go');
     if (b.wait === 'pick') return (a.waiting = 'pick', evsButton(b.button, 'pick', !a.picked));
     if (b.wait === 'place') return (a.waiting = 'place', setTimeout(evsPlace, 700));
+    if (b.wait === 'pickItem') return (a.waiting = 'pickItem', evsButton(b.button, 'pickItem', a.itemPick == null));
+    if (b.wait === 'equip') return (a.waiting = 'equip', setTimeout(evsEquip, 900));
     EVS.auto = setTimeout(() => evsBeat(i + 1), b.hold || 1900);
   }, b.secret);
 }
@@ -306,7 +314,11 @@ function evsShow(what) {
     evsCountGold(state.gold - (a.gold || 0), state.gold);
     evsTeamFaces();
   } else if (what === 'reports') {
+    root.classList.remove('show-items');
     evsReports();
+  } else if (what === 'items') {
+    Sfx.reveal(true);
+    (a.items || []).forEach((k, i) => setTimeout(() => Sfx.pop(i + 2), 400 + i * 220));
   } else {
     Sfx.reveal(true);
     a.heroes.forEach((k, i) => setTimeout(() => Sfx.pop(i + 2), 300 + i * 180));
@@ -353,6 +365,53 @@ function evsAfterPlace() {
   evsTeamFaces();
   setTimeout(() => evsBeat(a.beat + 1), 400);
 }
+// Euler's gifts (afterTown, user v109): 3 items on the table, common to rare, as round discs like N. Jacha's.
+// One bag item of each lower rarity and one piece of gear, sorted common first.
+function eulerItems() {
+  const order = ['Garbage', 'Decent', 'Good', 'Legendary'];
+  const gear = Object.keys(ITEMS), out = [];
+  for (const r of ['Decent', 'Good']) { const k = drawItems(1, i => i.rarity === r)[0]; if (k) out.push({ kind: 'bag', key: k }); }
+  if (gear.length) out.push({ kind: 'gear', key: pick(gear) });
+  return out.sort((x, y) => order.indexOf(jcDef(x).rarity) - order.indexOf(jcDef(y).rarity));
+}
+function eulerItemHtml(it, i) {
+  const d = jcDef(it);
+  return `<button class="evs-disc" style="--i:${i};--rar:${RARITY[d.rarity].color}" data-action="evsItem" data-id="${i}">
+    <span class="evs-disc-ico">${icon(d.icon)}</span>
+    <b>${d.name}</b><span class="evs-disc-rar">${d.rarity}${it.kind === 'gear' ? ' · Gear' : ''}</span><small>${d.desc}</small>
+  </button>`;
+}
+function evsItem(i) {
+  const a = state.actStart; if (!a || !a.items || a.itemGiven || a.leaving) return;
+  a.itemPick = Number(i);
+  document.querySelectorAll('#evs .evs-disc').forEach(c => c.classList.toggle('is-picked', Number(c.dataset.id) === a.itemPick));
+  $('evs').classList.add('has-ipick');
+  Sfx.select();
+  if (a.button === 'pickItem') evsButton(curScene().beats[a.beat].button, 'pickItem', false);
+}
+function evsGiveItem() {
+  const a = state.actStart; if (!a || a.itemGiven || a.itemPick == null) return;
+  const it = a.items[a.itemPick]; a.itemGiven = true; a.gotGear = it.kind === 'gear';
+  if (it.kind === 'gear') (state.stash = state.stash || []).push(it.key);
+  else state.bag[it.key] = (state.bag[it.key] || 0) + 1;
+  log(`Euler gives you ${jcDef(it).name}.`);
+  saveRun();
+}
+// Then the Team screen opens so you can hand it to someone (gear in your hand already; a bag item shows in Items).
+function evsEquip() {
+  const a = state.actStart; if (!a || a.waiting !== 'equip') return;
+  if (INSTANT) return evsAfterEquip();
+  state.team = { tab: a.gotGear ? 'team' : 'items', after: 'evsEquip' };
+  state.teamPick = null;
+  state.teamSel = a.gotGear && (state.stash || []).length ? { id: 'stash', i: state.stash.length - 1 } : null;
+  Sfx.select(); render();
+}
+function evsAfterEquip() {
+  const a = state.actStart; if (!a || a.waiting !== 'equip') return;
+  a.waiting = null;
+  evsTeamFaces();
+  setTimeout(() => evsBeat(a.beat + 1), 400);
+}
 // The button: confirm a pick, or leave the scene.
 function evsYes() {
   const a = state.actStart, def = curScene(), root = $('evs');
@@ -360,6 +419,13 @@ function evsYes() {
   if (a.button === 'pick') {
     if (!a.picked) return;
     Sfx.select(); evsButton(null);
+    root.classList.add('is-chosen');
+    return evsBeat(a.beat + 1);
+  }
+  if (a.button === 'pickItem') {
+    if (a.itemPick == null) return;
+    Sfx.select(); evsButton(null);
+    evsGiveItem();
     root.classList.add('is-chosen');
     return evsBeat(a.beat + 1);
   }
@@ -386,6 +452,7 @@ function evsBoom() {
     closeEvs();
     const opts = nextOptions();
     if (def && def.then === 'explore') openPoolEvent('fight1');
+    else if (def && def.then === 'luke') openLuke();
     else if (opts.length === 1) chooseStop(opts[0]); else render();
     w.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' }).finished.then(() => w.remove());
   });
@@ -426,6 +493,7 @@ function closeTeam() {
   const after = state.team && state.team.after;
   state.team = null; state.teamSel = null; state.teamPick = null; render();
   if (after === 'evs') evsAfterPlace();
+  if (after === 'evsEquip') evsAfterEquip();
   if (after === 'snoopo') snoopoFight();
 }
 function teamTab(t) { if (state.team) { state.team.tab = t; render(); } }
