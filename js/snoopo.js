@@ -18,7 +18,49 @@ const SNOOPO = {
   tip: 5, pay: 25, horse: 'headoflabor', foes: 3,
   paid: [['d', 'The Head of Labor lives! You did it, my familiar.'], ['b', 'Five times the tip, as promised.', 'pay'], ['d', 'Tell Euler the Snoopo Brothers send their love.']],
   sulk: [['b', '...Our Head of Labor.'], ['d', 'No horse, no coin, my familiar.'], ['b', 'We trusted you.']],
+  // The horse died: later, after the mid boss, they send Team Zaza (user, 2026-12-04). The last line is the user's;
+  // the rest says what the user described (a horse whisperer to hire, money lost, someone has to pay) in Claude's words.
+  zaza: [
+    ['b', 'Well, well. Our familiar.'],
+    ['d', 'Our Head of Labor is gone. Now we have to hire a horse whisperer to get the horses pulling again.'],
+    ['b', 'We lost so much money, my familiar...'],
+    ['d', 'Someone has to pay.'],
+    ['b', 'Team Zaza! In here.', 'trio'],
+    ['d', 'Lay waste to these incompetent fools.'],
+  ],
+  trio: [['Vod Blod', 'art/zaza/vod_blod_full.jpg'], ['Vestia', 'art/zaza/vestia_full.jpg'], ['Bianca', 'art/zaza/bianca_full.jpg']],
+  zazaGold: 30,
 };
+// The horse died: Team Zaza turns up at one of the fights between the mid boss and the final boss (random, but certain).
+function scheduleZaza() {
+  const mid = state.route.indexOf('Mid boss');
+  const spots = state.route.map((t, i) => [t, i]).filter(([t, i]) => t === 'Fight' && i > mid && i > state.step).map(([, i]) => i);
+  if (spots.length) state.zazaAt = pick(spots);
+}
+// At that fight: the brothers call Team Zaza in, then the fight starts. opts.preview: the scene only.
+function openZazaScene(opts = {}) {
+  state.snoopo = { stage: 'zaza', lines: SNOOPO.zaza, i: -1, preview: !!opts.preview, done: opts.done || null, mood: 'sad' };
+  snBuild(' is-sad is-zaza');
+  if (INSTANT || reduced()) return snNext();
+  Sfx.rumble && Sfx.rumble();
+  state.snoopo.t = setTimeout(snNext, 1900);
+}
+function snZazaGo() {
+  const s = state.snoopo; if (!s || s.leaving) return;
+  s.leaving = true;
+  const el = $('snoopo'); el.classList.add('is-black');
+  const go = () => {
+    const pv = s.preview, done = s.done;
+    closeSnoopo();
+    if (pv) return done && done();
+    state.zazaRevenge = true;
+    log('The Snoopo Brothers sent Team Zaza after you.');
+    startBattle('zaza');
+  };
+  if (INSTANT) return go();
+  Sfx.shock && Sfx.shock();
+  setTimeout(go, 1300);
+}
 // opts.preview (the Animations tab): the intro only, nothing is paid and no fight starts.
 function openSnoopo(opts = {}) {
   state.snoopo = { stage: 'intro', lines: SNOOPO.intro, i: -1, preview: !!opts.preview, done: opts.done || null };
@@ -33,6 +75,7 @@ function snoopoOutcome() {
   const alive = !!(horse && !horse.dead && horse.hp > 0);
   state.heroes = state.heroes.filter(h => !h.escort); // the horse goes home either way
   state.snoopoJob = null;
+  if (!alive) scheduleZaza(); // they don't forget
   log(alive ? 'The Head of Labor made it. The Snoopo Brothers pay up.' : 'The Head of Labor fell. The Snoopo Brothers are not pleased.');
   state.snoopo = { stage: 'outro', lines: alive ? SNOOPO.paid : SNOOPO.sulk, i: -1, mood: alive ? 'happy' : 'sad', done: null };
   snBuild(' is-' + state.snoopo.mood + ' is-outro');
@@ -46,6 +89,7 @@ function snBuild(cls) {
     <i class="sn-vig"></i>
     <span class="sn-gold hud-chip">${icon('coin')}<b>${state.gold}</b></span>
     <div class="sn-box"><b class="sn-name"></b><p class="sn-say"></p><i class="sn-next">▸</i></div>
+    ${cls.includes('is-zaza') ? `<div class="sn-trio">${SNOOPO.trio.map(([n, a], i) => `<figure class="sn-pc" style="--i:${i}"><img src="${art(a)}" alt=""><figcaption>${n}</figcaption></figure>`).join('')}</div>` : ''}
     <div class="sn-black"><p></p></div>
     <button class="sn-skip" data-action="snSkip">Skip ▸▸</button>
   </div>`;
@@ -57,7 +101,7 @@ function snNext() {
   const s = state.snoopo; if (!s) return;
   clearTimeout(s.t);
   s.i++;
-  if (s.i >= s.lines.length) return s.stage === 'intro' ? snBlack() : snLeave();
+  if (s.i >= s.lines.length) return s.stage === 'intro' ? snBlack() : s.stage === 'zaza' ? snZazaGo() : snLeave();
   const [w, text, beat] = s.lines[s.i], who = SNOOPO.who[w], el = $('snoopo');
   el.dataset.speak = who.side;
   const name = el.querySelector('.sn-name'); name.textContent = who.name; name.style.setProperty('--sc', who.color);
@@ -67,6 +111,7 @@ function snNext() {
     s.typing = false;
     if (beat === 'tip' || beat === 'pay') snCoins(beat === 'tip' ? SNOOPO.tip : SNOOPO.pay);
   });
+  if (beat === 'trio') snTrio();
 }
 // Tap: finish the line that's typing, or go to the next one.
 function snTap() {
@@ -81,7 +126,7 @@ function snSkip() {
   // the gold still changes hands when you skip
   s.lines.forEach((l, k) => { if ((l[2] === 'tip' || l[2] === 'pay') && !(s.paid || []).includes(k) && !s.preview) addGold(l[2] === 'tip' ? SNOOPO.tip : SNOOPO.pay, 'the Snoopo Brothers'); });
   s.i = s.lines.length;
-  s.stage === 'intro' ? snBlack() : snLeave();
+  s.stage === 'intro' ? snBlack() : s.stage === 'zaza' ? (snTrio(), snZazaGo()) : snLeave();
 }
 // Coins burst out of the brothers' hands and fly up into your purse. Transform/opacity only.
 function snCoins(n) {
@@ -107,6 +152,12 @@ function snCoins(n) {
   }
   plus.animate([{ transform: 'translate3d(-50%,20px,0) scale(.6)', opacity: 0 }, { transform: 'translate3d(-50%,0,0) scale(1.1)', opacity: 1, offset: .25 }, { transform: 'translate3d(-50%,-30px,0) scale(1)', opacity: 0 }], { duration: 1700, easing: 'ease-out', fill: 'forwards' }).finished.then(() => plus.remove());
   setTimeout(done, 1100 + count * 45);
+}
+// Team Zaza slips in: three portraits slide up over the darkened room, one after another.
+function snTrio() {
+  const el = $('snoopo'); if (!el || el.classList.contains('is-trio')) return;
+  el.classList.add('is-trio');
+  if (!INSTANT) [0, 1, 2].forEach(i => setTimeout(() => Sfx.whoosh && Sfx.whoosh(), 250 + i * 260));
 }
 // Fade to black, one line, then the Team screen with the horse on the platform.
 function snBlack() {

@@ -147,8 +147,11 @@ const MONSTER_ROWS = [
   ['Regicide',            'Elite', 'Front', 12, 14, 'd6',  0, 1, 'Blade',     'Act 1 boss', 'Fights beside Infinite.'],
   ['Stentor Dog',         'Elite', 'Front', 10, 12, 'd6', -1, 1, 'Fighter',   'Act 1 boss', 'Fights beside Infinite.'],
   // --- Event fight (Blue Skirt Sena) ---
-  ['Zaza',                'Elite', 'Back',  12, 14, 'd6',  0, 1, 'Commander', 'Team Zaza', 'Placeholder: leader of Team Zaza (event fight only).'],
-  ['Zaza Goon',           'Grunt', 'Front',  8, 10, 'd6', -1, 1, 'Fighter',   'Team Zaza', 'Placeholder: Team Zaza muscle.'],
+  // Team Zaza (user, 2026-12-04): the Snoopo Brothers' special pawns. They stand in one column: Vod Blod in front, Vestia behind
+  // him, Bianca at the back healing and buffing (she loves casting Regenerate on whoever is in front of her). HP is Claude's placeholder.
+  ['Vod Blod',            'Elite', 'Front', 13, 14, 'd6',  0, 1, 'Fighter',   'Team Zaza', 'Special pawn of Team Zaza. Dragonborn swordsman up front. Ultimate: Cleave, a 2x2 sword sweep.'],
+  ['Vestia',              'Elite', 'Back',   9, 10, 'd6',  0, 1, 'Ranger',    'Team Zaza', 'Special pawn of Team Zaza. Crossbow: Heavy Ranged bolts. Ultimate: Venom Bolt, Heavy Ranged Poison 5.'],
+  ['Bianca',              'Elite', 'Back',   8,  9, 'd6',  0, 1, 'Cleric',    'Team Zaza', 'Special pawn of Team Zaza. Elf spellcaster at the back. Ultimate: Regenerate on the ally in front of her.'],
   // --- Old test monsters (in no act) ---
   ['Goblin',   'Grunt', 'Front', 12, 16, 'd6', 0, '-', null, null, 'Old prototype monster. Test mode only.'],
   ['Skeleton', 'Grunt', 'Front', 14, 18, 'd6', 1, '-', null, null, 'Old prototype monster. Test mode only.'],
@@ -187,7 +190,15 @@ const MONSTER_DICE = {
   'Geopolitical':      ['Sword 4', 'Sword 4', 'Suit', 'Stun 1', 'Bash 2', 'Crush 2'],
   'Stratosphere':      ['Katana 4', 'Katana 4', 'Suit', 'Poison 3', 'Poison 2', 'Poison 1'],
   'Stentor L2':        ['Gas 1', 'Gas 1', 'Gas 1', 'Smash 1', 'Smash 1', 'Quake 1'],
+  // Team Zaza (light green and white dice, art/dice/zaza, drawn by tools/zaza/make_faces.py). Ultimates per the user;
+  // the other sides and every number except Venom 5 and Cleave 2 are Claude's placeholders. "Heavy" after a side makes it Heavy.
+  'Vod Blod':          ['Sword 4', 'Sword 3', 'Sword 3', 'Shield 2', 'Blank', 'Cleave 2'],
+  'Vestia':            ['Bolt 3', 'Bolt 3', 'Bolt 2', 'Bolt 2', 'Blank', 'Poison 5 Heavy'],
+  'Bianca':            ['Regenerate 3', 'Regenerate 3', 'Heal 3', 'Rally 1', 'Shield 2', 'Fire 2'],
 };
+const ZAZA = new Set(['Vod Blod', 'Vestia', 'Bianca']);
+const ZAZA_ULT = { 'Vod Blod': 'Cleave', 'Vestia': 'Poison', 'Bianca': 'Regenerate' };
+const ZAZA_FACE = { Sword: 'sword', Bolt: 'bolt', Cleave: 'cleave', Poison: 'venom', Regenerate: 'regenerate', Heal: 'heal', Shield: 'shield', Rally: 'rally', Fire: 'spark' };
 const STENTOR = new Set(['Geopolitical', 'Stratosphere', 'Stentor L2']);
 const STENTOR_SUIT = { name: 'Stentor L2', turns: 2, portrait: 'art/monsters/stentor_l2.jpg' };
 // Aelita's District Workers. The three kinds of normal worker each have 4 faces, and each face has its own name.
@@ -235,12 +246,17 @@ const FOE_ACTIONS = {
   Poison:   { attack: false, verb: 'Poisons', aims: true, reach: 'R' },   // a square turns to gas, whoever is there is poisoned
   Gas:      { attack: false, verb: 'Gasses' },                            // every square and every hero
   Suit:     { attack: false, verb: 'Suits up' },                          // the Stentor button
+  Bolt:     { attack: true,  verb: 'Bolts',   reach: 'R', ranged: true, heavy: true }, // Vestia's crossbow: Heavy Ranged
+  Cleave:   { attack: true,  verb: 'Cleaves', reach: 'M', area: [2, 2] }, // Vod Blod's sweep: a 2x2 block
+  Regenerate: { attack: false, verb: 'Regenerates' },                     // Bianca: Regen N on the ally in front of her
   Blank:    { attack: false, verb: 'Does nothing' },
 };
 function parseFoeSide(str) {
-  const m = String(str).trim().match(/^(\w+)(?:\s+(\d+))?$/);
+  const m = String(str).trim().match(/^(\w+)(?:\s+(\d+))?(\s+Heavy)?$/);
   const action = m && FOE_ACTIONS[m[1]] ? m[1] : 'Blank';
-  return { action, value: m && m[2] ? Number(m[2]) : 0 };
+  const sd = { action, value: m && m[2] ? Number(m[2]) : 0 };
+  if (m && m[3]) sd.heavy = true; // e.g. Vestia's 'Poison 5 Heavy'
+  return sd;
 }
 const HERO_FOE_FACES = {}; // Test Mode: a hero on the enemy side keeps their own face art, side by side
 function foeSides(name, rank = 1, look = null) {
@@ -255,6 +271,7 @@ function foeSides(name, rank = 1, look = null) {
     if (sd.value) sd.value += r.plus;
     if (pink) sd.pink = true;
     if (STENTOR.has(name)) sd.neon = true;
+    if (ZAZA.has(name)) { sd.zaza = true; if (ZAZA_ULT[name] === sd.action && (sd.action !== 'Poison' || sd.heavy)) sd.ult = true; }
     if (sd.action === 'Seduce' && look) sd.face = look.seduce; // Seduce shows that unit's own face
     return sd;
   });
@@ -262,6 +279,7 @@ function foeSides(name, rank = 1, look = null) {
 const NEON_FACE = { Sword: 'sword', Katana: 'sword', Stun: 'stun', Wave: 'wave', Bash: 'bash', Crush: 'crush', Smash: 'smash', Quake: 'quake', Poison: 'poison', Gas: 'gas' };
 function foeFaceArt(sd) {
   if (sd && sd.face) return sd.face;
+  if (sd && sd.zaza) { const f = ZAZA_FACE[sd.action]; return f ? `art/dice/zaza/${f}_${Math.max(1, Math.min(6, sd.value))}.png` : 'art/dice/zaza/blank.png'; }
   if (sd && sd.neon) {
     if (sd.action === 'Suit') return 'art/dice/stentor/suit.png';
     const f = NEON_FACE[sd.action];

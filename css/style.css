@@ -2571,3 +2571,14 @@ body.snoopo-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }
 .snoopo.is-black .sn-black { opacity: 1; pointer-events: auto; }
 .sn-black p { margin: 0; text-align: center; color: #f0e6ff; font: 600 clamp(16px, 5.4cqw, 28px)/1.4 'Pixelify Sans', var(--font-num); text-shadow: 0 0 12px #9a4ad8aa; }
 @media (prefers-reduced-motion: reduce) { .sn-art img, .sn-next { animation: none; } .sn-art { transition: none; } }
+/* Team Zaza slips in (the Snoopo Brothers' revenge): three portraits slide up over the darkened room */
+.sn-trio { position: absolute; left: 3cqw; right: 3cqw; top: 8cqh; height: 58cqh; z-index: 2; display: flex; gap: 2.5cqw; pointer-events: none; }
+.sn-pc { flex: 1; margin: 0; position: relative; border: 2px solid #9ff09f; border-radius: 6px; overflow: hidden; background: #0b1a0e; box-shadow: 0 0 0 2px #1e602c, 0 0 18px #7dff4a55;
+  opacity: 0; transform: translate3d(0, 18%, 0) scale(.92); will-change: transform, opacity; }
+.sn-pc img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sn-pc figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.4cqw 0 1.2cqw; text-align: center; background: linear-gradient(#0000, #0b1a0ee6 45%); color: #f2fdee; font: 700 clamp(11px, 3.6cqw, 18px)/1 'Pixelify Sans', var(--font-num); text-shadow: 0 2px 0 #1e602c; }
+.snoopo.is-trio .sn-pc { animation: sn-slip .7s cubic-bezier(.2, 1.1, .35, 1) calc(.15s + var(--i) * .26s) forwards; }
+@keyframes sn-slip { to { opacity: 1; transform: none; } }
+.snoopo.is-trio .sn-art img { opacity: .4; transition: opacity .6s ease; }
+.tk-regen { position: absolute; right: -2px; bottom: -2px; z-index: 5; pointer-events: none; padding: 1px 3px; border-radius: 3px; background: #1e602c; color: #dfffd6; font: 700 10px/1 var(--font-num); box-shadow: 0 0 0 1px #9ff09f; }
+@media (prefers-reduced-motion: reduce) { .snoopo.is-trio .sn-pc { animation: none; opacity: 1; transform: none; } }

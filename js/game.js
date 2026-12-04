@@ -73,10 +73,11 @@ const $ = id => document.getElementById(id);
 Object.assign(MONSTER_ART, {
   'thief': 'art/monsters/thief.jpg', 'criminal (knight)': 'art/monsters/criminal_knight.jpg', 'criminal (ranger)': 'art/monsters/criminal_ranger.jpg',
   'criminal (caster)': 'art/monsters/criminal_caster.jpg', 'corrupted guard': 'art/monsters/corrupted_guard.jpg', 'luke simitar': 'art/monsters/luke_simitar.jpg',
+  'vod blod': 'art/zaza/vod_blod.jpg', 'vestia': 'art/zaza/vestia.jpg', 'bianca': 'art/zaza/bianca.jpg',
   'geopolitical': 'art/monsters/geopolitical.jpg', 'stratosphere': 'art/monsters/stratosphere.jpg', 'stentor l2': 'art/monsters/stentor_l2.jpg',
 });
 // Full-body portraits (like a hero's card art): the monster's card and its panel in the tray when it rolls (user, v98).
-const MONSTER_CARDS = { 'geopolitical': 'art/monsters/full/geopolitical.jpg', 'stratosphere': 'art/monsters/full/stratosphere.jpg', 'stentor l2': 'art/monsters/full/stentor_l2.jpg' };
+const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art/zaza/vestia_full.jpg', 'bianca': 'art/zaza/bianca_full.jpg', 'geopolitical': 'art/monsters/full/geopolitical.jpg', 'stratosphere': 'art/monsters/full/stratosphere.jpg', 'stentor l2': 'art/monsters/full/stentor_l2.jpg' };
 const foeCardArt = m => MONSTER_CARDS[(m.suit ? STENTOR_SUIT.name : m.name).toLowerCase()] || null;
 const short = h => h.tag;
 let pawnCount = {};
@@ -159,7 +160,7 @@ function newRun() {
   state.using = null;
   state.fight = 0; state.fightInAct = 0;
   state.detour = false; if (typeof closeJacha === 'function') closeJacha();
-  state.snoopoJob = null; if (typeof closeSnoopo === 'function') closeSnoopo();
+  state.snoopoJob = null; state.zazaAt = null; state.zazaRevenge = false; if (typeof closeSnoopo === 'function') closeSnoopo();
   state.chosen = {}; state.sold = []; state.stash = []; state.dock = []; state.actStart = null; state.team = null; state.seenEvents = []; state.met = {}; state.luke = null; state.aelita = null;
   state.gold = GOLD.start;
   state.monsters = [];
@@ -293,6 +294,7 @@ function enterNode(i) {
   i = Number(i);
   if (i !== state.step) return;
   const type = state.route[i];
+  if (type === 'Fight' && state.zazaAt === i) return openZazaScene(); // the Snoopo Brothers send Team Zaza after you
   if (type === 'Fight') return startBattle('fight');
   if (type === 'Mid boss') return startBattle('mid');
   if (type === 'Boss') return startBattle('boss');
@@ -332,6 +334,7 @@ function addGold(n, why) { state.gold = (state.gold || 0) + n; if (why) log(`+${
 function fightGold() {
   const k = state.fightKind;
   if (k === 'mid') return GOLD.midBoss;
+  if (k === 'zaza' && state.zazaRevenge) return SNOOPO.zazaGold;
   if (k === 'boss') return GOLD.boss;
   if (state.fightInAct === 1 && !state.detour && sceneDef('afterFight1')) return GOLD.firstFight; // the first act fight's criminals drop a little purse
   const [lo, hi] = GOLD.fight;
@@ -342,6 +345,11 @@ function fightGold() {
 function afterWin() {
   if (state.testMode) return openTest(); // test fights go back to the setup
   if (state.snoopoJob) return snoopoOutcome(); // the Snoopo Brothers pay up (or sulk), then the reward
+  if (state.zazaRevenge) { // Team Zaza beaten: their purse (fightGold) and a rare item, 1 of 3 Legendaries
+    state.zazaRevenge = false; state.zazaAt = null;
+    log('Team Zaza is beaten. They drop their purse and something rare.');
+    state.reward = drawItems(3, i => i.rarity === 'Legendary'); state.phase = 'reward'; return render();
+  }
   if (state.luke && state.monsters.some(m => m.name === 'Luke Simitar')) { state.luke.beaten = true; log('Luke Simitar is beaten. He might turn up in a shop later, looking for work.'); }
   const key = `${state.act}:${state.fightInAct}`;
   if (!state.detour && state.fightInAct === 1 && state.fightKind === 'fight' && !state.chosen[key] && sceneDef('afterFight1')) { // back to Euler: she picks a teammate with you
@@ -744,7 +752,7 @@ function saveRun() {
   if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, stash: state.stash || [], dock: (state.dock || []).map(({ roll, ...h }) => h), actStart: state.actStart ? (({ act, scene, guards, heroes, gold, who, given, picked, placed }) => ({ act, scene, guards, heroes, gold, who, given, picked, placed }))(state.actStart) : null, luke: state.luke || null, aelita: state.aelita || null, fallenFoes: state.fallenFoes || [] }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, stash: state.stash || [], dock: (state.dock || []).map(({ roll, ...h }) => h), actStart: state.actStart ? (({ act, scene, guards, heroes, gold, who, given, picked, placed }) => ({ act, scene, guards, heroes, gold, who, given, picked, placed }))(state.actStart) : null, luke: state.luke || null, aelita: state.aelita || null, fallenFoes: state.fallenFoes || [], zazaAt: state.zazaAt ?? null }));
   } catch (e) { /* private mode: no save */ }
 }
 function loadRun() {
@@ -757,7 +765,7 @@ function loadRun() {
     state.heroes = d.heroes.map(fresh).filter(h => h && !h.escort); // an escort only lives for its one fight
     state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
     if (!d.route) return false; // a save from before LadTown
-    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, stash: d.stash || [], dock: (d.dock || []).map(fresh).filter(Boolean), actStart: d.actStart || null, luke: d.luke || null, aelita: d.aelita || null, fallenFoes: d.fallenFoes || [] });
+    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, stash: d.stash || [], dock: (d.dock || []).map(fresh).filter(Boolean), actStart: d.actStart || null, luke: d.luke || null, aelita: d.aelita || null, fallenFoes: d.fallenFoes || [], zazaAt: d.zazaAt ?? null });
     pawnCount = d.pawnCount || {};
     if (state.dock.length) state.team = { tab: 'team', place: true }; // someone was still waiting on the platform
     return true;
@@ -848,6 +856,10 @@ function setupFight() {
   const list = (shown || pickMonsters()).slice(0, 6);
   state.monsters = [];
   list.forEach((m, i) => state.monsters.push(makeMonster(m, i, null, rankFor(m.name)))); // one by one, so District faces don't repeat
+  if (state.monsters.some(m => ZAZA.has(m.kind))) { // Team Zaza stands in one column: Vod Blod, Vestia behind him, Bianca at the back
+    const at = { 'Vod Blod': ['front', 0], 'Vestia': ['back', 0], 'Bianca': ['back', 1] };
+    for (const m of state.monsters) { const p = at[m.kind]; if (p) { m.row = p[0]; m.sub = p[1]; m.col = 1; } }
+  }
   state.met = state.met || {};
   for (const n of new Set(list.map(m => m.name))) state.met[n] = (state.met[n] || 0) + 1;
   state.previews = null;
@@ -993,9 +1005,10 @@ function rulesHtml() {
 }
 // The keywords of a side, for the chips: ['M'|'R', 'L'|'H', 'A'?]
 function foeKw(sd) {
-  const fa = FOE_ACTIONS[sd && sd.action] || {}, out = [];
+  const fa = sd ? foeAct(sd) : {}, out = [];
   if (fa.reach) out.push(fa.reach);
   if (fa.attack && !fa.area && !fa.row && !fa.all) out.push(fa.heavy ? 'H' : 'L');
+  else if (fa.heavy) out.push('H');
   if (fa.area || fa.row || fa.all || sd.action === 'Gas' || sd.action === 'Poison') out.push('A');
   if (sd.action === 'Poison' || sd.action === 'Gas') out.push('P');
   return out;
@@ -1054,7 +1067,7 @@ function aimFor(m, roll) {
   const pool = foeTargets(m, roll); // Melee: the front of a column; Ranged: anyone. Heavy: the most HP.
   return pool.length ? pick(pool) : null;
 }
-const foeAct = roll => FOE_ACTIONS[(roll && roll.action) || 'Hit'] || FOE_ACTIONS.Hit;
+const foeAct = roll => { const fa = FOE_ACTIONS[(roll && roll.action) || 'Hit'] || FOE_ACTIONS.Hit; return roll && roll.heavy && !fa.heavy ? { ...fa, heavy: true } : fa; }; // a side can be Heavy on its own (Vestia's Venom)
 const isFoeAttack = roll => foeAct(roll).attack;
 // Rally: other monsters' attacks this turn get +N (from every rallying monster still standing).
 function rallyFor(m) {
@@ -1192,6 +1205,12 @@ function suitTick() { // at the start of a turn: one more suited turn used up, o
   }
 }
 // Shield: goes to the most hurt monster (by share of HP), itself included.
+// Bianca's Regenerate: the ally standing right in front of her (same column). Nobody there: the most hurt, or herself.
+function regenTarget(m) {
+  ensureCols();
+  const ahead = livingMonsters().filter(x => x !== m && x.col === m.col && foeDepth(x) < foeDepth(m));
+  return ahead.length ? ahead.reduce((a, b) => foeDepth(b) > foeDepth(a) ? b : a) : foeShieldTarget(m);
+}
 function foeShieldTarget(m) {
   const alive = livingMonsters();
   return alive.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] || m;
@@ -1238,12 +1257,13 @@ function startTurn() {
     for (const m of livingMonsters()) {
       const i = (m.sides || []).findIndex(sd => sd.action === state.testOpen);
       if (i < 0) continue;
-      const sd = m.sides[i], roll = { thrown: [{ side: i + 1, kept: true }], side: i + 1, action: sd.action, value: sd.value, pink: sd.pink, face: sd.face };
+      const sd = m.sides[i], roll = { thrown: [{ side: i + 1, kept: true }], side: i + 1, action: sd.action, value: sd.value, pink: sd.pink, neon: sd.neon, zaza: sd.zaza, heavy: sd.heavy, ult: sd.ult, face: sd.face };
       m.intent = makeIntent(m, roll);
     }
   }
   const shields = () => { // a rolled Shield goes up at once, so it protects them during your turn
     for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Heal')) m.intent.allyId = foeShieldTarget(m).id; // who it'll patch up
+    for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Regenerate')) m.intent.allyId = regenTarget(m).id;
     for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Shield')) {
       const to = foeShieldTarget(m); to.shield = (to.shield || 0) + m.intent.roll.value; m.intent.allyId = to.id;
       log(`${m.label} ${m.name} shields ${to === m ? 'itself' : to.label + ' ' + to.name} for ${m.intent.roll.value}.`);
@@ -1312,7 +1332,7 @@ function heroFaces(h) { const st = dieStyleOf(h); return h.sides.map(sd => sideF
 const NO_NUMBER = { Untargetable: 'U', Recruit: '+' };
 
 function monsterFaces(m) {
-  if (m.sides) return m.sides.map(sd => ({ img: art(foeFaceArt(sd)), text: sd.value || '', bg: sd.neon ? '#04121a' : '#8e2a20', fg: sd.neon ? '#5ff4ff' : '#fae8be' }));
+  if (m.sides) return m.sides.map(sd => ({ img: art(foeFaceArt(sd)), text: sd.value || '', bg: sd.zaza ? '#f2fdee' : sd.neon ? '#04121a' : '#8e2a20', fg: sd.zaza ? '#1e602c' : sd.neon ? '#5ff4ff' : '#fae8be' }));
   return Array.from({ length: DICE[m.die].sides }, (_, i) => ({
     img: art(monsterFaceArt(i + 1)), text: i + 1, bg: '#a8342a', fg: '#fbeee6', mark: i + 1 === 6 || i + 1 === 9,
   }));
@@ -2285,6 +2305,10 @@ async function endTurn() {
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); }
   await charmedAct(); // the seduced use their die for the other side first
   if (wiped()) { state.phase = 'lost'; if (!state.testMode) clearSave(); return render(); }
+  for (const m of livingMonsters().filter(x => x.regen > 0)) { // Regen: heal, then it drops by 1 (same as heroes)
+    const healed = Math.min(m.regen, m.maxHp - m.hp); m.hp += healed; m.regen--;
+    if (healed) { log(`${m.label} ${m.name} regenerates ${healed}.`); if (!INSTANT) { flash(m.id, 'is-confused'); render(); await pause(300); } }
+  }
   for (const m of livingMonsters()) {
     if (!m.intent) continue; // joined this turn: rolls next turn
     if (fleeing.has(m.id) && zoneAt(m) && fleeCell(m) != null) {
@@ -2310,6 +2334,13 @@ async function endTurn() {
     const roll = m.intent.roll, act = foeAct(roll);
     if (m.stunned) { log(`${m.label} ${m.name} is stunned and loses its turn.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
     if (m.intent.noCover || foeNoCover(m, roll)) { log(`${m.label} ${m.name} has nobody in front of it: its Ranged side can't be used.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
+    if (roll.action === 'Regenerate') {
+      const to = state.monsters.find(x => x.id === m.intent.allyId && x.hp > 0) || regenTarget(m);
+      to.regen = (to.regen || 0) + roll.value;
+      log(`${m.label} ${m.name} casts Regenerate on ${to === m ? 'herself' : to.label + ' ' + to.name}: Regen ${to.regen}.`);
+      if (!INSTANT) { flash(to.id, 'is-confused'); Sfx.reveal && Sfx.reveal(false); render(); await pause(500); }
+      continue;
+    }
     if (roll.action === 'Heal') {
       const to = state.monsters.find(x => x.id === m.intent.allyId && x.hp > 0) || foeShieldTarget(m);
       const healed = Math.min(roll.value, to.maxHp - to.hp); to.hp += healed;
@@ -2905,6 +2936,7 @@ function foeIntentText0(m, target) {
   const a = r.action || 'Hit';
   if (a === 'Shield') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Shields <b>${to && to !== m ? to.label + ' ' + to.name : 'itself'}</b> for <b>${r.value}</b>`; }
   if (a === 'Rally') return `Rallies: the others hit <b>+${r.value}</b>`;
+  if (a === 'Regenerate') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Regenerate on <b>${to && to !== m ? to.label + ' ' + to.name : 'herself'}</b>: Regen <b>${r.value}</b>`; }
   if (a === 'Heal') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Heals <b>${to && to !== m ? to.label + ' ' + to.name : 'itself'}</b> for <b>${r.value}</b>`; }
   if (a === 'Stun' && target) return `Stuns <b>${target.name}</b> for <b>${v}</b>: no roll next turn`;
   if (a === 'Steal') return `Steals <b>${r.value} gold</b> unless you stop it`;
@@ -2952,7 +2984,7 @@ function monsterHtml(m) {
     <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
-      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
+      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
       ${hearts(m.hp, m.maxHp, { shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m) + (m.tox || 0)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 })}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
       ${m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
@@ -3760,13 +3792,16 @@ function foeSideHelp(sd) {
     Crush: `A cracking fist on a 2x2 block of your board: ${v} to every hero in it. It has to start on a square nobody stands in front of.`,
     Smash: `The Stentor fist on a 2x2 block of your board: ${v} to every hero in it. It has to start on a square nobody stands in front of.`,
     Quake: `Ultimate: ${v} damage to every hero on your board.`,
-    Poison: `Throws poison at a square. Whoever stands there when it lands is poisoned: they lose ${v} every turn for the rest of the fight, wherever they go. The square also deals ${v} each turn to whoever stands on it. Both stack. Move out before it lands to dodge it.`,
+    Poison: `${sd.heavy ? 'Ultimate. Heavy: aims at the hero with the most HP. ' : ''}Throws poison at a square. Whoever stands there when it lands is poisoned: they lose ${v} every turn for the rest of the fight, wherever they go. The square also deals ${v} each turn to whoever stands on it. Both stack. Move out before it lands to dodge it.`,
     Gas: `Gasses your whole 3x3 board: every hero is poisoned for ${v} more a turn, and every square deals +${v} a turn, for the rest of the fight.`,
     Suit: `Ultimate. The blue button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (${Object.entries(MONSTER_DICE[STENTOR_SUIT.name].reduce((o, f) => (o[f] = (o[f] || 0) + 1, o), {})).map(([f, n]) => n > 1 ? `${f} ×${n}` : f).join(', ')}), then the suit comes off.`,
+    Bolt: `A Heavy crossbow bolt for ${v}: the hero with the most HP, any row. Needs an ally in front of the shooter.`,
+    Cleave: `Ultimate. A sweeping blade over a 2x2 block of your board: ${v} to every hero in it. It has to start on a square nobody stands in front of.`,
+    Regenerate: `Ultimate. Regen ${v} on the ally standing in front of her (herself if nobody is): they heal ${v}, then ${Math.max(0, v - 1)}, then ... at the start of their turns. Stacks.`,
     Blank: 'Does nothing.',
   }[sd.action] || '';
 }
-const foeSideName = sd => sd.action === 'Suit' ? 'Activate Stentor Suit' : `${sd.action}${sd.value ? ' ' + sd.value : ''}`;
+const foeSideName = sd => sd.action === 'Suit' ? 'Activate Stentor Suit' : sd.zaza && sd.action === 'Poison' ? `Venom Bolt ${sd.value}` : `${sd.action}${sd.value ? ' ' + sd.value : ''}`;
 // A die laid out flat, ultimate first. look = { face(sd), name(sd), help(sd) }.
 function diceRowHtml(sides, ult, look) {
   const order = ult >= 0 ? [ult, ...sides.map((_, i) => i).filter(i => i !== ult)] : sides.map((_, i) => i);
@@ -3865,8 +3900,8 @@ function foeViewDef(n) {
   if (!m || !fs) return null;
   const sides = foeCardSides(fs);
   if (!PINK_DICE.has(n)) { // any other monster: its own card (portrait, dice, what each face does)
-    const ultI = fs.findIndex(sd => ['Suit', 'Quake', 'Summon'].includes(sd.action));
-    HEROES[key] = { name: n, role: m.role, category: m.type || 'Grunt', pool: m.group || `Act ${m.act}`, tag: tagOf(n), color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt,
+    const ultI = fs.findIndex(sd => sd.ult || ['Suit', 'Quake', 'Summon'].includes(sd.action));
+    HEROES[key] = { name: n, role: m.role, category: ZAZA.has(n) ? 'Special pawn' : m.type || 'Grunt', pool: m.group || `Act ${m.act}`, tag: tagOf(n), color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt,
       fullName: n, ultimate: ultI >= 0 ? foeSideName(sides[ultI]) : null, ultIdx: ultI, foe: true, card: MONSTER_CARDS[n.toLowerCase()] || null, portrait: MONSTER_ART[n.toLowerCase()] || null,
       group: 'View', start: false, items: [], dieStyle: null, pics: null,
       levels: { 1: { hp: m.hpMax, die: 'd6', mods: [], sides }, 2: null, 3: null }, notes: { 1: m.notes } };
@@ -4091,6 +4126,7 @@ const COL_TABS = [['heroes', 'Heroes', 'people'], ['pawns', 'Pawns', 'die'], ['e
 // The animation archive: every big animation, one tap from playing, with a made-up scenario so you never have to roll for it.
 const ANIMS = [
   { id: 'stentor', group: 'Ultimates', name: 'Stentor suit-up', note: 'One of the duo hits the blue button: full portrait, "For my homeland...", smoke, the suit.', pic: 'art/monsters/stentor_l2.jpg' },
+  { id: 'snoopo_zaza', group: 'Events', name: 'The Snoopo Brothers send Team Zaza', note: 'After a failed escort: they call in Vod Blod, Vestia and Bianca. Preview: no fight.', pic: 'art/zaza/bianca.jpg' },
   { id: 'snoopo', group: 'Events', name: "The Snoopo Brothers' contract", note: 'Brogo and Droggo roll in, tip you 5 gold and offer a job. Preview: no gold, no fight.', pic: 'art/snoopo/brothers.jpg' },
   { id: 'jacha', group: 'Events', name: "N. Jacha's Secret Emporium", note: 'He walks up out of the rain, then opens his briefcase. Preview: buying costs nothing.', pic: 'art/jacha/face.jpg' },
   { id: 'aelita_special', group: "Aelita Braum's District", name: 'Aelita calls a special worker', note: 'Her Summon side lands on the 50%: Owa, Kaho or Mano (random).', pic: 'art/cards/aelita_call.jpg' },
@@ -4138,6 +4174,7 @@ async function playAnim(id) {
     else if (/^title\d/.test(id)) { const n = +id.slice(5); await new Promise(done => Cine.title(n, done)); }
     else if (id === 'stentor') await stentorUlt(pick(['Geopolitical', 'Stratosphere']), null, null);
     else if (id === 'jacha') { state.anim = false; await new Promise(done => openJacha({ preview: true, done })); }
+    else if (id === 'snoopo_zaza') { state.anim = false; await new Promise(done => openZazaScene({ preview: true, done })); }
     else if (id === 'snoopo') { state.anim = false; await new Promise(done => openSnoopo({ preview: true, done })); }
   } finally { state.anim = false; render(); }
 }
@@ -4186,7 +4223,7 @@ function collectionHtml() {
         ...groupNames.map(g => [`Group: ${g}`, 'A whole gang that can replace a small fight.', monstersInGroup(g)]),
         ['Mid boss fight', 'Always there, right after the first five stops.', monstersInGroup(act.midBoss)],
         ['Final boss fight', 'Always the last fight of the act.', monstersInGroup(act.boss)],
-        ['Event fight: Team Zaza', 'Only if you take Blue Skirt Sena up on her offer.', monstersInGroup('Team Zaza')],
+        ['Event fight: Team Zaza', 'Blue Skirt Sena\'s event, or the Snoopo Brothers\' revenge after the mid boss (if their horse died on your escort).', monstersInGroup('Team Zaza')],
       ].filter(b => b[2].length);
       // When each kind turns up, in words.
       const when = m => {
@@ -4199,7 +4236,7 @@ function collectionHtml() {
         if (elites.includes(m)) return `Tags along with a crew of 2, or any crew in fights 4-5. Chance per fight: ${encs.map(e => `fight ${e.fight} ${pct(e.elite)}`).join(', ')}.`;
         if (m.group === act.midBoss) return 'Always, as the mid boss fight. The Snoopo Brothers\' ride can skip it.';
         if (m.group === act.boss) return 'Always, as the final boss fight.';
-        if (m.group === 'Team Zaza') return 'Only through Blue Skirt Sena\'s event.';
+        if (m.group === 'Team Zaza') return 'Through Blue Skirt Sena\'s event, or after the mid boss if the Snoopo Brothers\' horse died on your watch.';
         if (m.group) return `With the whole ${m.group} group. Instead of a crew: ${encs.filter(e => e.group).map(e => `fight ${e.fight} ${pct(e.group)}`).join(', ')}.`;
         return '';
       };
