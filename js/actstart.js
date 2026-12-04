@@ -1,0 +1,290 @@
+// LadianDice — the act-start event screen and the Team screen.
+//
+// Act start (ACT_START in data.js): a full screen over the board. The act's street on top, the speaker's lines on the
+// left (typed out, tap to hurry), their portrait on the right (it changes with their mood), then the choice area with
+// the 2 NEW Ladian guards and the gold. One button. On leaving the speaker gets a last line, then a white flash and
+// the act's first fight. The screen is built once and then only nudged (classes, text), so nothing replays or stutters.
+//
+// Team screen: its own pop-up, opened from a Team button. Tabs Team / Items / Graveyard. Each member holds 2 items:
+// tap an item to pick it up, tap a free slot to hand it over, tap it again to take it off (it goes to Spare gear).
+
+const ITEM_SLOTS = 2;
+const EVS = { typing: 0, auto: 0, line: '', shown: 0 };
+
+// ---------- act start ----------
+function actStartDef() { return ACT_START[state.act] || null; }
+// Two different guards nobody in the party is yet.
+function drawGuards(n) {
+  const have = new Set(state.heroes.map(h => h.hero)), out = [];
+  for (let tries = 0; out.length < n && tries < 60; tries++) {
+    const k = drawFromPool('Ladian');
+    if (k && !out.includes(k) && (!have.has(k) || tries > 30)) out.push(k);
+  }
+  return out;
+}
+// The gift itself: the guards stand in front, the gold goes in the purse. Safe to call twice.
+function actGift() {
+  const a = state.actStart;
+  if (!a || a.given) return;
+  a.given = true;
+  for (const k of a.guards) {
+    if (livingHeroes().length >= PARTY_MAX) break;
+    const m = makeMember(k, 1, 'front');
+    if (!seat(m, newcomerRow(false))) continue;
+    state.heroes.push(m);
+    log(`${m.name} joins the party.`);
+  }
+  addGold(a.gold || 0, a.who);
+  saveRun();
+}
+function openActStart() {
+  const def = actStartDef();
+  if (!def) { // an act with no opening scene still hands over its guards
+    state.actStart = { act: state.act, guards: drawGuards(RULES.startingPawns), gold: 0, who: 'Ladian guards' };
+    actGift(); state.actStart = null; render(); return assembleBoard();
+  }
+  state.actStart = { act: state.act, beat: 0, guards: drawGuards(RULES.startingPawns), gold: def.gold || 0, who: def.who };
+  if (INSTANT) { actGift(); state.actStart = null; return render(); }
+  saveRun();
+  buildEvs();
+  render();
+}
+
+const SKETCH_SVG = `<svg viewBox="0 0 200 140" class="evs-sketch-svg" aria-hidden="true">
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M30 104 Q 70 99 96 22 Q 101 18 104 25 Q 128 88 172 101 Q 176 108 168 110 Q 100 116 34 112 Q 24 110 30 104 Z" fill="#7fcf5a" stroke="#1d4a12" stroke-width="3.2"/>
+    <path d="M48 100 Q 99 96 158 102" stroke="#2f6a1e" stroke-width="2"/>
+    <path d="M97 30 L 92 52 M 104 34 L 110 55" stroke="#2f6a1e" stroke-width="1.6"/>
+    <circle cx="80" cy="84" r="7" fill="#d7f4c4" stroke="#1d4a12" stroke-width="2.4"/>
+    <circle cx="101" cy="64" r="6" fill="#d7f4c4" stroke="#1d4a12" stroke-width="2.4"/>
+    <circle cx="124" cy="86" r="7.5" fill="#d7f4c4" stroke="#1d4a12" stroke-width="2.4"/>
+    <path d="M58 114 l -6 14 l 9 -6 l 4 13 l 5 -17 M 140 114 l 3 15 l 6 -10 l 6 9 l -2 -16" stroke="#d2632a" stroke-width="2.6"/>
+    <path d="M14 60 l 22 4 M 8 76 l 26 2 M 18 92 l 14 0" stroke="#5a4a3a" stroke-width="2" stroke-dasharray="5 4"/>
+    <path d="M150 28 q 12 -10 18 2 q 3 9 -8 13 l 0 7" stroke="#5a4a3a" stroke-width="2.6"/><circle cx="160" cy="58" r="1.8" fill="#5a4a3a"/>
+    <path d="M176 40 l 0 16" stroke="#5a4a3a" stroke-width="2.6"/><circle cx="176" cy="63" r="1.8" fill="#5a4a3a"/>
+  </g></svg>`;
+
+function guardCardHtml(k, i) {
+  const d = HEROES[k], lv = d.levels[1];
+  return `<button class="evs-guard" style="--i:${i}" data-action="viewHero" data-id="${k}">
+    <i class="evs-new">NEW</i>
+    <span class="evs-gpic"><img src="${art(d.portrait)}" alt=""></span>
+    <b>${d.name}</b><span class="evs-grole">${d.role} · Ladian guard</span>
+    <span class="evs-gdice">${lv.sides.map(sd => faceHtml(sd, 'mini', '', d.dieStyle)).join('')}</span>
+    ${hearts(lv.hp, lv.hp)}
+  </button>`;
+}
+// Built once per act start: later beats only switch classes and text.
+function buildEvs() {
+  const el = $('evs'), def = actStartDef(), a = state.actStart, act = actNow();
+  const pics = Object.entries(def.pics).map(([m, p]) => `<img class="evs-face" data-mood="${m}" src="${art(p)}" alt="">`).join('');
+  el.innerHTML = `<div class="evs-col">
+    <div class="evs-pano"><div class="evs-pano-img" style="background-image:url(${art(PANOS[state.act] || '')})"></div><header class="hud evs-hud">${hudHtml()}</header></div>
+    <div class="evs-story" data-action="evsNext">
+      <div class="evs-left">
+        <div class="evs-kicker">Event · Act start</div>
+        <h2 class="evs-title">${def.title}</h2>
+        <div class="evs-who">${def.who}</div>
+        <p class="evs-say"><span class="evs-text"></span><i class="evs-caret"></i></p>
+        <div class="evs-tap">tap to continue</div>
+      </div>
+      <div class="evs-right">
+        <div class="evs-frame">${pics}<div class="evs-plate">${def.who}</div></div>
+        <div class="evs-sketch">${SKETCH_SVG}<span>it came from up there!!</span></div>
+      </div>
+    </div>
+    <div class="evs-choice">
+      <div class="evs-choice-head">${a.guards.length} Ladian guards join you <span class="evs-gold">${icon('coin')}+${a.gold}</span></div>
+      <div class="evs-guards">${a.guards.map(guardCardHtml).join('')}</div>
+      <button class="btn primary evs-yes" data-action="evsYes">${def.button}</button>
+    </div>
+    <button class="evs-team" data-action="team"><span class="evs-team-faces"></span><b>Team</b><small>Customize your team</small><em>▸</em></button>
+  </div>
+  <div class="evs-dark"></div>`;
+  el._act = state.act;
+  document.body.classList.add('evs-on');
+  requestAnimationFrame(() => el.classList.add('is-open'));
+  evsTeamFaces();
+  setTimeout(() => evsBeat(0), 450);
+}
+function evsTeamFaces() {
+  const f = document.querySelector('#evs .evs-team-faces');
+  if (f) f.innerHTML = livingHeroes().map(h => portraitHtml(h)).join('');
+}
+function evsSetMood(mood) {
+  document.querySelectorAll('#evs .evs-face').forEach(img => img.classList.toggle('is-on', img.dataset.mood === mood));
+}
+// Type a line out, a few letters a frame. Returns when it's all there.
+function evsType(text, msPerChar, done) {
+  const t = document.querySelector('#evs .evs-text');
+  if (!t) return;
+  cancelAnimationFrame(EVS.typing); clearTimeout(EVS.auto);
+  EVS.line = text; EVS.shown = 0; EVS.done = done;
+  const speed = INSTANT || reduced() ? 0 : msPerChar;
+  let t0 = performance.now(), blip = 0;
+  const step = now => {
+    const n = speed ? Math.min(text.length, Math.floor((now - t0) / speed)) : text.length;
+    if (n !== EVS.shown) { EVS.shown = n; t.textContent = text.slice(0, n); if (n - blip >= 3) { blip = n; Sfx.typeBlip(); } }
+    if (n < text.length) EVS.typing = requestAnimationFrame(step); else { EVS.typing = 0; const d = EVS.done; EVS.done = null; d && d(); }
+  };
+  EVS.typing = requestAnimationFrame(step);
+}
+function evsBeat(i) {
+  const a = state.actStart, def = actStartDef(), root = $('evs');
+  if (!a || !def || a.leaving) return;
+  const b = def.beats[i]; if (!b) return;
+  a.beat = i;
+  evsSetMood(b.mood);
+  if (b.sketch) { root.classList.add('has-sketch'); Sfx.paper(); }
+  root.classList.toggle('is-last', i === def.beats.length - 1);
+  evsType(b.text, 26, () => {
+    if (b.gift) return evsGift();
+    EVS.auto = setTimeout(() => evsBeat(i + 1), 1600);
+  });
+}
+// Tap the story: finish the line, or go to the next one.
+function evsNext() {
+  const a = state.actStart, def = actStartDef();
+  if (!a || a.leaving) return;
+  if (EVS.typing) { cancelAnimationFrame(EVS.typing); EVS.typing = 0; const t = document.querySelector('#evs .evs-text'); if (t) t.textContent = EVS.line; const d = EVS.done; EVS.done = null; d && d(); return; }
+  if (a.beat < def.beats.length - 1) { clearTimeout(EVS.auto); evsBeat(a.beat + 1); }
+}
+function evsGift() {
+  const root = $('evs'), a = state.actStart;
+  if (!a || root.classList.contains('has-gift')) return;
+  actGift();
+  root.classList.add('has-gift');
+  Sfx.reveal(false);
+  a.guards.forEach((k, i) => setTimeout(() => Sfx.pop(i + 2), 380 + i * 160));
+  // the purse counts up in the street strip
+  const from = state.gold - (a.gold || 0), to = state.gold, t0 = performance.now();
+  const tick = now => {
+    const p = Math.min(1, (now - t0) / 700), v = Math.round(from + (to - from) * p);
+    const chip = document.querySelector('#evs .hud-chip b'); if (chip) chip.textContent = v;
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  setTimeout(() => requestAnimationFrame(tick), 500);
+  evsTeamFaces();
+  render();
+  // short screens: bring the choice (and its button) into view
+  setTimeout(() => { const c = document.querySelector('#evs .evs-choice'), r = c && c.getBoundingClientRect(); if (r && r.bottom > innerHeight) c.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'end' }); }, 650);
+}
+// "Yes ma'am": everything but her falls away, her last line, then a white flash into the act's first fight.
+function evsYes() {
+  const a = state.actStart, def = actStartDef(), root = $('evs');
+  if (!a || a.leaving) return;
+  if (!a.given) evsGift();
+  a.leaving = true;
+  clearTimeout(EVS.auto); cancelAnimationFrame(EVS.typing); EVS.typing = 0;
+  Sfx.select();
+  root.classList.add('is-leaving');
+  const leave = def.leave;
+  setTimeout(() => {
+    if (leave) evsSetMood(leave.mood);
+    root.classList.add('is-whisper');
+    if (!leave) return evsBoom();
+    setTimeout(() => evsType(leave.text, 95, () => setTimeout(evsBoom, 1300)), 700);
+  }, 650);
+}
+function evsBoom() {
+  const w = document.createElement('div');
+  w.className = 'evs-white';
+  document.body.appendChild(w);
+  Sfx.panel(); Sfx.whoosh();
+  w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-in', fill: 'forwards' }).finished.then(() => {
+    closeEvs();
+    const first = nextOptions();
+    if (first.length === 1) chooseStop(first[0]); else render();
+    w.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' }).finished.then(() => w.remove());
+  });
+}
+function closeEvs() {
+  state.actStart = null;
+  const el = $('evs');
+  el.classList.remove('is-open', 'has-sketch', 'has-gift', 'is-leaving', 'is-whisper', 'is-last');
+  el.innerHTML = ''; el._act = null;
+  document.body.classList.remove('evs-on');
+  saveRun();
+}
+// Keep the street strip's gold and pips current while the screen is up (the rest is never re-rendered).
+function evsUpdate() {
+  const el = $('evs');
+  if (!el) return;
+  if (state.actStart && !el.innerHTML && state.screen === 'map') { buildEvs(); return; } // came back from a save
+  if (!state.actStart && el.innerHTML) closeEvs();
+}
+
+// ---------- Team screen ----------
+function openTeam() { state.team = { tab: 'team' }; state.teamSel = null; Sfx.select(); render(); }
+function closeTeam() { state.team = null; state.teamSel = null; render(); }
+function teamTab(t) { if (state.team) { state.team.tab = t; render(); } }
+function holderOf(sel) { return sel.id === 'stash' ? null : hero(sel.id); }
+function selItem(sel) { if (!sel) return null; const list = sel.id === 'stash' ? (state.stash || []) : ((hero(sel.id) || {}).items || []); return list[sel.i]; }
+function teamItem(ref) {
+  const [id, i] = ref.split(':'), sel = state.teamSel;
+  if (sel && sel.id === id && sel.i === Number(i)) { // tap it again: take it off
+    const h = hero(id);
+    if (h) { (state.stash = state.stash || []).push(h.items.splice(Number(i), 1)[0]); Sfx.cancel(); }
+    state.teamSel = null; saveRun(); return render();
+  }
+  state.teamSel = { id, i: Number(i) }; Sfx.select(); render();
+}
+function teamSlot(id) {
+  const sel = state.teamSel, to = hero(id);
+  if (!sel || !to || to.items.length >= ITEM_SLOTS) return;
+  const key = selItem(sel); if (!key) return;
+  const from = holderOf(sel);
+  if (from) from.items.splice(sel.i, 1); else state.stash.splice(sel.i, 1);
+  to.items.push(key);
+  state.teamSel = null; Sfx.pop(3); saveRun(); render();
+}
+function stashItem(i) { state.teamSel = { id: 'stash', i: Number(i) }; state.team.tab = 'team'; Sfx.select(); render(); }
+function teamItemGem(key, ref, on) {
+  const it = ITEMS[key];
+  return `<button class="tm-item rar${on ? ' is-sel' : ''}" style="--rar:${RARITY[it.rarity].color}" data-action="teamItem" data-id="${ref}" title="${escA(it.name + ': ' + it.desc)}">${icon(it.icon)}</button>`;
+}
+function teamHtml() {
+  const t = state.team; if (!t) return '';
+  const sel = state.teamSel, holding = selItem(sel);
+  let body = '';
+  if (t.tab === 'team') {
+    const list = livingHeroes().map(h => {
+      const slots = [];
+      for (let i = 0; i < ITEM_SLOTS; i++) {
+        const key = h.items[i];
+        slots.push(key ? teamItemGem(key, `${h.id}:${i}`, sel && sel.id === h.id && sel.i === i)
+          : `<button class="tm-slot${holding ? ' is-open' : ''}" data-action="teamSlot" data-id="${h.id}" ${holding ? '' : 'disabled'} aria-label="Free item slot"></button>`);
+      }
+      return `<div class="tm-card ${kindClass(h)}">
+        <button class="tm-pic" data-action="card" data-id="${h.id}">${portraitHtml(h)}</button>
+        <div class="tm-info"><b>${h.nick || h.name}</b><span>${h.pawn ? `${h.role && h.role !== h.category ? h.role + ' · ' : ''}${h.category}` : `${h.role} · L${h.level}`}</span>${hearts(h.hp, h.maxHp)}</div>
+        <div class="tm-slots">${slots.join('')}</div>
+        <div class="tm-dice">${h.sides.map(sd => faceHtml(sd, 'mini', '', dieStyleOf(h))).join('')}</div>
+      </div>`;
+    }).join('');
+    const hint = holding ? `Holding <b>${ITEMS[holding].name}</b>: tap a free slot to hand it over, or tap it again to take it off.` : `Tap an item to move it. Tap a portrait for the full card. ${ITEM_SLOTS} items each.`;
+    body = `<p class="tm-hint">${hint}</p><div class="tm-list">${list}</div>`;
+  } else if (t.tab === 'items') {
+    const gear = (state.stash || []).map((k, i) => `<li class="bag-item rar" style="--rar:${RARITY[ITEMS[k].rarity].color}"><div class="bag-icon equip">${icon(ITEMS[k].icon)}</div><div class="bag-text"><b>${ITEMS[k].name}</b><br><span class="muted">${ITEMS[k].desc}</span></div><button class="btn small primary" data-action="stashItem" data-id="${i}">Give</button></li>`).join('');
+    const bag = Object.entries(CONSUMABLES).filter(([id]) => state.bag[id]).map(([id, c]) => `<li class="bag-item rar" style="--rar:${RARITY[c.rarity].color}"><div class="bag-icon">${icon(c.icon)}</div><div class="bag-text"><b>${c.name}</b> <span class="muted">×${state.bag[id]}</span><br><span class="muted">${c.desc}</span></div></li>`).join('');
+    body = `<div class="bag-label">Spare gear</div><ul class="bag">${gear || '<li class="muted">Nothing unequipped. Take an item off someone and it waits here.</li>'}</ul>
+      <div class="bag-label">Bag</div><ul class="bag">${bag || '<li class="muted">Empty.</li>'}</ul>`;
+  } else {
+    const dead = (state.fallen || []).map(h => `<div class="tm-grave">${portraitHtml(h)}<b>${h.nick || h.name}</b><span>${h.pawn ? h.category : h.role}</span></div>`).join('');
+    body = dead ? `<div class="tm-graves">${dead}</div>` : '<p class="tm-hint">No one has fallen. Yet.</p>';
+  }
+  const tab = (id, name, n) => `<button class="tm-tab${t.tab === id ? ' is-on' : ''}" data-action="teamTab" data-id="${id}">${name}${n != null ? ` <small>${n}</small>` : ''}</button>`;
+  return `<div class="tm-col">
+    <div class="tm-head"><h2>Your team</h2><span class="hud-chip">${icon('coin')}<b>${state.gold}</b></span><button class="tm-x" data-action="closeTeam" aria-label="Close">✕</button></div>
+    <div class="tm-tabs">${tab('team', 'Team', livingHeroes().length)}${tab('items', 'Items')}${tab('graves', 'Graveyard', (state.fallen || []).length)}</div>
+    <div class="tm-body">${body}</div>
+    <button class="btn primary tm-done" data-action="closeTeam">Done</button>
+  </div>`;
+}
+function teamUpdate() {
+  const el = $('teamScr'); if (!el) return;
+  const html = teamHtml();
+  if (html && el._html !== html) { el.innerHTML = html; el._html = html; }
+  el.classList.toggle('is-open', !!state.team);
+  document.body.classList.toggle('team-on', !!state.team);
+}

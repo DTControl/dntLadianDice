@@ -19,6 +19,12 @@ All heroes, levels, HP, dice sides, monsters, items and rules are in one sheet:
 
 A mobile dice roguelike for the DnT crew. Plain HTML/CSS/JS, no build step, no installs. Open `index.html` in any browser (phone or desktop) and play.
 
+## Act start: Euler Lolar and the Ladian guards
+- The old generic Recruits are gone. A run starts with your hero alone; each act opens with a full-screen event that hands over 2 random Ladian guards (`PAWN_ROWS`, pool `Ladian`, 9 of them, green dice in `art/dice/ladian`). Act 1's event is Euler Lolar (`ACT_START` in `js/data.js`): her lines, the spaceship sketch, 20 gold, one button ("Yes ma'am!"), then "Why, father..." and a white flash into the first fight. Code: `js/actstart.js`.
+- Team screen: a Team button (event screen, shop) opens its own pop-up with Team / Items / Graveyard tabs. 2 items per member: tap an item, then a free slot.
+- Art pipeline for this: `tools/ladian/` (cut_sheets.py, make_faces.py, portraits.py).
+- The preview build is now split: `tools/build_artifact.py out_dir` writes `ladiandice.html` plus `art-N.js` files that are published next to it, so the art can grow past the 16 MB single-page cap.
+
 ## Prototype 0.14: new run intro
 
 - New Game: pick 1 of 3 random heroes over the void (two Starter pawns follow). Laedina is no longer forced as the starter.

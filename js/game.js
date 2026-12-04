@@ -60,6 +60,8 @@ $app.innerHTML = `
   <p class="hint-bar" id="hint"></p>
   <svg class="aims" id="aims" aria-hidden="true"></svg>
   <div id="screen"></div>
+  <div id="evs" class="evs"></div>
+  <div id="teamScr" class="team-scr"></div>
   <div id="overlays"></div>`;
 Tray.init(document.getElementById('tray'));
 document.getElementById('tray').insertAdjacentHTML('beforeend', '<div class="tray-lineup" id="lineup"></div>');
@@ -85,7 +87,7 @@ function makeMember(heroKey, level, row, items = [], pos = null) {
   const look = def.pics ? sgeLook(def) : null;
   return {
     id: n ? `${heroKey}${n}` : heroKey, hero: heroKey, level, category: def.category, pawn,
-    name: look && look.name ? look.name : n && !(def.category === 'Special pawn' && n === 1) ? `${def.name} ${n}` : def.name, nick: look && look.nick || null, tag: n ? `${def.tag}${n}` : def.tag, role: def.role,
+    name: look && look.name ? look.name : n && !((def.category === 'Special pawn' || def.group === 'Ladian') && n === 1) ? `${def.name} ${n}` : def.name, nick: look && look.nick || null, tag: n ? `${def.tag}${n}` : def.tag, role: def.role,
     die: lv.die, sides: lv.sides, mods: lv.mods, maxHp: lv.hp, hp: lv.hp, row, items,
     pos: pos ?? freePos(row) ?? 0,
     portrait: look ? look.img : Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
@@ -152,7 +154,7 @@ function newRun() {
   state.ui = null;
   state.using = null;
   state.fight = 0; state.fightInAct = 0;
-  state.chosen = {}; state.sold = []; state.seenEvents = []; state.met = {}; state.luke = null; state.aelita = null;
+  state.chosen = {}; state.sold = []; state.stash = []; state.actStart = null; state.team = null; state.seenEvents = []; state.met = {}; state.luke = null; state.aelita = null;
   state.gold = GOLD.start;
   state.monsters = [];
   const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && !/^Hero \d/.test(HEROES[k].name)); // placeholder "Hero N" rows are not offered
@@ -161,11 +163,10 @@ function newRun() {
   Tray.clear();
   render();
 }
-// The chosen hero starts with 2 Starter pawns in front of them (ranged/support heroes go to the back).
+// The chosen hero starts alone: the act's opening event (ACT_START) hands over 2 Ladian guards.
 function pickStarter(key) {
   if (state.picked || !HEROES[key]) return;
   state.picked = key;
-  for (let i = 0; i < RULES.startingPawns; i++) state.heroes.push(makeMember(drawFromPool('Starter'), 1, 'front', [], i));
   const melee = HEROES[key].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
   const h = makeMember(key, 1, 'front', [...HEROES[key].items]);
   if (!seat(h, newcomerRow(!melee))) seat(h, 'front');
@@ -235,10 +236,11 @@ function startAct() {
   if (!state.luke && (actNow() || {}).subtitle === LUKE.arc) state.luke = { act: state.act, fight: Math.random() < LUKE.showChance ? pick(LUKE.fights.filter(f => f !== taken)) : null, beaten: false };
   state.choosing = false;
   state.cine = !INSTANT && typeof Cine !== 'undefined'; // no walking on while the act's intro plays
+  state.actStart = null;
   toMap();
-  // the act's intro: its comic when it has one, else the plain title card
-  if (!state.cine) return;
-  const done = () => { state.cine = false; render(); assembleBoard(); };
+  // the act's intro: its comic when it has one, else the plain title card. Then the act-start event (Euler in Act 1).
+  if (!state.cine) return openActStart();
+  const done = () => { state.cine = false; openActStart(); };
   if (Cine.has(state.act)) Cine.act(state.act, done); else Cine.title(state.act, done);
 }
 // After an act's intro the board doesn't just appear: it builds itself layer by layer, each with a little pop.
@@ -706,7 +708,7 @@ function saveRun() {
   if (state.testMode) return;
   try {
     const heroes = state.heroes.map(({ roll, ...h }) => h);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, luke: state.luke || null, aelita: state.aelita || null, fallenFoes: state.fallenFoes || [] }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ heroes, fallen: state.fallen.map(({ roll, ...h }) => h), bag: state.bag, act: state.act, route: state.route, pool: state.pool, step: state.step, gold: state.gold, skipMid: state.skipMid, seenEvents: state.seenEvents, sold: (state.sold || []).map(h => h.hero), fight: state.fight, fightInAct: state.fightInAct, chosen: state.chosen, pawnCount, met: state.met || {}, stash: state.stash || [], actStart: state.actStart && !state.actStart.given ? { act: state.actStart.act, guards: state.actStart.guards, gold: state.actStart.gold, who: state.actStart.who, beat: 0 } : null, luke: state.luke || null, aelita: state.aelita || null, fallenFoes: state.fallenFoes || [] }));
   } catch (e) { /* private mode: no save */ }
 }
 function loadRun() {
@@ -719,7 +721,7 @@ function loadRun() {
     state.heroes = d.heroes.map(fresh).filter(Boolean);
     state.fallen = (d.fallen || []).map(fresh).filter(Boolean);
     if (!d.route) return false; // a save from before LadTown
-    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, luke: d.luke || null, aelita: d.aelita || null, fallenFoes: d.fallenFoes || [] });
+    Object.assign(state, { bag: d.bag || {}, act: d.act, route: d.route, pool: d.pool || [], step: d.step || 0, gold: d.gold || 0, skipMid: !!d.skipMid, seenEvents: d.seenEvents || [], sold: (d.sold || []).map(k => ({ hero: k })), fight: d.fight || 0, fightInAct: d.fightInAct || 0, chosen: d.chosen || {}, met: d.met || {}, stash: d.stash || [], actStart: d.actStart || null, luke: d.luke || null, aelita: d.aelita || null, fallenFoes: d.fallenFoes || [] });
     pawnCount = d.pawnCount || {};
     return true;
   } catch (e) { return false; }
@@ -3158,8 +3160,9 @@ function itemCard(key, action, id, disabled = false, foot = '') {
   </button>`;
 }
 // The standard event card: image window, who, title, text, choices.
+const EVENT_PICS = { euler: 'art/cards/euler_smile.jpg' }; // speakers who have a portrait elsewhere
 function eventPic(id) {
-  const file = `art/events/${id}.png`;
+  const file = EVENT_PICS[id] || `art/events/${id}.png`;
   return typeof ART_DATA !== 'undefined' && ART_DATA[file] ? `<img src="${art(file)}" alt="">` : `<img class="px" src="${NPC_ART[id] || SPRITES.question}" alt="">`;
 }
 function eventHtml() {
@@ -3234,6 +3237,7 @@ function overlayHtml() {
         return `<div class="hire-card${w.sold ? ' is-sold' : ''}">${portraitHtml({ hero: w.key })}<div class="hire-text"><b>${d.name}</b> <span class="muted">Special pawn · ${d.levels[1].hp} HP</span><br><span class="muted">Drinking in the back. He'll fight for you, for a price.</span>
           <div class="foe-dice">${d.levels[1].sides.map(sd => faceHtml(sd, 'mini', '', d.dieStyle)).join('')}</div></div>
           <button class="btn small primary" data-action="hire" ${w.sold || state.gold < w.price ? 'disabled' : ''}>${w.sold ? 'Hired' : `${icon('coin')}${w.price}${full ? ' (swap)' : ''}`}</button></div>`; })() : ''}
+      <button class="btn" data-action="team">Team</button>
       <button class="btn primary" data-action="leaveShop">Leave</button>
     </div></div>`;
   }
@@ -3381,6 +3385,7 @@ function render() {
   $('screen').innerHTML = screenHtml();
   $('overlays').innerHTML = overlayHtml() + bagHtml() + cardHtml();
   if (state.screen === 'battle') drawAims(); else $('aims').innerHTML = '';
+  if (typeof evsUpdate === 'function') { evsUpdate(); teamUpdate(); }
   if (state.screen === 'map') walkOn();
   if (document.querySelector('.hcard canvas.poly-die')) polyLoop();
   if (state.auto && state.placing) state.placing = null; // Auto keeps newcomers where they land
@@ -3637,7 +3642,7 @@ function enemyBoardHtml() {
 let walkTimer = 0;
 function walkOn() {
   clearTimeout(walkTimer);
-  if (INSTANT || state.choosing || state.screen !== 'map' || state.phase !== 'map' || state.intro || state.cine) return; // choosing: the popup is up, don't re-open it every 250 ms
+  if (INSTANT || state.choosing || state.actStart || state.screen !== 'map' || state.phase !== 'map' || state.intro || state.cine) return; // choosing: the popup is up, don't re-open it every 250 ms
   const opts = nextOptions(), step = state.step;
   const wait = Math.max(0, (state.walkUntil || 0) - performance.now());
   walkTimer = setTimeout(() => {
@@ -3669,7 +3674,7 @@ function startHtml() {
     </button>`;
   }).join('');
   return `<div class="start-screen ${state.picked ? 'has-pick' : ''}"><div class="sp-phone">
-    <h2>Choose your hero</h2><p>Two recruits follow whoever you pick.</p>
+    <h2>Choose your hero</h2><p>Two Ladian guards will join whoever you pick.</p>
     <div class="start-picks">${cards}</div>
     <button class="sp-back" data-action="title">◂ Back</button>
     </div>${state.picked ? '<div class="sp-flash"></div>' : ''}</div>`;
@@ -4016,6 +4021,14 @@ $app.addEventListener('click', e => {
     case 'chooseStop': return chooseStop(id);
     case 'buy': return buy(id);
     case 'leaveShop': return leaveShop();
+    case 'evsNext': return evsNext();
+    case 'evsYes': return evsYes();
+    case 'team': return openTeam();
+    case 'closeTeam': return closeTeam();
+    case 'teamTab': return teamTab(id);
+    case 'teamItem': return teamItem(id);
+    case 'teamSlot': return teamSlot(id);
+    case 'stashItem': return stashItem(id);
     case 'eventChoice': return eventChoice(id);
     case 'eventPick': return eventPick(id);
     case 'sell': return sellHero(id);

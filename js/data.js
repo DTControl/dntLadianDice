@@ -49,11 +49,22 @@ const HERO_ROWS = [
 ];
 
 // ===== Pawns tab =====
-// Pawns and special pawns: no levels, no rerolls. They come from pools (Starter, SGE, ...).
+// Pawns and special pawns: no levels, no rerolls. They come from pools (Ladian, SGE, ...).
 // Chance = weight inside the pool, as a percent: the five SGE pawns are 18 each (90%), the five SGE specials 2 each (10%).
 // [Name, Category (Pawn / Special pawn), Pool, Chance, HP, Die, [Side 1 .. Side 6], Notes]
 const PAWN_ROWS = [
-  ['Recruit',      'Pawn',         'Starter', 1,  4, 'd6', ['Blank', 'Blank', 'Damage 1', 'Damage 1', 'Shield 1', 'Damage 2'], 'Placeholder weakling. The run\'s 2 starting pawns are drawn from pool Starter.'],
+  // Ladian guards (user, 2026-12-04): they replace the old generic Recruits. Each act opens with 2 of them, given by the
+  // act-start event (Euler Lolar in Act 1). Names, HP and sides are Claude's placeholders, kept at recruit power.
+  // Green Ladian dice (art/dice/ladian). Water N / Fire N = ranged hits with that element. Grab N = hit anyone, then pull them to the front row.
+  ['Bartosz Krol',  'Pawn', 'Ladian', 1, 5, 'd6', ['Sword 2', 'Sword 1', 'Shield 1', 'Empower 1', 'Blank', 'Blank'], 'Guard captain. A real sword arm, and he pushes an ally\'s hit up by 1.'],
+  ['Rui Salgado',   'Pawn', 'Ladian', 1, 4, 'd6', ['Water 1', 'Water 1', 'Grab 1', 'Shield 1', 'Blank', 'Blank'], 'Harbor marine. Harpoon throws (Water) and a Grab that drags a back-row enemy forward.'],
+  ['Wojtek Lanca',  'Pawn', 'Ladian', 1, 5, 'd6', ['Sword 1', 'Sword 1', 'Grab 1', 'Shield 2', 'Blank', 'Blank'], 'Veteran lancer. Holds the line with a big shield.'],
+  ['Ines Mare',     'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Water 1', 'Water 2', 'Shield 1', 'Blank', 'Blank'], 'Harbor watch. Saber up close, water from range.'],
+  ['Duarte Velho',  'Pawn', 'Ladian', 1, 5, 'd6', ['Water 2', 'Shield 2', 'Empower 1', 'Empower 1', 'Blank', 'Blank'], 'Old marine. Mostly shouts orders (Empower) and shields people.'],
+  ['Kuba Nowak',    'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Sword 1', 'Sword 2', 'Shield 1', 'Blank', 'Blank'], 'Spear guard. The plain one: three small hits.'],
+  ['Marta Ruda',    'Pawn', 'Ladian', 1, 3, 'd6', ['Bow 1', 'Bow 1', 'Bow 2', 'Shield 1', 'Blank', 'Blank'], 'Young lancer. Throws javelins (Bow faces, ranged). Fragile.'],
+  ['Tomas Ferro',   'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Sword 1', 'Heavy 2', 'Shield 1', 'Blank', 'Blank'], 'Courtyard swordsman. One Heavy swing at the biggest enemy (front or mid row only).'],
+  ['Zofia Mieczyk', 'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Fire 1', 'Fire 1', 'Shield 1', 'Blank', 'Blank'], 'Swordswoman. Her Fire sides burn.'],
   ['SGE Recruit',  'Pawn',         'SGE',     18, 3, 'd6', ['Blank', 'Blank', 'Blank', 'Shield 1', 'Shield 1', 'Damage 1'], 'You listed 5 sides; the 6th is a 3rd Blank. Change it here.'],
   ['Blue Skirt 1', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Damage 1', 'Damage 1', 'Heal 2'], 'Name comes with the portrait (SGE_PORTRAITS).'],
   ['Blue Skirt 2', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Heal 2', 'Heal 2', 'Heal 2'], 'Name comes with the portrait.'],
@@ -279,7 +290,7 @@ const ENCOUNTER_ROWS = [
   [1, 5, 2, 3, 0.5,  0.35],
 ];
 // Gold: what fights pay. Prices in the shop come from ITEM rarity.
-const GOLD = { start: 20, fight: [8, 14], elite: 5, midBoss: 40, boss: 60 };
+const GOLD = { start: 0, fight: [8, 14], elite: 5, midBoss: 40, boss: 60 };
 // After which fight of the act you choose a new hero (1 of 3).
 const EVENT_ROWS = [
   [1, 1, 'Choose a hero (1 of 3)'],
@@ -296,6 +307,22 @@ const EVENT_CARDS = [
   [1, 'horse',   'Divination Horse',  'The future',        'A horse stares into your soul and neighs a prophecy. Somehow you understand. You get a Roll Picker.', 'Take the Roll Picker', null],
   [1, 'lucia',   'Lucia Nancia',      'Useful information','Lucia Nancia tells you a lot of things. None of it is useful. She insists you take something.', 'Pick 1 of 3 junk items', null],
 ];
+// Act-start event (full-screen event screen): who greets the party when an act begins, what they say beat by beat,
+// and what they give. Every act hands over 2 Ladian guards (RULES.startingPawns). Mood = which portrait shows.
+// Act 1: Euler Lolar (user, 2026-12-04). Her lines and the title are Claude's placeholders, except "why father...".
+const ACT_START = {
+  1: {
+    who: 'Euler Lolar', title: 'Something From the Sky', gold: 20, button: 'Yes ma\'am!',
+    pics: { calm: 'art/cards/euler_calm.jpg', thinking: 'art/cards/euler_thinking.jpg', stern: 'art/cards/euler_stern.jpg', smile: 'art/cards/euler_smile.jpg', sad: 'art/cards/euler_sad.jpg' },
+    beats: [
+      { mood: 'calm',     text: 'You came. Good. I am Euler Lolar, and I need someone I can trust.' },
+      { mood: 'thinking', text: 'Something fell out of the sky. It came from space. I drew it for you... as best I could.', sketch: true },
+      { mood: 'stern',    text: 'I need you to investigate it. Find out what that thing is.' },
+      { mood: 'smile',    text: 'You won\'t go alone. Two of my Ladian guards go with you, and here is 20 gold for the road.', gift: true },
+    ],
+    leave: { mood: 'sad', text: 'Why, father...' },
+  },
+};
 
 // ===== Items tab =====
 // [Item, Kind, Rarity, Effect, Value, Starts with, Notes]
@@ -331,7 +358,7 @@ const RULES = {
   healBetweenFights: true,
   deadStayDead: true,
   startingHero: null,        // the player picks 1 of 3 heroes at the start of a run
-  startingPawns: 2,          // drawn from pool Starter
+  startingPawns: 2,          // Ladian guards, handed over by each act's opening event (ACT_START)
   pawnsCanReroll: false,
 };
 
@@ -441,7 +468,7 @@ const ITEM_LOOKS = { 'Health Potion': 'potion', 'Healing Salve': 'salve', 'Steel
 const DICE = { d6: { sides: 6 }, d8: { sides: 8 }, d10: { sides: 10 } };
 
 // Looks only (not in the sheet): portrait color and image per hero. Drop images in art/.
-// Stand-in art cut from the mockup: art/laedina.png, art/recruit-a.png, art/recruit-b.png.
+// Stand-in art cut from the mockup: art/laedina.png.
 const HERO_LOOKS = {
   // Card art is picked up from art/heroes/<name>/art.jpg (9:16, no text): the card draws name, stats and dice on top.
   // fullName: shown on the card. ultimate: the side shown in the emblem next to the name (her signature move).
@@ -463,7 +490,16 @@ const HERO_LOOKS = {
   'Undead Horse':  { color: '#3a3430', portrait: 'art/heroes/undead_horse/face.jpg', dieStyle: 'undead', role: 'Mount' },
   'Undead Caster': { color: '#3a1a4a', portrait: 'art/heroes/undead_caster/face.jpg', dieStyle: 'undead', role: 'Caster' },
   'Balasar': { color: '#23346b', fullName: 'Balasar', portrait: 'art/balasar.png', dieStyle: 'balasar', ultimate: 'Divine Heal 6' },
-  'Recruit':     { color: '#5d6670', portrait: ['art/recruit-a.png', 'art/recruit-b.png'] },
+  // Ladian guards: the user's crown portraits (art/heroes/<key>/face.jpg) and the green Ladian dice.
+  'Bartosz Krol': { color: '#1f5a32', portrait: 'art/heroes/bartoszkrol/face.jpg', dieStyle: 'ladian', role: 'Captain', group: 'Ladian' },
+  'Rui Salgado': { color: '#1f5a32', portrait: 'art/heroes/ruisalgado/face.jpg', dieStyle: 'ladian', role: 'Marine', group: 'Ladian' },
+  'Wojtek Lanca': { color: '#1f5a32', portrait: 'art/heroes/wojteklanca/face.jpg', dieStyle: 'ladian', role: 'Lancer', group: 'Ladian' },
+  'Ines Mare': { color: '#1f5a32', portrait: 'art/heroes/inesmare/face.jpg', dieStyle: 'ladian', role: 'Marine', group: 'Ladian' },
+  'Duarte Velho': { color: '#1f5a32', portrait: 'art/heroes/duartevelho/face.jpg', dieStyle: 'ladian', role: 'Marine', group: 'Ladian' },
+  'Kuba Nowak': { color: '#1f5a32', portrait: 'art/heroes/kubanowak/face.jpg', dieStyle: 'ladian', role: 'Guard', group: 'Ladian' },
+  'Marta Ruda': { color: '#1f5a32', portrait: 'art/heroes/martaruda/face.jpg', dieStyle: 'ladian', role: 'Lancer', group: 'Ladian' },
+  'Tomas Ferro': { color: '#1f5a32', portrait: 'art/heroes/tomasferro/face.jpg', dieStyle: 'ladian', role: 'Guard', group: 'Ladian' },
+  'Zofia Mieczyk': { color: '#1f5a32', portrait: 'art/heroes/zofiamieczyk/face.jpg', dieStyle: 'ladian', role: 'Guard', group: 'Ladian' },
   // SGE: blue-and-white dice. A summon picks one portrait (and a matching name) from its set.
   'SGE Recruit':  { color: '#2c4a8c', portrait: 'art/sge/recruit_01.png', pics: sgePics('recruit'), dieStyle: 'sgex,sge', group: 'SGE' },
   'Blue Skirt 1': { color: '#2c4a8c', portrait: 'art/sge/blue_01.png', pics: sgePics('blue'), dieStyle: 'sgex,sge', group: 'SGE' },
@@ -524,6 +560,12 @@ function parseSide(text) {
   if ((m = body.match(/^heavy\s+(\d+)$/i))) return { action: 'Colossus', value: Number(m[1]), tags, heavy: true, label: `Heavy ${m[1]}` };
   if ((m = body.match(/^charge\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', ...tags])], face: `charge_${m[1]}`, recoil: Number(m[1]), label: `Charge ${m[1]}` };
   if ((m = body.match(/^evil\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'evil', ...tags])], face: `evil_${m[1]}`, label: `Evil ${m[1]}` };
+  // Ladian guards' green dice
+  if ((m = body.match(/^water\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'water', ...tags])], face: `water_${m[1]}`, label: `Water ${m[1]}` };
+  if ((m = body.match(/^fire\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'fire', ...tags])], face: `fire_${m[1]}`, label: `Fire ${m[1]}` };
+  if ((m = body.match(/^grab\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'pull', ...tags])], face: `grab_${m[1]}`, label: `Grab ${m[1]}` };
+  if ((m = body.match(/^sword\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags };
+  if ((m = body.match(/^bow\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])] };
   if ((m = body.match(/^firebolt\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'fire', ...tags])], face: `firebolt_${m[1]}`, label: `Firebolt ${m[1]}` };
   const [first, num] = body.split(' ');
   const action = ACTION_NAMES[(first || '').toLowerCase()];
