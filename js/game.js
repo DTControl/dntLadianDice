@@ -944,18 +944,24 @@ function rallyFor(m) {
 function hitsOf(m) {
   const roll = m.intent && m.intent.roll;
   if (!roll || !isFoeAttack(roll) || m.confused || m.stunned || willFlee(m)) return [];
-  const t = hero(m.intent.targetId);
-  if (t && t.untargetable) return [];
+  const t = hero(m.intent.targetId), fa0 = foeAct(roll);
+  if (t && t.untargetable && !(fa0.area || fa0.row || fa0.all)) return []; // untargetable dodges a single hit; an area just skips them
   const dmg = roll.value + rallyFor(m);
   const el = foeAct(roll).element || m.element;
   const fa = foeAct(roll), open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
   const who = fa.row ? open.filter(h => h.row === (m.intent.row || (t ? t.row : 'front')))
     : fa.all ? open
-    : fa.area && t && !t.dead ? open.filter(h => areaCells(t, fa.area).has(`${h.row}:${h.pos}`))
+    : fa.area ? (() => { const at = areaAnchor(m); return at ? open.filter(h => areaCells(at, fa.area).has(`${h.row}:${h.pos}`)) : []; })()
     : t && !t.dead ? [t] : [];
   return who.map(h => ({ hero: h, dmg, pierce: !!foeAct(roll).pierce, el }));
 }
 // A block of your board that holds the target, [rows, cols]: 1x2 = it and the square beside it, 2x2 adds the row behind (or in front, at the back).
+// Area attacks are drawn on the board when the intent shows and never follow anyone (user, v102): they're anchored
+// on the square the target stood on at that moment.
+function areaAnchor(m) {
+  if (m.intent && m.intent.cell) { const [row, pos] = m.intent.cell.split(':'); return { row, pos: Number(pos) }; }
+  const t = m.intent && hero(m.intent.targetId); return t && !t.dead ? { row: t.row, pos: t.pos } : null;
+}
 function areaCells(t, area = [2, 2]) {
   const ri = ROWS.indexOf(t.row), r2 = ROWS[ri + 1] || ROWS[ri - 1], p2 = t.pos + 1 < ROW_SIZE ? t.pos + 1 : t.pos - 1;
   const rows = area[0] > 1 ? [t.row, r2] : [t.row], cols = area[1] > 1 ? [t.pos, p2] : [t.pos];
@@ -2225,7 +2231,12 @@ async function endTurn() {
       continue;
     }
     let target = m.intent.targetId && hero(m.intent.targetId);
-    if (target && target.untargetable) {
+    const zone = aoeCells(m); // an area hits its squares, whoever stands there now
+    if (zone) {
+      const hz = hitsOf(m);
+      if (!hz.length) { log(`${m.label} ${m.name} ${foeAct(roll).verb.toLowerCase()} empty grass: everyone got out.`); if (!INSTANT) { flash(m.id, 'is-attacking'); Sfx.block(); await pause(500); } continue; }
+      target = hz[0].hero;
+    } else if (target && target.untargetable) {
       log(`${m.label} ${m.name}'s attack on ${target.name} is cancelled.`);
       if (!INSTANT) { flash(m.id, 'is-fizzle'); Sfx.block(); await pause(600); }
       continue;
@@ -2922,7 +2933,7 @@ function heroHtml(h) {
   const a = selectedAction();
   const targeting = assign && a && a.target === 'hero' && !(a === ACTIONS.Untargetable && state.selected !== h.id); // the shroud is self-only
   const showRoll = r && !state.hidden.has(h.id) && !formation;
-  const aimers = state.monsters.filter(m => aimVisible(m) && m.intent.targetId === h.id && m.intent.roll.action !== 'Poison'); // poison aims at a square, not a hero
+  const aimers = state.monsters.filter(m => aimVisible(m) && (aoeCells(m) ? hitsOf(m).some(x => x.hero === h) : m.intent.targetId === h.id) && m.intent.roll.action !== 'Poison'); // areas tag whoever stands in them now
   const cls = [
     'slot', 'hero', kindClass(h),
     h.locked && state.phase === 'rolling' ? 'is-locked' : '',
@@ -4106,7 +4117,7 @@ function aoeCells(m) {
   if (!fa.attack) return null;
   const t = hero(m.intent.targetId);
   if (fa.row) { const row = m.intent.row || (t ? t.row : 'front'); return new Set(Array.from({ length: ROW_SIZE }, (_, p) => `${row}:${p}`)); }
-  if (fa.area && t && !t.dead && !t.charmed) return areaCells(t, fa.area);
+  if (fa.area) { const at = areaAnchor(m); return at ? areaCells(at, fa.area) : null; }
   return null;
 }
 // Dotted line from each monster to whoever it's going to hit.
