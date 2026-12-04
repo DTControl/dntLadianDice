@@ -6,7 +6,7 @@
 const JACHA = {
   who: 'N. Jacha',
   title: "N. Jacha's Secret Emporium",
-  sub: 'Rare goods · Special dealings · By invitation only',
+  sub: 'Only for the privileged.',
   hello: 'I know you work for Euler. You must be rrrrich-ah!',
   deal: 'Shall we strike a deal?',
   sold: ['A pleasure, hero.', 'Heh. Euler pays you well.', 'Use it wisely-ah.', 'No refunds. Ever.'],
@@ -49,19 +49,20 @@ function jcBuild() {
     <div class="jc-walk"><img src="${art('art/jacha/walk.jpg')}" alt=""><i class="jc-blur"></i><i class="jc-rain"></i><i class="jc-rain r2"></i>
       <div class="jc-hey"><span>HEY!</span><span>YOU!</span></div><button class="jc-skip" data-action="jcSkip">Tap to skip ▸</button></div>
     <div class="jc-shop">
+      <div class="jc-rainbox"><i class="jc-rain"></i><i class="jc-rain r2"></i></div>
       <img class="jc-smoke s1" src="${art('art/jacha/smoke1.png')}" alt=""><img class="jc-smoke s2" src="${art('art/jacha/smoke2.png')}" alt="">
       <div class="jc-banner"><img src="${art('art/jacha/banner.png')}" alt=""><h2>${JACHA.title}</h2><small>${JACHA.sub}</small></div>
       <div class="jc-sign"><img src="${art('art/jacha/sign.png')}" alt=""><div class="jc-sign-txt"><span class="jc-who">${JACHA.who}</span><p class="jc-say"></p></div></div>
-      <div class="jc-face"><img class="jc-face-pic" src="${art('art/jacha/face.jpg')}" alt=""><img class="jc-frame" src="${art('art/jacha/frame.png')}" alt=""></div>
+      <div class="jc-face">${['sly', 'laugh', 'facepalm'].map(m => `<img class="jc-face-pic${m === 'sly' ? ' is-on' : ''}" data-mood="${m}" src="${art(`art/jacha/face_${m}.jpg`)}" alt="">`).join('')}<img class="jc-frame" src="${art('art/jacha/frame.png')}" alt=""></div>
       <img class="jc-cloth" src="${art('art/jacha/cloth.png')}" alt="">
+      <div class="jc-case"><img src="${art('art/jacha/case.png')}" alt="">${slots}</div>
       <img class="jc-chest" src="${art('art/jacha/chest.png')}" alt=""><img class="jc-coins" src="${art('art/jacha/coins.png')}" alt="">
       <div class="jc-candle"><img src="${art('art/jacha/candle.png')}" alt=""><i class="jc-flame"></i></div>
-      <div class="jc-case"><img src="${art('art/jacha/case.png')}" alt="">${slots}</div>
       <span class="jc-gold hud-chip">${icon('coin')}<b>${state.gold}</b></span>
       <button class="jc-btn jc-back" data-action="jcBack"><img src="${art('art/jacha/btn_purple.png')}" alt=""><span>← Back</span></button>
       <button class="jc-btn jc-deal" data-action="jcDeal" disabled><img src="${art('art/jacha/btn_gold.png')}" alt=""><span>${icon('coin')} Deal</span></button>
     </div>
-    <i class="jc-rain top"></i><i class="jc-rain top r2"></i><div class="jc-dark"></div>
+    <div class="jc-dark"></div>
   </div>`;
   el.className = 'jacha is-open is-walk';
   document.body.classList.add('jacha-on');
@@ -78,6 +79,12 @@ function jcType(sel, text, ms, done) {
   };
   if (INSTANT) { p.textContent = text; return done && done(); }
   step();
+}
+// His face: sly (default), laugh (a sale), facepalm (you can't pay). It goes back to sly after a while.
+function jcMood(m, back = 2600) {
+  document.querySelectorAll('#jacha .jc-face-pic').forEach(i => i.classList.toggle('is-on', i.dataset.mood === m));
+  const j = state.jacha; if (!j) return;
+  clearTimeout(j.moodT); if (m !== 'sly') j.moodT = setTimeout(() => jcMood('sly'), back);
 }
 function jcSkip() { if (state.jacha && state.jacha.stage === 'walk') jcShop(); }
 function jcShop() {
@@ -105,7 +112,7 @@ function jcDeal() {
   const j = state.jacha; const it = j && j.sel != null && j.items[j.sel];
   if (!it || it.sold) return;
   const price = jcPrice(it);
-  if (!j.preview && state.gold < price) { Sfx.cancel && Sfx.cancel(); return jcType('.jc-sign .jc-say', JACHA.broke, 30); }
+  if (!j.preview && state.gold < price) { Sfx.cancel && Sfx.cancel(); jcMood('facepalm'); return jcType('.jc-sign .jc-say', JACHA.broke, 30); }
   it.sold = true;
   if (!j.preview) {
     state.gold -= price;
@@ -119,12 +126,12 @@ function jcDeal() {
   document.querySelector('#jacha .jc-gold b').textContent = state.gold;
   Sfx.block && Sfx.block(); Sfx.pop(4);
   if (!j.preview) saveRun();
-  jcType('.jc-sign .jc-say', pick(JACHA.sold), 30);
+  jcMood('laugh'); jcType('.jc-sign .jc-say', pick(JACHA.sold), 30);
 }
 function jcBack() {
   const j = state.jacha; if (!j || j.leaving) return;
   j.leaving = true;
-  jcType('.jc-sign .jc-say', JACHA.bye, 26);
+  jcMood('laugh', 9999); jcType('.jc-sign .jc-say', JACHA.bye, 26);
   setTimeout(() => {
     $('jacha').classList.add('is-leaving');
     setTimeout(() => { const pv = j.preview, done = j.done; closeJacha(); if (pv) { if (done) done(); } else eventDone(); }, INSTANT ? 0 : 650);
