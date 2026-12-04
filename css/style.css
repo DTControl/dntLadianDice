@@ -2459,3 +2459,18 @@ body.jacha-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }
 .jc-slot .jc-ico svg, .jc-slot .jc-ico img { width: 62%; height: 62%; filter: drop-shadow(0 2px 2px #000a); }
 .jc-rainbox { inset: 0 0 34% 0; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); }
 .jc-rainbox .jc-rain { opacity: .45; } .jc-rainbox .jc-rain.r2 { opacity: .28; }
+
+/* ---- v99: the Stentor ultimate. Transform/opacity only ---- */
+.stu { position: fixed; inset: 0; z-index: 60; overflow: hidden; cursor: pointer; }
+.stu-dark { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(4, 10, 24, .78), rgba(0, 0, 0, .94) 70%); }
+.stu-card { position: absolute; left: 50%; top: 46%; overflow: hidden; border-radius: 6px; will-change: transform, opacity;
+  box-shadow: 0 0 0 2px #5ff4ff, 0 0 28px rgba(95, 244, 255, .55), 0 18px 50px #000; }
+.stu-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; will-change: transform, opacity; }
+.stu-pic.b { opacity: 0; }
+.stu-smoke { position: absolute; left: -25%; top: 5%; width: 150%; opacity: 0; pointer-events: none; will-change: transform, opacity;
+  filter: grayscale(1) sepia(1) hue-rotate(150deg) saturate(1.3) brightness(.7); }
+.stu-smoke.s2 { top: 30%; } .stu-smoke.s3 { top: 55%; } .stu-smoke.s4 { top: -15%; } .stu-smoke.s5 { top: 40%; left: -40%; }
+.stu-flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #fff, #bff8ff 45%, rgba(95, 244, 255, 0) 80%); opacity: 0; }
+.stu-say { position: absolute; left: 0; right: 0; bottom: 7%; margin: 0; text-align: center; opacity: 0;
+  font: 400 clamp(26px, 8.5vw, 46px)/1 'Pixelify Sans', 'VT323', monospace; letter-spacing: .03em; color: #8ff8ff;
+  text-shadow: 0 0 6px #5ff4ff, 0 0 18px #1ab8d8, 3px 3px 0 #031018; }

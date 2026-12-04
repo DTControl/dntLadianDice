@@ -990,7 +990,74 @@ async function suitUp(m) {
   m.suit = { turns: STENTOR_SUIT.turns, name: m.name, portrait: m.portrait || null, sides: m.sides };
   m.sides = foeSides(STENTOR_SUIT.name); m.portrait = STENTOR_SUIT.portrait;
   log(`${m.label} ${m.name} hits the button: the Stentor suit closes over them for ${STENTOR_SUIT.turns} turns.`);
-  if (!INSTANT) { flash(m.id, 'is-suiting'); Sfx.whiteout ? Sfx.whiteout() : Sfx.reveal(true); await pause(380); render(); flash(m.id, 'is-suited'); await pause(700); }
+  if (!INSTANT) { await stentorUlt(m.suit.name, document.querySelector(`[data-die="${m.id}"]`), () => render()); flash(m.id, 'is-suited'); await pause(500); }
+}
+// The Stentor ultimate (user, v99): the board darkens, their full portrait glides up out of the token and pans,
+// neon-blue pixel text says "For my homeland...", smoke rolls over them and clears on the suit, then back to the fight.
+// Transform and opacity only. A tap skips to the end. onSwap runs under the smoke (that's where the board re-renders).
+function stentorUlt(name, fromEl, onSwap) {
+  const before = MONSTER_CARDS[name.toLowerCase()], after = MONSTER_CARDS[STENTOR_SUIT.name.toLowerCase()];
+  if (reduced() || !before || !after) { if (onSwap) onSwap(); return Promise.resolve(); }
+  return new Promise(resolve => {
+    const box = $app.getBoundingClientRect();
+    const w = Math.min(box.width * 0.82, 420), h = w * 1.42;
+    const ov = document.createElement('div');
+    ov.className = 'stu';
+    ov.innerHTML = `<i class="stu-dark"></i>
+      <div class="stu-card" style="width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px">
+        <img class="stu-pic a" src="${art(before)}" alt=""><img class="stu-pic b" src="${art(after)}" alt="">
+        ${[1, 2, 3, 4, 5].map(i => `<img class="stu-smoke s${i}" src="${art(i % 2 ? 'art/jacha/smoke1.png' : 'art/jacha/smoke2.png')}" alt="">`).join('')}
+        <i class="stu-flash"></i>
+      </div>
+      <p class="stu-say"></p>`;
+    document.body.appendChild(ov);
+    const card = ov.querySelector('.stu-card'), A = ov.querySelector('.a'), B = ov.querySelector('.b'), say = ov.querySelector('.stu-say');
+    const T = ms => ms; // one place to slow it all down later
+    const timers = [], anims = [];
+    const at = (ms, f) => timers.push(setTimeout(f, T(ms)));
+    const go = (el, k, o) => { const a = el.animate(k, { fill: 'both', ...o }); anims.push(a); return a; };
+    // from the token to the middle of the screen
+    const r = fromEl ? fromEl.getBoundingClientRect() : { left: innerWidth / 2 - 20, top: innerHeight / 2 - 20, width: 40, height: 40 };
+    const dx = r.left + r.width / 2 - innerWidth / 2, dy = r.top + r.height / 2 - innerHeight / 2, s0 = Math.max(0.08, r.width / w);
+    go(ov.querySelector('.stu-dark'), [{ opacity: 0 }, { opacity: 1 }], { duration: T(650), easing: 'ease-out' });
+    go(card, [{ transform: `translate(${dx}px,${dy}px) scale(${s0})`, opacity: 0.2 }, { transform: 'translate(0,0) scale(1)', opacity: 1 }], { duration: T(800), easing: 'cubic-bezier(.2,.8,.2,1)' });
+    go(A, [{ transform: 'scale(1.18) translateY(5%)' }, { transform: 'scale(1.06) translateY(-3%)' }], { duration: T(3600), easing: 'ease-in-out' }); // the slow pan
+    Sfx.rumble && Sfx.rumble();
+    // "For my homeland..." in neon pixel letters, the dots slower
+    const line = 'For my homeland...';
+    let i = 0;
+    const type = () => { if (!ov.isConnected) return; say.textContent = line.slice(0, ++i); if (i % 2 && Sfx.typeBlip) Sfx.typeBlip(); if (i < line.length) timers.push(setTimeout(type, T(line[i - 1] === '.' || line[i] === '.' ? 260 : 70))); };
+    at(900, () => { go(say, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: T(350), easing: 'ease-out' }); type(); });
+    // smoke rolls in, the suit is under it when it clears
+    at(3000, () => {
+      Sfx.whoosh && Sfx.whoosh();
+      ov.querySelectorAll('.stu-smoke').forEach((el, k) => go(el, [
+        { opacity: 0, transform: `translate(${(k - 2) * 18}%, 30%) scale(.5) rotate(${k * 40}deg)` },
+        { opacity: 0.95, transform: `translate(${(k - 2) * 8}%, 0) scale(1.35) rotate(${k * 40 + 25}deg)`, offset: 0.45 },
+        { opacity: 0, transform: `translate(${(k - 2) * -10}%, -25%) scale(1.9) rotate(${k * 40 + 50}deg)` }],
+        { duration: T(2000), delay: T(k * 70), easing: 'ease-in-out' }));
+    });
+    at(3750, () => {
+      Sfx.whiteout ? Sfx.whiteout() : Sfx.reveal && Sfx.reveal(true);
+      go(ov.querySelector('.stu-flash'), [{ opacity: 0 }, { opacity: 0.85 }, { opacity: 0 }], { duration: T(700), easing: 'ease-out' });
+      go(A, [{ opacity: 1 }, { opacity: 0 }], { duration: T(600), easing: 'ease-in-out' });
+      go(B, [{ opacity: 0, transform: 'scale(1.12) translateY(3%)' }, { opacity: 1, transform: 'scale(1.04) translateY(-1%)' }], { duration: T(1500), easing: 'ease-out' });
+      if (onSwap) { onSwap(); onSwap = null; }
+    });
+    let ended = false;
+    const end = () => {
+      if (ended) return; ended = true;
+      timers.forEach(clearTimeout);
+      if (onSwap) { onSwap(); onSwap = null; }
+      const r2 = fromEl && fromEl.isConnected ? fromEl.getBoundingClientRect() : r;
+      const ex = r2.left + r2.width / 2 - innerWidth / 2, ey = r2.top + r2.height / 2 - innerHeight / 2;
+      ov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, easing: 'ease-in', fill: 'both' });
+      card.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: `translate(${ex}px,${ey}px) scale(${s0})` }], { duration: 650, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'both' })
+        .finished.then(() => { ov.remove(); resolve(); }, () => { ov.remove(); resolve(); });
+    };
+    at(5300, end);
+    ov.addEventListener('pointerdown', () => { anims.forEach(a => { try { a.finish(); } catch (e) {} }); say.textContent = line; end(); });
+  });
 }
 function suitTick() { // at the start of a turn: one more suited turn used up, or the suit comes off
   for (const m of livingMonsters().filter(x => x.suit)) {
@@ -3864,6 +3931,7 @@ function screenHtml() {
 const COL_TABS = [['heroes', 'Heroes', 'people'], ['pawns', 'Pawns', 'die'], ['enemies', 'Enemies', 'swords'], ['items', 'Items', 'potion'], ['anims', 'Animations', 'star']];
 // The animation archive: every big animation, one tap from playing, with a made-up scenario so you never have to roll for it.
 const ANIMS = [
+  { id: 'stentor', group: 'Ultimates', name: 'Stentor suit-up', note: 'One of the duo hits the blue button: full portrait, "For my homeland...", smoke, the suit.', pic: 'art/monsters/stentor_l2.jpg' },
   { id: 'jacha', group: 'Events', name: "N. Jacha's Secret Emporium", note: 'He walks up out of the rain, then opens his briefcase. Preview: buying costs nothing.', pic: 'art/jacha/face.jpg' },
   { id: 'aelita_special', group: "Aelita Braum's District", name: 'Aelita calls a special worker', note: 'Her Summon side lands on the 50%: Owa, Kaho or Mano (random).', pic: 'art/cards/aelita_call.jpg' },
   { id: 'aelita_normal', group: "Aelita Braum's District", name: 'Aelita calls a normal worker', note: 'A Bouncer, Hostess or Teller. Less fluff.', pic: 'art/cards/district_bar.jpg' },
@@ -3908,6 +3976,7 @@ async function playAnim(id) {
     } else if (id === 'book') await new Promise(done => Cine.book(done));
     else if (/^act\d/.test(id)) { const n = +id.slice(3); await new Promise(done => Cine.has(n) ? Cine.act(n, done) : Cine.title(n, done)); }
     else if (/^title\d/.test(id)) { const n = +id.slice(5); await new Promise(done => Cine.title(n, done)); }
+    else if (id === 'stentor') await stentorUlt(pick(['Geopolitical', 'Stratosphere']), null, null);
     else if (id === 'jacha') { state.anim = false; await new Promise(done => openJacha({ preview: true, done })); }
   } finally { state.anim = false; render(); }
 }
