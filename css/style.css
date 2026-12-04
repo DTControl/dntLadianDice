@@ -2700,3 +2700,43 @@ body.fight-on .hud-route { opacity: 0; transition: opacity .3s; pointer-events: 
 .tc-wrap.c1 .tc { animation: ts-tumble 16s linear infinite reverse, ts-zoom 1.1s cubic-bezier(.2, 1.3, .35, 1) .25s both; }
 .tc-wrap.c2 .tc { animation: ts-tumble 19s linear infinite, ts-zoom 1.1s cubic-bezier(.2, 1.3, .35, 1) .5s both; }
 @keyframes ts-zoom { from { scale: .1; opacity: 0; } to { scale: 1; opacity: 1; } }
+
+/* v109 victory screen */
+.vic-ov { background: radial-gradient(ellipse at 50% 40%, #2a1a0acc, #070409ee); }
+.vic { position: relative; width: min(400px, 94vw); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 26px 16px 20px; box-sizing: border-box;
+  background: linear-gradient(#22152ef2, #0f0918f5); border: 3px solid #d9a640; border-radius: 10px; box-shadow: 0 0 0 2px #3a1f0a, 0 0 40px #d9a64055, 0 14px 40px #000c;
+  overflow: hidden; animation: vic-in .55s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes vic-in { from { opacity: 0; transform: scale(.8) translate3d(0, 20px, 0); } }
+.vic-rays { position: absolute; left: 50%; top: 40px; width: 520px; height: 520px; margin: -260px 0 0 -260px; pointer-events: none; opacity: .28;
+  background: repeating-conic-gradient(from 0deg, #ffd36a 0 7deg, transparent 7deg 22deg); -webkit-mask: radial-gradient(circle, #000 10%, transparent 62%); mask: radial-gradient(circle, #000 10%, transparent 62%);
+  animation: ts-turn 26s linear infinite; will-change: transform; }
+.vic-title { position: relative; margin: 0; font: 700 30px/1.05 var(--font-display); letter-spacing: 1px; text-align: center; color: #ffe39a;
+  text-shadow: 0 2px 0 #6a3a0a, 0 0 18px #ffb84a99; animation: vic-title .7s .15s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes vic-title { from { opacity: 0; transform: scale(2.2); } }
+.vic-title span { position: relative; display: inline-block; overflow: hidden; padding: 0 4px; }
+.vic-title span::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(100deg, transparent, #fff8, transparent);
+  transform: translate3d(-120%, 0, 0); animation: vic-shine 2.6s 1s ease-in-out infinite; }
+@keyframes vic-shine { 0% { transform: translate3d(-120%, 0, 0); } 45%, 100% { transform: translate3d(320%, 0, 0); } }
+.vic-row { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 8px; width: 100%; }
+.vic-hero { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 92px; opacity: 0;
+  animation: vic-hero .6s calc(.45s + var(--i) * .16s) cubic-bezier(.2, 1.5, .4, 1) both; }
+.vic-row.is-mid .vic-hero { width: 76px; }
+.vic-row.is-many .vic-hero { width: 58px; }
+.vic-row.is-many .vic-hero b { font-size: 11px; }
+.vic-hero .portrait.big { width: 100%; height: auto; aspect-ratio: 1; box-shadow: 0 0 0 2px #d9a640, 0 0 16px #ffcf6a66; }
+.vic-hero b { font: 700 13px/1.1 var(--font-display); color: #fff3d0; text-align: center; }
+.vic-hero small { font-size: 11px; color: #b9a88a; }
+.vic-hero.is-fallen { filter: grayscale(1) brightness(.55); }
+.vic-hero.is-fallen .portrait.big { box-shadow: 0 0 0 2px #555; }
+@keyframes vic-hero { 0% { opacity: 0; transform: translate3d(0, 30px, 0) scale(.6); } 100% { opacity: 1; transform: none; } }
+.vic-hero:not(.is-fallen) .portrait { animation: vic-bob 2.4s calc(1.2s + var(--i) * .2s) ease-in-out infinite; }
+@keyframes vic-bob { 50% { transform: translate3d(0, -4px, 0); } }
+.vic-gold { position: relative; display: flex; align-items: center; gap: 6px; padding: 6px 16px; border-radius: 99px; background: #3a250acc; border: 2px solid #d9a640;
+  color: var(--gold); font: 700 18px/1 var(--font-display); animation: vic-hero .5s .8s cubic-bezier(.2, 1.5, .4, 1) both; }
+.vic-gold b { font-size: 22px; }
+.vic-gold img.px { width: 22px; height: 22px; }
+.vic-note { position: relative; margin: 0; color: #d8c9ad; font-size: 14px; text-align: center; animation: vic-hero .5s 1s both; }
+.vic-go { position: relative; min-width: 160px; animation: vic-hero .5s 1.2s both; }
+.vic-coin { position: fixed; left: 0; top: 0; z-index: 400; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; will-change: transform; }
+.vic-coin img.px { width: 100%; height: 100%; }
+.hud-gold.is-pop { animation: sn-pop .4s cubic-bezier(.2, 1.6, .4, 1); }

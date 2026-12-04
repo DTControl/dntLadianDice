@@ -1892,7 +1892,10 @@ function afterUse() {
     log(`Fight ${state.fight} won.`);
     state.wonGold = state.testMode ? 0 : fightGold();
     if (state.wonGold) addGold(state.wonGold);
-    return render();
+    state.goldPending = INSTANT ? 0 : state.wonGold; // the HUD counts up as the coins land
+    render();
+    if (!INSTANT) vicCoins();
+    return;
   }
   state.selected = null;
   render();
@@ -3573,16 +3576,51 @@ function eventHtml() {
   </div></div>`;
 }
 
-function overlayHtml() {
-  if (state.phase === 'won') {
-    const fallen = state.heroes.filter(h => h.dead).length;
-    return `<div class="overlay"><div class="panel">
-      <h2>${{ mid: 'Mid boss defeated', boss: 'Final boss defeated' }[state.fightKind] || 'Victory'}</h2>
-      ${state.wonGold ? `<p class="gold-win">${icon('coin')} +${state.wonGold} gold</p>${state.fightInAct === 1 && !state.detour && state.fightKind === 'fight' && sceneDef('afterFight1') ? '<p>The criminals drop their purse.</p>' : ''}` : ''}
-      <p>${state.testMode ? 'Test fight won.' : `${fallen ? `${fallen} fallen stay dead. ` : ''}The rest heal to full.`}</p>
-      <button class="btn primary" data-action="next">${state.testMode ? 'Back to test setup' : 'Continue'}</button>
-    </div></div>`;
+// Victory: banner, the survivors pop in one by one (fallen stay greyed), gold flies up into the HUD purse.
+function victoryHtml() {
+  const kind = { mid: 'Mid boss defeated', boss: 'Final boss defeated', zaza: 'Team Zaza beaten', bounty: 'Bounty collected', arena: 'Arena champion', luke: 'Luke Simitar beaten' }[state.fightKind] || 'Victory';
+  const crew = state.heroes.filter(h => !h.escort || !h.dead);
+  const n = crew.length, sz = n > 4 ? 'is-many' : n > 2 ? 'is-mid' : 'is-few';
+  const cards = crew.map((h, i) => `<div class="vic-hero ${h.dead ? 'is-fallen' : ''}" style="--i:${i}">
+      ${portraitHtml(h, true)}<b>${h.name}</b><small>${h.dead ? 'fallen' : `${h.maxHp} HP`}</small></div>`).join('');
+  const fallen = state.heroes.filter(h => h.dead).length;
+  const purse = state.fightInAct === 1 && !state.detour && state.fightKind === 'fight' && sceneDef('afterFight1') ? '<p class="vic-note">The criminals drop their purse.</p>' : '';
+  return `<div class="overlay vic-ov"><div class="vic">
+    <div class="vic-rays"></div>
+    <h2 class="vic-title"><span>${kind}</span></h2>
+    <div class="vic-row ${sz}">${cards}</div>
+    ${state.wonGold ? `<div class="vic-gold">${icon('coin')}<b>+${state.wonGold}</b> gold</div>${purse}` : ''}
+    <p class="vic-note">${state.testMode ? 'Test fight won.' : `${fallen ? `${fallen} fallen stay dead. ` : ''}The rest heal to full.`}</p>
+    <button class="btn primary vic-go" data-action="next">${state.testMode ? 'Back to test setup' : 'Continue'}</button>
+  </div></div>`;
+}
+function vicCoins() {
+  const n = state.goldPending; if (!n) return;
+  const from = document.querySelector('.vic-gold'), chip = document.querySelector('.hud-gold');
+  if (!from || !chip || reduced()) { state.goldPending = 0; return render(); }
+  const fr = from.getBoundingClientRect(), gr = chip.getBoundingClientRect();
+  const count = Math.min(16, 3 + n), per = n / count; let got = 0;
+  const sx = fr.left + fr.width / 2, sy = fr.top + fr.height / 2, tx = gr.left + 12, ty = gr.top + gr.height / 2;
+  for (let k = 0; k < count; k++) {
+    const c = document.createElement('i'); c.className = 'vic-coin'; c.innerHTML = icon('coin'); document.body.appendChild(c);
+    const mx = sx + (Math.random() - .5) * 140, my = sy - 30 - Math.random() * 60;
+    c.animate([
+      { transform: `translate3d(${sx}px,${sy}px,0) scale(.3)`, opacity: 0 },
+      { transform: `translate3d(${mx}px,${my}px,0) scale(1.1)`, opacity: 1, offset: .35 },
+      { transform: `translate3d(${tx}px,${ty}px,0) scale(.55)`, opacity: 1 },
+    ], { duration: 1000, delay: 900 + k * 90, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'both' }).finished.then(() => {
+      c.remove(); if (state.phase !== 'won') return;
+      got = k === count - 1 ? n : Math.round(per * (k + 1));
+      state.goldPending = n - got;
+      const ch = document.querySelector('.hud-gold'), b = ch && ch.querySelector('b');
+      if (b) { b.textContent = state.gold - state.goldPending; ch.classList.remove('is-pop'); void ch.offsetWidth; ch.classList.add('is-pop'); }
+      Sfx.pop && Sfx.pop(k % 5);
+    });
   }
+}
+
+function overlayHtml() {
+  if (state.phase === 'won') return victoryHtml();
   if (state.phase === 'choose') {
     const opts = state.choice.map(k => {
       const d = HEROES[k], lv = d.levels[1];
@@ -3779,7 +3817,8 @@ function render() {
   const lu = state.screen === 'battle' ? lineupHtml() : '';
   if ($('lineup')._html !== lu) { $('lineup').innerHTML = lu; $('lineup')._html = lu; } // don't replay the pop-in on every tap
   $('screen').innerHTML = screenHtml();
-  $('overlays').innerHTML = overlayHtml() + bagHtml() + cardHtml() + rulesHtml();
+  const ov = overlayHtml() + bagHtml() + cardHtml() + rulesHtml();
+  if ($('overlays')._html !== ov) { $('overlays').innerHTML = ov; $('overlays')._html = ov; }
   if (state.screen === 'battle') drawAims(); else $('aims').innerHTML = '';
   if (typeof evsUpdate === 'function') { evsUpdate(); teamUpdate(); }
   if (state.screen === 'map') walkOn();
@@ -4030,7 +4069,7 @@ function hudHtml() {
   const turn = state.screen === 'battle' && state.phase !== 'formation' ? `<span class="hud-chip">T<b>${state.turn}</b></span>` : '';
   return `
     <div class="hud-act"><b>Act ${ROMAN[state.act] || state.act}</b> ${act.area}</div>
-    <div class="hud-right">${turn}${state.testMode ? '' : `<span class="hud-chip">${icon('coin')}<b>${state.gold}</b></span>`}</div>
+    <div class="hud-right">${turn}${state.testMode ? '' : `<span class="hud-chip hud-gold">${icon('coin')}<b>${state.gold - (state.goldPending || 0)}</b></span>`}</div>
     ${state.testMode ? '' : `<div class="hud-route"><div class="pips">${pips}</div><span>${what}</span></div>`}`;
 }
 // Monsters stand on their own grass board: back row on top, front row nearest your party. 3 per row.
@@ -4505,7 +4544,7 @@ $app.addEventListener('click', e => {
     case 'hitCharm': return hitCharmed(id);
     case 'hitcol': return hitColumn(id);
     case 'end': return endTurn();
-    case 'next': return afterWin();
+    case 'next': state.goldPending = 0; return afterWin();
     case 'continue': return continueRun();
     case 'title': if (state.testMode) return leaveTest(); state.screen = 'title'; state.ui = null; state.titleHero = null; return render();
     case 'test': return openTest();
