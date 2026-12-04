@@ -982,7 +982,7 @@ const foeCovered = m => { ensureCols(); return livingMonsters().some(x => x !== 
 const openSquare = (row, col) => !blockers().some(h => h.pos === col && heroDepth(h) < ROW_IDX[row]);
 // Keyword chips (user, v103): short, colour-coded and gamey. Tap / hover for the meaning. The Rules screen explains them.
 const KW = {
-  M: { name: 'Melee', tip: 'Only hits the first unit in a column: nobody may stand in front of the target.' },
+  M: { name: 'Melee', tip: 'Only hits the first unit in a column. Can\'t be used with an ally standing in front of you.' },
   R: { name: 'Ranged', tip: 'Hits anyone, front or back. The user needs an ally standing in front of them in the same column, or the die can\'t be used.' },
   L: { name: 'Light', tip: 'Free choice of target, whatever its HP.' },
   H: { name: 'Heavy', tip: 'Must hit the target with the most HP among those it can reach.' },
@@ -1012,7 +1012,7 @@ function rulesHtml() {
     <ul class="ru-legend">${legend}</ul>
     ${sec('', 'The board', '', `<p>Your party stands on 3 rows (front, mid, back) and 3 <b>columns</b>. The enemy stands on its own board the same way. Stand wherever you like, 3 to a row. What matters is <b>who stands in front of whom</b> in each column: the first unit in a column covers everyone behind it.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma', cls: 'is-front', mark: '1st' }, 'mid:1': { who: 'gideon' }, 'back:1': { who: 'laedina' } }, 'Akuma is first in the middle column. Gideon and Laedina stand behind him. The left and right columns are empty all the way back.')}`)}
-    ${sec('M', 'Melee', kwChips(['M']), `<p>A Melee hit can only land on the <b>first unit in a column</b>, the one with nobody in front of it. The attacker can stand anywhere.</p>
+    ${sec('M', 'Melee', kwChips(['M']), `<p>A Melee hit can only land on the <b>first unit in a column</b>, the one with nobody in front of it. And whoever swings it must have <b>nobody of their own in front of them</b> in their column: with an ally in front, the die can't be used (monsters too). It's the mirror of Ranged.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma', cls: 'is-hit', mark: '✓' }, 'mid:1': { who: 'gideon', cls: 'is-safe', mark: '✗' }, 'back:1': { who: 'laedina', cls: 'is-safe', mark: '✗' } }, 'A Sword can only hit Akuma here. Gideon and Laedina are covered.')}
       <p>If someone steps in front of a Melee target before the hit lands, <b>they</b> take it instead.</p>`)}
     ${sec('R', 'Ranged', kwChips(['R']), `<p>A Ranged hit can land on <b>anyone</b>, front or back. But whoever uses it needs an <b>ally standing in front of them</b> in the same column. With nobody in front, the die can't be used (monsters too).</p>
@@ -1055,7 +1055,8 @@ function foeTargets(m, roll) {
   return pool;
 }
 // A Ranged side with no ally in front of the monster can't be used (user rule, both sides).
-const foeNoCover = (m, roll) => !!(roll && foeAct(roll).reach === 'R' && !foeCovered(m));
+// Ranged needs an ally in front; Melee can't have one (user, v109). Either way the side is wasted.
+const foeNoCover = (m, roll) => !!(roll && (foeAct(roll).reach === 'R' ? !foeCovered(m) : foeAct(roll).reach === 'M' && foeCovered(m)));
 // Where a Melee area starts: the open square that catches the most heroes (ties: random).
 function aimArea(m, roll) {
   const fa = foeAct(roll), open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
@@ -1554,9 +1555,13 @@ function sideTags(r) { return r.tags || []; }
 function isRanged(r) { return sideTags(r).includes('ranged'); }
 
 // A Ranged attack needs an ally standing in front of the hero (same column), or the die can't be used (user, v103).
-// Melee works from anywhere: it just only reaches the first enemy in a column.
+// Melee is the mirror (user, v109): it can't be used with an ally standing in front of you. It reaches the first enemy in a column.
 const heroAttack = r => !!r && ['Damage', 'Colossus', 'Stun'].includes(r.action);
-function outOfReach(h) { return !!(h.roll && heroAttack(h.roll) && isRanged(h.roll) && !colAttack(h) && !heroCovered(h)); }
+function outOfReach(h) {
+  if (!h.roll || !heroAttack(h.roll)) return false;
+  if (isRanged(h.roll)) return !colAttack(h) && !heroCovered(h);
+  return heroCovered(h); // melee: someone stands in front of them
+}
 // The monsters a hero's single attack may pick: Melee the front of each column, Ranged anyone; Heavy the most HP of those.
 function heroTargets(h) {
   let pool = isRanged(h.roll) ? livingMonsters() : livingMonsters().filter(foeIsFront);
@@ -2106,7 +2111,7 @@ function pickFoeToMove(h, m) {
   Sfx.select(); render();
 }
 function foeBands() {
-  const subs = back => Math.max(1, ...state.monsters.filter(m => (m.row === 'back') === back).map(m => (m.sub || 0) + 1));
+  const subs = back => Math.max(back ? 2 : 1, ...state.monsters.filter(m => (m.row === 'back') === back).map(m => (m.sub || 0) + 1));
   const b = [];
   for (let s = subs(true) - 1; s >= 0; s--) b.push(['back', s]);
   for (let s = subs(false) - 1; s >= 0; s--) b.push(['front', s]);
@@ -2351,7 +2356,7 @@ async function endTurn() {
     }
     const roll = m.intent.roll, act = foeAct(roll);
     if (m.stunned) { log(`${m.label} ${m.name} is stunned and loses its turn.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
-    if (m.intent.noCover || foeNoCover(m, roll)) { log(`${m.label} ${m.name} has nobody in front of it: its Ranged side can't be used.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
+    if (m.intent.noCover || foeNoCover(m, roll)) { log(foeAct(roll).reach === 'M' ? `${m.label} ${m.name} has an ally in front of it: its Melee side can't be used.` : `${m.label} ${m.name} has nobody in front of it: its Ranged side can't be used.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
     if (roll.action === 'Regenerate') {
       for (const x of livingMonsters()) x.regen = (x.regen || 0) + roll.value; // her whole team (user, v107)
       log(`${m.label} ${m.name} casts Regenerate: her whole team gets Regen ${roll.value}.`);
@@ -2945,7 +2950,7 @@ function aimVisible(m) { const t = m.intent && hero(m.intent.targetId); return m
 function cancelled(m) { const t = m.intent && hero(m.intent.targetId); return !!(m.hp > 0 && t && t.untargetable && !state.hidden.has(m.id)); }
 
 function foeIntentText(m, target) {
-  if (m.intent.noCover) return 'No ally in front: its <b>Ranged</b> side is wasted';
+  if (m.intent.noCover) return foeAct(m.intent.roll).reach === 'M' ? 'An ally in front: its <b>Melee</b> side is wasted' : 'No ally in front: its <b>Ranged</b> side is wasted';
   return kwChips(foeKw(m.intent.roll), true) + foeIntentText0(m, target);
 }
 function foeIntentText0(m, target) {
@@ -3490,14 +3495,14 @@ function controlsFor() {
         Taunt: `Tap a monster: it must attack ${h.name}.`,
         Blank: 'Blank die: nothing to use, but they can Move.',
       };
-      hint = `<b class="hint-who">${h.name}</b> ${usable(h) ? verb[h.roll.action] || '' : outOfReach(h) ? `${kwChips(['R'])} needs an ally standing in front of them to shoot. Move someone in front, or Move ${h.name}.` : verb.Blank}${usable(h) ? ' <span class="muted">Or Move instead.</span>' : ''}`;
+      hint = `<b class="hint-who">${h.name}</b> ${usable(h) ? verb[h.roll.action] || '' : outOfReach(h) ? (isRanged(h.roll) ? `${kwChips(['R'])} needs an ally standing in front of them to shoot. Move someone in front, or Move ${h.name}.` : `${kwChips(['M'])} can't swing with an ally standing in front of them. Step out of the column, or Move ${h.name}.`) : verb.Blank}${usable(h) ? ' <span class="muted">Or Move instead.</span>' : ''}`;
     }
     if (h && h.roll && h.roll.action === 'Operate' && !h.used) hint = state.operate && state.operate.by === h.id
       ? `<b class="hint-who">Operate</b> Cutting <b>${sideName(hero(state.operate.from).roll)}</b> out of ${hero(state.operate.from).name}'s die. Now tap the ally whose rolled face it replaces, for good. <span class="muted">Tap ${hero(state.operate.from).name} again to undo.</span>`
       : `<b class="hint-who">Operate</b> Tap an ally whose die is rolled: that face gets cut out of their die. <span class="muted">Then you pick who gets it.</span>`;
     if (state.moving) hint = `<b class="hint-who">${hero(state.moving).name}</b> Tap a cell or a unit to move there (swap). This uses their die.`;
     if (state.warn && !state.moving) hint = `<span class="warn">${state.warn}</span>`;
-    if (!h) hint = left ? 'Pick anyone with a die to use it, in any order.' : 'All dice used. End the turn when you\'re ready.';
+    if (!h) hint = left ? 'Pick anyone with a die to use it, in any order.' : '<b class="hint-who">Nothing left to use.</b> Every die is spent or can\'t be used where it stands. End the turn.';
     return `
       <p class="hint">${hint}${h ? '' : ` <span class="muted">${left} left.</span>`}</p>
       <div class="btns">
@@ -3757,6 +3762,8 @@ function render() {
   document.body.dataset.screen = state.screen;
   document.body.dataset.bg = (actNow() || {}).bg || '';
   document.body.classList.toggle('spot-on', !!state.spot);
+  // In a fight the street panorama slides up to a thin HUD strip (room for both 3x3 boards); it comes back when the fight ends (user, v109).
+  document.body.classList.toggle('fight-on', state.screen === 'battle' && !['won', 'lost', 'reward', 'choose', 'formation'].includes(state.phase));
   document.body.classList.toggle('has-pick', state.phase === 'assign' && !!state.selected);
   if (state.screen === 'battle' || state.screen === 'map') {
     $('top').innerHTML = hudHtml();
@@ -4030,7 +4037,7 @@ function hudHtml() {
 const GRASS = i => `g${[1, 4, 2, 6, 3, 5, 2, 1, 4][i % 9]}`;
 function enemyBoardHtml() {
   ensureCols();
-  const subs = back => Math.max(1, ...state.monsters.filter(m => (m.row === 'back') === back).map(m => (m.sub || 0) + 1));
+  const subs = back => Math.max(back ? 2 : 1, ...state.monsters.filter(m => (m.row === 'back') === back).map(m => (m.sub || 0) + 1));
   const bands = [];
   for (let s = subs(true) - 1; s >= 0; s--) bands.push(['back', s]); // the far rows on top
   for (let s = subs(false) - 1; s >= 0; s--) bands.push(['front', s]);
@@ -4117,8 +4124,10 @@ function titleHtml() {
   const canContinue = (state.heroes.length && !['lost', 'victory'].includes(state.phase)) || hasSave();
   const k = titleHero(), d = HEROES[k], lv = d.levels[1];
   // three dice: the hero's own, and two more heroes' dice tumbling further back
-  const others = shuffle(Object.keys(HEROES).filter(x => x !== k && HEROES[x].category === 'Hero' && HEROES[x].levels[1])).slice(0, 2);
-  const cubes = [titleCube(lv.sides, d.dieStyle, 0), ...others.map((x, i) => titleCube(HEROES[x].levels[1].sides, HEROES[x].dieStyle, i + 1))].join('');
+  // only six-sided dice spin as cubes (a d10 hero's faces on a cube looked wrong, user v109)
+  const d6 = x => HEROES[x].levels[1] && HEROES[x].levels[1].die === 'd6';
+  const others = shuffle(Object.keys(HEROES).filter(x => x !== k && HEROES[x].category === 'Hero' && d6(x))).slice(0, d6(k) ? 2 : 3);
+  const cubes = [...(d6(k) ? [k] : []), ...others].map((x, i) => titleCube(HEROES[x].levels[1].sides, HEROES[x].dieStyle, i)).join('');
   const sparks = Array.from({ length: 16 }, (_, i) => `<i class="ts-spark" style="--x:${(i * 37) % 100}%;--d:${4 + (i * 7) % 5}s;--w:-${(i * 1.3) % 6}s;--s:${0.6 + (i % 3) * 0.3}"></i>`).join('');
   const tile = (action, sprite, label, sub) => `<button class="tt-tile" data-action="${action}">${icon(sprite)}<b>${label}</b><span>${sub}</span></button>`;
   return `<div class="title-screen ts2" style="--hc:${d.color || '#d9a646'}">

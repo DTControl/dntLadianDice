@@ -2671,3 +2671,32 @@ body.snoopo-on #app > :is(.pano, .board, .hint-bar) { visibility: hidden; }
 .tt-tile span { font: 500 10.5px/1.2 var(--font-body, Inter, sans-serif); color: #cdbf9fcc; }
 .tt-tile:hover, .tt-big:hover { border-color: #ffe39a; }
 @media (prefers-reduced-motion: reduce) { .ts-sky img, .ts-circle, .ts-hero, .tc, .tc-wrap, .ts-spark, .ts-logo { animation: none; } }
+
+/* v109: nothing left to use -> End turn really flashes (white sheen + bob), not just a soft glow */
+.btn.is-pulse { position: relative; animation: ready-breathe 1.2s ease-in-out infinite, end-bob 1.2s ease-in-out infinite; }
+.btn.is-pulse::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; background: radial-gradient(ellipse at center, #fff8d8 0, #fff8d800 70%);
+  animation: end-flash 1.2s ease-in-out infinite; will-change: opacity; }
+@keyframes end-bob { 50% { transform: scale(1.06); } }
+@keyframes end-flash { 0%, 100% { opacity: 0; } 45% { opacity: .75; } }
+@media (prefers-reduced-motion: reduce) { .btn.is-pulse::after { animation: none; } }
+
+/* v109: the panorama slides up out of the way during a fight, leaving only its HUD strip */
+.pano { transition: height .7s cubic-bezier(.3, .8, .3, 1); }
+body.fight-on .pano { height: 40px; }
+body.fight-on .pano .pano-walker { opacity: 0; transition: opacity .3s; }
+body.fight-on .hud-route { opacity: 0; transition: opacity .3s; pointer-events: none; }
+
+/* v109 title (user): bigger art that fades out at the top and never shows its edges, a bigger portal, bigger dice that zoom in */
+.ts-circle { top: 44%; width: min(150vw, 720px); margin: calc(min(150vw, 720px) / -2) 0 0 calc(min(150vw, 720px) / -2); opacity: .6; }
+.ts-hero { top: 4%; bottom: -6%; width: min(124vw, 600px); aspect-ratio: auto; margin-left: calc(min(124vw, 600px) / -2);
+  -webkit-mask-image: linear-gradient(#0000 0, #000 30%, #000 70%, #0000 96%), linear-gradient(90deg, #0000 0, #000 18%, #000 82%, #0000 100%);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(#0000 0, #000 30%, #000 70%, #0000 96%), linear-gradient(90deg, #0000 0, #000 18%, #000 82%, #0000 100%); mask-composite: intersect; }
+.ts-hero img { object-position: center 18%; }
+.tc-wrap { --s: 84px; perspective: 500px; }
+.tc-wrap.c0 { left: 4%; top: 36%; }
+.tc-wrap.c1 { right: 4%; top: 22%; --s: 68px; }
+.tc-wrap.c2 { right: 10%; top: 52%; --s: 56px; opacity: 1; }
+.tc { animation: ts-tumble 14s linear infinite, ts-zoom 1.1s cubic-bezier(.2, 1.3, .35, 1) both; }
+.tc-wrap.c1 .tc { animation: ts-tumble 16s linear infinite reverse, ts-zoom 1.1s cubic-bezier(.2, 1.3, .35, 1) .25s both; }
+.tc-wrap.c2 .tc { animation: ts-tumble 19s linear infinite, ts-zoom 1.1s cubic-bezier(.2, 1.3, .35, 1) .5s both; }
+@keyframes ts-zoom { from { scale: .1; opacity: 0; } to { scale: 1; opacity: 1; } }

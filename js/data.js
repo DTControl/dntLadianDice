@@ -55,16 +55,16 @@ const HERO_ROWS = [
 const PAWN_ROWS = [
   // Ladian guards (user, 2026-12-04): they replace the old generic Recruits. Each act opens with 2 of them, given by the
   // act-start event (Euler Lolar in Act 1). Names, HP and sides are Claude's placeholders, kept at recruit power.
-  // Green Ladian dice (art/dice/ladian). Water N / Fire N = ranged hits with that element. Grab N = hit anyone, then pull them to the front row.
+  // Green Ladian dice (art/dice/ladian). No spells for guards or marines (user, v109): swords, thrown spears/harpoons (Bow), Grab N = hit anyone, then pull them to the front row.
   ['Bartosz Krol',  'Pawn', 'Ladian', 1, 5, 'd6', ['Sword 2', 'Sword 1', 'Shield 1', 'Empower 1', 'Blank', 'Blank'], 'Guard captain. A real sword arm, and he pushes an ally\'s hit up by 1.'],
-  ['Rui Salgado',   'Pawn', 'Ladian', 1, 4, 'd6', ['Water 1', 'Water 1', 'Grab 1', 'Shield 1', 'Blank', 'Blank'], 'Harbor marine. Harpoon throws (Water) and a Grab that drags a back-row enemy forward.'],
+  ['Rui Salgado',   'Pawn', 'Ladian', 1, 4, 'd6', ['Bow 1', 'Bow 1', 'Grab 1', 'Shield 1', 'Blank', 'Blank'], 'Harbor marine. Harpoon throws (Bow faces, ranged) and a Grab that drags a back-row enemy forward.'],
   ['Wojtek Lanca',  'Pawn', 'Ladian', 1, 5, 'd6', ['Sword 1', 'Sword 1', 'Grab 1', 'Shield 2', 'Blank', 'Blank'], 'Veteran lancer. Holds the line with a big shield.'],
-  ['Ines Mare',     'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Water 1', 'Water 2', 'Shield 1', 'Blank', 'Blank'], 'Harbor watch. Saber up close, water from range.'],
-  ['Duarte Velho',  'Pawn', 'Ladian', 1, 5, 'd6', ['Water 2', 'Shield 2', 'Empower 1', 'Empower 1', 'Blank', 'Blank'], 'Old marine. Mostly shouts orders (Empower) and shields people.'],
+  ['Ines Mare',     'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Bow 1', 'Bow 2', 'Shield 1', 'Blank', 'Blank'], 'Harbor watch. Saber up close, a throwing spear from range.'],
+  ['Duarte Velho',  'Pawn', 'Ladian', 1, 5, 'd6', ['Bow 2', 'Shield 2', 'Empower 1', 'Empower 1', 'Blank', 'Blank'], 'Old marine. Mostly shouts orders (Empower) and shields people.'],
   ['Kuba Nowak',    'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Sword 1', 'Sword 2', 'Shield 1', 'Blank', 'Blank'], 'Spear guard. The plain one: three small hits.'],
   ['Marta Ruda',    'Pawn', 'Ladian', 1, 3, 'd6', ['Bow 1', 'Bow 1', 'Bow 2', 'Shield 1', 'Blank', 'Blank'], 'Young lancer. Throws javelins (Bow faces, ranged). Fragile.'],
   ['Tomas Ferro',   'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Sword 1', 'Heavy 2', 'Shield 1', 'Blank', 'Blank'], 'Courtyard swordsman. One Heavy swing at the biggest enemy (front or mid row only).'],
-  ['Zofia Mieczyk', 'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Fire 1', 'Fire 1', 'Shield 1', 'Blank', 'Blank'], 'Swordswoman. Her Fire sides burn.'],
+  ['Zofia Mieczyk', 'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 2', 'Sword 1', 'Grab 1', 'Shield 1', 'Blank', 'Blank'], 'Swordswoman. A real blade, and a Grab to drag someone into reach.'],
   ['SGE Recruit',  'Pawn',         'SGE',     18, 3, 'd6', ['Blank', 'Blank', 'Blank', 'Shield 1', 'Shield 1', 'Damage 1'], 'You listed 5 sides; the 6th is a 3rd Blank. Change it here.'],
   ['Blue Skirt 1', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Damage 1', 'Damage 1', 'Heal 2'], 'Name comes with the portrait (SGE_PORTRAITS).'],
   ['Blue Skirt 2', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Heal 2', 'Heal 2', 'Heal 2'], 'Name comes with the portrait.'],
