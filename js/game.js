@@ -2924,7 +2924,7 @@ function heroHtml(h) {
     h.undead ? 'is-undead' : '',
     state.placing === h.id ? 'is-placing' : '',
     laeBuffed(h) ? 'is-lae-buff' : '',
-    h.hero === 'laedina' && state.screen === 'battle' ? 'is-lae-aura' : '',
+    h.hero === 'laedina' && state.screen === 'battle' && !h.dead && livingHeroes().some(x => isSGE(x) && !x.charmed && nextTo(x, h)) ? 'is-lae-aura' : '', // only while one of her girls stands next to her (user, v100)
     h.roll && h.roll.heavy && h.roll.passive > 0 && !h.dead ? 'is-edgar-aura' : '',
     opPick(h),
     aimers.length ? 'is-aimed' : '',
