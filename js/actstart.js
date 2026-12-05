@@ -556,7 +556,7 @@ function teamHtml() {
         <button class="tm-pic" data-action="card" data-id="${h.id}">${portraitHtml(h)}</button>
         <div class="tm-info"><b>${h.nick || h.name}</b><span>${h.pawn ? `${h.role && h.role !== h.category ? h.role + ' · ' : ''}${h.category}` : `${h.role} · L${h.level}`}</span>${hearts(h.hp, h.maxHp)}</div>
         <div class="tm-slots">${slots.join('')}</div>
-        <div class="tm-dice">${h.sides.map(sd => faceHtml(sd, 'mini', '', dieStyleOf(h))).join('')}</div>
+        <div class="tm-dice">${liveSides(h).map(sd => faceHtml(sd, 'mini', '', dieStyleOf(h))).join('')}</div>
       </div>`;
     }).join('');
     const hint = holding ? `Holding <b>${ITEMS[holding].name}</b>: tap a free slot to hand it over, or tap it again to take it off.` : `Drag an item onto a hero (or tap it, then a slot). Tap a portrait for the full card. ${ITEM_SLOTS} items each.`;

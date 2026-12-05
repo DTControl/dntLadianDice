@@ -13,37 +13,37 @@
 // "Ranged 2 damage", "Untargetable", "Recruit SGE member", "Blank".
 // A level with no HP/Die/sides is "not designed yet".
 const HERO_ROWS = [
-  ['Laedina', 1, 8, 'd6', ['Blank', 'Untargetable', 'Untargetable', 'Ranged 2 damage', 'Ranged 3 Damage', 'Recruit SGE member'], 'Ranger / Commander', 'Yes', null, 'Full name Laedina Lolar. Ultimate: Recruit SGE member.'],
+  ['Laedina', 1, 8, 'd6', ['Recruit SGE member', 'Untargetable', 'Untargetable', 'Blank', 'Ranged 2 damage', 'Ranged 3 Damage'], 'Ranger / Commander', 'Yes', null, 'Full name Laedina Lolar. Ultimate: Recruit SGE member.'],
   ['Laedina', 2, null, null, [], 'Ranger / Commander', null, null, 'Design me: better dice than level 1'],
   ['Laedina', 3, null, null, [], 'Ranger / Commander', null, null, null],
-  ['Akuma', 1, 12, 'd6', ['Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Rage'], 'Fighter / Fire Elemental', 'No', null, 'Fire punches leave 1 Burn per hit (stacks). Fire shield also blocks all Fire damage. Ultimate: Rage.'],
+  ['Akuma', 1, 12, 'd6', ['Rage', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Damage 4 +Fire'], 'Fighter / Fire Elemental', 'No', null, 'Fire punches leave 1 Burn per hit (stacks). Fire shield also blocks all Fire damage. Ultimate: Rage.'],
   ['Akuma', 2, null, null, [], 'Fighter / Fire Elemental', null, null, 'Design me: better dice than level 1'],
   ['Akuma', 3, null, null, [], 'Fighter / Fire Elemental', null, null, null],
-  ['Gideon', 1, 7, 'd10', ['Confuse', 'Ranged 2 damage +Evil', 'Ranged 2 damage +Evil', 'Ranged 2 damage +Evil', 'Empower 1', 'Empower 1', 'Empower 1', 'Empower 1', 'Blank', 'Blank'], 'Caster', 'No', null, 'Full name Gideon Starlight. Ultimate: Confuse. Evil orb = ranged magic attack. Empower = +1 to an ally\'s attack die. HP 7 is a placeholder.'],
+  ['Gideon', 1, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Evil', 'Ranged 2 damage +Evil', 'Empower 1', 'Blank'], 'Caster', 'No', null, 'Full name Gideon Starlight. Ultimate: Confuse. Evil orb = ranged magic attack. Empower = +1 to an ally\'s attack die. HP 7 is a placeholder.'],
   ['Gideon', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
   ['Gideon', 3, null, null, [], 'Caster', null, null, null],
-  ['Stinger', 1, 12, 'd6', ['Damage 2', 'Shield 3', 'Shield 3', 'Retribution', 'Damage 2', 'Taunt'], 'Barbarian / Knight', 'No', null, 'Ultimate: Retribution (reflects the damage he takes back at the attacker for 2 turns). Taunt: a monster must attack him. Sides placed to match the user\'s die layout.'],
+  ['Stinger', 1, 12, 'd6', ['Retribution', 'Taunt', 'Shield 3', 'Shield 3', 'Damage 2', 'Damage 2'], 'Barbarian / Knight', 'No', null, 'Ultimate: Retribution (reflects the damage he takes back at the attacker for 2 turns). Taunt: a monster must attack him. Sides placed to match the user\'s die layout.'],
   ['Stinger', 2, null, null, [], 'Barbarian / Knight', null, null, 'Design me: better dice than level 1'],
   ['Stinger', 3, null, null, [], 'Barbarian / Knight', null, null, null],
-  ['Balasar', 1, 10, 'd6', ['Blank', 'Colossus 5', 'Heal 2', 'Divine Heal 6', 'Blank', 'Heal 2'], 'Healer / Knight', 'No', null, 'Ultimate: Divine Heal (heal 6 + Regen 3: heals 3, 2, 1 at the start of the next turns). Colossus 5 = hammer attack that can only hit the enemy with the most HP. HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
+  ['Balasar', 1, 10, 'd6', ['Divine Heal 6', 'Heal 2', 'Colossus 5', 'Heal 2', 'Blank', 'Blank'], 'Healer / Knight', 'No', null, 'Ultimate: Divine Heal (heal 6 + Regen 3: heals 3, 2, 1 at the start of the next turns). Colossus 5 = hammer attack that can only hit the enemy with the most HP. HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
   ['Balasar', 2, null, null, [], 'Healer / Knight', null, null, 'Design me: better dice than level 1'],
   ['Balasar', 3, null, null, [], 'Healer / Knight', null, null, null],
-  ['Baltus', 1, 10, 'd6', ['Dodge', 'Damage 2', 'Dodge', 'Damage 2', 'Blank', 'Backline Access 3'], 'Knight / Rogue', 'No', null, 'Full name Baltus Silvermoon. Ultimate: Backline Access (3 damage to any monster, then pulls it to the front row, swapping if needed). Hood = Dodge (he can\'t be attacked this turn). HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
+  ['Baltus', 1, 10, 'd6', ['Backline Access 3', 'Damage 2', 'Dodge', 'Dodge', 'Damage 2', 'Blank'], 'Knight / Rogue', 'No', null, 'Full name Baltus Silvermoon. Ultimate: Backline Access (3 damage to any monster, then pulls it to the front row, swapping if needed). Hood = Dodge (he can\'t be attacked this turn). HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
   ['Baltus', 2, null, null, [], 'Knight / Rogue', null, null, 'Design me: better dice than level 1'],
   ['Baltus', 3, null, null, [], 'Knight / Rogue', null, null, null],
-  ['Edgar', 1, 7, 'd6', ['Dodge', 'Heal 2', 'Heal 2', 'Heal 2', 'Heavy 2', 'Necromancy'], 'Cleric / Commander', 'No', null, 'Full name Edgar Poe. Ultimate: Necromancy (summons an undead from pool Undead). Dodge: he can\'t be attacked this turn. HP 7 is a placeholder.'],
+  ['Edgar', 1, 7, 'd6', ['Necromancy', 'Heal 2', 'Heal 2', 'Dodge', 'Heal 2', 'Heavy 2'], 'Cleric / Commander', 'No', null, 'Full name Edgar Poe. Ultimate: Necromancy (summons an undead from pool Undead). Dodge: he can\'t be attacked this turn. HP 7 is a placeholder.'],
   ['Edgar', 2, null, null, [], 'Cleric / Commander', null, null, 'Design me: better dice than level 1'],
   ['Edgar', 3, null, null, [], 'Cleric / Commander', null, null, null],
-  ['Rodrik', 1, 11, 'd6', ['Firebolt 1', 'Spear 1', 'Firebolt 1', 'Spear 1', 'Blank', 'Tentacle Slam 3'], 'Fighter', 'No', null, 'Full name Rodrik Redwall. Ultimate: Tentacle Slam (3 damage to a whole column). Spear 1 hits a whole column. Firebolt 1 = ranged Fire (Burns). HP 11 is a placeholder.'],
+  ['Rodrik', 1, 11, 'd6', ['Tentacle Slam 3', 'Spear 1', 'Firebolt 1', 'Firebolt 1', 'Spear 1', 'Blank'], 'Fighter', 'No', null, 'Full name Rodrik Redwall. Ultimate: Tentacle Slam (3 damage to a whole column). Spear 1 hits a whole column. Firebolt 1 = ranged Fire (Burns). HP 11 is a placeholder.'],
   ['Rodrik', 2, null, null, [], 'Fighter', null, null, 'Design me: better dice than level 1'],
   ['Rodrik', 3, null, null, [], 'Fighter', null, null, null],
-  ['Kichiro', 1, 6, 'd6', ['Blank', 'Ranged 1 damage', 'Ranged 1 damage', 'Boost 1', 'Boost 1', 'Rewrite Fate'], 'Caster', 'No', null, 'Full name Ezume Kichiro. Ultimate: Rewrite Fate (pick an ally\'s unused die and set it to any of its sides). Thrown card = Ranged 1. Boost 1 = +1 to an ally\'s unused attack, shield or heal die. HP 6 is a placeholder.'],
+  ['Kichiro', 1, 6, 'd6', ['Rewrite Fate', 'Ranged 1 damage', 'Ranged 1 damage', 'Blank', 'Boost 1', 'Boost 1'], 'Caster', 'No', null, 'Full name Ezume Kichiro. Ultimate: Rewrite Fate (pick an ally\'s unused die and set it to any of its sides). Thrown card = Ranged 1. Boost 1 = +1 to an ally\'s unused attack, shield or heal die. HP 6 is a placeholder.'],
   ['Kichiro', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
   ['Kichiro', 3, null, null, [], 'Caster', null, null, null],
-  ['Kalius', 1, 6, 'd10', ['Poison Vial 4', 'Firebolt 1', 'Firebolt 1', 'Heal 1', 'Heal 1', 'Blank', 'Blank', 'Empower 1', 'Empower 1', 'Empower 1'], 'Caster', 'No', null, 'Full name Kalius Rainiac. Ultimate: Poison Vial (that square deals 4 poison every turn for the rest of the fight; stacks). Firebolt 1 = ranged Fire. Empower = +1 to an ally\'s attack. HP 6 is a placeholder.'],
+  ['Kalius', 1, 6, 'd6', ['Poison Vial 4', 'Empower 1', 'Firebolt 1', 'Heal 1', 'Firebolt 1', 'Blank'], 'Caster', 'No', null, 'Full name Kalius Rainiac. Ultimate: Poison Vial (that square deals 4 poison every turn for the rest of the fight; stacks). Firebolt 1 = ranged Fire. Empower = +1 to an ally\'s attack. HP 6 is a placeholder.'],
   ['Kalius', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
   ['Kalius', 3, null, null, [], 'Caster', null, null, null],
-  ['Dundee', 1, 12, 'd6', ['Damage 2', 'Thick Skin 2', 'Damage 2', 'Thick Skin 2', 'Blank', 'Chomp 7'], 'Fighter', 'No', null, 'Ultimate: Dundee Chomp (7 damage bite). Thick Skin = shield 2 on himself. HP 12 is a placeholder. Sides placed to match the user\'s die layout.'],
+  ['Dundee', 1, 12, 'd6', ['Chomp 7', 'Thick Skin 2', 'Damage 2', 'Damage 2', 'Thick Skin 2', 'Blank'], 'Fighter', 'No', null, 'Ultimate: Dundee Chomp (7 damage bite). Thick Skin = shield 2 on himself. HP 12 is a placeholder. Sides placed to match the user\'s die layout.'],
   ['Dundee', 2, null, null, [], 'Fighter', null, null, 'Design me: better dice than level 1'],
   ['Dundee', 3, null, null, [], 'Fighter', null, null, null],
 ];
@@ -56,34 +56,34 @@ const PAWN_ROWS = [
   // Ladian guards (user, 2026-12-04): they replace the old generic Recruits. Each act opens with 2 of them, given by the
   // act-start event (Euler Lolar in Act 1). Names, HP and sides are Claude's placeholders, kept at recruit power.
   // Green Ladian dice (art/dice/ladian). No spells for guards or marines (user, v109): swords, thrown spears/harpoons (Bow), Grab N = hit anyone, then pull them to the front row.
-  ['Bartosz Krol',  'Pawn', 'Ladian', 1, 5, 'd6', ['Sword 2', 'Sword 1', 'Shield 1', 'Empower 1', 'Blank', 'Blank'], 'Guard captain. A real sword arm, and he pushes an ally\'s hit up by 1.'],
-  ['Rui Salgado',   'Pawn', 'Ladian', 1, 4, 'd6', ['Bow 1', 'Bow 1', 'Grab 1', 'Shield 1', 'Blank', 'Blank'], 'Harbor marine. Harpoon throws (Bow faces, ranged) and a Grab that drags a back-row enemy forward.'],
-  ['Wojtek Lanca',  'Pawn', 'Ladian', 1, 5, 'd6', ['Sword 1', 'Sword 1', 'Grab 1', 'Shield 2', 'Blank', 'Blank'], 'Veteran lancer. Holds the line with a big shield.'],
-  ['Ines Mare',     'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Bow 1', 'Bow 2', 'Shield 1', 'Blank', 'Blank'], 'Harbor watch. Saber up close, a throwing spear from range.'],
-  ['Duarte Velho',  'Pawn', 'Ladian', 1, 5, 'd6', ['Bow 2', 'Shield 2', 'Empower 1', 'Empower 1', 'Blank', 'Blank'], 'Old marine. Mostly shouts orders (Empower) and shields people.'],
-  ['Kuba Nowak',    'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Sword 1', 'Sword 2', 'Shield 1', 'Blank', 'Blank'], 'Spear guard. The plain one: three small hits.'],
-  ['Marta Ruda',    'Pawn', 'Ladian', 1, 3, 'd6', ['Bow 1', 'Bow 1', 'Bow 2', 'Shield 1', 'Blank', 'Blank'], 'Young lancer. Throws javelins (Bow faces, ranged). Fragile.'],
-  ['Tomas Ferro',   'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Sword 1', 'Heavy 2', 'Shield 1', 'Blank', 'Blank'], 'Courtyard swordsman. One Heavy swing at the biggest enemy (front or mid row only).'],
-  ['Zofia Mieczyk', 'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 2', 'Sword 1', 'Grab 1', 'Shield 1', 'Blank', 'Blank'], 'Swordswoman. A real blade, and a Grab to drag someone into reach.'],
-  ['SGE Recruit',  'Pawn',         'SGE',     18, 3, 'd6', ['Blank', 'Blank', 'Blank', 'Shield 1', 'Shield 1', 'Damage 1'], 'You listed 5 sides; the 6th is a 3rd Blank. Change it here.'],
-  ['Blue Skirt 1', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Damage 1', 'Damage 1', 'Heal 2'], 'Name comes with the portrait (SGE_PORTRAITS).'],
-  ['Blue Skirt 2', 'Pawn',         'SGE',     18, 4, 'd6', ['Shield 1', 'Shield 1', 'Shield 1', 'Heal 2', 'Heal 2', 'Heal 2'], 'Name comes with the portrait.'],
-  ['Red Skirt 1',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 1', 'Damage 1', 'Heal 5'], 'Name comes with the portrait (SGE_PORTRAITS).'],
-  ['Red Skirt 2',  'Pawn',         'SGE',     18, 5, 'd6', ['Shield 2', 'Shield 2', 'Shield 2', 'Damage 2', 'Damage 2', 'Heal 3'], 'Name comes with the portrait.'],
+  ['Bartosz Krol',  'Pawn', 'Ladian', 1, 5, 'd6', ['Sword 2', 'Empower 1', 'Sword 1', 'Shield 1', 'Blank', 'Blank'], 'Guard captain. A real sword arm, and he pushes an ally\'s hit up by 1.'],
+  ['Rui Salgado',   'Pawn', 'Ladian', 1, 4, 'd6', ['Bow 1', 'Shield 1', 'Bow 1', 'Grab 1', 'Blank', 'Blank'], 'Harbor marine. Harpoon throws (Bow faces, ranged) and a Grab that drags a back-row enemy forward.'],
+  ['Wojtek Lanca',  'Pawn', 'Ladian', 1, 5, 'd6', ['Shield 2', 'Grab 1', 'Sword 1', 'Sword 1', 'Blank', 'Blank'], 'Veteran lancer. Holds the line with a big shield.'],
+  ['Ines Mare',     'Pawn', 'Ladian', 1, 4, 'd6', ['Bow 2', 'Shield 1', 'Sword 1', 'Bow 1', 'Blank', 'Blank'], 'Harbor watch. Saber up close, a throwing spear from range.'],
+  ['Duarte Velho',  'Pawn', 'Ladian', 1, 5, 'd6', ['Bow 2', 'Empower 1', 'Shield 2', 'Empower 1', 'Blank', 'Blank'], 'Old marine. Mostly shouts orders (Empower) and shields people.'],
+  ['Kuba Nowak',    'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 2', 'Shield 1', 'Sword 1', 'Sword 1', 'Blank', 'Blank'], 'Spear guard. The plain one: three small hits.'],
+  ['Marta Ruda',    'Pawn', 'Ladian', 1, 3, 'd6', ['Bow 2', 'Shield 1', 'Bow 1', 'Bow 1', 'Blank', 'Blank'], 'Young lancer. Throws javelins (Bow faces, ranged). Fragile.'],
+  ['Tomas Ferro',   'Pawn', 'Ladian', 1, 4, 'd6', ['Heavy 2', 'Shield 1', 'Sword 1', 'Sword 1', 'Blank', 'Blank'], 'Courtyard swordsman. One Heavy swing at the biggest enemy (front or mid row only).'],
+  ['Zofia Mieczyk', 'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 2', 'Shield 1', 'Sword 1', 'Grab 1', 'Blank', 'Blank'], 'Swordswoman. A real blade, and a Grab to drag someone into reach.'],
+  ['SGE Recruit',  'Pawn',         'SGE',     18, 3, 'd6', ['Damage 1', 'Blank', 'Shield 1', 'Shield 1', 'Blank', 'Blank'], 'You listed 5 sides; the 6th is a 3rd Blank. Change it here.'],
+  ['Blue Skirt 1', 'Pawn',         'SGE',     18, 4, 'd6', ['Heal 2', 'Shield 1', 'Damage 1', 'Damage 1', 'Shield 1', 'Shield 1'], 'Name comes with the portrait (SGE_PORTRAITS).'],
+  ['Blue Skirt 2', 'Pawn',         'SGE',     18, 4, 'd6', ['Heal 2', 'Shield 1', 'Heal 2', 'Heal 2', 'Shield 1', 'Shield 1'], 'Name comes with the portrait.'],
+  ['Red Skirt 1',  'Pawn',         'SGE',     18, 5, 'd6', ['Heal 5', 'Shield 2', 'Shield 2', 'Shield 2', 'Damage 1', 'Damage 1'], 'Name comes with the portrait (SGE_PORTRAITS).'],
+  ['Red Skirt 2',  'Pawn',         'SGE',     18, 5, 'd6', ['Heal 3', 'Shield 2', 'Damage 2', 'Damage 2', 'Shield 2', 'Shield 2'], 'Name comes with the portrait.'],
   // Edgar's undead (user, 2026-12-03). Chances are Claude's placeholders.
-  ['Undead Rogue',  'Pawn',        'Undead',  30, 2, 'd6', ['Blank', 'Blank', 'Blank', 'Ranged 1 damage', 'Ranged 1 damage', 'Ranged 1 damage'], 'A ranged pick at anyone, back row included.'],
-  ['Undead Knight', 'Pawn',        'Undead',  30, 3, 'd6', ['Blank', 'Blank', 'Blank', 'Shield 2', 'Shield 2', 'Damage 1'], 'Holds the line: two shields, one small hit.'],
-  ['Undead Horse',  'Pawn',        'Undead',  15, 2, 'd6', ['Blank', 'Blank', 'Blank', 'Blank', 'Charge 2', 'Charge 2'], 'Charge: 2 to a whole column, and 2 to itself. Usually its last ride.'],
-  ['Undead Caster', 'Pawn',        'Undead',  25, 2, 'd6', ['Blank', 'Blank', 'Evil 1', 'Empower 1', 'Empower 1', 'Empower 1'], 'Evil bolt and three Empowers. You listed 3 blanks + 1 + 3 = 7 sides, so it has 2 blanks.'],
+  ['Undead Rogue',  'Pawn',        'Undead',  30, 2, 'd6', ['Ranged 1 damage', 'Blank', 'Ranged 1 damage', 'Ranged 1 damage', 'Blank', 'Blank'], 'A ranged pick at anyone, back row included.'],
+  ['Undead Knight', 'Pawn',        'Undead',  30, 3, 'd6', ['Shield 2', 'Blank', 'Shield 2', 'Damage 1', 'Blank', 'Blank'], 'Holds the line: two shields, one small hit.'],
+  ['Undead Horse',  'Pawn',        'Undead',  15, 2, 'd6', ['Charge 2', 'Blank', 'Charge 2', 'Blank', 'Blank', 'Blank'], 'Charge: 2 to a whole column, and 2 to itself. Usually its last ride.'],
+  ['Undead Caster', 'Pawn',        'Undead',  25, 2, 'd6', ['Evil 1', 'Empower 1', 'Empower 1', 'Empower 1', 'Blank', 'Blank'], 'Evil bolt and three Empowers. You listed 3 blanks + 1 + 3 = 7 sides, so it has 2 blanks.'],
   // The Snoopo Brothers' Head of Labor (user, 2026-12-04): a horse you escort for one fight. 2 HP is the user's; the sides are Claude's placeholders.
-  ['Head of Labor', 'Special pawn', 'Snoopo', 1, 2, 'd6', ['Blank', 'Blank', 'Blank', 'Shield 1', 'Shield 1', 'Heal 1'], 'The Snoopo Brothers\' horse. Escort him through one fight: alive at the end, they pay 25 gold. Can\'t be sent home.'],
-  ['Luke Simitar', 'Special pawn', 'LadTown', 1, 10, 'd6', ['Damage 3', 'Damage 3', 'Stun 2', 'Heal 3', 'Blank', 'Blank'], 'Fighter of LadTown. Met as an enemy with two thugs; some shops hire him out. Stun: hit, and that monster loses its turn.'],
+  ['Head of Labor', 'Special pawn', 'Snoopo', 1, 2, 'd6', ['Shield 1', 'Blank', 'Shield 1', 'Heal 1', 'Blank', 'Blank'], 'The Snoopo Brothers\' horse. Escort him through one fight: alive at the end, they pay 25 gold. Can\'t be sent home.'],
+  ['Luke Simitar', 'Special pawn', 'LadTown', 1, 10, 'd6', ['Damage 3', 'Stun 2', 'Damage 3', 'Heal 3', 'Blank', 'Blank'], 'Fighter of LadTown. Met as an enemy with two thugs; some shops hire him out. Stun: hit, and that monster loses its turn.'],
   // SGE special pawns (user, 2026-12-03): 10% of SGE pulls, 2% each. HP and the odd filler side are Claude's placeholders.
-  ['Grey',          'Special pawn', 'SGE', 2, 4, 'd6', ['Crossbow 1', 'Crossbow 1', 'Crossbow 2', 'Stealth', 'Stealth', 'Stab 4'], 'Rogue. Low HP, a weak crossbow that reaches the back row, two Stealth sides, and Stab: 4 damage to anyone, back row included.'],
-  ['Blizhard',      'Special pawn', 'SGE', 2, 4, 'd6', ['Damage 1', 'Damage 1', 'Empower 1', 'Empower 2', 'Blank', 'Trash'], 'Cleric. Little frontline sword hits, Empower, and Trash: silences an enemy (it loses its action this turn).'],
-  ['Paleturquoise', 'Special pawn', 'SGE', 2, 4, 'd6', ['Heal 2', 'Heal 2', 'Move 2', 'Move 2', 'Blank', 'Encore'], 'Cleric. Heals, Move 2 (shift any unit, ally or enemy, up to 2 squares), and Encore: an ally uses their die again.'],
-  ['Coconia',       'Special pawn', 'SGE', 2, 4, 'd6', ['Damage 1', 'Empower 1', 'Empower 1', 'Empower 1', 'Blank', 'Remedy'], 'Cleric. One small frontline hit, three Empower 1, and Remedy: the whole party gets Regen 2.'],
-  ['Noir',          'Special pawn', 'SGE', 2, 5, 'd6', ['Move 1', 'Move 1', 'Heal 1', 'Empower 2', 'Empower 2', 'Operate'], 'Cleric. Move 1, Heal 1, Empower 2, and Operate: take a side off one ally\'s die and give it to another ally for the rest of the fight.'],
+  ['Grey',          'Special pawn', 'SGE', 2, 4, 'd6', ['Stab 4', 'Crossbow 2', 'Stealth', 'Stealth', 'Crossbow 1', 'Crossbow 1'], 'Rogue. Low HP, a weak crossbow that reaches the back row, two Stealth sides, and Stab: 4 damage to anyone, back row included.'],
+  ['Blizhard',      'Special pawn', 'SGE', 2, 4, 'd6', ['Trash', 'Damage 1', 'Empower 2', 'Damage 1', 'Empower 1', 'Blank'], 'Cleric. Little frontline sword hits, Empower, and Trash: silences an enemy (it loses its action this turn).'],
+  ['Paleturquoise', 'Special pawn', 'SGE', 2, 4, 'd6', ['Encore', 'Move 2', 'Heal 2', 'Heal 2', 'Move 2', 'Blank'], 'Cleric. Heals, Move 2 (shift any unit, ally or enemy, up to 2 squares), and Encore: an ally uses their die again.'],
+  ['Coconia',       'Special pawn', 'SGE', 2, 4, 'd6', ['Remedy', 'Empower 1', 'Damage 1', 'Empower 1', 'Empower 1', 'Blank'], 'Cleric. One small frontline hit, three Empower 1, and Remedy: the whole party gets Regen 2.'],
+  ['Noir',          'Special pawn', 'SGE', 2, 5, 'd6', ['Operate', 'Move 1', 'Empower 2', 'Empower 2', 'Move 1', 'Heal 1'], 'Cleric. Move 1, Heal 1, Empower 2, and Operate: take a side off one ally\'s die and give it to another ally for the rest of the fight.'],
 ];
 
 // ===== SGE names =====
@@ -171,30 +171,30 @@ const MONSTER_ROWS = [
 // Rally N: every other monster's attack this turn gets +N.   Steal N: takes N gold (kill him first to stop it).
 const MONSTER_DICE = {
   // Hand-tuned 2026-12-03: criminals hit harder and die faster (glass, not tanks). Placeholders.
-  'Thief':             ['Sword 2', 'Steal 3', 'Backstab 3', 'Sword 2', 'Steal 3', 'Blank'],
+  'Thief':             ['Steal 3', 'Sword 2', 'Backstab 3', 'Steal 3', 'Sword 2', 'Blank'],
   'Criminal (Knight)': ['Sword 3', 'Shield 2', 'Sword 3', 'Sword 2', 'Shield 1', 'Blank'],
-  'Criminal (Ranger)': ['Bow 3', 'Bow 2', 'Bow 4', 'Bow 3', 'Bow 2', 'Blank'],
-  'Criminal (Caster)': ['Fire 3', 'Wave 2', 'Rally 1', 'Fire 2', 'Wave 2', 'Blank'],
-  'Corrupted Guard':   ['Hammer 3', 'Shield 2', 'Sword 3', 'Sword 2', 'Steal 2', 'Blank'],
-  'Luke Simitar':      ['Hammer 4', 'Hammer 4', 'Hide', 'Hide', 'Sword 2', 'Silence 2'], // user v109: 2 Heavy 4s, 2 Hides, a normal 2, ult Silence (2 turns)
+  'Criminal (Ranger)': ['Bow 4', 'Bow 2', 'Bow 3', 'Bow 3', 'Bow 2', 'Blank'],
+  'Criminal (Caster)': ['Fire 3', 'Wave 2', 'Wave 2', 'Fire 2', 'Rally 1', 'Blank'],
+  'Corrupted Guard':   ['Hammer 3', 'Steal 2', 'Sword 3', 'Sword 2', 'Shield 2', 'Blank'],
+  'Luke Simitar':      ['Silence 2', 'Hide', 'Hammer 4', 'Hammer 4', 'Hide', 'Sword 2'], // user v109: 2 Heavy 4s, 2 Hides, a normal 2, ult Silence (2 turns)
   // Aelita Braum and her District (pink dice). Seduce shows the unit's own portrait. They have no ranks: you meet them once.
-  'Aelita Braum':      ['Summon', 'Seduce', 'Fire 4', 'Fire 3', 'Wave 3', 'Wave 2'],
-  'Owa Betsy':         ['Seduce', 'Heal 3', 'Heal 2', 'Shield 2', 'Heal 2', 'Sword 1'],
-  'Kaho Byuabu':       ['Seduce', 'Sword 3', 'Sword 2', 'Hammer 2', 'Shield 2', 'Sword 1'],
-  'Mano Shishi':       ['Seduce', 'Steal 3', 'Bow 2', 'Bow 2', 'Rally 1', 'Bow 1'],
-  'District Bouncer':  ['Seduce', 'Sword 2', 'Sword 1', 'Hammer 1', 'Shield 1', 'Sword 1'],
-  'District Hostess':  ['Seduce', 'Heal 1', 'Shield 1', 'Sword 1', 'Rally 1', 'Sword 1'],
-  'District Teller':   ['Seduce', 'Fire 2', 'Fire 1', 'Wave 1', 'Rally 1', 'Fire 1'],
+  'Aelita Braum':      ['Summon', 'Wave 3', 'Fire 4', 'Fire 3', 'Seduce', 'Wave 2'],
+  'Owa Betsy':         ['Seduce', 'Shield 2', 'Heal 3', 'Heal 2', 'Heal 2', 'Sword 1'],
+  'Kaho Byuabu':       ['Seduce', 'Hammer 2', 'Sword 3', 'Sword 2', 'Shield 2', 'Sword 1'],
+  'Mano Shishi':       ['Seduce', 'Bow 2', 'Steal 3', 'Bow 2', 'Bow 1', 'Rally 1'],
+  'District Bouncer':  ['Seduce', 'Hammer 1', 'Sword 2', 'Sword 1', 'Sword 1', 'Shield 1'],
+  'District Hostess':  ['Seduce', 'Heal 1', 'Sword 1', 'Sword 1', 'Shield 1', 'Rally 1'],
+  'District Teller':   ['Seduce', 'Wave 1', 'Fire 2', 'Fire 1', 'Fire 1', 'Rally 1'],
   // The Stentor (blue/black neon dice): Act 1's mid boss duo. Sides are the user's (2026-12-04); Crush's 2 is Claude's placeholder.
   // Suit = the button: next 2 turns they roll Stentor L2's die (and look like it), then the suit comes off.
-  'Geopolitical':      ['Sword 4', 'Sword 4', 'Suit', 'Stun 1', 'Bash 2', 'Crush 2'],
-  'Stratosphere':      ['Katana 4', 'Katana 4', 'Suit', 'Poison 3', 'Poison 2', 'Poison 1'],
-  'Stentor L2':        ['Gas 1', 'Gas 1', 'Gas 1', 'Smash 1', 'Smash 1', 'Quake 1'],
+  'Geopolitical':      ['Suit', 'Bash 2', 'Sword 4', 'Sword 4', 'Crush 2', 'Stun 1'],
+  'Stratosphere':      ['Suit', 'Poison 3', 'Katana 4', 'Katana 4', 'Poison 2', 'Poison 1'],
+  'Stentor L2':        ['Quake 1', 'Gas 1', 'Gas 1', 'Gas 1', 'Smash 1', 'Smash 1'],
   // Team Zaza (light green and white dice, art/dice/zaza, drawn by tools/zaza/make_faces.py). Ultimates per the user;
   // the other sides and every number except Venom 5 and Cleave 2 are Claude's placeholders. "Heavy" after a side makes it Heavy.
-  'Vod Blod':          ['Sword 4', 'Sword 3', 'Sword 3', 'Shield 2', 'Blank', 'Cleave 2'],
-  'Vestia':            ['Bolt 3', 'Bolt 3', 'Bolt 2', 'Bolt 2', 'Blank', 'Poison 5 Heavy'],
-  'Bianca':            ['Regenerate 3', 'Regenerate 3', 'Heal 3', 'Rally 1', 'Shield 2', 'Fire 2'],
+  'Vod Blod':          ['Cleave 2', 'Sword 3', 'Sword 4', 'Sword 3', 'Shield 2', 'Blank'],
+  'Vestia':            ['Poison 5 Heavy', 'Bolt 2', 'Bolt 3', 'Bolt 3', 'Bolt 2', 'Blank'],
+  'Bianca':            ['Regenerate 3', 'Fire 2', 'Regenerate 3', 'Heal 3', 'Shield 2', 'Rally 1'],
 };
 const ZAZA = new Set(['Vod Blod', 'Vestia', 'Bianca']);
 const ZAZA_ULT = { 'Vod Blod': 'Cleave', 'Vestia': 'Poison', 'Bianca': 'Regenerate' };
@@ -275,12 +275,23 @@ function foeSides(name, rank = 1, look = null) {
     if (STENTOR.has(name)) sd.neon = true;
     if (ZAZA.has(name)) { sd.zaza = true; if (ZAZA_ULT[name] === sd.action && (sd.action !== 'Poison' || sd.heavy)) sd.ult = true; }
     if (sd.action === 'Seduce' && look) sd.face = look.seduce; // Seduce shows that unit's own face
+    sd.fstyle = foeStyle(name);
     return sd;
   });
 }
+// Standard face colours per enemy (faces.js FACE_STYLES): small enemies get the thin black rim, strong ones the thick coloured rim.
+function foeStyle(name) {
+  if (STENTOR.has(name)) return 'neon';
+  if (ZAZA.has(name)) return 'zaza';
+  if (name === 'Luke Simitar') return 'luke';
+  if (PINK_DICE.has(name)) return name === 'Aelita Braum' || DISTRICT_SPECIALS.includes(name) ? 'pinkboss' : 'pink';
+  const row = typeof MONSTER_ROWS !== 'undefined' && MONSTER_ROWS.find(r => r[0] === name);
+  return row && row[1] !== 'Grunt' ? 'luke' : 'foe';
+}
 const NEON_FACE = { Sword: 'sword', Katana: 'sword', Stun: 'stun', Wave: 'wave', Bash: 'bash', Crush: 'crush', Smash: 'smash', Quake: 'quake', Poison: 'poison', Gas: 'gas' };
 function foeFaceArt(sd) {
-  if (sd && sd.face) return sd.face;
+  if (sd && sd.face) return sd.face; // Seduce (the unit's own portrait) and Test Mode heroes keep their own face
+  if (typeof stdFaceKey === 'function') return stdFaceKey(sd || { action: 'Blank', value: 0 }, sd && sd.fstyle || (sd && sd.zaza ? 'zaza' : sd && sd.neon ? 'neon' : sd && sd.pink ? 'pink' : 'foe'), true);
   if (sd && sd.zaza) { const f = ZAZA_FACE[sd.action]; return f ? `art/dice/zaza/${f}_${Math.max(1, Math.min(6, sd.value))}.png` : 'art/dice/zaza/blank.png'; }
   if (sd && sd.neon) {
     if (sd.action === 'Suit') return 'art/dice/stentor/suit.png';
@@ -493,7 +504,12 @@ const ITEM_ROWS = [
   ['Lucky Ring',      'Equip',      'Good',      'Bonus',     1,    null, '+1 to every rolled side that isn\'t Blank.'],
   ['Troll Heart',     'Equip',      'Good',      'HP',        4,    null, '+4 max HP.'],
   ['Headsman Axe',    'Equip',      'Legendary', 'Heavy',     2,    null, 'Attack sides deal +2 but become Heavy (they must hit the most HP).'],
-  ['Comet Shard',     'Equip',      'Legendary', 'Explode',   null, null, 'The top side throws again and adds its number.'],
+  ['Comet Shard',     'Equip',      'Legendary', 'Explode',   null, null, 'The Ult side throws again and adds its number.'],
+  // Gear that aims at a side position (dice standard, v112): Face + = "Position +N", Face copy = "From>To", Face set = "Position=Side".
+  // The changed side keeps the hero's own die colours. Names and numbers are Claude's placeholders.
+  ['Honed Edge',      'Equip',      'Decent',    'Face +',    'Middle +1', null, 'Your Middle side gets +1.'],
+  ['Mirror Charm',    'Equip',      'Good',      'Face copy', 'Top>Middle', null, 'Your Middle side becomes a copy of your Top side.'],
+  ['Spare Plate',     'Equip',      'Decent',    'Face set',  'Right=Shield 2', null, 'Your Right side becomes Shield 2.'],
 ];
 const RARITY = {
   Garbage:   { color: '#8b8b86', price: 5 },
@@ -574,8 +590,10 @@ function faceName(sd) {
   return null;
 }
 // d10 styles whose faces are kites on a transparent square (drawn on the d10 template).
-const KITE_STYLES = new Set(['gideon', 'kalius']);
+const KITE_STYLES = new Set(); // v112: every die is a d6 now (Gideon and Kalius were d10 kites)
 function faceArt(sd, style) {
+  if (sd && sd.foe && String(sd.face || '').startsWith('std|')) return sd.face;
+  if (sd && typeof stdFaceKey === 'function') return stdFaceKey(sd, style, false); // Operation Dice standardization (v112)
   const name = faceName(sd);
   if (!name) return null;
   const has = f => typeof ART_DATA === 'undefined' || !!ART_DATA[f];
@@ -587,7 +605,7 @@ function faceArt(sd, style) {
   return kit;
 }
 // Monster dice: plain numbered faces (the number is the damage).
-function monsterFaceArt(n) { return n >= 1 && n <= 6 ? `art/dice/damage_${n}.png` : null; }
+function monsterFaceArt(n) { return typeof stdFaceKey === 'function' ? stdFaceKey({ action: 'Hit', value: n }, 'foe', true) : n >= 1 && n <= 6 ? `art/dice/damage_${n}.png` : null; }
 const TAGS = {
   untargetable: { label: 'Untargetable', short: 'U', desc: 'Target can\'t be attacked this turn.' },
   column:       { label: 'Column',       short: 'C', desc: 'Hits the whole column: the monster and the one lined up behind it.' },
@@ -617,11 +635,14 @@ const MODIFIERS = {
 const EQUIP_MODS = {
   HP: v => ({ type: 'hp', value: v }), Shield: v => ({ type: 'shield', value: v }), Attack: v => ({ type: 'atk', value: v }),
   Bonus: v => ({ type: 'bonus', value: v }), Ranged: () => ({ type: 'ranged' }), Heavy: v => ({ type: 'heavy', value: v }),
+  'Face +': v => { const [pos, n] = String(v).split(/\s+/); return { type: 'face', pos: pos.toLowerCase(), add: Number(n) }; },
+  'Face copy': v => { const [from, to] = String(v).split('>'); return { type: 'face', pos: to.trim().toLowerCase(), copy: from.trim().toLowerCase() }; },
+  'Face set': v => { const [pos, side] = String(v).split('='); return { type: 'face', pos: pos.trim().toLowerCase(), set: side.trim() }; },
 };
 
 // Item icons (pixel sprites from js/look.js).
 const ITEM_LOOKS = { 'Health Potion': 'potion', 'Healing Salve': 'salve', 'Steel Die': 'die', 'Iron Die': 'die', 'Tactical Plan': 'scroll', 'Twin Fang': 'fang', 'Stale Bread': 'bread', 'Weak Tea': 'salve', 'Pocket Lint': 'lint', 'Roll Picker': 'eye', 'Phoenix Feather': 'feather',
-  'Leather Cap': 'helm', 'Iron Helm': 'helm', 'Buckler': 'buckler', 'Whetstone': 'die', 'Throwing Knives': 'knives', 'Tower Shield': 'tower', 'Lucky Ring': 'ring', 'Troll Heart': 'heart', 'Headsman Axe': 'axe', 'Comet Shard': 'feather' };
+  'Leather Cap': 'helm', 'Iron Helm': 'helm', 'Buckler': 'buckler', 'Whetstone': 'die', 'Throwing Knives': 'knives', 'Tower Shield': 'tower', 'Lucky Ring': 'ring', 'Troll Heart': 'heart', 'Headsman Axe': 'axe', 'Comet Shard': 'feather', 'Honed Edge': 'die', 'Mirror Charm': 'ring', 'Spare Plate': 'buckler' };
 
 // Dice shapes the tray can throw.
 const DICE = { d6: { sides: 6 }, d8: { sides: 8 }, d10: { sides: 10 } };
@@ -641,7 +662,7 @@ const HERO_LOOKS = {
     passive: { id: 'undeadBoost', name: 'Lord of the Dead', text: 'His sides get +1 for every undead on the field, his and the enemy\'s (up to +14).' } },
   'Rodrik':  { color: '#1d5f8e', fullName: 'Rodrik Redwall', portrait: 'art/rodrik.png', dieStyle: 'rodrik', ultimate: 'Tentacle Slam 3' },
   'Kichiro': { color: '#8a6414', fullName: 'Ezume Kichiro', portrait: 'art/kichiro.png', dieStyle: 'kichiro', ultimate: 'Rewrite Fate' },
-  'Head of Labor': { color: '#5a3a8a', portrait: 'art/snoopo/horse_face.jpg', card: 'art/snoopo/horse.jpg', role: 'Escort' },
+  'Head of Labor': { color: '#5a3a8a', dieStyle: 'snoopo', portrait: 'art/snoopo/horse_face.jpg', card: 'art/snoopo/horse.jpg', role: 'Escort' },
   'Luke Simitar': { color: '#8a4a1e', portrait: 'art/lukesimitar.png', card: 'art/luke/full.jpg', dieStyle: 'luke' },
   'Kalius':  { color: '#b8501a', fullName: 'Kalius Rainiac', portrait: 'art/kalius.png', dieStyle: 'kalius', ultimate: 'Poison Vial 4' },
   'Dundee':  { color: '#3a6a22', fullName: 'Dundee', portrait: 'art/dundee.png', dieStyle: 'dundee', ultimate: 'Chomp 7' },
@@ -667,11 +688,11 @@ const HERO_LOOKS = {
   'Red Skirt 1':  { color: '#8c2c2c', portrait: 'art/sge/red_01.png', pics: sgePics('red'), dieStyle: 'sge', group: 'SGE' },
   'Red Skirt 2':  { color: '#8c2c2c', portrait: 'art/sge/red_02.png', pics: sgePics('red'), dieStyle: 'sge', group: 'SGE' },
   // SGE special pawns: their own art (art/heroes/<key>/art.jpg + face.jpg) and the navy-on-white SGE dice (art/dice/sgex).
-  'Grey':          { color: '#6a6a7a', fullName: 'Grey', role: 'Rogue', portrait: 'art/heroes/grey/face.jpg', dieStyle: 'sgex', group: 'SGE', ultimate: 'Stab 4' },
-  'Blizhard':      { color: '#5a4a8a', fullName: 'Blizhard', role: 'Cleric', portrait: 'art/heroes/blizhard/face.jpg', dieStyle: 'sgex', group: 'SGE', ultimate: 'Trash' },
-  'Paleturquoise': { color: '#2c4a8c', fullName: 'Paleturquoise', role: 'Cleric', portrait: 'art/heroes/paleturquoise/face.jpg', dieStyle: 'sgex', group: 'SGE', ultimate: 'Encore' },
-  'Coconia':       { color: '#2a4ab0', fullName: 'Coconia Natus', role: 'Cleric', portrait: 'art/heroes/coconia/face.jpg', dieStyle: 'sgex', group: 'SGE', ultimate: 'Remedy' },
-  'Noir':          { color: '#5a1a5a', fullName: 'Noir', role: 'Cleric', portrait: 'art/heroes/noir/face.jpg', dieStyle: 'sgex', group: 'SGE', ultimate: 'Operate' },
+  'Grey':          { color: '#6a6a7a', fullName: 'Grey', role: 'Rogue', portrait: 'art/heroes/grey/face.jpg', dieStyle: 'sgexs', group: 'SGE', ultimate: 'Stab 4' },
+  'Blizhard':      { color: '#5a4a8a', fullName: 'Blizhard', role: 'Cleric', portrait: 'art/heroes/blizhard/face.jpg', dieStyle: 'sgexs', group: 'SGE', ultimate: 'Trash' },
+  'Paleturquoise': { color: '#2c4a8c', fullName: 'Paleturquoise', role: 'Cleric', portrait: 'art/heroes/paleturquoise/face.jpg', dieStyle: 'sgexs', group: 'SGE', ultimate: 'Encore' },
+  'Coconia':       { color: '#2a4ab0', fullName: 'Coconia Natus', role: 'Cleric', portrait: 'art/heroes/coconia/face.jpg', dieStyle: 'sgexs', group: 'SGE', ultimate: 'Remedy' },
+  'Noir':          { color: '#5a1a5a', fullName: 'Noir', role: 'Cleric', portrait: 'art/heroes/noir/face.jpg', dieStyle: 'sgexs', group: 'SGE', ultimate: 'Operate' },
 };
 
 // ===================================================================
@@ -789,6 +810,7 @@ for (const [name, level, hp, die, sides, role, start, mod, notes] of HERO_ROWS) 
     else if (itemKeyByName[m] && level === 1) h.items.push(itemKeyByName[m]);
   }
   h.levels[level] = { hp, die, mods, sides: sides.map(parseSide) };
+  if (h.ultimate && h.levels[level].sides[0]) h.levels[level].sides[0].ult = true; // the standard: the ultimate sits in the Ult position
   if (level === 1 && start === 'Yes') h.start = true;
 }
 
@@ -799,6 +821,7 @@ for (const [name, category, pool, chance, hp, die, sides, notes] of PAWN_ROWS) {
   const looks = HERO_LOOKS[name] || { color: category === 'Special pawn' ? '#8a6a2e' : '#5d6670', portrait: null };
   HEROES[key] = { name, role: looks.role || category, fullName: looks.fullName || null, ultimate: looks.ultimate || null, category, pool, tag: tagOf(name), color: looks.color, portrait: looks.portrait, ...heroArt(key, looks), dieStyle: looks.dieStyle || null, pics: looks.pics || null, group: looks.group || null, start: false, items: [],
     levels: { 1: { hp, die, mods: [], sides: sides.map(parseSide) }, 2: null, 3: null }, notes: { 1: notes } };
+  if (HEROES[key].ultimate) HEROES[key].levels[1].sides[0].ult = true;
   (POOLS[pool] = POOLS[pool] || []).push({ key, chance: Number(chance) || 1 });
 }
 // Draw one pawn key from a pool, weighted by Chance.

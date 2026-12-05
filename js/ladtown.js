@@ -162,7 +162,7 @@ function openArena() {
   const heroes = livingHeroes().filter(h => !h.escort).map((h, i) => {
     const ranged = h.sides.every(sd => sd.action === 'Blank' || !['Damage', 'Colossus'].includes(sd.action) || (sd.tags || []).includes('ranged'));
     return `<button class="ar-hero" style="--i:${i}" data-action="arPick" data-id="${h.id}">${portraitHtml(h)}<b>${h.nick || h.name}</b>${hearts(h.hp, h.maxHp)}
-      <span class="ar-dice">${h.sides.map(sd => faceHtml(sd, 'mini', '', dieStyleOf(h))).join('')}</span>${ranged ? '<small class="ar-warn">Ranged needs an ally in front: weak alone</small>' : ''}</button>`;
+      <span class="ar-dice">${liveSides(h).map(sd => faceHtml(sd, 'mini', '', dieStyleOf(h))).join('')}</span>${ranged ? '<small class="ar-warn">Ranged needs an ally in front: weak alone</small>' : ''}</button>`;
   }).join('');
   el.innerHTML = `<div class="sn-col ar-col">
     <div class="ar-bg"><img src="${art(ARENA_BG)}" alt=""></div>

@@ -30,8 +30,9 @@ function modFlags(unit) {
   return f;
 }
 
+// The side the die really shows: gear that aims at a position (faces.js liveSides) is applied here.
 function heroSide(hero, side) {
-  return hero.sides[side - 1];
+  return (typeof liveSides === 'function' ? liveSides(hero) : hero.sides)[side - 1];
 }
 
 // A hero's roll.
@@ -57,7 +58,7 @@ function rollHero(hero) {
   const hs = heroSide(hero, side); // keep every side field (heavy, recoil, ...): dropping them broke Heavy and Charge
   let { action, value, tags, pool, label, face, regen } = hs;
   const parts = [value];
-  if (f.explode && side === sides && action !== 'Blank') {
+  if (f.explode && side === 1 && action !== 'Blank') { // the Ult side (position 1) throws again
     const extra = rollSide(hero.die);
     thrown.push({ side: extra, kept: true, bonus: true });
     const add = heroSide(hero, extra).value;
@@ -79,8 +80,8 @@ function rollHero(hero) {
 function rollMonster(m) {
   const f = modFlags(m);
   const side = rollSide(m.die);
-  if (m.sides) { const sd = m.sides[side - 1] || { action: 'Blank', value: 0 }; return { thrown: [{ side, kept: true }], side, action: sd.action, value: sd.value, pink: sd.pink, neon: sd.neon, zaza: sd.zaza, heavy: sd.heavy, ult: sd.ult, face: sd.face }; }
-  return { thrown: [{ side, kept: true }], side, action: 'Hit', value: Math.max(0, side + f.bonus) };
+  if (m.sides) { const sd = m.sides[side - 1] || { action: 'Blank', value: 0 }; return { thrown: [{ side, kept: true }], side, action: sd.action, value: sd.value, pink: sd.pink, neon: sd.neon, zaza: sd.zaza, heavy: sd.heavy, ult: sd.ult, face: sd.face, fstyle: sd.fstyle }; }
+  return { thrown: [{ side, kept: true }], side, action: 'Hit', value: Math.max(0, side + f.bonus), fstyle: 'foe' };
 }
 
 // Short label for a unit's dice, e.g. "d6", "2×d6", "d6!" (! = explodes), "d8+1"

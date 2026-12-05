@@ -576,6 +576,7 @@ img.px.tiny { width: 14px; height: 14px; vertical-align: -2px; }
 .net-face::before { left: -1.4cqw; top: -1.4cqw; }
 .net-face::after { right: -1.4cqw; bottom: -1.4cqw; }
 .net-face .die.net { width: 100%; height: 100%; border-radius: 0.6cqw; font-size: 4.4cqw; }
+.net-face.is-ultpos { border-color: #f2c25a; }
 .net-face.is-on { border-color: #fff0b8; box-shadow: 0 0 0 0.6cqw #f2c25a, 0 0 3cqw #f2c25acc; z-index: 2; }
 .hc-caption {
   width: min(420px, calc(100vw - 20px)); display: flex; gap: 10px; align-items: center; padding: 8px 11px;
@@ -2905,3 +2906,17 @@ body.fight-on .hud-route { opacity: 0; transition: opacity .3s; pointer-events: 
 .drag-ghost.tm-item { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; margin: 0; }
 .evs.is-dark .evs-box, .evs.is-dark .evs-kick { z-index: 3; }
 .btn.dev-kill { background: #3a0a10; border-color: #c0382a; } .btn.dev-kill img.px { width: 22px; height: 22px; }
+
+/* Rules: dice standard (v112) */
+.ru-net { display: grid; grid-template-columns: repeat(4, 17cqw); grid-template-rows: repeat(3, 21cqw); gap: 1.4cqw; justify-content: center; margin: 2cqw 0; }
+.ru-pos { display: flex; flex-direction: column; align-items: center; gap: .6cqw; }
+.ru-pos .die.net { width: 15cqw; height: 15cqw; }
+.ru-pos b { font: 600 3cqw 'Pixelify Sans', sans-serif; color: #f2c25a; }
+.ru-cap { font-size: .9em; opacity: .85; }
+.ru-frames { display: flex; flex-wrap: wrap; gap: 2cqw; justify-content: center; margin: 1cqw 0 2cqw; }
+.ru-frames figure { margin: 0; display: flex; flex-direction: column; align-items: center; width: 14cqw; }
+.ru-frames img { width: 12cqw; height: 12cqw; }
+.ru-frames figcaption { font-size: 2.6cqw; text-align: center; opacity: .85; }
+.ru-syms { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4cqw 3cqw; }
+.ru-syms li { display: flex; align-items: center; gap: 2cqw; font-size: .9em; }
+.ru-syms img { width: 10cqw; height: 10cqw; flex: none; }

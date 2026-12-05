@@ -1070,8 +1070,29 @@ function rulesHtml() {
     ${sec('P', 'Poison', kwChips(['P']), `<p>Poison aims at a <b>square</b> (green). Whoever stands there when it lands is poisoned: it <b>stays on them</b> (☠N on their portrait) and every turn they lose that much, <b>plus</b> the gas of the square they stand on. Step out before it lands and it only gasses empty grass. The green hearts show what poison will take this turn.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'front:2': { who: 'gideon', cls: 'is-tox', mark: '☠3' } }, 'Poison 3 lands on Gideon: 3 a turn on him, and the square deals 3 to whoever stands on it.')}`)}
     ${sec('X', 'Moving', kwChips(['X']), `<p>Anyone can move, unless they're <b>Rooted</b>. In a fight a unit moves <b>one square</b>: up, down, left or right (swapping with whoever is there), once a turn. Do it before the roll by dragging, or after the roll by skipping its die. Before a fight, place your team freely on the Team screen. Just remember: whoever has nobody in front can get hit by Melee.</p>`)}
+    ${sec('dice', 'Dice standard', '', ruDiceHtml())}
     <button class="btn primary ru-done" data-action="closeRules">Got it</button>
   </div></div>`;
+}
+// The dice standard (user, v112): face positions, frames, and what each symbol means. Drawn from the real faces.
+const RU_SYMBOLS = [
+  ['sword', 'Light melee', 'Damage 2'], ['hammer', 'Heavy melee', 'Heavy 2'], ['bow', 'Light ranged', 'Bow 2'], ['bolt', 'Heavy ranged', null],
+  ['heal', 'Heal', 'Heal 2'], ['shield', 'Shield', 'Shield 2'], ['steal', 'Steal gold', null], ['fire', 'Fire spell', 'Fire 2'],
+  ['water', 'Water spell', 'Water 2'], ['empower', 'Empower (+N to an ally)', 'Empower 1'], ['fist', 'Area melee (size on top)', null], ['cleave', 'Area sweep (size on top)', null],
+  ['poison', 'Poison area (size on top)', null], ['dodge', 'Dodge', 'Dodge'], ['spear', 'Column melee', 'Spear 2'], ['move', 'Move', 'Move 2'], ['blank', 'Blank: nothing', 'Blank'],
+];
+function ruDiceHtml() {
+  const dd = HEROES.dundee.levels[1].sides;
+  const net = NET6.map(([n, r, c]) => `<div class="ru-pos" style="grid-row:${r};grid-column:${c}">${faceHtml(dd[n - 1], 'net', '', 'dundee')}<b>${FACE_POS_NAME[FACE_POS[n - 1]]}</b></div>`).join('');
+  const foe = { 'bolt': 'std|zaza|bolt||3|', 'steal': 'std|foe|steal||3|', 'fist': 'std|neon|fist|2x2|2|', 'cleave': 'std|zaza|cleave|2x2|2|', 'poison': 'std|neon|poison|1x1|3|' };
+  const syms = RU_SYMBOLS.map(([k, label, side]) => `<li><img src="${art(foe[k] || faceArt(parseSide(side), 'plain'))}" alt=""><span>${label}</span></li>`).join('');
+  const frame = (key, t) => `<figure><img src="${art(key)}" alt=""><figcaption>${t}</figcaption></figure>`;
+  return `<p>Every die is a <b>d6</b>, and its six sides always sit in the same places. The <b>Ult</b> side (the back of the die) holds the ultimate, and for pawns and enemies their best side.</p>
+    <div class="ru-net">${net}</div>
+    <p class="ru-cap">Dundee's die laid flat. Ult, Left, Middle and Right go round the die; Top and Bottom sit over and under the Middle. Items can aim at a position: <i>+1 to your Middle</i>, <i>copy your Top onto your Middle</i>, <i>your Right becomes Shield 2</i>.</p>
+    <p>A symbol always means the same thing. Only the colours and the rim change with the owner: heroes, special pawns and bosses get a <b>thick coloured rim</b>, pawns and small enemies a <b>thin black rim</b>. The number sits bottom right (it can read +1 or -1). Area sides print their size top left. The X is always the same red X.</p>
+    <div class="ru-frames">${frame('std|dundee|sword||2|', 'Hero')}${frame('std|sgexs|sword||2|', 'Special pawn')}${frame('std|ladian|sword||2|', 'Pawn')}${frame('std|foe|sword||2|', 'Small enemy')}${frame('std|neon|sword||4|', 'Boss')}${frame('std|dundee|chomp||7|u', 'Ultimate')}</div>
+    <ul class="ru-syms">${syms}</ul>`;
 }
 // The keywords of a side, for the chips: ['M'|'R', 'L'|'H', 'A'?]
 function foeKw(sd) {
@@ -1322,7 +1343,7 @@ function startTurn() {
     for (const m of livingMonsters()) {
       const i = (m.sides || []).findIndex(sd => sd.action === state.testOpen);
       if (i < 0) continue;
-      const sd = m.sides[i], roll = { thrown: [{ side: i + 1, kept: true }], side: i + 1, action: sd.action, value: sd.value, pink: sd.pink, neon: sd.neon, zaza: sd.zaza, heavy: sd.heavy, ult: sd.ult, face: sd.face };
+      const sd = m.sides[i], roll = { thrown: [{ side: i + 1, kept: true }], side: i + 1, action: sd.action, value: sd.value, pink: sd.pink, neon: sd.neon, zaza: sd.zaza, heavy: sd.heavy, ult: sd.ult, face: sd.face, fstyle: sd.fstyle };
       m.intent = makeIntent(m, roll);
     }
   }
@@ -1391,7 +1412,7 @@ function faceHtml(sd, cls = '', extra = '', style = null) {
   const a = ACTIONS[sd.action] || ACTIONS.Blank;
   return `<span class="die ${cls}" ${extra} style="background:${a.color};color:${a.ink}">${sd.action === 'Blank' ? '–' : NO_NUMBER[sd.action] || sd.value}</span>`;
 }
-function heroFaces(h) { const st = dieStyleOf(h); return h.sides.map(sd => sideFace(sd, st)); }
+function heroFaces(h) { const st = dieStyleOf(h); return liveSides(h).map(sd => sideFace(sd, st)); }
 // Faces for the sides with no number.
 const NO_NUMBER = { Untargetable: 'U', Recruit: '+' };
 
@@ -3321,10 +3342,11 @@ function sideHelp(sd) {
   if (sd.action === 'Heal') return `Heal someone for ${sd.value}.`;
   return '';
 }
-// Cross net for a d6: one face above, four across, one below (like an unfolded box).
-const NET6 = [[4, 1, 2], [6, 2, 1], [2, 2, 2], [3, 2, 3], [1, 2, 4], [5, 3, 2]]; // [side, row, col]
+// Cross net for a d6, the standard positions (v112): Top over the Middle, then Ult | Left | Middle | Right, Bottom under the Middle.
+// Side n = index n-1 of the sides array, written [Ult, Left, Middle, Right, Top, Bottom] (faces.js FACE_POS).
+const NET6 = [[5, 1, 3], [1, 2, 1], [2, 2, 2], [3, 2, 3], [4, 2, 4], [6, 3, 3]]; // [side, row, col]
 function netHtml(sides, pick, style) {
-  const cell = (sd, i, r, c) => `<button class="net-face ${i === pick ? 'is-on' : ''}" data-action="side" data-id="${i}" style="grid-row:${r};grid-column:${c}" aria-label="Side ${i + 1}: ${sideName(sd)}">${faceHtml(sd, 'net', '', style)}</button>`;
+  const cell = (sd, i, r, c) => `<button class="net-face ${i === pick ? 'is-on' : ''}${sides.length === 6 && i === 0 ? ' is-ultpos' : ''}" data-action="side" data-id="${i}" style="grid-row:${r};grid-column:${c}" aria-label="${sides.length === 6 ? FACE_POS_NAME[FACE_POS[i]] : 'Side ' + (i + 1)}: ${sideName(sd)}">${faceHtml(sd, 'net', '', style)}</button>`;
   if (sides.length === 6) return `<div class="net is-cross">${NET6.map(([n, r, c]) => cell(sides[n - 1], n - 1, r, c)).join('')}</div>`;
   if (sides.length === 10) { // d10: kites like the net, 1-5 point up, 6-10 point down slotted between them
     const kite = (sd, i) => `<button class="net-face${i >= 5 ? ' is-down' : ''} ${i === pick ? 'is-on' : ''}" data-action="side" data-id="${i}" style="--k:${i % 5}" aria-label="Side ${i + 1}: ${sideName(sd)}">${faceHtml(sd, 'net', '', style)}</button>`;
@@ -3370,7 +3392,7 @@ function polyDraw() {
   if (!c) return false;
   const h = uiMember();
   if (!h) return false;
-  Tray.drawDie(c, h.die, h.sides.map(sd => sideFace(sd, dieStyleOf(h))), CubeSpin.x, CubeSpin.y);
+  Tray.drawDie(c, h.die, liveSides(h).map(sd => sideFace(sd, dieStyleOf(h))), CubeSpin.x, CubeSpin.y);
   return true;
 }
 let polyIdle = 0;
@@ -3383,7 +3405,7 @@ function cubeHtml(sides, style) {
   if (sides.length !== 6) return `<div class="cube-wrap is-poly" aria-hidden="true"><canvas class="poly-die" width="240" height="240"></canvas></div>`;
   const six = sides.length === 6 ? sides : sides.slice(0, 6);
   const turned = CubeSpin.touched ? ` style="animation:none;transform:rotateX(${CubeSpin.x}deg) rotateY(${CubeSpin.y}deg)"` : '';
-  return `<div class="cube-wrap" aria-hidden="true"><div class="cube"${turned}>${six.map((sd, i) => `<div class="cube-f f${i + 1}">${faceHtml(sd, '', '', style)}</div>`).join('')}</div></div>`;
+  return `<div class="cube-wrap" aria-hidden="true"><div class="cube"${turned}>${six.map((sd, i) => `<div class="cube-f f${[3, 4, 1, 2, 5, 6][i]}">${faceHtml(sd, '', '', style)}</div>`).join('')}</div></div>`;
 }
 function cardHtml() {
   if (!state.ui || !(state.ui.card || state.ui.def || state.ui.foe)) return '';
@@ -3393,7 +3415,8 @@ function cardHtml() {
   if (state.ui.pic) { h.portrait = state.ui.pic; h.name = state.ui.name || h.name; } // a face picked from a group page
   const def = def0;
   const pick = state.ui.side;
-  const sd = pick != null ? h.sides[Math.min(pick, h.sides.length - 1)] : null;
+  const live = liveSides(h);
+  const sd = pick != null ? live[Math.min(pick, live.length - 1)] : null;
   const levels = h.pawn
     ? `<span class="lvl-tab is-on">${h.category}</span>`
     : [1, 2, 3].map(l => `<span class="lvl-tab ${l === h.level ? 'is-on' : ''} ${def.levels[l] ? '' : 'is-todo'}">L${l}</span>`).join('');
@@ -3410,7 +3433,7 @@ function cardHtml() {
   const extra = [
     h.pawn && !def.foe ? 'Pawns can\'t reroll.' : '',
     h.items.length ? 'Holds ' + h.items.map(i => `<b>${ITEMS[i].name}</b> (${ITEMS[i].desc})`).join(', ') + '.' : '',
-    modFlags(h).explode ? 'Explodes: the last side throws again and adds.' : '',
+    modFlags(h).explode ? 'Explodes: the Ult side throws again and adds.' : '',
     h.level < 3 && !h.pawn ? `Level ${h.level + 1}: ${next ? `ready (${next.hp} HP, ${next.die})` : 'not designed yet'}.` : '',
     def.notes[h.level] || '',
   ].filter(Boolean).join(' ');
@@ -3435,8 +3458,8 @@ function cardHtml() {
         <div class="hc-levels">${levels}</div>
         <div class="hc-rule"><i></i></div>
         <div class="hc-dice">
-          <div class="hc-left"><div class="hc-count">${icon('die', 'tiny')} Dice</div>${cubeHtml(h.sides, def.dieStyle)}</div>
-          ${netHtml(h.sides, pick, def.dieStyle)}
+          <div class="hc-left"><div class="hc-count">${icon('die', 'tiny')} Dice</div>${cubeHtml(live, def.dieStyle)}</div>
+          ${netHtml(live, pick, def.dieStyle)}
         </div>
       </div>
     </div>
@@ -3745,7 +3768,7 @@ function overlayHtml() {
   if (state.phase === 'event' && state.event) return state.event.id === 'crossroads' && state.event.stage === 'card' ? townHtml() : eventHtml();
   if (state.picking) {
     const h = hero(state.picking);
-    const faces = h.sides.map((sd, i) => `<button class="pick-side" data-action="pickSide" data-id="${i + 1}">${faceHtml(sd, 'big', '', dieStyleOf(h))}<span>${sideName(sd)}</span></button>`).join('');
+    const faces = liveSides(h).map((sd, i) => `<button class="pick-side" data-action="pickSide" data-id="${i + 1}">${faceHtml(sd, 'big', '', dieStyleOf(h))}<span>${sideName(sd)}</span></button>`).join('');
     return `<div class="overlay"><div class="panel ornate">
       ${state.operate ? `<img class="pick-ult" src="${art('art/dice/sgex/operate.png')}" alt="">` : state.rewriteBy ? `<img class="pick-ult" src="${art('art/dice/kichiro/rewrite.png')}" alt="">` : icon('eye', 'big')}<h2>${state.operate ? 'Operate' : state.rewriteBy ? 'Rewrite Fate' : 'Roll Picker'}</h2>
       <p>${state.operate ? `${hero(state.operate.by).name} takes one side off ${h.name}'s die. Which one? (It comes back after this fight.)` : state.rewriteBy ? `Kichiro turns ${h.name}'s die to any side. Which one?` : `Where does ${h.name}'s die land?`}</p>
@@ -4231,7 +4254,7 @@ function titleHero() {
   return state.titleHero;
 }
 function titleCube(sides, style, i) {
-  const faces = sides.slice(0, 6).map((sd, k) => `<i class="tc-f f${k}"><img src="${art(faceArt(sd, style) || 'art/dice/blank.png')}" alt=""></i>`).join('');
+  const faces = sides.slice(0, 6).map((sd, k) => `<i class="tc-f f${[1, 3, 0, 2, 4, 5][k]}"><img src="${art(faceArt(sd, style) || 'art/dice/blank.png')}" alt=""></i>`).join('');
   return `<div class="tc-wrap c${i}"><div class="tc">${faces}</div></div>`;
 }
 function titleHtml() {
