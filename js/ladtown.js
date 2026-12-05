@@ -1,0 +1,303 @@
+// LadianDice — v109 (user, 2026-12-04): the LadTown afternoon, the bounty hunt, Luke Simitar and the Arena.
+//
+// LadTown afternoon (the 'crossroads' pool event after Euler's first scene): its own screen under the street panorama,
+// no board behind it, three big choices: hunt bounties (a harder fight, 3+ criminals, about 10 gold), explore LadTown
+// (N. Jacha or the Snoopo Brothers), or rest. Whatever you pick, you end up back at Euler's (scene 'afterTown').
+// Euler then sends you to Luke Simitar. He talks like a cowboy and offers three trails:
+//   pay him 100 gold / do him a favor (the Arena: one of your heroes 1v1 against a special enemy) / fight him and 4 criminals.
+// All three end with him pointing you to the Typhon (where TOPS, the comet girl, is). Lines are Claude's placeholders
+// except the user's "Reminder: in a run dead characters stay dead".
+
+// ---------- the LadTown afternoon ----------
+const TOWN_OPTS = [
+  { c: 0, title: 'Hunt criminal bounties', sub: `A harder fight: ${BOUNTY.min}+ criminals. About ${BOUNTY.gold} gold.`, pic: 'art/monsters/criminal_knight.jpg', tag: 'Fight' },
+  { c: 1, title: 'Explore LadTown', sub: 'Wander the wet streets. Who knows who you\'ll bump into.', pic: 'art/jacha/alley.jpg', tag: 'Event' },
+  { c: 2, title: 'Rest and heal', sub: 'Put your feet up at the tavern. Everyone heals to full.', pic: 'art/cards/district_bar.jpg', tag: 'Rest' },
+];
+function townHtml() {
+  const hurt = livingHeroes().filter(h => h.hp < h.maxHp).length;
+  const cards = TOWN_OPTS.map((o, i) => `<button class="town-card" style="--i:${i}" data-action="eventChoice" data-id="${o.c}">
+      <span class="town-pic" style="background-image:url(${art(o.pic)})"></span>
+      <span class="town-txt"><i>${o.tag}</i><b>${o.title}</b><small>${o.sub}${o.c === 2 && hurt ? ` (${hurt} hurt)` : ''}</small></span><em>▸</em>
+    </button>`).join('');
+  return `<div class="town-ov"><div class="town-rain"></div><div class="town">
+    <div class="town-head"><small>LadTown · Afternoon</small><h2>What now?</h2><p>Euler is buried in her reports. The rain eases off and the streets are yours for a while.</p></div>
+    <div class="town-cards">${cards}</div>
+  </div></div>`;
+}
+// The town screen starts right under the street panorama, so the street stays in view.
+function townFit() {
+  const ov = document.querySelector('.town-ov'); if (!ov) return;
+  const p = document.querySelector('#app .pano'); ov.style.top = p ? Math.max(0, p.getBoundingClientRect().bottom) + 'px' : '0';
+}
+
+// ---------- the bounty hunt ----------
+function bountyCrew() {
+  const crooks = MONSTERS.filter(m => /^Criminal|^Thief$/.test(m.name));
+  const n = BOUNTY.min + Math.floor(Math.random() * (BOUNTY.max - BOUNTY.min + 1));
+  const out = [MONSTERS.find(m => m.name === 'Criminal (Knight)')]; // someone always holds the front
+  while (out.length < n) out.push(pick(crooks));
+  return out.filter(Boolean);
+}
+function lukeCrew() {
+  const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name));
+  return [MONSTERS.find(m => m.name === 'Luke Simitar'), ...Array.from({ length: 4 }, () => pick(crooks))];
+}
+
+// ---------- Luke Simitar ----------
+const LUKE_TALK = {
+  who: 'Luke Simitar', gold: 15,
+  intro: [
+    'Well, well. Euler\'s new hired guns, moseyin\' into the Red Lights like y\'all own the place.',
+    'TOPS, huh? The gal that fell outta that comet. Sure, I know where she\'s at.',
+    'But nothin\' in this part o\' town comes free, partner. Way I see it, you got three trails to ride.',
+  ],
+  pay: ['Hundred gold, right on the barrel. Pleasure doin\' business.', 'Your comet gal\'s been seen sniffin\' round the Typhon. Go on, git.'],
+  favor: ['Heh. A fella at the Arena owes me a purse, and I aim to collect.', 'Send one o\' yours in. Just one. Win, and the purse is mine.', 'Reminder: in a run, dead characters stay dead.'],
+  duel: ['Ha! Now I like your grit.', 'Boys! We got ourselves a hoedown!'],
+  beaten: ['Alright, alright! Holster it, I yield.', 'TOPS is holed up near the Typhon. You earned that, partner.'],
+  arenaWin: ['Now THAT\'S a show! The purse is mine, like we shook on.', 'Your comet gal\'s near the Typhon. Ride safe, y\'hear?'],
+};
+function openLuke(stage = 'intro') {
+  if (!storyOn()) state.detour = true; // nothing here moves the route (on the story route it is the step itself)
+  state.lukeTalk = { stage, lines: LUKE_TALK[stage], i: -1 };
+  lkBuild();
+  if (INSTANT || reduced()) return lkNext();
+  Sfx.rumble && Sfx.rumble();
+  state.lukeTalk.t = setTimeout(lkNext, stage === 'intro' ? 2400 : 1000);
+}
+function lkBuild() {
+  const el = $('luke'), s = state.lukeTalk, intro = s.stage === 'intro';
+  const motes = Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i * 0.7) % 6}s;--s:${0.5 + (i % 4) * 0.25}"></i>`).join('');
+  const can = state.gold >= ARENA.fee;
+  el.innerHTML = `<div class="sn-col lk-col" data-action="lkTap">
+    <div class="sn-art lk-art"><img src="${art('art/luke/full.jpg')}" alt="Luke Simitar"></div>
+    <i class="lk-lamp"></i><div class="lk-motes">${motes}</div><i class="sn-vig"></i>
+    <span class="sn-gold hud-chip lk-gold">${icon('coin')}<b>${state.gold}</b></span>
+    ${intro ? `<div class="lk-title"><small>The Red Lights District</small><h2><span>Luke Simitar</span></h2><em>gun for hire · sword for less</em></div>` : ''}
+    <div class="sn-box"><b class="sn-name" style="--sc:#8a4a1e">${LUKE_TALK.who}</b><p class="sn-say"></p><i class="sn-next">▸</i></div>
+    <div class="lk-opts">
+      <button class="lk-opt" style="--i:0" data-action="lkPick" data-id="pay" ${can ? '' : 'disabled'}><b>${icon('coin')} Pay him ${ARENA.fee} gold</b><small>${can ? 'Quick and clean.' : `You only have ${state.gold}.`}</small></button>
+      <button class="lk-opt" style="--i:1" data-action="lkPick" data-id="favor"><b>Do him a favor</b><small>The Arena: one of your heroes, 1 vs 1. Lose and they die, and your gold is gone.</small></button>
+      <button class="lk-opt" style="--i:2" data-action="lkPick" data-id="duel"><b>Fight him</b><small>Luke and 4 criminals.</small></button>
+    </div>
+    <button class="sn-skip" data-action="lkSkip">Skip ▸▸</button>
+  </div>`;
+  el.className = 'luke snoopo is-open' + (intro ? ' is-intro' : '');
+  document.body.classList.add('snoopo-on');
+}
+function lkNext() {
+  const s = state.lukeTalk; if (!s) return;
+  clearTimeout(s.t);
+  if (s.choosing) return;
+  s.i++;
+  if (s.i >= s.lines.length) return lkDone();
+  const el = $('luke');
+  el.classList.add('is-talking');
+  el.querySelector('.sn-box').classList.add('is-on');
+  s.typing = true;
+  jcTypeIn('#luke .sn-say', s.lines[s.i], 30, () => { s.typing = false; });
+}
+function lkTap() {
+  const s = state.lukeTalk; if (!s || s.i < 0 || s.choosing || s.leaving) return;
+  if (s.typing) { const p = document.querySelector('#luke .sn-say'); clearTimeout(p._t); p.textContent = s.lines[s.i]; s.typing = false; return; }
+  Sfx.select && Sfx.select();
+  lkNext();
+}
+function lkSkip() {
+  const s = state.lukeTalk; if (!s || s.leaving || s.choosing) return;
+  const p = document.querySelector('#luke .sn-say'); if (p) { clearTimeout(p._t); p.textContent = s.lines[s.lines.length - 1]; }
+  $('luke').querySelector('.sn-box').classList.add('is-on');
+  s.typing = false; s.i = s.lines.length; lkDone();
+}
+// The end of a stretch of talk: his three trails, or what you picked.
+function lkDone() {
+  const s = state.lukeTalk, el = $('luke');
+  if (s.stage === 'intro') { s.choosing = true; el.classList.add('is-choosing'); return; }
+  if (s.stage === 'favor') return openArena();
+  if (s.stage === 'duel') { lkClose(); return startBattle('luke'); }
+  lkLeave();
+}
+function lkPick(id) {
+  const s = state.lukeTalk; if (!s || !s.choosing) return;
+  if (id === 'pay' && state.gold < ARENA.fee) return;
+  Sfx.select && Sfx.select();
+  if (id === 'pay') { addGold(-ARENA.fee, 'paid Luke Simitar'); const b = document.querySelector('#luke .lk-gold b'); if (b) b.textContent = state.gold; }
+  Object.assign(s, { stage: id, lines: LUKE_TALK[id], i: -1, choosing: false });
+  $('luke').classList.remove('is-choosing', 'is-intro');
+  if (INSTANT) lkNext(); else setTimeout(lkNext, 450);
+}
+function lkClose() {
+  const el = $('luke'); if (state.lukeTalk) clearTimeout(state.lukeTalk.t);
+  state.lukeTalk = null;
+  el.className = 'luke'; el.innerHTML = '';
+  if (!state.snoopo) document.body.classList.remove('snoopo-on');
+}
+// He points you at the Typhon; back to the road.
+function lkLeave() {
+  const s = state.lukeTalk; if (!s || s.leaving) return;
+  s.leaving = true; state.typhon = true;
+  log('Luke Simitar points you to the Typhon. TOPS should be there.');
+  const go = () => { lkClose(); s.stage === 'beaten' ? offerReward() : finishNode(); };
+  if (INSTANT) return go();
+  $('luke').classList.add('is-leaving');
+  setTimeout(go, 500);
+}
+function lukeBeaten() {
+  state.luke = { ...(state.luke || {}), beaten: true };
+  log('Luke Simitar is beaten. He might turn up in a shop later, looking for work.');
+  state.screen = 'map'; state.phase = 'map'; render();
+  openLuke('beaten');
+}
+
+// ---------- the Arena ----------
+const ARENA_BG = 'art/places/arena.jpg'; // the user's LadTown Arena painting (v110)
+const ARENA_FOES = ['Vod Blod', 'Kaho Byuabu', 'Stentor Dog', 'Regicide'];
+function openArena() {
+  const foes = ARENA_FOES.map(n => MONSTERS.find(m => m.name === n)).filter(Boolean);
+  state.arenaPick = { foe: pick(foes), sel: null };
+  const el = $('luke'), f = state.arenaPick.foe;
+  const crowd = r => Array.from({ length: 22 }, (_, i) => `<i style="--d:${((i * 53 + r * 17) % 40) / 100}s;--h:${['#7a3a2a', '#3a4a7a', '#6a5a2a', '#2a5a3a', '#5a2a5a'][(i + r) % 5]}"></i>`).join('');
+  const confetti = Array.from({ length: 46 }, (_, i) => `<i style="--x:${(i * 29) % 100}%;--d:${(i % 12) * 0.09}s;--r:${(i * 47) % 360}deg;--c:${['#ffd23a', '#ff5a6a', '#5ad0ff', '#7aff8a', '#ffffff', '#ff9a3a'][i % 6]};--t:${2.2 + (i % 5) * 0.35}s"></i>`).join('');
+  const heroes = livingHeroes().filter(h => !h.escort).map((h, i) => {
+    const ranged = h.sides.every(sd => sd.action === 'Blank' || !['Damage', 'Colossus'].includes(sd.action) || (sd.tags || []).includes('ranged'));
+    return `<button class="ar-hero" style="--i:${i}" data-action="arPick" data-id="${h.id}">${portraitHtml(h)}<b>${h.nick || h.name}</b>${hearts(h.hp, h.maxHp)}
+      <span class="ar-dice">${h.sides.map(sd => faceHtml(sd, 'mini', '', dieStyleOf(h))).join('')}</span>${ranged ? '<small class="ar-warn">Ranged needs an ally in front: weak alone</small>' : ''}</button>`;
+  }).join('');
+  el.innerHTML = `<div class="sn-col ar-col">
+    <div class="ar-bg"><img src="${art(ARENA_BG)}" alt=""></div>
+    <div class="ar-title"><small>LadTown</small><h2>THE ARENA</h2></div>
+    <div class="ar-confetti">${confetti}</div>
+    <div class="ar-panel">
+      <div class="ar-vs"><span>Tonight's challenger</span>${portraitHtml({ name: f.name, color: '#8a2a20', portrait: MONSTER_ART[f.name.toLowerCase()] || null, kind: 'is-monster' })}<b>${f.name}</b><small>${f.hpMax} HP</small></div>
+      <p class="ar-ask">Pick your champion. Just one goes in.</p>
+      <div class="ar-heroes">${heroes}</div>
+      <button class="btn primary ar-go" data-action="arGo" disabled>Into the Arena!</button>
+    </div>
+  </div>`;
+  el.className = 'luke snoopo is-open is-arena';
+  document.body.classList.add('snoopo-on');
+  state.lukeTalk = null;
+  Sfx.reveal && Sfx.reveal(true);
+  if (INSTANT) return;
+  [300, 700, 1100].forEach(t => setTimeout(() => Sfx.pop && Sfx.pop(4), t));
+}
+function arPick(id) {
+  const a = state.arenaPick; if (!a) return;
+  a.sel = String(id);
+  document.querySelectorAll('#luke .ar-hero').forEach(b => b.classList.toggle('is-picked', b.dataset.id === a.sel));
+  document.querySelector('#luke .ar-go').disabled = false;
+  Sfx.select && Sfx.select();
+}
+function arenaGo() {
+  const a = state.arenaPick; if (!a || a.sel == null) return;
+  const champ = state.heroes.find(h => String(h.id) === a.sel && !h.dead); if (!champ) return;
+  state.arena = { champ: champ.id, order: state.heroes.map(h => h.id), bench: state.heroes.filter(h => h !== champ), was: [champ.row, champ.pos], foe: a.foe };
+  state.arenaPick = null;
+  state.heroes = [champ]; champ.row = 'front'; champ.pos = 1;
+  log(`${champ.name} steps into the Arena against ${a.foe.name}.`);
+  lkClose();
+  startBattle('arena');
+}
+// Everyone back on the bench side of the field, the champion back in their square.
+function arenaRestore() {
+  const ar = state.arena; if (!ar) return null;
+  const champ = state.heroes.find(h => h.id === ar.champ);
+  const all = [...ar.bench, ...state.heroes.filter(h => !ar.bench.includes(h))];
+  state.heroes = ar.order.map(id => all.find(h => h.id === id)).filter(Boolean).concat(all.filter(h => !ar.order.includes(h.id)));
+  if (champ) [champ.row, champ.pos] = ar.was;
+  state.arena = null;
+  return champ;
+}
+function arenaWon() {
+  const champ = arenaRestore();
+  log(`${champ ? champ.name : 'Your champion'} wins the Arena! Luke takes his ${ARENA.fee}.`);
+  addGold(-ARENA.fee, 'Luke\'s cut');
+  state.screen = 'map'; state.phase = 'map'; state.monsters = []; render();
+  openLuke('arenaWin');
+}
+function arenaLost() {
+  const champ = arenaRestore(), lost = state.gold;
+  state.gold = 0;
+  log(`${champ ? champ.name : 'Your champion'} falls in the Arena. All ${lost} gold is gone.`);
+  state.phase = 'map'; state.screen = 'map'; render();
+  notice('Beaten in the Arena', `${champ ? champ.name : 'Your champion'} fell and stays dead. The crowd and the bookies took all your gold (${lost}). Back to Euler for the next stage.`, 'skull', () => finishNode());
+}
+
+
+// ---------- v110: the Act 1 story route (user, 2026-12-05) ----------
+// Fight → Euler picks a teammate → LadTown afternoon → (TV House) Euler's gift → Luke → (TV House) keep calm, an SGE girl
+// takes the case → a forced event → (TV House) off to the Typhon → Aelita won't let you see TOPS: her girls fight you →
+// Geopolitical and Stratosphere walk in: the mid boss → (TV House) rest or an event → the criminals ambush you (veterans)
+// → (TV House) Euler is proud, then Infinite appears: the final boss.
+const STORY_ROUTE = ['Fight', 'Event', 'Event', 'Event', 'Fight', 'Mid boss', 'Event', 'Fight', 'Boss'];
+const storyOn = () => state.act === 1 && !state.testMode && typeof ACT_SCENES !== 'undefined' && !!ACT_SCENES[1];
+const PLACES = {
+  tvhouse: { name: 'TV House', sub: 'Euler\'s office', pic: 'art/places/tvhouse.jpg' },
+  typhon:  { name: 'The Typhon', sub: 'Red Lights District', pic: 'art/cards/district_bar.jpg' },
+  ambush:  { name: 'Ambush!', sub: 'A back alley in LadTown', pic: 'art/jacha/alley.jpg' },
+};
+function storyEnter(i) {
+  state.screen = 'map'; state.phase = 'map'; state.monsters = []; render();
+  switch (i) {
+    case 0: return startBattle('fight');
+    case 1: return openScene('afterFight1');
+    case 2: return place('tvhouse', () => openScene('afterTown'));
+    case 3: return place('tvhouse', () => openScene('afterLuke'));
+    case 4: return place('tvhouse', () => openScene('toTyphon'));
+    case 5: return openScene('geo') || startBattle('mid');
+    case 6: return place('tvhouse', () => openScene('afterMid'));
+    case 7: return state.zazaAt === 7 ? openZazaScene() : place('ambush', () => startBattle('ambush'));
+    case 8: return place('tvhouse', () => openScene('final'));
+  }
+}
+// Where a scene's last button goes.
+function sceneThen(then) {
+  switch (then) {
+    case 'explore': return openPoolEvent('fight1');
+    case 'luke': return openLuke();
+    case 'event': return openStoryEvent();
+    case 'typhon': return place('typhon', () => openScene('aelita'));
+    case 'typhonFight': return startBattle('typhon');
+    case 'mid': return startBattle('mid');
+    case 'restOrEvent': return openPoolEvent('afterMid');
+    case 'boss': return startBattle('boss');
+  }
+  const opts = nextOptions();
+  if (opts.length === 1) return chooseStop(opts[0]);
+  render();
+}
+// The forced event: one of the act's event cards (not the ones that clash with the story).
+function openStoryEvent() {
+  const seen = state.seenEvents || (state.seenEvents = []);
+  const ok = e => e.act === state.act && !e.pool && !['snoopo', 'euler'].includes(e.id);
+  let pool = EVENT_DEFS.filter(e => ok(e) && !seen.includes(e.id));
+  if (!pool.length) pool = EVENT_DEFS.filter(ok);
+  const ev = pick(pool); seen.push(ev.id);
+  state.screen = 'map'; state.event = { id: ev.id, stage: 'card' }; state.phase = 'event';
+  render();
+}
+function ambushCrew() {
+  const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name));
+  return [MONSTERS.find(m => m.name === 'Criminal (Knight)'), MONSTERS.find(m => m.name === 'Criminal (Knight)'), ...Array.from({ length: AMBUSH.count - 2 }, () => pick(crooks))];
+}
+// A location card: the place's painting fills the screen, its name slides in, then it fades into what happens there.
+function place(key, then) {
+  const p = PLACES[key];
+  if (!p || INSTANT) return then();
+  const el = document.createElement('div');
+  el.className = 'place-card';
+  el.innerHTML = `<div class="pc-img" style="background-image:url(${art(p.pic)})"></div><i class="pc-shade"></i>
+    <div class="pc-name"><small>${p.sub}</small><b>${p.name}</b></div>`;
+  document.body.appendChild(el);
+  Sfx.whoosh && Sfx.whoosh();
+  let gone = false;
+  const go = () => {
+    if (gone) return; gone = true;
+    then();
+    el.classList.add('is-out');
+    setTimeout(() => el.remove(), 700);
+  };
+  el.addEventListener('click', go);
+  setTimeout(go, reduced() ? 1200 : 2400);
+}
