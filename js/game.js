@@ -3494,10 +3494,21 @@ function itemsBtn(disabled) {
 const settingsBtn = () => `<button class="btn cb-settings" data-action="title" aria-label="Settings">${icon('gear')}<span class="cb-t">Settings</span></button>`;
 const autoBtn = () => state.screen === 'battle' && !['won', 'lost', 'victory'].includes(state.phase)
   ? `<button class="btn cb-auto ${state.auto ? 'is-on' : ''}" data-action="auto" aria-pressed="${!!state.auto}" title="Let the AI play this fight">${state.auto ? '■ Auto' : '▶ Auto'}</button>` : '';
+// Dev skull (user, v111, "just for me, so I can explore"): every enemy dies at once and the fight is won.
+const devKillOk = () => state.screen === 'battle' && ['intent', 'rolling', 'assign'].includes(state.phase) && !state.anim && !state.rolling && livingMonsters().length > 0;
+function devKill() {
+  if (!devKillOk()) return;
+  for (const m of state.monsters) { m.hp = 0; m.dead = true; }
+  state.awayFoes = []; Tray.clear && Tray.clear();
+  log('Dev skull: every enemy drops dead.');
+  Sfx.hit && Sfx.hit();
+  afterUse();
+}
 function controlsHtml() {
   if (placingOn() && state.screen === 'battle') return placeControlsHtml();
   const out = controlsFor().replace('<div class="btns">', '<div class="btns">' + autoBtn());
-  return out.includes('<div class="btns">') ? out.replace(/<\/div>\s*$/, settingsBtn() + '</div>') : out + `<div class="btns">${state.screen === 'map' ? itemsBtn() : ''}${settingsBtn()}</div>`;
+  const skull = devKillOk() ? `<button class="btn dev-kill" data-action="devKill" title="Dev: kill every enemy" aria-label="Kill every enemy">${icon('skull')}</button>` : ''; // the user's explore button (v111)
+  return out.includes('<div class="btns">') ? out.replace(/<\/div>\s*$/, skull + settingsBtn() + '</div>') : out + `<div class="btns">${state.screen === 'map' ? itemsBtn() : ''}${skull}${settingsBtn()}</div>`;
 }
 function controlsFor() {
   if (state.phase === 'formation') {
@@ -4609,6 +4620,7 @@ $app.addEventListener('click', e => {
     case 'hitCharm': return hitCharmed(id);
     case 'hitcol': return hitColumn(id);
     case 'end': return endTurn();
+    case 'devKill': return devKill();
     case 'next': state.goldPending = 0; return afterWin();
     case 'continue': return continueRun();
     case 'title': if (state.testMode) return leaveTest(); state.screen = 'title'; state.ui = null; state.titleHero = null; return render();
