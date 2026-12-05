@@ -357,12 +357,15 @@ const EVENT_CARDS = [
   [1, 'lucia',   'Lucia Nancia',      'Useful information','Lucia Nancia tells you a lot of things. None of it is useful. She insists you take something.', 'Pick 1 of 3 junk items', null],
   // Pool events: not drawn at Event stops. 'fight1' = what can happen when Euler sends you out after the act's first fight
   // (a detour: the route doesn't move). Event 1 is the user's (2026-12-04); its text is Claude's placeholder.
+  [1, 'evening', 'TV House', 'A quiet evening', 'Euler wants you to rest. LadTown is still out there, though.', 'Rest and heal everyone', 'Go out (event)', null, 'afterMid'],
   [1, 'crossroads', 'LadTown', 'An afternoon in LadTown', 'Euler is buried in her reports. The rain eases off and the streets of LadTown are yours for a while. What now?', 'Hunt criminal bounties (fight)', 'Explore LadTown', 'Rest and heal everyone', 'fight1'],
 ];
 // LadTown exploration: what "Explore LadTown" can lead to: N. Jacha's shop or the Snoopo Brothers' contract (js/snoopo.js).
 const EXPLORE_POOL = { 1: ['jacha', 'snoopo'] };
 // Bounty hunt (crossroads, user v109): harder than the act's first fight, at least 3 criminals, about 10 gold.
 const BOUNTY = { min: 3, max: 4, gold: 10 };
+// The criminals' ambush after the mid boss (user v110: "the hardest version of them"): 5 veteran (rank III) criminals.
+const AMBUSH = { count: 5, rank: 3, gold: 20 };
 // The Arena (Luke's favor, user v109): one of yours vs one special enemy. Win: the purse (then Luke takes his 100).
 // Lose: that hero stays dead and all your gold is gone.
 const ARENA = { purse: 100, fee: 100 };
@@ -393,7 +396,7 @@ const ACT_SCENES = {
       afterFight1: {
         kicker: 'Event · A new teammate', title: 'Choosing Day', then: 'explore',
         beats: [
-          { mood: 'smile',    text: 'Hello hero! I am choosing a new teammate for you! Exciting, isn\'t it?[pause] I narrowed our options down to 3. Take a look.', show: 'heroes', wait: 'pick', button: 'This one looks good' },
+          { mood: 'smile',    text: 'Hello again, hero! I am choosing a new teammate for you! Exciting, isn\'t it?[pause] I narrowed our options down to 3. Take a look.', show: 'heroes', wait: 'pick', button: 'This one looks good' },
           { mood: 'smile',    text: 'I was thinking of that one too! Very well, it shall be done.', wait: 'place' },
           { mood: 'thinking', text: 'I have lots of reports to read, so you go out and explore a bit.', show: 'reports', wait: 'button', button: 'Go out' },
         ],
@@ -402,11 +405,61 @@ const ACT_SCENES = {
       afterTown: {
         kicker: 'Event · Back at the office', title: 'A Small Reward', then: 'luke',
         beats: [
-          { mood: 'smile',    text: 'Well done! I am impressed!', hold: 1400 },
-          { mood: 'calm',     text: 'I have procured a few items, here they are:', show: 'items', wait: 'pickItem', button: 'I\'ll take this one' },
+          { mood: 'smile',    text: 'Welcome back!', hold: 1200 },
+          { mood: 'calm',     text: 'Your missions will become ever harder, so here, pick one item.', show: 'items', wait: 'pickItem', button: 'I\'ll take this one' },
           { mood: 'smile',    text: 'Of course you were gonna choose that one!', wait: 'equip' },
           { mood: 'thinking', text: 'Ok, so I have a report here from the SGE...', show: 'reports', hold: 1800 },
           { mood: 'stern',    text: 'I heard there is a girl called TOPS with information in the red lights district.[pause] She came out of a comet, they say! Meet Luke Simitar there, he will help you.', wait: 'button', button: 'Go find Luke Simitar' },
+        ],
+      },
+      // ---- v110: the rest of the Act 1 story route (user's order; lines in "quotes" in the comments are the user's) ----
+      afterLuke: { // she keeps you calm while an SGE girl takes the case, then a forced event
+        kicker: 'Event · TV House', title: 'Keep Calm', then: 'event',
+        beats: [
+          { mood: 'calm',     text: 'Welcome back. So Luke points to the Typhon...', hold: 1500 },
+          { mood: 'thinking', text: 'Keep calm for now. I am putting one of the SGE girls on the case before we move in.', show: 'reports', hold: 2000 },
+          { mood: 'smile',    text: 'In the meantime, LadTown never sleeps. Something will come up, I am sure of it.', wait: 'button', button: 'Head out' },
+        ],
+      },
+      toTyphon: { // the SGE report is in: off to the Typhon
+        kicker: 'Event · TV House', title: 'The Report', then: 'typhon',
+        beats: [
+          { mood: 'calm',     text: 'Welcome back! My SGE girl reported in.', hold: 1400 },
+          { mood: 'stern',    text: 'TOPS is inside the Typhon. Go there and bring her to me.', wait: 'button', button: 'To the Typhon' },
+        ],
+      },
+      aelita: { // "Aelita appears and denies us seeing Tops. She summons her girls" (user)
+        who: 'Aelita Braum', kicker: 'The Typhon', title: 'No Entry', then: 'typhonFight',
+        pics: { calm: 'art/cards/aelita.jpg', call: 'art/cards/aelita_call.jpg' },
+        beats: [
+          { mood: 'calm', text: 'Well, well. Euler\'s errand boys, in my Typhon.', hold: 1500 },
+          { mood: 'calm', text: 'TOPS? No. Nobody sees TOPS. Not tonight, not ever.', hold: 1700 },
+          { mood: 'call', text: 'Girls! Show our guests the door.', wait: 'button', button: 'Fight' },
+        ],
+      },
+      geo: { // the mid boss walks in: "You want Tops too huh?" / Stratosphere: "Calm down" / he shouts "GEOPOLITICALLL" (user)
+        who: 'Geopolitical', kicker: 'The Typhon', title: 'Stentor', then: 'mid',
+        pics: { geo: 'art/monsters/full/geopolitical.jpg', strato: 'art/monsters/full/stratosphere.jpg' },
+        beats: [
+          { mood: 'geo',    who: 'Geopolitical', text: 'You want Tops too, huh?', hold: 1500 },
+          { mood: 'strato', who: 'Stratosphere', text: 'Calm down.', hold: 1200 },
+          { mood: 'geo',    who: 'Geopolitical', text: 'GEOPOLITICALLL!', shout: true, wait: 'button', button: 'Fight' },
+        ],
+      },
+      afterMid: { // she tells you to rest, but you can pick an event instead
+        kicker: 'Event · TV House', title: 'Breathe', then: 'restOrEvent',
+        beats: [
+          { mood: 'smile',    text: 'Welcome back! The Stentor... you actually beat them.', hold: 1500 },
+          { mood: 'calm',     text: 'You look terrible. Rest tonight, that is an order.[pause] Well... a suggestion.', wait: 'button', button: 'Decide' },
+        ],
+      },
+      final: { // she praises you, then Infinite appears: the final boss
+        kicker: 'Event · TV House', title: 'Infinite', then: 'boss',
+        beats: [
+          { mood: 'smile',    text: 'Welcome back! You did everything right so far. Father would be proud of this team.', hold: 1800 },
+          { mood: 'smile',    text: 'Tonight we celebrate, and tomorrow, TOPS...', hold: 1500 },
+          { mood: 'sad',      text: 'Wait. Who let you in?', hold: 1300 },
+          { mood: 'stern', who: 'Infinite', dark: true, text: 'Nobody lets me in anywhere, little Lolar.', wait: 'button', button: 'Fight Infinite' },
         ],
       },
     },
@@ -430,6 +483,17 @@ const ITEM_ROWS = [
   ['Iron Die',        'Consumable', 'Good',      'Boost',     2,    0, '+2 to one rolled die.'],
   ['Roll Picker',     'Consumable', 'Good',      'Pick',      null, 0, 'Once: choose the side one hero\'s die lands on (their next roll, or their current die).'],
   ['Phoenix Feather', 'Consumable', 'Legendary', 'Heal',      99,   0, 'Heal one hero to full.'],
+  // Equipment (user v110: most items are gear: 2 slots per hero, they change dice, HP and attacks). Numbers are placeholders.
+  ['Leather Cap',     'Equip',      'Garbage',   'HP',        1,    null, '+1 max HP.'],
+  ['Iron Helm',       'Equip',      'Decent',    'HP',        2,    null, '+2 max HP.'],
+  ['Buckler',         'Equip',      'Decent',    'Shield',    1,    null, 'Starts every fight with Shield 1.'],
+  ['Whetstone',       'Equip',      'Decent',    'Attack',    1,    null, 'Attack sides deal +1.'],
+  ['Throwing Knives', 'Equip',      'Good',      'Ranged',    null, null, 'Melee attacks become Ranged (they need an ally in front).'],
+  ['Tower Shield',    'Equip',      'Good',      'Shield',    3,    null, 'Starts every fight with Shield 3.'],
+  ['Lucky Ring',      'Equip',      'Good',      'Bonus',     1,    null, '+1 to every rolled side that isn\'t Blank.'],
+  ['Troll Heart',     'Equip',      'Good',      'HP',        4,    null, '+4 max HP.'],
+  ['Headsman Axe',    'Equip',      'Legendary', 'Heavy',     2,    null, 'Attack sides deal +2 but become Heavy (they must hit the most HP).'],
+  ['Comet Shard',     'Equip',      'Legendary', 'Explode',   null, null, 'The top side throws again and adds its number.'],
 ];
 const RARITY = {
   Garbage:   { color: '#8b8b86', price: 5 },
@@ -444,7 +508,7 @@ const RULES = {
   rerollsPerTurn: 2,
   maxParty: 9,
   maxPerRow: 3,              // 3x3 grid: Frontline, Midline, Backline. No row can have more people than the frontline
-  healBetweenFights: true,
+  healBetweenFights: false, // user v110: every fight has its cost. Only Rest heals
   deadStayDead: true,
   startingHero: null,        // the player picks 1 of 3 heroes at the start of a run
   startingPawns: 2,          // Ladian guards, handed over by each act's opening scene (ACT_SCENES)
@@ -549,9 +613,15 @@ const MODIFIERS = {
   Explode: { type: 'explode' },            // last side throws again and adds that side's number
   Advantage: { type: 'advantage' },        // throw 2 dice, keep the better side
 };
+// Equipment effects (Items tab, Equip rows): Effect + Value -> a mod on whoever holds it.
+const EQUIP_MODS = {
+  HP: v => ({ type: 'hp', value: v }), Shield: v => ({ type: 'shield', value: v }), Attack: v => ({ type: 'atk', value: v }),
+  Bonus: v => ({ type: 'bonus', value: v }), Ranged: () => ({ type: 'ranged' }), Heavy: v => ({ type: 'heavy', value: v }),
+};
 
 // Item icons (pixel sprites from js/look.js).
-const ITEM_LOOKS = { 'Health Potion': 'potion', 'Healing Salve': 'salve', 'Steel Die': 'die', 'Iron Die': 'die', 'Tactical Plan': 'scroll', 'Twin Fang': 'fang', 'Stale Bread': 'bread', 'Weak Tea': 'salve', 'Pocket Lint': 'lint', 'Roll Picker': 'eye', 'Phoenix Feather': 'feather' };
+const ITEM_LOOKS = { 'Health Potion': 'potion', 'Healing Salve': 'salve', 'Steel Die': 'die', 'Iron Die': 'die', 'Tactical Plan': 'scroll', 'Twin Fang': 'fang', 'Stale Bread': 'bread', 'Weak Tea': 'salve', 'Pocket Lint': 'lint', 'Roll Picker': 'eye', 'Phoenix Feather': 'feather',
+  'Leather Cap': 'helm', 'Iron Helm': 'helm', 'Buckler': 'buckler', 'Whetstone': 'die', 'Throwing Knives': 'knives', 'Tower Shield': 'tower', 'Lucky Ring': 'ring', 'Troll Heart': 'heart', 'Headsman Axe': 'axe', 'Comet Shard': 'feather' };
 
 // Dice shapes the tray can throw.
 const DICE = { d6: { sides: 6 }, d8: { sides: 8 }, d10: { sides: 10 } };
@@ -675,7 +745,7 @@ const STARTING_BAG = {};
 for (const [name, kind, rarity, effect, value, starts, notes] of ITEM_ROWS) {
   const key = keyOf(name);
   if (kind === 'Equip') {
-    ITEMS[key] = { name, rarity, icon: ITEM_LOOKS[name] || 'fang', desc: notes || effect, mods: MODIFIERS[effect] ? [MODIFIERS[effect]] : [], holder: starts };
+    ITEMS[key] = { name, rarity, icon: ITEM_LOOKS[name] || 'fang', desc: notes || effect, mods: MODIFIERS[effect] ? [MODIFIERS[effect]] : EQUIP_MODS[effect] ? [EQUIP_MODS[effect](value)] : [], holder: starts };
   } else {
     CONSUMABLES[key] = { name, rarity, desc: notes || `${effect} ${value ?? ''}`.trim(), icon: ITEM_LOOKS[name] || 'potion', target: ['Reroll', 'Nothing'].includes(effect) ? null : 'hero', effect: { type: effect.toLowerCase(), value } };
     if (effect === 'Heal' && !notes) CONSUMABLES[key].desc = `Heal one hero for ${value} HP. Can't bring back the dead.`;

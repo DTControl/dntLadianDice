@@ -214,6 +214,7 @@ function pickStarter(key) {
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // The stops before the mid boss are open (null) until you pick them: you choose the order yourself.
 function buildRoute() {
+  if (storyOn()) { state.pool = []; return [...STORY_ROUTE]; } // Act 1 is the user's story route (js/ladtown.js)
   const rest = [...ACT_ROUTE.before];
   rest.splice(rest.indexOf('Fight'), 1);
   state.pool = rest; // what is left to choose from before the mid boss
@@ -314,6 +315,7 @@ function toMap() {
 function enterNode(i) {
   i = Number(i);
   if (i !== state.step) return;
+  if (storyOn()) return storyEnter(i);
   const type = state.route[i];
   if (type === 'Fight' && state.zazaAt === i) return openZazaScene(); // the Snoopo Brothers send Team Zaza after you
   if (type === 'Fight') return startBattle('fight');
@@ -351,6 +353,14 @@ function startBattle(kind) {
 }
 
 // ---------- gold ----------
+// Gear that adds max HP (v110): call after any change to a member's items. The bonus is tracked so it can come off again.
+function gearHp(h) {
+  if (!h || h.dead) return;
+  const want = modFlags({ items: h.items || [] }).hp, had = h.gearHp || 0;
+  if (want === had) return;
+  h.maxHp += want - had; h.gearHp = want;
+  h.hp = want > had ? h.hp + (want - had) : Math.min(h.hp, h.maxHp);
+}
 function addGold(n, why) { state.gold = (state.gold || 0) + n; if (why) log(`+${n} gold (${why}).`); }
 function fightGold() {
   const k = state.fightKind;
@@ -358,6 +368,7 @@ function fightGold() {
   if (k === 'zaza' && state.zazaRevenge) return SNOOPO.zazaGold;
   if (k === 'boss') return GOLD.boss;
   if (k === 'bounty') return BOUNTY.gold;
+  if (k === 'ambush') return AMBUSH.gold;
   if (k === 'arena') return ARENA.purse;
   if (k === 'luke') return LUKE_TALK.gold;
   if (state.fightInAct === 1 && !state.detour && sceneDef('afterFight1')) return GOLD.firstFight; // the first act fight's criminals drop a little purse
@@ -374,12 +385,13 @@ function afterWin() {
   if (state.zazaRevenge) { // Team Zaza beaten: their purse (fightGold) and a rare item, 1 of 3 Legendaries
     state.zazaRevenge = false; state.zazaAt = null;
     log('Team Zaza is beaten. They drop their purse and something rare.');
-    state.reward = drawItems(3, i => i.rarity === 'Legendary'); state.phase = 'reward'; return render();
+    state.reward = shuffle([...drawGear(2, i => i.rarity === 'Legendary'), ...drawItems(1, i => i.rarity === 'Legendary')]); state.phase = 'reward'; return render();
   }
   if (state.luke && state.monsters.some(m => m.name === 'Luke Simitar')) { state.luke.beaten = true; log('Luke Simitar is beaten. He might turn up in a shop later, looking for work.'); }
   const key = `${state.act}:${state.fightInAct}`;
   if (!state.detour && state.fightInAct === 1 && state.fightKind === 'fight' && !state.chosen[key] && sceneDef('afterFight1')) { // back to Euler: she picks a teammate with you
     state.chosen[key] = true;
+    if (storyOn()) return finishNode(); // the story route opens her scene itself
     finishNode();
     return openScene('afterFight1');
   }
@@ -409,14 +421,25 @@ function drawItems(n, filter = () => true, weight = RARITY_WEIGHT) {
   return out;
 }
 
+// Gear, weighted by rarity like the bag items.
+function drawGear(n, filter = () => true, weight = RARITY_WEIGHT) {
+  const keys = Object.keys(ITEMS).filter(k => filter(ITEMS[k])), out = [];
+  while (out.length < n && keys.length) {
+    let r = Math.random() * keys.reduce((a, k) => a + (weight[ITEMS[k].rarity] || 1), 0);
+    let i = keys.findIndex(k => (r -= (weight[ITEMS[k].rarity] || 1)) < 0); if (i < 0) i = keys.length - 1;
+    out.push(keys.splice(i, 1)[0]);
+  }
+  return out;
+}
 function offerReward() {
-  state.reward = drawItems(3);
+  state.reward = shuffle([...drawGear(2), ...drawItems(1)]); // v110: mostly gear
   state.phase = 'reward';
   render();
 }
 
 function takeReward(key) {
-  state.bag[key] = (state.bag[key] || 0) + 1;
+  if (ITEMS[key]) (state.stash = state.stash || []).push(key); // gear: equip it on the Team screen
+  else state.bag[key] = (state.bag[key] || 0) + 1;
   state.reward = [];
   finishNode();
 }
@@ -437,6 +460,7 @@ function finishNode() {
     return toMap();
   }
   state.step++;
+  if (storyOn() && !wasBoss) { saveRun(); return storyEnter(state.step); } // the story decides what comes next
   state.walkUntil = performance.now() + 2300; // the street slides to the next stop
   if (state.skipMid && state.route[state.step] === 'Mid boss') { state.step++; log('The Snoopo Brothers drive you past the mid boss.'); }
   if (wasBoss) {
@@ -497,7 +521,7 @@ const eventDef = () => state.event && EVENT_DEFS.find(e => e.id === state.event.
 function openPoolEvent(pool) {
   const list = EVENT_DEFS.filter(e => e.act === state.act && e.pool === pool);
   if (!list.length) { const o = nextOptions(); return chooseStop(pick(o)); }
-  state.detour = true;
+  if (!storyOn()) state.detour = true; // on the story route it is the step itself
   state.screen = 'map';
   state.event = { id: pick(list).id, stage: 'card' };
   state.phase = 'event';
@@ -522,11 +546,16 @@ function eventChoice(c) {
   if (!ev) return;
   c = Number(c);
   if (ev.id === 'crossroads') {
-    state.townTrip = true; // whatever you pick, Euler wants you back after (user, v109)
+    if (!storyOn()) state.townTrip = true; // whatever you pick, Euler wants you back after (user, v109)
     if (c === 0) { state.event = null; log('You go looking for bounties.'); return startBattle('bounty'); } // 3+ criminals, harder, about 10 gold
     if (c === 1) return openExplore();
     for (const h of livingHeroes()) h.hp = h.maxHp;
     return eventDone('Rested', 'Everyone rests up and heals to full.', 'heart');
+  }
+  if (ev.id === 'evening') { // after the mid boss: rest, or go out
+    if (c === 1) return openStoryEvent();
+    for (const h of livingHeroes()) h.hp = h.maxHp;
+    return eventDone('Rested', 'A quiet night at the TV House. Everyone heals to full.', 'heart');
   }
   if (c === 1) return eventDone(); // walk away
   switch (ev.id) {
@@ -841,6 +870,8 @@ function pickMonsters() {
   if (state.fightKind === 'boss') return monstersInGroup(act.boss);
   if (state.fightKind === 'zaza') return monstersInGroup('Team Zaza');
   if (state.fightKind === 'bounty') return bountyCrew();
+  if (state.fightKind === 'ambush') return ambushCrew();
+  if (state.fightKind === 'typhon') return [...Array.from({ length: AELITA.guards }, () => pick(MONSTERS.filter(m => m.group === 'Aelita' && m.type === 'Grunt' && m.row === 'front'))), MONSTERS.find(m => m.name === 'Aelita Braum')];
   if (state.fightKind === 'luke') return lukeCrew();
   if (state.fightKind === 'arena') return [state.arena.foe];
   if (state.fightKind === 'snoopo') { const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name)); return Array.from({ length: SNOOPO.foes }, () => pick(crooks)); } // the escort: 3 random criminals
@@ -896,7 +927,7 @@ function setupFight() {
   const shown = type && state.previews && state.previews[type] && state.previews.key === `${state.act}:${state.step}` ? state.previews[type] : null;
   const list = (shown || pickMonsters()).slice(0, 6);
   state.monsters = [];
-  list.forEach((m, i) => state.monsters.push(makeMonster(m, i, null, rankFor(m.name)))); // one by one, so District faces don't repeat
+  list.forEach((m, i) => state.monsters.push(makeMonster(m, i, null, state.fightKind === 'ambush' ? AMBUSH.rank : rankFor(m.name)))); // one by one, so District faces don't repeat
   zazaColumn();
   state.met = state.met || {};
   for (const n of new Set(list.map(m => m.name))) state.met[n] = (state.met[n] || 0) + 1;
@@ -906,7 +937,7 @@ function setupFight() {
   state.hits = {}; state.heals = {}; state.zones = {}; state.pzones = {}; state.charmSpots = {}; state.awayFoes = [];
   state.heroes.forEach(h => { h.tox = 0; }); // poison stays for the fight, not the run
   Tray.clear();
-  const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ', snoopo: 'Escort job! ', bounty: 'Bounty hunt! ', arena: 'The Arena! ', luke: 'Luke Simitar! ' }[state.fightKind] || '';
+  const title = { mid: 'Mid boss! ', boss: 'Final boss! ', zaza: 'Team Zaza! ', snoopo: 'Escort job! ', bounty: 'Bounty hunt! ', arena: 'The Arena! ', luke: 'Luke Simitar! ', typhon: 'The Typhon! ', ambush: 'Ambush! ' }[state.fightKind] || '';
   log(`${title}Act ${state.act}, fight ${state.fightInAct}: ${state.monsters.map(m => m.label + ' ' + m.name).join(' and ')} ${state.monsters.length > 1 ? 'appear' : 'appears'}.`);
   render();
   // No formation step: the party stands where the Team screen put them. (Test fights keep it; a broken formation too.)
@@ -976,6 +1007,7 @@ const wiped = () => !livingHeroes().some(h => !h.escort);
 function startFight() {
   if (formationProblem()) return;
   startTurn();
+  for (const h of livingHeroes()) { const g = modFlags({ items: h.items || [] }); if (g.shield) h.shield = g.shield; } // gear: start the fight shielded
 }
 
 // ---------- reach (user, v103) ----------
@@ -3583,7 +3615,7 @@ function itemCard(key, action, id, disabled = false, foot = '') {
   </button>`;
 }
 // The standard event card: image window, who, title, text, choices.
-const EVENT_PICS = { euler: 'art/cards/euler_smile.jpg', crossroads: 'art/jacha/alley.jpg' }; // speakers who have a portrait elsewhere
+const EVENT_PICS = { euler: 'art/cards/euler_smile.jpg', crossroads: 'art/jacha/alley.jpg', evening: 'art/places/tvhouse.jpg' }; // speakers who have a portrait elsewhere
 function eventPic(id) {
   const file = EVENT_PICS[id] || `art/events/${id}.png`;
   return typeof ART_DATA !== 'undefined' && ART_DATA[file] ? `<img src="${art(file)}" alt="">` : `<img class="px" src="${NPC_ART[id] || SPRITES.question}" alt="">`;
@@ -3606,7 +3638,7 @@ function eventHtml() {
 
 // Victory: banner, the survivors pop in one by one (fallen stay greyed), gold flies up into the HUD purse.
 function victoryHtml() {
-  const kind = { mid: 'Mid boss defeated', boss: 'Final boss defeated', zaza: 'Team Zaza beaten', bounty: 'Bounty collected', arena: 'Arena champion', luke: 'Luke Simitar beaten' }[state.fightKind] || 'Victory';
+  const kind = { mid: 'Mid boss defeated', boss: 'Final boss defeated', zaza: 'Team Zaza beaten', bounty: 'Bounty collected', arena: 'Arena champion', luke: 'Luke Simitar beaten', typhon: 'The Typhon is yours', ambush: 'Ambush survived' }[state.fightKind] || 'Victory';
   const crew = state.heroes.filter(h => !h.escort || !h.dead);
   const n = crew.length, sz = n > 4 ? 'is-many' : n > 2 ? 'is-mid' : 'is-few';
   const cards = crew.map((h, i) => `<div class="vic-hero ${h.dead ? 'is-fallen' : ''}" style="--i:${i}">
@@ -3618,7 +3650,7 @@ function victoryHtml() {
     <h2 class="vic-title"><span>${kind}</span></h2>
     <div class="vic-row ${sz}">${cards}</div>
     ${state.wonGold ? `<div class="vic-gold">${icon('coin')}<b>+${state.wonGold}</b> gold</div>${purse}` : ''}
-    <p class="vic-note">${state.testMode ? 'Test fight won.' : `${fallen ? `${fallen} fallen stay dead. ` : ''}The rest heal to full.`}</p>
+    <p class="vic-note">${state.testMode ? 'Test fight won.' : `${fallen ? `${fallen} fallen stay dead. ` : ''}${RULES.healBetweenFights ? 'The rest heal to full.' : 'Wounds stay until you rest.'}`}</p>
     <button class="btn primary vic-go" data-action="next">${state.testMode ? 'Back to test setup' : 'Continue'}</button>
   </div></div>`;
 }
@@ -4140,10 +4172,11 @@ let walkTimer = 0;
 function walkOn() {
   clearTimeout(walkTimer);
   if (INSTANT || state.choosing || state.actStart || state.screen !== 'map' || state.phase !== 'map' || state.intro || state.cine) return; // choosing: the popup is up, don't re-open it every 250 ms
+  const busy = () => state.lukeTalk || state.arenaPick || state.snoopo || state.jacha || state.notice || document.querySelector('.place-card'); // a scene of its own is up
   const opts = nextOptions(), step = state.step;
   const wait = Math.max(0, (state.walkUntil || 0) - performance.now());
   walkTimer = setTimeout(() => {
-    if (state.screen !== 'map' || state.phase !== 'map' || state.step !== step || state.actStart) return;
+    if (state.screen !== 'map' || state.phase !== 'map' || state.step !== step || state.actStart || busy()) return;
     $('pano').classList.remove('is-walking');
     if (opts.length === 1) return chooseStop(opts[0]);
     state.choosing = true; render();
@@ -4517,6 +4550,7 @@ window.addEventListener('pointerup', () => {
   if (!d.ghost) return; // just a tap: the click handler does it
   dropGhosts();
   dragEndAt = performance.now();
+  if (d.id.startsWith('it:')) return itemDrop(d.id.slice(3), d.cell); // an item onto a hero or the spare grid
   if (d.id.startsWith('tm:')) { // the Team screen: a square, the platform, or the trash
     if (d.cell && d.cell.startsWith('tm:')) return teamDrop(d.id.slice(3), d.cell.slice(3));
     $('teamScr')._html = null; return render();

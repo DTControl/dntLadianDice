@@ -16,9 +16,14 @@ function allMods(unit) {
 }
 
 function modFlags(unit) {
-  const f = { bonus: 0, advantage: false, explode: false };
+  const f = { bonus: 0, advantage: false, explode: false, atk: 0, ranged: false, heavy: false, hp: 0, shield: 0 };
   for (const m of allMods(unit)) {
     if (m.type === 'bonus') f.bonus += m.value;
+    else if (m.type === 'atk') f.atk += m.value;
+    else if (m.type === 'heavy') { f.heavy = true; f.atk += m.value || 0; }
+    else if (m.type === 'ranged') f.ranged = true;
+    else if (m.type === 'hp') f.hp += m.value;
+    else if (m.type === 'shield') f.shield += m.value;
     else if (m.type === 'advantage') f.advantage = true;
     else if (m.type === 'explode') f.explode = true;
   }
@@ -60,8 +65,14 @@ function rollHero(hero) {
     parts.push(add);
   }
   if (action !== 'Blank' && f.bonus) { value += f.bonus; parts.push(f.bonus); }
+  const out = {};
+  if (action === 'Damage' || action === 'Colossus') { // gear that changes attacks (v110)
+    if (f.atk) { value += f.atk; parts.push(f.atk); }
+    if (f.ranged && !(tags || []).includes('ranged')) tags = [...(tags || []), 'ranged'];
+    if (f.heavy) out.heavy = true;
+  }
 
-  return { ...hs, thrown, side, action, value, tags, pool, label, face, regen, text: parts.length > 1 ? parts.join('+') : '' };
+  return { ...hs, ...out, thrown, side, action, value, tags, pool, label, face, regen, text: parts.length > 1 ? parts.join('+') : '' };
 }
 
 // A monster's roll: the number is the damage.

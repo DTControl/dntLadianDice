@@ -59,7 +59,7 @@ const LUKE_TALK = {
   arenaWin: ['Now THAT\'S a show! The purse is mine, like we shook on.', 'Your comet gal\'s near the Typhon. Ride safe, y\'hear?'],
 };
 function openLuke(stage = 'intro') {
-  state.detour = true; // nothing here moves the route
+  if (!storyOn()) state.detour = true; // nothing here moves the route (on the story route it is the step itself)
   state.lukeTalk = { stage, lines: LUKE_TALK[stage], i: -1 };
   lkBuild();
   if (INSTANT || reduced()) return lkNext();
@@ -151,6 +151,7 @@ function lukeBeaten() {
 }
 
 // ---------- the Arena ----------
+const ARENA_BG = 'art/places/arena.jpg'; // the user's LadTown Arena painting (v110)
 const ARENA_FOES = ['Vod Blod', 'Kaho Byuabu', 'Stentor Dog', 'Regicide'];
 function openArena() {
   const foes = ARENA_FOES.map(n => MONSTERS.find(m => m.name === n)).filter(Boolean);
@@ -164,10 +165,7 @@ function openArena() {
       <span class="ar-dice">${h.sides.map(sd => faceHtml(sd, 'mini', '', dieStyleOf(h))).join('')}</span>${ranged ? '<small class="ar-warn">Ranged needs an ally in front: weak alone</small>' : ''}</button>`;
   }).join('');
   el.innerHTML = `<div class="sn-col ar-col">
-    <div class="ar-sky"></div>
-    <div class="ar-stands"><div class="ar-row r1">${crowd(1)}</div><div class="ar-row r2">${crowd(2)}</div><div class="ar-row r3">${crowd(3)}</div></div>
-    <div class="ar-banners"><i></i><i></i><i></i><i></i></div>
-    <div class="ar-sand"></div>
+    <div class="ar-bg"><img src="${art(ARENA_BG)}" alt=""></div>
     <div class="ar-title"><small>LadTown</small><h2>THE ARENA</h2></div>
     <div class="ar-confetti">${confetti}</div>
     <div class="ar-panel">
@@ -224,4 +222,82 @@ function arenaLost() {
   log(`${champ ? champ.name : 'Your champion'} falls in the Arena. All ${lost} gold is gone.`);
   state.phase = 'map'; state.screen = 'map'; render();
   notice('Beaten in the Arena', `${champ ? champ.name : 'Your champion'} fell and stays dead. The crowd and the bookies took all your gold (${lost}). Back to Euler for the next stage.`, 'skull', () => finishNode());
+}
+
+
+// ---------- v110: the Act 1 story route (user, 2026-12-05) ----------
+// Fight → Euler picks a teammate → LadTown afternoon → (TV House) Euler's gift → Luke → (TV House) keep calm, an SGE girl
+// takes the case → a forced event → (TV House) off to the Typhon → Aelita won't let you see TOPS: her girls fight you →
+// Geopolitical and Stratosphere walk in: the mid boss → (TV House) rest or an event → the criminals ambush you (veterans)
+// → (TV House) Euler is proud, then Infinite appears: the final boss.
+const STORY_ROUTE = ['Fight', 'Event', 'Event', 'Event', 'Fight', 'Mid boss', 'Event', 'Fight', 'Boss'];
+const storyOn = () => state.act === 1 && !state.testMode && typeof ACT_SCENES !== 'undefined' && !!ACT_SCENES[1];
+const PLACES = {
+  tvhouse: { name: 'TV House', sub: 'Euler\'s office', pic: 'art/places/tvhouse.jpg' },
+  typhon:  { name: 'The Typhon', sub: 'Red Lights District', pic: 'art/cards/district_bar.jpg' },
+  ambush:  { name: 'Ambush!', sub: 'A back alley in LadTown', pic: 'art/jacha/alley.jpg' },
+};
+function storyEnter(i) {
+  state.screen = 'map'; state.phase = 'map'; state.monsters = []; render();
+  switch (i) {
+    case 0: return startBattle('fight');
+    case 1: return openScene('afterFight1');
+    case 2: return place('tvhouse', () => openScene('afterTown'));
+    case 3: return place('tvhouse', () => openScene('afterLuke'));
+    case 4: return place('tvhouse', () => openScene('toTyphon'));
+    case 5: return openScene('geo') || startBattle('mid');
+    case 6: return place('tvhouse', () => openScene('afterMid'));
+    case 7: return state.zazaAt === 7 ? openZazaScene() : place('ambush', () => startBattle('ambush'));
+    case 8: return place('tvhouse', () => openScene('final'));
+  }
+}
+// Where a scene's last button goes.
+function sceneThen(then) {
+  switch (then) {
+    case 'explore': return openPoolEvent('fight1');
+    case 'luke': return openLuke();
+    case 'event': return openStoryEvent();
+    case 'typhon': return place('typhon', () => openScene('aelita'));
+    case 'typhonFight': return startBattle('typhon');
+    case 'mid': return startBattle('mid');
+    case 'restOrEvent': return openPoolEvent('afterMid');
+    case 'boss': return startBattle('boss');
+  }
+  const opts = nextOptions();
+  if (opts.length === 1) return chooseStop(opts[0]);
+  render();
+}
+// The forced event: one of the act's event cards (not the ones that clash with the story).
+function openStoryEvent() {
+  const seen = state.seenEvents || (state.seenEvents = []);
+  const ok = e => e.act === state.act && !e.pool && !['snoopo', 'euler'].includes(e.id);
+  let pool = EVENT_DEFS.filter(e => ok(e) && !seen.includes(e.id));
+  if (!pool.length) pool = EVENT_DEFS.filter(ok);
+  const ev = pick(pool); seen.push(ev.id);
+  state.screen = 'map'; state.event = { id: ev.id, stage: 'card' }; state.phase = 'event';
+  render();
+}
+function ambushCrew() {
+  const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name));
+  return [MONSTERS.find(m => m.name === 'Criminal (Knight)'), MONSTERS.find(m => m.name === 'Criminal (Knight)'), ...Array.from({ length: AMBUSH.count - 2 }, () => pick(crooks))];
+}
+// A location card: the place's painting fills the screen, its name slides in, then it fades into what happens there.
+function place(key, then) {
+  const p = PLACES[key];
+  if (!p || INSTANT) return then();
+  const el = document.createElement('div');
+  el.className = 'place-card';
+  el.innerHTML = `<div class="pc-img" style="background-image:url(${art(p.pic)})"></div><i class="pc-shade"></i>
+    <div class="pc-name"><small>${p.sub}</small><b>${p.name}</b></div>`;
+  document.body.appendChild(el);
+  Sfx.whoosh && Sfx.whoosh();
+  let gone = false;
+  const go = () => {
+    if (gone) return; gone = true;
+    then();
+    el.classList.add('is-out');
+    setTimeout(() => el.remove(), 700);
+  };
+  el.addEventListener('click', go);
+  setTimeout(go, reduced() ? 1200 : 2400);
 }

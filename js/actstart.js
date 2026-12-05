@@ -87,8 +87,7 @@ function evsAutoplay() {
   if (a.heroes.length) { const k = a.heroes[0]; a.heroes = []; addHeroFromScene(k); }
   if ((a.items || []).length) { a.itemPick = 0; evsGiveItem(); }
   state.actStart = null;
-  if (def.then === 'explore') return openPoolEvent('fight1');
-  if (def.then === 'luke') return openLuke();
+  if (def.then && def.then !== 'fight') return sceneThen(def.then);
   render();
 }
 
@@ -273,6 +272,8 @@ function evsBeat(i) {
   const b = def.beats[i]; if (!b) return;
   a.beat = i; a.waiting = null;
   evsSetMood(b.mood);
+  const nm = root.querySelector('.evs-name'); if (nm) nm.textContent = b.who || def.who;
+  root.classList.toggle('is-dark', !!b.dark); root.classList.toggle('is-shout', !!b.shout);
   if (b.sketch && !root.classList.contains('has-sketch')) Sfx.paper();
   root.classList.toggle('has-sketch', !!b.sketch); // the drawing lies on the table for its line only
   root.classList.toggle('is-last', !!b.wait);
@@ -369,9 +370,11 @@ function evsAfterPlace() {
 // One bag item of each lower rarity and one piece of gear, sorted common first.
 function eulerItems() {
   const order = ['Garbage', 'Decent', 'Good', 'Legendary'];
-  const gear = Object.keys(ITEMS), out = [];
-  for (const r of ['Decent', 'Good']) { const k = drawItems(1, i => i.rarity === r)[0]; if (k) out.push({ kind: 'bag', key: k }); }
-  if (gear.length) out.push({ kind: 'gear', key: pick(gear) });
+  const out = [];
+  for (const r of ['Decent', 'Good', 'Good']) { // gear, common to rare (v110: items are mostly equipment)
+    const keys = Object.keys(ITEMS).filter(k => ITEMS[k].rarity === r && !out.some(o => o.key === k));
+    if (keys.length) out.push({ kind: 'gear', key: pick(keys) });
+  }
   return out.sort((x, y) => order.indexOf(jcDef(x).rarity) - order.indexOf(jcDef(y).rarity));
 }
 function eulerItemHtml(it, i) {
@@ -450,10 +453,7 @@ function evsBoom() {
   Sfx.panel(); Sfx.whoosh();
   w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-in', fill: 'forwards' }).finished.then(() => {
     closeEvs();
-    const opts = nextOptions();
-    if (def && def.then === 'explore') openPoolEvent('fight1');
-    else if (def && def.then === 'luke') openLuke();
-    else if (opts.length === 1) chooseStop(opts[0]); else render();
+    sceneThen(def && def.then);
     w.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' }).finished.then(() => w.remove());
   });
 }
@@ -503,7 +503,7 @@ function teamItem(ref) {
   const [id, i] = ref.split(':'), sel = state.teamSel;
   if (sel && sel.id === id && sel.i === Number(i)) { // tap it again: take it off
     const h = hero(id);
-    if (h) { (state.stash = state.stash || []).push(h.items.splice(Number(i), 1)[0]); Sfx.cancel(); }
+    if (h) { (state.stash = state.stash || []).push(h.items.splice(Number(i), 1)[0]); gearHp(h); Sfx.cancel(); }
     state.teamSel = null; saveRun(); return render();
   }
   state.teamSel = { id, i: Number(i) }; Sfx.select(); render();
@@ -515,12 +515,30 @@ function teamSlot(id) {
   const from = holderOf(sel);
   if (from) from.items.splice(sel.i, 1); else state.stash.splice(sel.i, 1);
   to.items.push(key);
+  gearHp(from); gearHp(to);
   state.teamSel = null; Sfx.pop(3); saveRun(); render();
+}
+// Drag an item (v110): from a hero's slot or the spare grid onto a hero (a free slot, or swap with their last item) or the grid.
+function itemDrop(ref, cell) {
+  const [id, i] = ref.split(':'), from = id === 'stash' ? null : hero(id);
+  const list = from ? from.items : (state.stash = state.stash || []);
+  const key = list[Number(i)]; state.teamSel = null; $('teamScr')._html = null;
+  if (!key || !cell) return render();
+  if (cell === 'stash') { if (from) { list.splice(Number(i), 1); state.stash.push(key); } }
+  else if (cell.startsWith('slot:')) {
+    const to = hero(cell.slice(5)); if (!to || to === from) return render();
+    list.splice(Number(i), 1);
+    if (to.items.length >= ITEM_SLOTS) { const out = to.items.pop(); (from ? from.items : state.stash).push(out); } // full: swap
+    to.items.push(key);
+    gearHp(to);
+  } else return render();
+  gearHp(from);
+  Sfx.pop(3); saveRun(); render();
 }
 function stashItem(i) { state.teamSel = { id: 'stash', i: Number(i) }; state.team.tab = 'team'; Sfx.select(); render(); }
 function teamItemGem(key, ref, on) {
   const it = ITEMS[key];
-  return `<button class="tm-item rar${on ? ' is-sel' : ''}" style="--rar:${RARITY[it.rarity].color}" data-action="teamItem" data-id="${ref}" title="${escA(it.name + ': ' + it.desc)}">${icon(it.icon)}</button>`;
+  return `<button class="tm-item rar${on ? ' is-sel' : ''}" style="--rar:${RARITY[it.rarity].color}" data-action="teamItem" data-id="${ref}" data-drag="it:${ref}" title="${escA(it.name + ': ' + it.desc)}">${icon(it.icon)}</button>`;
 }
 function teamHtml() {
   const t = state.team; if (!t) return '';
@@ -532,18 +550,20 @@ function teamHtml() {
       for (let i = 0; i < ITEM_SLOTS; i++) {
         const key = h.items[i];
         slots.push(key ? teamItemGem(key, `${h.id}:${i}`, sel && sel.id === h.id && sel.i === i)
-          : `<button class="tm-slot${holding ? ' is-open' : ''}" data-action="teamSlot" data-id="${h.id}" ${holding ? '' : 'disabled'} aria-label="Free item slot"></button>`);
+          : `<button class="tm-slot${holding ? ' is-open' : ''}" data-action="teamSlot" data-id="${h.id}" data-cell="slot:${h.id}" aria-label="Free item slot"></button>`);
       }
-      return `<div class="tm-card ${kindClass(h)}">
+      return `<div class="tm-card ${kindClass(h)}" data-cell="slot:${h.id}">
         <button class="tm-pic" data-action="card" data-id="${h.id}">${portraitHtml(h)}</button>
         <div class="tm-info"><b>${h.nick || h.name}</b><span>${h.pawn ? `${h.role && h.role !== h.category ? h.role + ' · ' : ''}${h.category}` : `${h.role} · L${h.level}`}</span>${hearts(h.hp, h.maxHp)}</div>
         <div class="tm-slots">${slots.join('')}</div>
         <div class="tm-dice">${h.sides.map(sd => faceHtml(sd, 'mini', '', dieStyleOf(h))).join('')}</div>
       </div>`;
     }).join('');
-    const hint = holding ? `Holding <b>${ITEMS[holding].name}</b>: tap a free slot to hand it over, or tap it again to take it off.` : `Tap an item to move it. Tap a portrait for the full card. ${ITEM_SLOTS} items each.`;
+    const hint = holding ? `Holding <b>${ITEMS[holding].name}</b>: tap a free slot to hand it over, or tap it again to take it off.` : `Drag an item onto a hero (or tap it, then a slot). Tap a portrait for the full card. ${ITEM_SLOTS} items each.`;
+    const spare = (state.stash || []).map((k, i) => `<div class="tm-spare">${teamItemGem(k, `stash:${i}`, sel && sel.id === 'stash' && sel.i === i)}<span><b>${ITEMS[k].name}</b>${ITEMS[k].desc}</span></div>`).join('');
+    const gearBox = `<div class="tm-gear" data-cell="stash"><div class="bag-label">Spare gear <small>drag onto a hero</small></div>${spare ? `<div class="tm-spares">${spare}</div>` : '<p class="tm-hint">Nothing spare. Drag an item here to take it off.</p>'}</div>`;
     const newbie = (state.dock || [])[0];
-    body = `${newbie ? `<div class="tm-place">${portraitHtml(newbie)}<div><b>${state.dock.length > 1 ? state.dock.length + ' newcomers wait' : (newbie.nick || newbie.name) + ' joins the team!'}</b><span>Drag them from the platform onto the field. No room, or no need? Drop them in the trash.</span></div></div>` : ''}${teamBoardHtml()}<p class="tm-hint">${hint}</p><div class="tm-list">${list}</div>`;
+    body = `${newbie ? `<div class="tm-place">${portraitHtml(newbie)}<div><b>${state.dock.length > 1 ? state.dock.length + ' newcomers wait' : (newbie.nick || newbie.name) + ' joins the team!'}</b><span>Drag them from the platform onto the field. No room, or no need? Drop them in the trash.</span></div></div>` : ''}${teamBoardHtml()}<p class="tm-hint">${hint}</p><div class="tm-list">${list}</div>${gearBox}`;
   } else if (t.tab === 'items') {
     const gear = (state.stash || []).map((k, i) => `<li class="bag-item rar" style="--rar:${RARITY[ITEMS[k].rarity].color}"><div class="bag-icon equip">${icon(ITEMS[k].icon)}</div><div class="bag-text"><b>${ITEMS[k].name}</b><br><span class="muted">${ITEMS[k].desc}</span></div><button class="btn small primary" data-action="stashItem" data-id="${i}">Give</button></li>`).join('');
     const bag = Object.entries(CONSUMABLES).filter(([id]) => state.bag[id]).map(([id, c]) => `<li class="bag-item rar" style="--rar:${RARITY[c.rarity].color}"><div class="bag-icon">${icon(c.icon)}</div><div class="bag-text"><b>${c.name}</b> <span class="muted">×${state.bag[id]}</span><br><span class="muted">${c.desc}</span></div></li>`).join('');
