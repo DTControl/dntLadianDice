@@ -55,16 +55,16 @@ const HERO_ROWS = [
 const PAWN_ROWS = [
   // Ladian guards (user, 2026-12-04): they replace the old generic Recruits. Each act opens with 2 of them, given by the
   // act-start event (Euler Lolar in Act 1). Names, HP and sides are Claude's placeholders, kept at recruit power.
-  // Green Ladian dice (art/dice/ladian). No spells for guards or marines (user, v109): swords, thrown spears/harpoons (Bow), Grab N = hit anyone, then pull them to the front row.
+  // Green Ladian dice. No spells (user, v109) and no ranged attacks (user, v115): swords and shields only. The notes below still mention their old throws.
   ['Bartosz Krol',  'Pawn', 'Ladian', 1, 5, 'd6', ['Sword 2', 'Empower 1', 'Sword 1', 'Blank', 'Shield 1', 'Blank'], 'Guard captain. A real sword arm, and he pushes an ally\'s hit up by 1.'],
-  ['Rui Salgado',   'Pawn', 'Ladian', 1, 4, 'd6', ['Bow 1', 'Shield 1', 'Bow 1', 'Blank', 'Grab 1', 'Blank'], 'Harbor marine. Harpoon throws (Bow faces, ranged) and a Grab that drags a back-row enemy forward.'],
-  ['Wojtek Lanca',  'Pawn', 'Ladian', 1, 5, 'd6', ['Shield 2', 'Grab 1', 'Sword 1', 'Blank', 'Sword 1', 'Blank'], 'Veteran lancer. Holds the line with a big shield.'],
-  ['Ines Mare',     'Pawn', 'Ladian', 1, 4, 'd6', ['Bow 2', 'Shield 1', 'Sword 1', 'Blank', 'Bow 1', 'Blank'], 'Harbor watch. Saber up close, a throwing spear from range.'],
-  ['Duarte Velho',  'Pawn', 'Ladian', 1, 5, 'd6', ['Bow 2', 'Empower 1', 'Shield 2', 'Blank', 'Empower 1', 'Blank'], 'Old marine. Mostly shouts orders (Empower) and shields people.'],
+  ['Rui Salgado',   'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 1', 'Shield 1', 'Sword 1', 'Blank', 'Sword 1', 'Blank'], 'Harbor marine. Harpoon throws (Bow faces, ranged) and a Grab that drags a back-row enemy forward.'],
+  ['Wojtek Lanca',  'Pawn', 'Ladian', 1, 5, 'd6', ['Shield 2', 'Sword 1', 'Sword 1', 'Blank', 'Sword 1', 'Blank'], 'Veteran lancer. Holds the line with a big shield.'],
+  ['Ines Mare',     'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 2', 'Shield 1', 'Sword 1', 'Blank', 'Sword 1', 'Blank'], 'Harbor watch. Saber up close, a throwing spear from range.'],
+  ['Duarte Velho',  'Pawn', 'Ladian', 1, 5, 'd6', ['Sword 2', 'Empower 1', 'Shield 2', 'Blank', 'Empower 1', 'Blank'], 'Old marine. Mostly shouts orders (Empower) and shields people.'],
   ['Kuba Nowak',    'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 2', 'Shield 1', 'Sword 1', 'Blank', 'Sword 1', 'Blank'], 'Spear guard. The plain one: three small hits.'],
-  ['Marta Ruda',    'Pawn', 'Ladian', 1, 3, 'd6', ['Bow 2', 'Shield 1', 'Bow 1', 'Blank', 'Bow 1', 'Blank'], 'Young lancer. Throws javelins (Bow faces, ranged). Fragile.'],
+  ['Marta Ruda',    'Pawn', 'Ladian', 1, 3, 'd6', ['Sword 2', 'Shield 1', 'Sword 1', 'Blank', 'Sword 1', 'Blank'], 'Young lancer. Throws javelins (Bow faces, ranged). Fragile.'],
   ['Tomas Ferro',   'Pawn', 'Ladian', 1, 4, 'd6', ['Heavy 2', 'Shield 1', 'Sword 1', 'Blank', 'Sword 1', 'Blank'], 'Courtyard swordsman. One Heavy swing at the biggest enemy (front or mid row only).'],
-  ['Zofia Mieczyk', 'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 2', 'Shield 1', 'Sword 1', 'Blank', 'Grab 1', 'Blank'], 'Swordswoman. A real blade, and a Grab to drag someone into reach.'],
+  ['Zofia Mieczyk', 'Pawn', 'Ladian', 1, 4, 'd6', ['Sword 2', 'Shield 1', 'Sword 1', 'Blank', 'Sword 1', 'Blank'], 'Swordswoman. A real blade, and a Grab to drag someone into reach.'],
   ['SGE Recruit',  'Pawn',         'SGE',     18, 3, 'd6', ['Damage 1', 'Blank', 'Shield 1', 'Blank', 'Shield 1', 'Blank'], 'You listed 5 sides; the 6th is a 3rd Blank. Change it here.'],
   ['Blue Skirt 1', 'Pawn',         'SGE',     18, 4, 'd6', ['Heal 2', 'Shield 1', 'Damage 1', 'Shield 1', 'Damage 1', 'Shield 1'], 'Name comes with the portrait (SGE_PORTRAITS).'],
   ['Blue Skirt 2', 'Pawn',         'SGE',     18, 4, 'd6', ['Heal 2', 'Shield 1', 'Heal 2', 'Shield 1', 'Heal 2', 'Shield 1'], 'Name comes with the portrait.'],
@@ -314,8 +314,8 @@ function foeFaceArt(sd) {
 // Small fights in an act: the crews that can show up at each fight (picked at random among those that fit).
 // [Act, Fights (first-last), Crew name, Members]
 const SQUAD_ROWS = [
-  [1, [1, 1], 'Pickpocket',     ['Thief']],
-  [1, [1, 1], 'Street thug',    ['Criminal (Knight)']],
+  [1, [1, 1], 'Muggers',        ['Criminal (Knight)', 'Thief']],          // user v115: the first fight is 2 criminals
+  [1, [1, 1], 'Street thugs',   ['Criminal (Knight)', 'Criminal (Ranger)']],
   [1, [2, 2], 'Ambush',         ['Criminal (Knight)', 'Criminal (Ranger)']],
   [1, [2, 2], 'Pickpockets',    ['Thief', 'Thief']],
   [1, [2, 2], 'Shakedown',      ['Corrupted Guard', 'Thief']],
@@ -374,7 +374,7 @@ const EVENT_CARDS = [
 // LadTown exploration: what "Explore LadTown" can lead to: N. Jacha's shop or the Snoopo Brothers' contract (js/snoopo.js).
 const EXPLORE_POOL = { 1: ['jacha', 'snoopo'] };
 // Bounty hunt (crossroads, user v109): harder than the act's first fight, at least 3 criminals, about 10 gold.
-const BOUNTY = { min: 3, max: 4, gold: 10 };
+const BOUNTY = { min: 3, max: 4, gold: { 3: 10, 4: 20 } }; // user v115: gold by crew size
 // The criminals' ambush after the mid boss (user v110: "the hardest version of them"): 5 veteran (rank III) criminals.
 const AMBUSH = { count: 5, rank: 3, gold: 20 };
 // The Arena (Luke's favor, user v109): one of yours vs one special enemy. Win: the purse (then Luke takes his 100).

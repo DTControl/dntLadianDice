@@ -367,7 +367,7 @@ function fightGold() {
   if (k === 'mid') return GOLD.midBoss;
   if (k === 'zaza' && state.zazaRevenge) return SNOOPO.zazaGold;
   if (k === 'boss') return GOLD.boss;
-  if (k === 'bounty') return BOUNTY.gold;
+  if (k === 'bounty') return state.bountyGold || 10;
   if (k === 'ambush') return AMBUSH.gold;
   if (k === 'arena') return ARENA.purse;
   if (k === 'luke') return LUKE_TALK.gold;
@@ -871,6 +871,7 @@ function pickMonsters() {
   if (state.fightKind === 'zaza') return monstersInGroup('Team Zaza');
   if (state.fightKind === 'bounty') return bountyCrew();
   if (state.fightKind === 'ambush') return ambushCrew();
+  if (state.fightKind === 'wayback') return waybackCrew();
   if (state.fightKind === 'typhon') return [...Array.from({ length: AELITA.guards }, () => pick(MONSTERS.filter(m => m.group === 'Aelita' && m.type === 'Grunt' && m.row === 'front'))), MONSTERS.find(m => m.name === 'Aelita Braum')];
   if (state.fightKind === 'luke') return lukeCrew();
   if (state.fightKind === 'arena') return [state.arena.foe];

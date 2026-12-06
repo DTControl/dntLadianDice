@@ -8,33 +8,48 @@
 // All three end with him pointing you to the Typhon (where TOPS, the comet girl, is). Lines are Claude's placeholders
 // except the user's "Reminder: in a run dead characters stay dead".
 
+// ---------- the standard retro choice (user, v115) ----------
+// One of your heroes turns to the player and asks; the answers sit in a 90s RPG command box with a ▶ cursor.
+// Use it for every "what do we do?" moment: retroAsk({ who, line, opts: [{ label, action, id }], bg, place }).
+function retroAsk({ who, line, opts, bg, place }) {
+  const face = who && (who.portrait || (HEROES[who.hero] || {}).portrait);
+  const name = who ? (who.nick || who.name) : '';
+  const list = opts.map((o, i) => `<button class="ra-opt" style="--i:${i}" data-action="${o.action}" data-id="${o.id}"><i class="ra-cur">▶</i>${o.label}</button>`).join('');
+  return `<div class="town-ov ra-ov"><div class="ra-bg" style="background-image:url(${art(bg || 'art/jacha/alley.jpg')})"></div>
+    ${place ? `<div class="ra-place">${place}</div>` : ''}
+    <div class="ra">
+      <div class="ra-talk">
+        ${face ? `<div class="ra-face"><img src="${art(Array.isArray(face) ? face[0] : face)}" alt=""></div>` : ''}
+        <div class="ra-box"><b class="ra-name">${name}</b><p class="ra-line">${line}</p></div>
+      </div>
+      <div class="ra-menu">${list}</div>
+    </div>
+  </div>`;
+}
+// The hero you started the run with does the talking (else whoever is first in line).
+function leadHero() { return livingHeroes().find(h => h.hero === state.picked) || livingHeroes().find(h => !h.pawn) || livingHeroes()[0]; }
+
 // ---------- the LadTown afternoon ----------
-const TOWN_OPTS = [
-  { c: 0, title: 'Hunt criminal bounties', sub: `A harder fight: ${BOUNTY.min}+ criminals. About ${BOUNTY.gold} gold.`, pic: 'art/monsters/criminal_knight.jpg', tag: 'Fight' },
-  { c: 1, title: 'Explore LadTown', sub: 'Wander the wet streets. Who knows who you\'ll bump into.', pic: 'art/jacha/alley.jpg', tag: 'Event' },
-  { c: 2, title: 'Rest and heal', sub: 'Put your feet up at the tavern. Everyone heals to full.', pic: 'art/cards/district_bar.jpg', tag: 'Rest' },
-];
 function townHtml() {
-  const hurt = livingHeroes().filter(h => h.hp < h.maxHp).length;
-  const cards = TOWN_OPTS.map((o, i) => `<button class="town-card" style="--i:${i}" data-action="eventChoice" data-id="${o.c}">
-      <span class="town-pic" style="background-image:url(${art(o.pic)})"></span>
-      <span class="town-txt"><i>${o.tag}</i><b>${o.title}</b><small>${o.sub}${o.c === 2 && hurt ? ` (${hurt} hurt)` : ''}</small></span><em>▸</em>
-    </button>`).join('');
-  return `<div class="town-ov"><div class="town-rain"></div><div class="town">
-    <div class="town-head"><small>LadTown · Afternoon</small><h2>What now?</h2><p>Euler is buried in her reports. The rain eases off and the streets are yours for a while.</p></div>
-    <div class="town-cards">${cards}</div>
-  </div></div>`;
+  return retroAsk({ who: leadHero(), line: 'What should we do?', place: 'LadTown · Afternoon', opts: [
+    { label: 'Hunt bounties', action: 'eventChoice', id: 0 },
+    { label: 'Explore LadTown', action: 'eventChoice', id: 1 },
+    { label: 'Rest', action: 'eventChoice', id: 2 },
+  ] });
 }
 // The town screen starts right under the street panorama, so the street stays in view.
 function townFit() {
   const ov = document.querySelector('.town-ov'); if (!ov) return;
-  const p = document.querySelector('#app .pano'); ov.style.top = p ? Math.max(0, p.getBoundingClientRect().bottom) + 'px' : '0';
+  const p = document.querySelector('#app .pano'); if (!p) { ov.style.top = '0'; return; }
+  const r = p.getBoundingClientRect(); // same column as the panorama: on PC it mirrors the phone layout
+  Object.assign(ov.style, { top: Math.max(0, r.bottom) + 'px', left: r.left + 'px', width: r.width + 'px', right: 'auto' });
 }
 
 // ---------- the bounty hunt ----------
 function bountyCrew() {
   const crooks = MONSTERS.filter(m => /^Criminal|^Thief$/.test(m.name));
   const n = BOUNTY.min + Math.floor(Math.random() * (BOUNTY.max - BOUNTY.min + 1));
+  state.bountyGold = BOUNTY.gold[n] || 10; // user v115: 10 gold for 3 criminals, 20 for 4
   const out = [MONSTERS.find(m => m.name === 'Criminal (Knight)')]; // someone always holds the front
   while (out.length < n) out.push(pick(crooks));
   return out.filter(Boolean);
@@ -230,25 +245,27 @@ function arenaLost() {
 // takes the case → a forced event → (TV House) off to the Typhon → Aelita won't let you see TOPS: her girls fight you →
 // Geopolitical and Stratosphere walk in: the mid boss → (TV House) rest or an event → the criminals ambush you (veterans)
 // → (TV House) Euler is proud, then Infinite appears: the final boss.
-const STORY_ROUTE = ['Fight', 'Event', 'Event', 'Event', 'Fight', 'Mid boss', 'Event', 'Fight', 'Boss'];
+const STORY_ROUTE = ['Fight', 'Event', 'Fight', 'Event', 'Event', 'Fight', 'Mid boss', 'Event', 'Fight', 'Boss']; // v115: jumped on the way back (index 2)
 const storyOn = () => state.act === 1 && !state.testMode && typeof ACT_SCENES !== 'undefined' && !!ACT_SCENES[1];
 const PLACES = {
   tvhouse: { name: 'TV House', sub: 'Euler\'s office', pic: 'art/places/tvhouse.jpg' },
   typhon:  { name: 'The Typhon', sub: 'Red Lights District', pic: 'art/cards/district_bar.jpg' },
   ambush:  { name: 'Ambush!', sub: 'A back alley in LadTown', pic: 'art/jacha/alley.jpg' },
+  wayback: { name: 'Jumped!', sub: 'On the way back to the TV House', pic: 'art/jacha/alley.jpg' },
 };
 function storyEnter(i) {
   state.screen = 'map'; state.phase = 'map'; state.monsters = []; render();
   switch (i) {
     case 0: return startBattle('fight');
     case 1: return openScene('afterFight1');
-    case 2: return place('tvhouse', () => openScene('afterTown'));
-    case 3: return place('tvhouse', () => openScene('afterLuke'));
-    case 4: return place('tvhouse', () => openScene('toTyphon'));
-    case 5: return openScene('geo') || startBattle('mid');
-    case 6: return place('tvhouse', () => openScene('afterMid'));
-    case 7: return state.zazaAt === 7 ? openZazaScene() : place('ambush', () => startBattle('ambush'));
-    case 8: return place('tvhouse', () => openScene('final'));
+    case 2: return place('wayback', () => startBattle('wayback')); // user v115: 3 melee + 3 ranged criminals
+    case 3: return place('tvhouse', () => openScene('afterTown'));
+    case 4: return place('tvhouse', () => openScene('afterLuke'));
+    case 5: return place('tvhouse', () => openScene('toTyphon'));
+    case 6: return openScene('geo') || startBattle('mid');
+    case 7: return place('tvhouse', () => openScene('afterMid'));
+    case 8: return state.zazaAt === i ? openZazaScene() : place('ambush', () => startBattle('ambush'));
+    case 9: return place('tvhouse', () => openScene('final'));
   }
 }
 // Where a scene's last button goes.
@@ -277,6 +294,10 @@ function openStoryEvent() {
   state.screen = 'map'; state.event = { id: ev.id, stage: 'card' }; state.phase = 'event';
   render();
 }
+// On the way back from the afternoon (user v115): 3 melee in front, 3 ranged behind. Fixed kinds, so the fight is
+// always the same shape: a Knight, a Corrupted Guard and a Thief up front; two Rangers and a Caster in the back.
+const WAYBACK_CREW = ['Criminal (Knight)', 'Corrupted Guard', 'Thief', 'Criminal (Ranger)', 'Criminal (Ranger)', 'Criminal (Caster)'];
+function waybackCrew() { return WAYBACK_CREW.map(n => MONSTERS.find(m => m.name === n)).filter(Boolean); }
 function ambushCrew() {
   const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name));
   return [MONSTERS.find(m => m.name === 'Criminal (Knight)'), MONSTERS.find(m => m.name === 'Criminal (Knight)'), ...Array.from({ length: AMBUSH.count - 2 }, () => pick(crooks))];
