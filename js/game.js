@@ -81,8 +81,8 @@ const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art
 // Where the face is in each full-body card, as [x, y] fractions (Claude's eye, v126). The roll area crops these
 // to whatever shape the panels have; object-position at the face keeps the face inside the crop for any count.
 const FACE_FOCUS = {
-  akuma: [.45, .10], balasar: [.5, .17], baltus: [.55, .32], blizhard: [.5, .28], coconia: [.45, .22], dundee: [.4, .19],
-  edgar: [.4, .31], gideon: [.45, .22], grey: [.45, .28], kalius: [.4, .22], kichiro: [.4, .15], laedina: [.45, .29],
+  akuma: [.45, .10], balasar: [.44, .3], baltus: [.52, .4], blizhard: [.5, .28], coconia: [.45, .22], dundee: [.4, .19],
+  edgar: [.42, .5], gideon: [.45, .22], grey: [.45, .28], kalius: [.4, .22], kichiro: [.4, .15], laedina: [.45, .29],
   lukesimitar: [.45, .22], noir: [.55, .22], paleturquoise: [.42, .38], rodrik: [.45, .22], stinger: [.5, .16],
   'art/heroes/stinger/art_l2.jpg': [.64, .38], 'art/heroes/stinger/art_l3.jpg': [.42, .21], 'art/heroes/balasar/art_l2.jpg': [.39, .2], 'art/heroes/balasar/art_l3.jpg': [.4, .22],
   'art/heroes/akuma/art_l2.jpg': [.35, .18], 'art/heroes/akuma/art_l3.jpg': [.47, .36], 'art/heroes/laedina/art_l2.jpg': [.45, .28], 'art/heroes/laedina/art_l3.jpg': [.5, .2],
@@ -3930,6 +3930,7 @@ function panelAt(x) {
   return null;
 }
 Tray.onPick = key => {
+  if (performance.now() - longPressAt < 500) return; // that was a long press: the die's description, not a keep
   if (state.screen !== 'battle' || state.phase !== 'rolling' || state.rolling || state.using) return;
   toggleLock(key.split(':')[0]);
 };
@@ -4899,7 +4900,22 @@ function applyFightLook() {
 // v118 (user): the street strip goes away in a fight. While the monsters roll, their dice tumble in the middle
 // (enemy grid / tray / party). For our roll the party moves up under the enemies and the dice roll at the
 // bottom, in the space that opens. The grids glide between the two (FLIP), never jump.
+// v130 (user: "the phone version has them very very tiny"): rows with someone in them get the height, empty rows shrink
+// to a slim strip (still a drop target). Sized from the real screen height, so short phones get the biggest slabs that fit.
+function fieldRows() {
+  const root = document.documentElement;
+  if (state.screen !== 'battle' || !document.body.classList.contains('look-field')) return;
+  const rows = [...document.querySelectorAll('#monsters .eb-row, #party .row-wrap')]; if (!rows.length) return;
+  const full = rows.filter(r => r.querySelector('.monster, .h-body')).length || 1, empty = rows.length - full;
+  const H = window.innerHeight, emptyH = 38;
+  const avail = H - 60 - 150 - 24 - rows.length * 2; // bottom bar, the dice area, gaps
+  const h = Math.round(Math.max(64, Math.min(150, (avail - empty * emptyH) / full)));
+  const v = h + '|' + emptyH;
+  if (root._rows === v) return; root._rows = v;
+  root.style.setProperty('--cell-h', h + 'px'); root.style.setProperty('--cell-e', emptyH + 'px');
+}
 function fieldLayout() {
+  fieldRows();
   const fight = state.screen === 'battle' && document.body.classList.contains('fight-on');
   const mid = fight && state.phase === 'intent' && state.rolling && !state.ourRoll;
   const low = fight && !mid;
@@ -4954,6 +4970,7 @@ var longPressAt = -1e9;
   const cancel = () => { if (t) clearTimeout(t); t = null; };
   $app.addEventListener('pointerdown', e => {
     if (state.screen !== 'battle' || state.phase === 'formation') return;
+    if (e.target.closest('.die.badge[data-die], #trayBox')) return; // a die has its own long press: its description (v130)
     const u = e.target.closest('.monster[data-id], .slot.hero[data-unit]'); if (!u) return;
     x0 = e.clientX; y0 = e.clientY; cancel();
     t = setTimeout(() => {
@@ -5003,3 +5020,53 @@ function slabChips(u, foe) {
   const fx = (st.some(x => x[0] === 'burn') ? '<i class="st-fx fx-burn"><b></b><b></b><b></b></i>' : '') + (st.some(x => x[0] === 'poison') ? '<i class="st-fx fx-poison"><b></b><b></b><b></b></i>' : '') + (st.some(x => x[0] === 'stun') ? '<i class="st-fx fx-stun"><b>✦</b><b>✦</b></i>' : '');
   return fx + (st.length ? `<div class="st-chips">${st.map(([k, t, tip]) => `<i class="st-chip c-${k}" title="${escA(tip)}">${t}</i>`).join('')}</div>` : '');
 }
+window.addEventListener('resize', () => { document.documentElement._rows = null; if (typeof fieldRows === 'function') fieldRows(); });
+
+// v130 (user): hover a die (mouse) or hold it (touch) and its description pops up. Works on the dice in the tray and
+// on the die slot of every slab, heroes and monsters.
+function dieTipHtml(id) {
+  const m = state.monsters.find(x => x.id === id);
+  if (m) {
+    const r = m.intent && m.intent.roll; if (!r) return '';
+    const sd = (m.sides && m.sides[(r.side || 1) - 1]) || { action: r.action, value: r.value, foe: true };
+    const fsd = { ...sd, foe: true };
+    return `<b>${m.name}</b><span class="dt-name">${foeSideName(fsd)} ${kwChips(foeKw(fsd))}</span><p>${foeSideHelp(fsd)}</p>${m.intent.done ? '<small>Already used.</small>' : ''}`;
+  }
+  const h = hero(id); if (!h || !h.roll) return '';
+  const r = h.roll;
+  return `<b>${h.nick || h.name}</b><span class="dt-name">${sideName(r)} ${kwChips(heroKw(r))}</span><p>${sideHelp(r)}</p>${outOfReach(h) && state.phase === 'assign' ? '<small>Can\'t reach from where they stand.</small>' : ''}`;
+}
+(() => {
+  let t = null, shownFor = null, x0 = 0, y0 = 0;
+  const box = document.createElement('div'); box.id = 'dieTip'; box.className = 'die-tip'; document.body.appendChild(box);
+  const hide = () => { shownFor = null; box.classList.remove('is-on'); };
+  const show = (id, x, y) => {
+    const html = dieTipHtml(id); if (!html) return hide();
+    if (shownFor !== id) { box.innerHTML = html; shownFor = id; }
+    const w = Math.min(260, window.innerWidth - 16);
+    box.style.width = w + 'px';
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, x - w / 2));
+    const h = box.offsetHeight || 80, top = y - h - 18 < 8 ? y + 24 : y - h - 18;
+    box.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    box.classList.add('is-on');
+  };
+  const dieAt = e => {
+    if (state.screen !== 'battle') return null;
+    const b = e.target.closest && e.target.closest('.die.badge[data-die]');
+    if (b && !b.classList.contains('is-empty') && !b.classList.contains('is-pending')) return b.dataset.die;
+    if (e.target.closest && e.target.closest('#trayBox') && Tray.pickAt) { const k = Tray.pickAt(e.clientX, e.clientY); if (k) return k.split(':')[0]; }
+    return null;
+  };
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse') return;
+    const id = dieAt(e); if (!id) return;
+    x0 = e.clientX; y0 = e.clientY; clearTimeout(t);
+    t = setTimeout(() => { t = null; longPressAt = performance.now(); show(id, x0, y0); if (navigator.vibrate) try { navigator.vibrate(10); } catch (er) {} }, 420);
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') { const id = dieAt(e); return id ? show(id, e.clientX, e.clientY) : shownFor && hide(); }
+    if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 9) { clearTimeout(t); t = null; }
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(k => document.addEventListener(k, e => { clearTimeout(t); t = null; if (e.pointerType !== 'mouse' && shownFor) setTimeout(hide, 1400); }, true));
+  document.addEventListener('click', e => { if (performance.now() - longPressAt < 500 && e.target.closest && e.target.closest('.die.badge[data-die]')) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
