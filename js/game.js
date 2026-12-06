@@ -84,6 +84,9 @@ const FACE_FOCUS = {
   akuma: [.45, .10], balasar: [.5, .17], baltus: [.55, .32], blizhard: [.5, .28], coconia: [.45, .22], dundee: [.4, .19],
   edgar: [.4, .31], gideon: [.45, .22], grey: [.45, .28], kalius: [.4, .22], kichiro: [.4, .15], laedina: [.45, .29],
   lukesimitar: [.45, .22], noir: [.55, .22], paleturquoise: [.42, .38], rodrik: [.45, .22], stinger: [.5, .16],
+  'art/heroes/stinger/art_l2.jpg': [.64, .38], 'art/heroes/stinger/art_l3.jpg': [.42, .21], 'art/heroes/balasar/art_l2.jpg': [.39, .2], 'art/heroes/balasar/art_l3.jpg': [.4, .22],
+  'art/heroes/akuma/art_l2.jpg': [.35, .18], 'art/heroes/akuma/art_l3.jpg': [.47, .36], 'art/heroes/laedina/art_l2.jpg': [.45, .28], 'art/heroes/laedina/art_l3.jpg': [.5, .2],
+  'art/heroes/gideon/art_l2.jpg': [.5, .37], 'art/heroes/gideon/art_l3.jpg': [.53, .26],
   'art/luke/full.jpg': [.45, .22], 'art/snoopo/horse.jpg': [.5, .22],
   'art/zaza/vod_blod_full.jpg': [.45, .17], 'art/zaza/vestia_full.jpg': [.4, .2], 'art/zaza/bianca_full.jpg': [.45, .22],
   'art/monsters/full/geopolitical.jpg': [.4, .1], 'art/monsters/full/stratosphere.jpg': [.6, .18], 'art/monsters/full/stentor_l2.jpg': [.5, .25],
@@ -112,6 +115,7 @@ function makeMember(heroKey, level, row, items = [], pos = null) {
     id: n ? `${heroKey}${n}` : heroKey, hero: heroKey, level, category: def.category, pawn,
     name: look && look.name ? look.name : n && !((def.category === 'Special pawn' || def.group === 'Ladian') && n === 1) ? `${def.name} ${n}` : def.name, nick: look && look.nick || null, tag: n ? `${def.tag}${n}` : def.tag, role: def.role,
     die: lv.die, sides: lv.sides, mods: lv.mods, maxHp: lv.hp, hp: lv.hp, row, items,
+    card: def.cards && def.cards[level] || def.card || null,
     pos: pos ?? freePos(row) ?? 0,
     portrait: look ? look.img : Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
     dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false, wards: [], rage: false, reflect: 0, regen: 0,
@@ -1538,9 +1542,10 @@ const Spot = {
     document.body.appendChild(layer);
     const cards = units.map((u, i) => {
       const def = HEROES[u.hero];
-      const pic = def.card || u.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
+      const card = u.card || def.card;
+      const pic = card || u.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
       const el = document.createElement('div');
-      el.className = 'spot-card' + (def.card ? ' has-card' : '');
+      el.className = 'spot-card' + (card ? ' has-card' : '');
       el.style.setProperty('--pc', def.color);
       el.innerHTML = `${pic ? `<img src="${art(pic)}" alt="">` : `<span>${def.name[0]}</span>`}<b>${u.name}</b>`;
       Object.assign(el.style, { left: left0 + i * (cw + 12) + 'px', top: top + (h - ch) / 2 + 'px', width: cw + 'px', height: ch + 'px' });
@@ -2808,7 +2813,7 @@ function raiseFrom(tier, src, by) {
   else { r = makeMember(ensureUndeadDef(src.kind), 1, 'front'); r.name = src.name; r.portrait = src.portrait || MONSTER_ART[src.kind.toLowerCase()] || null; r.undeadKind = src.kind; }
   pawnCount.__undead = (pawnCount.__undead || 0) + 1;
   r.id = `u${pawnCount.__undead}_${r.id}`;
-  r.cardArt = src && src.hero ? HEROES[src.hero].card || null : src && src.kind ? DISTRICT_CARDS[src.kind] || null : null;
+  r.cardArt = src && src.hero ? src.card || HEROES[src.hero].card || null : src && src.kind ? DISTRICT_CARDS[src.kind] || null : null;
   r.undead = true; r.owner = by.id;
   r.rare = tier === 'rare';
   return r;
@@ -3314,10 +3319,12 @@ const SIDE_HELP = {
 };
 
 // A look at a hero or pawn outside a run (Heroes screen).
-function previewMember(key) {
-  const def = HEROES[key], lv = def && def.levels[1];
+function previewMember(key, level = 1) {
+  const def = HEROES[key]; if (!def) return null;
+  if (!def.levels[level]) level = 1;
+  const lv = def.levels[level];
   if (!lv) return null;
-  return { hero: key, name: def.name, level: 1, category: def.category, pawn: def.category !== 'Hero', role: def.role, die: lv.die, sides: lv.sides, mods: lv.mods,
+  return { hero: key, name: def.name, level, card: def.cards && def.cards[level] || def.card || null, category: def.category, pawn: def.category !== 'Hero', role: def.role, die: lv.die, sides: lv.sides, mods: lv.mods,
     maxHp: lv.hp, hp: lv.hp, items: [...def.items], row: null, portrait: Array.isArray(def.portrait) ? def.portrait[0] : def.portrait };
 }
 
@@ -3463,7 +3470,7 @@ function cardHtml() {
   const sd = pick != null ? live[Math.min(pick, live.length - 1)] : null;
   const levels = h.pawn
     ? `<span class="lvl-tab is-on">${h.category}</span>`
-    : [1, 2, 3].map(l => `<span class="lvl-tab ${l === h.level ? 'is-on' : ''} ${def.levels[l] ? '' : 'is-todo'}">L${l}</span>`).join('');
+    : [1, 2, 3].map(l => state.ui.def && def.levels[l] ? `<button class="lvl-tab ${l === h.level ? 'is-on' : ''}" data-action="cardLevel" data-id="${l}">L${l}</button>` : `<span class="lvl-tab ${l === h.level ? 'is-on' : ''} ${def.levels[l] ? '' : 'is-todo'}">L${l}</span>`).join('');
   const letter = def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0];
   const where = h.row ? ` · ${ROW_NAMES[h.row] || h.row}` : '';
   // The ultimate (signature side) sits in the emblem next to the name; tap it to read it.
@@ -3544,8 +3551,8 @@ function lineupHtml() {
   const stars = livingHeroes().filter(h => !h.pawn && !h.charmed);
   const cards = stars.map((h, i) => {
     const def = HEROES[h.hero];
-    const pic = def.card || h.portrait;
-    return `<button class="lineup-card${def.card ? ' has-card' : ''}" style="--pc:${def.color};--i:${i}" data-action="card" data-id="${h.id}" aria-label="${h.name}'s card">
+    const pic = h.card || def.card || h.portrait;
+    return `<button class="lineup-card${pic !== h.portrait ? ' has-card' : ''}" style="--pc:${def.color};--i:${i}" data-action="card" data-id="${h.id}" aria-label="${h.name}'s card">
       ${pic ? `<img src="${art(pic)}" alt=""${faceFocus(pic)}>` : `<span class="lineup-letter">${def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0]}</span>`}<b>${h.name}</b></button>`;
   }).join('');
   const hasPawns = livingHeroes().some(h => h.pawn);
@@ -3876,8 +3883,8 @@ function sideHeroUpdate() {
   if (el._key !== key) {
     el._key = key;
     el.innerHTML = foes.length ? foes.map((m, i) => `<div class="sh-fig is-foe" data-id="${m.id}" style="--i:${i};--n:${foes.length};--pc:${MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt}"><img src="${art(foeCardArt(m))}" alt=""${faceFocus(foeCardArt(m))}><b>${m.name}</b></div>`).join('') : stars.map((h, i) => {
-      const def = HEROES[h.hero], pic = def.card || h.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
-      return `<div class="sh-fig${def.card ? '' : ' is-px'}" data-id="${h.id}" style="--i:${i};--n:${stars.length};--pc:${def.color}">${pic ? `<img src="${art(pic)}" alt=""${faceFocus(pic)}>` : ''}<b>${h.nick || h.name}</b><span class="sh-kept">Kept</span></div>`;
+      const def = HEROES[h.hero], card = h.card || def.card, pic = card || h.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
+      return `<div class="sh-fig${card ? '' : ' is-px'}" data-id="${h.id}" style="--i:${i};--n:${stars.length};--pc:${def.color}">${pic ? `<img src="${art(pic)}" alt=""${faceFocus(pic)}>` : ''}<b>${h.nick || h.name}</b><span class="sh-kept">Kept</span></div>`;
     }).join('');
   }
   const showKept = state.phase === 'rolling';
@@ -4101,7 +4108,7 @@ function foeCardMember(m) {
     portrait: m.portrait || b.portrait, card: foeCardArt(m), row: m.row === 'back' ? 'back' : 'front' };
 }
 // The card on screen: a hero of yours, a monster in the fight, or a preview from a group page.
-const uiMember = () => state.ui && (state.ui.foe ? foeCardMember(state.monsters.find(x => x.id === state.ui.foe)) : state.ui.card ? hero(state.ui.card) : previewMember(state.ui.def));
+const uiMember = () => state.ui && (state.ui.foe ? foeCardMember(state.monsters.find(x => x.id === state.ui.foe)) : state.ui.card ? hero(state.ui.card) : previewMember(state.ui.def, state.ui.lvl || 1));
 function foeViewDef(n) {
   const key = 'view_' + keyOf(n);
   if (HEROES[key]) return key;
@@ -4714,6 +4721,7 @@ $app.addEventListener('click', e => {
     case 'zoom': return openZoom(id, el.dataset.cap);
     case 'viewPic': state.ui = { def: id, pic: el.dataset.pic, name: el.dataset.name }; return render();
     case 'viewHero': state.ui = { def: id }; return render();
+    case 'cardLevel': if (state.ui && state.ui.def) { state.ui = { def: state.ui.def, lvl: +id }; } return render();
     case 'node': return enterNode(id);
     case 'intro': return closeIntro();
     case 'pickStarter': return pickStarter(id);

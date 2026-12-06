@@ -14,20 +14,20 @@
 // A level with no HP/Die/sides is "not designed yet".
 const HERO_ROWS = [
   ['Laedina', 1, 8, 'd6', ['Recruit SGE member', 'Ranged 3 Damage', 'Dodge', 'Blank', 'Ranged 2 damage', 'Dodge'], 'Ranger / Commander', 'Yes', null, 'Full name Laedina Lolar. Ultimate: Recruit SGE member.'],
-  ['Laedina', 2, null, null, [], 'Ranger / Commander', null, null, 'Design me: better dice than level 1'],
-  ['Laedina', 3, null, null, [], 'Ranger / Commander', null, null, null],
+  ['Laedina', 2, 8, 'd6', ['Recruit SGE member', 'Ranged 3 Damage', 'Dodge', 'Blank', 'Ranged 2 damage', 'Dodge'], 'Ranger / Commander', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Laedina', 3, 8, 'd6', ['Recruit SGE member', 'Ranged 3 Damage', 'Dodge', 'Blank', 'Ranged 2 damage', 'Dodge'], 'Ranger / Commander', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
   ['Akuma', 1, 12, 'd6', ['Rage', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire'], 'Fighter / Fire Elemental', 'No', null, 'Fire punches leave 1 Burn per hit (stacks). Fire shield also blocks all Fire damage. Ultimate: Rage.'],
-  ['Akuma', 2, null, null, [], 'Fighter / Fire Elemental', null, null, 'Design me: better dice than level 1'],
-  ['Akuma', 3, null, null, [], 'Fighter / Fire Elemental', null, null, null],
+  ['Akuma', 2, 12, 'd6', ['Rage', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire'], 'Fighter / Fire Elemental', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Akuma', 3, 12, 'd6', ['Rage', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire'], 'Fighter / Fire Elemental', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
   ['Gideon', 1, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Evil', 'Blank', 'Ranged 2 damage +Evil', 'Empower 1'], 'Caster', 'No', null, 'Full name Gideon Starlight. Ultimate: Confuse. Evil orb = ranged magic attack. Empower = +1 to an ally\'s attack die. HP 7 is a placeholder.'],
-  ['Gideon', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
-  ['Gideon', 3, null, null, [], 'Caster', null, null, null],
+  ['Gideon', 2, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Evil', 'Blank', 'Ranged 2 damage +Evil', 'Empower 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Gideon', 3, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Evil', 'Blank', 'Ranged 2 damage +Evil', 'Empower 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
   ['Stinger', 1, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 2', 'Damage 2'], 'Barbarian / Knight', 'No', null, 'Ultimate: Retribution (reflects the damage he takes back at the attacker for 2 turns). Taunt: a monster must attack him. Sides placed to match the user\'s die layout.'],
-  ['Stinger', 2, null, null, [], 'Barbarian / Knight', null, null, 'Design me: better dice than level 1'],
-  ['Stinger', 3, null, null, [], 'Barbarian / Knight', null, null, null],
+  ['Stinger', 2, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 2', 'Damage 2'], 'Barbarian / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Stinger', 3, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 2', 'Damage 2'], 'Barbarian / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
   ['Balasar', 1, 10, 'd6', ['Divine Heal 6', 'Heal 2', 'Colossus 5', 'Blank', 'Heal 2', 'Blank'], 'Healer / Knight', 'No', null, 'Ultimate: Divine Heal (heal 6 + Regen 3: heals 3, 2, 1 at the start of the next turns). Colossus 5 = hammer attack that can only hit the enemy with the most HP. HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
-  ['Balasar', 2, null, null, [], 'Healer / Knight', null, null, 'Design me: better dice than level 1'],
-  ['Balasar', 3, null, null, [], 'Healer / Knight', null, null, null],
+  ['Balasar', 2, 10, 'd6', ['Divine Heal 6', 'Heal 2', 'Colossus 5', 'Blank', 'Heal 2', 'Blank'], 'Healer / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Balasar', 3, 10, 'd6', ['Divine Heal 6', 'Heal 2', 'Colossus 5', 'Blank', 'Heal 2', 'Blank'], 'Healer / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
   ['Baltus', 1, 10, 'd6', ['Backline Access 3', 'Damage 2', 'Dodge', 'Blank', 'Damage 2', 'Dodge'], 'Knight / Rogue', 'No', null, 'Full name Baltus Silvermoon. Ultimate: Backline Access (3 damage to any monster, then pulls it to the front row, swapping if needed). Hood = Dodge (he can\'t be attacked this turn). HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
   ['Baltus', 2, null, null, [], 'Knight / Rogue', null, null, 'Design me: better dice than level 1'],
   ['Baltus', 3, null, null, [], 'Knight / Rogue', null, null, null],
@@ -778,7 +778,9 @@ const itemKeyByName = Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [
 // Standard per-hero art folder: art/heroes/<key>/{art.jpg, emblem.png, badge.png, die.png}.
 function heroArt(key, looks) {
   const has = f => typeof ART_DATA !== 'undefined' && ART_DATA[`art/heroes/${key}/${f}`] ? `art/heroes/${key}/${f}` : null;
-  return { card: looks.card || has('art.jpg') || has('art.png'), emblem: looks.emblem || has('emblem.png'), badge: looks.badge || has('badge.png'), cardDie: looks.cardDie || has('die.png'), cardStyle: [looks.cardStyle, looks.dieStyle].filter(Boolean).join(',') || null };
+  const card = looks.card || has('art.jpg') || has('art.png');
+  return { card, cards: { 1: card, 2: has('art_l2.jpg') || card, 3: has('art_l3.jpg') || card }, // per-level card art (user, v128)
+    emblem: looks.emblem || has('emblem.png'), badge: looks.badge || has('badge.png'), cardDie: looks.cardDie || has('die.png'), cardStyle: [looks.cardStyle, looks.dieStyle].filter(Boolean).join(',') || null };
 }
 
 // Roles: what each one means (shown on the hero card). A hero can have several: "Ranger / Commander".
