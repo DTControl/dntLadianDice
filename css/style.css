@@ -2991,3 +2991,44 @@ body.look-field .side-hero .sh-fig::before { box-shadow: none; }
 @media (min-width: 700px) {
   body.look-field:is([data-screen="battle"], [data-screen="map"])::before { background: #070b05 var(--fight-bg, none) center / cover; filter: blur(10px) brightness(.45) saturate(.85); }
 }
+
+/* ===== v118 (user): the fight takes the whole screen. Street strip gone; monsters roll in the middle;
+   for our roll the party moves up and the dice roll at the bottom. ===== */
+body.look-field.fight-on .pano { height: 0; border: 0; box-shadow: none; margin-bottom: -10px; }
+body.look-field.fight-on .board { flex: 1 1 auto; min-height: 0; grid-template-rows: auto minmax(150px, 1fr) auto; }
+body.look-field.fight-on.tray-low .board { grid-template-areas: "mon ." "party col" "tray tray"; grid-template-rows: auto auto minmax(190px, 1fr); }
+body.look-field.fight-on .tray-box { height: auto; min-height: 150px; margin: 0 -10px; }
+body.look-field.fight-on .field { --fit: calc((100dvh - 250px) * 0.5); }
+body.look-field.fight-on.tray-low .tray-box { margin-bottom: 0; }
+/* the rolling heroes fill the whole bottom area, fading in at its top edge */
+body.look-field.tray-low .side-hero, body.look-field.tray-low .tray-lineup .lineup-cards {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16%); mask-image: linear-gradient(180deg, transparent 0, #000 16%);
+}
+/* Reroll / Done Rolling: a bar along the bottom of the roll area */
+body.look-field.tray-low .tray-acts { left: 6px; right: 6px; bottom: 6px; transform: none; justify-content: space-between; gap: 8px; }
+body.look-field.tray-low .tray-acts .btn { flex: 0 1 46%; min-height: 58px; justify-content: center; }
+
+/* buttons, retro panel style (user's reference): dark navy plate, thin steel rim, pixel font */
+body.look-field :is(.board .controls .btn, .tray-acts .btn, .sh-acts .btn, .roll-big) {
+  background: linear-gradient(180deg, #1a2030, #0d1018) !important; border: 3px solid #3b4560 !important; border-image: none !important; border-radius: 5px !important;
+  box-shadow: inset 0 0 0 2px #070910, 0 3px 0 #04050a, 0 6px 14px #000a !important;
+  font: 400 clamp(13px, 3.6vw, 17px)/1.05 'Pixelify Sans', var(--font-display) !important; letter-spacing: .3px; text-transform: none;
+  color: #eee4c8 !important; text-shadow: 0 2px 0 #000 !important; animation: none;
+}
+body.look-field :is(.board .controls .btn.primary, .tray-acts .btn.primary, .roll-big) { border-color: #c9902e !important; color: #ffd76e !important; }
+body.look-field :is(.board .controls .btn, .tray-acts .btn, .roll-big):disabled { opacity: .4; filter: grayscale(.6); }
+body.look-field :is(.board .controls .btn, .tray-acts .btn, .roll-big):not(:disabled):active { transform: translateY(2px); box-shadow: inset 0 0 0 2px #070910, 0 1px 0 #04050a !important; }
+body.look-field .tray-lineup .roll-big:not(:disabled):active { transform: translate(-50%, -50%) translateY(2px); }
+body.look-field .roll-big { font-size: clamp(18px, 5.4vw, 26px) !important; padding: 12px 22px; }
+body.look-field .tray-acts .btn { font-size: clamp(16px, 4.8vw, 22px) !important; gap: 10px; }
+body.look-field .tray-acts .btn .px { width: 26px; height: 26px; }
+body.look-field .tray-acts .sh-l { display: flex; flex-direction: column; align-items: flex-start; line-height: 1; }
+body.look-field .tray-acts .sh-l small { font-size: .8em; color: #aab3c8; margin-top: 3px; }
+body.look-field .board .controls .btn img.px, body.look-field .board .controls .btn svg { filter: drop-shadow(0 2px 0 #000); }
+body.look-field .board .controls .btn:is(.cb-fight, .cb-items, .cb-settings) { aspect-ratio: auto; flex-direction: column; gap: 4px; min-height: 58px; }
+body.look-field .board .controls .btn:is(.cb-fight, .cb-items, .cb-settings) > :is(.px, .cb-t) { display: block; }
+body.look-field .board .controls .btn .px { width: 24px; height: 24px; }
+body.look-field .board .controls .btn.cb-fight { min-height: 84px; }
+/* the dice never land under the Reroll / Done Rolling bar: the tray's floor stops above it */
+body.look-field.fight-on.tray-low .tray-box { padding-bottom: 72px; box-sizing: border-box; }
+body.look-field.fight-on .field { --fit: calc((100dvh - 230px) * 0.44); }

@@ -1320,7 +1320,7 @@ function retarget() {
 
 // Monsters go first: they throw and declare who they'll hit. Then you roll.
 function startTurn() {
-  state.phase = 'intent';
+  state.phase = 'intent'; state.ourRoll = false;
   state.rerolls = REROLLS_PER_TURN;
   state.pawnsRolled = false;
   state.selected = null; state.moving = null;
@@ -1350,7 +1350,12 @@ function startTurn() {
     }
   }
   const shields = () => { // a rolled Shield goes up at once, so it protects them during your turn
-    for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Heal')) m.intent.allyId = foeShieldTarget(m).id; // who it'll patch up
+    for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Heal')) { // heals land at once too (user, v118)
+      const to = foeShieldTarget(m), healed = Math.min(m.intent.roll.value, to.maxHp - to.hp);
+      to.hp += healed; m.intent.allyId = to.id; m.intent.done = true;
+      if (!INSTANT) flash(to.id, 'is-confused');
+      log(`${m.label} ${m.name} heals ${to === m ? 'itself' : to.label + ' ' + to.name} for ${healed}.`);
+    }
     for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Shield')) {
       const to = foeShieldTarget(m); to.shield = (to.shield || 0) + m.intent.roll.value; m.intent.allyId = to.id;
       log(`${m.label} ${m.name} shields ${to === m ? 'itself' : to.label + ' ' + to.name} for ${m.intent.roll.value}.`);
@@ -1367,6 +1372,7 @@ function startTurn() {
 // (heroes can reroll after). No pawns: one press throws the heroes.
 function rollParty() {
   if (state.rolling) return;
+  state.ourRoll = true; // the field moves up and our dice roll at the bottom
   feelRoll();
   state.undo = [];
   state.warn = null;
@@ -2442,6 +2448,7 @@ async function endTurn() {
       if (!INSTANT) { livingMonsters().forEach(x => flash(x.id, 'is-confused')); Sfx.reveal && Sfx.reveal(false); render(); await pause(500); }
       continue;
     }
+    if (roll.action === 'Heal' && m.intent.done) continue; // already healed right after the roll
     if (roll.action === 'Heal') {
       const to = state.monsters.find(x => x.id === m.intent.allyId && x.hp > 0) || foeShieldTarget(m);
       const healed = Math.min(roll.value, to.maxHp - to.hp); to.hp += healed;
@@ -3560,7 +3567,7 @@ function controlsFor() {
   }
   if (state.phase === 'rolling') {
     return `
-      <p class="hint">Tap a die or a hero to keep it. Reroll the rest, or Stay.</p>
+      <p class="hint">Tap a die or a hero to keep it. Reroll the rest, or Done Rolling.</p>
       <div class="btns">
         ${itemsBtn()}
       </div>`;
@@ -3844,7 +3851,7 @@ function sideHeroUpdate() {
   el.dataset.n = stars.length;
   const acts = $('trayActs');
   const html = state.screen === 'battle' && state.phase === 'rolling' && !state.rolling && !state.using
-    ? `<button class="btn sh-reroll" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>${icon('die')}Reroll <span class="pill">${state.rerolls}</span></button><button class="btn primary sh-stay" data-action="done">${icon('swords')}Stay</button>` : '';
+    ? `<button class="btn sh-reroll" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>${icon('die')}<span class="sh-l">Reroll<small>${state.rerolls}/${Math.max(REROLLS_PER_TURN, state.rerolls)}</small></span></button><button class="btn primary sh-stay" data-action="done">${icon('swords')}<span class="sh-l">Done Rolling</span></button>` : '';
   if (acts && acts._html !== html) { acts.innerHTML = html; acts._html = html; }
 }
 // The hero panel under a screen x (the panels sit behind the dice canvas).
@@ -3896,11 +3903,11 @@ function render() {
   if (state.screen === 'battle') { sweepCommanders(); applyPassives(); noteDeaths(); } // backup: whoever's commander fell goes with them
   if (!(drag && drag.ghost)) dropGhosts(); // a dragged card can never outlive its drag
   document.body.dataset.screen = state.screen;
-  applyFightLook();
   document.body.dataset.bg = (actNow() || {}).bg || '';
   document.body.classList.toggle('spot-on', !!state.spot);
   // In a fight the street panorama slides up to a thin HUD strip (room for both 3x3 boards); it comes back when the fight ends (user, v109).
   document.body.classList.toggle('fight-on', state.screen === 'battle' && !['won', 'lost', 'reward', 'choose', 'formation'].includes(state.phase));
+  applyFightLook();
   document.body.classList.toggle('has-pick', state.phase === 'assign' && !!state.selected);
   if (state.screen === 'battle' || state.screen === 'map') {
     $('top').innerHTML = hudHtml();
@@ -4809,6 +4816,28 @@ function applyFightLook() {
   const on = fightLook() === 'field';
   document.body.classList.toggle('look-field', on);
   if (!on) return;
+  fieldLayout();
   const p = fightBgPath();
   if (p !== fightBgNow) { fightBgNow = p; document.documentElement.style.setProperty('--fight-bg', `url(${art(p)})`); }
+}
+
+// v118 (user): the street strip goes away in a fight. While the monsters roll, their dice tumble in the middle
+// (enemy grid / tray / party). For our roll the party moves up under the enemies and the dice roll at the
+// bottom, in the space that opens. The grids glide between the two (FLIP), never jump.
+function fieldLayout() {
+  const fight = state.screen === 'battle' && document.body.classList.contains('fight-on');
+  const mid = fight && state.phase === 'intent' && state.rolling && !state.ourRoll;
+  const low = fight && !mid;
+  const b = document.body;
+  if (b.classList.contains('tray-low') === low && b.classList.contains('tray-mid') === mid) return;
+  const els = [...document.querySelectorAll('#monsters, #party, #trayBox, .board > .controls')];
+  const before = els.map(e => e.getBoundingClientRect());
+  b.classList.toggle('tray-low', low); b.classList.toggle('tray-mid', mid);
+  if (reduced() || !fight) return;
+  els.forEach((e, i) => {
+    const a = before[i], z = e.getBoundingClientRect();
+    const dx = a.left - z.left, dy = a.top - z.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    e.animate([{ transform: `translate3d(${dx}px,${dy}px,0)` }, { transform: 'translate3d(0,0,0)' }], { duration: 520, easing: 'cubic-bezier(.25,.9,.3,1)' });
+  });
 }
