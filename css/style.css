@@ -3211,3 +3211,26 @@ body.look-field :is(.monster, .board .party) .pf-wrap { --pw: min(44cqw, calc(10
 body.look-field :is(.tk-name, .board .party .h-name) { font-size: clamp(10px, 11.5cqw, 16px) !important; }
 body.look-field :is(.monster, .board .party) .pf-wrap { --pw: min(44cqw, calc(100cqh - 46px)); }
 body.look-field :is(.monster, .board .party) .hearts { --hs: clamp(6px, calc(84cqw / max(6, var(--hn, 5))), 10px); }
+
+/* ===== v123: our slabs use the same proportions as the enemies' (sizes measured on the slab itself) ===== */
+body.look-field .board .party .slot.hero { container-type: normal; }
+body.look-field .board .party .slot.hero .h-body { container-type: size; }
+/* big HP: heart + segmented bar (1 segment per HP, tick every 5) + number */
+body.look-field .hearts.is-bar { display: flex !important; flex-wrap: nowrap; align-items: center; gap: 3px; width: 88%; max-width: 88% !important; --hs: 10px; }
+body.look-field .hearts.is-bar > .ht { flex: none; width: 10px; height: 9px; }
+.hb-track { flex: 1 1 auto; display: flex; height: 7px; background: #120c0a; box-shadow: 0 0 0 1px #000, 0 0 0 2px #6b5d4a; }
+.hb { flex: 1 1 0; min-width: 0; background: #3a1d1a; }
+.hb.s-f { background: linear-gradient(#ff6a5a, #d0281e 60%, #9a1812); }
+.hb.s-t { background: linear-gradient(#ffc06a, #f08a22); animation: threat-glow .9s ease-in-out infinite alternate; }
+.hb.s-p { background: linear-gradient(#a6ff6a, #4cc22a); }
+.hb.s-b { background: linear-gradient(#ffd25a, #ff7a1a); }
+.hb.s-e { background: #2a1512; }
+.hb.is-sh.s-f { background: linear-gradient(#e8ecf2, #9aa4b2); }
+.hb.is-sh.s-t { background: linear-gradient(#ffc06a, #f08a22); }
+.hb.k5 { box-shadow: inset -1px 0 0 #000a; }
+.hb-num { flex: none; font: 700 11px/1 'Pixelify Sans', var(--font-display); color: #fff; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+.hb-num small { font-size: 9px; color: #d8dde6; margin-left: 1px; }
+.hearts.is-bar.is-low .hb-num { color: #ff7a6a; }
+body.look-field :is(.monster, .board .party) .pf-wrap { --pw: min(42cqw, calc(100cqh - 36px)); }
+body.look-field :is(.monster, .slot.hero .h-body) { justify-content: center; gap: 2px; padding-top: 2px !important; padding-bottom: 3px !important; }
+body.look-field :is(.monster, .board .party) .hearts { margin-top: 2px !important; }
