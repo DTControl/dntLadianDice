@@ -2987,17 +2987,12 @@ function hearts(hp, max, o = {}) {
   let out = '';
   const sh = Math.max(0, o.shield || 0), used = Math.min(sh, o.shieldThreat || 0);
   const sHalf = p => p <= used ? 't' : 'f';
-  for (let i = 0; i < Math.ceil(sh / 2); i++) {
-    const a = 2 * i + 1, b = 2 * i + 2;
-    out += `<i class="ht sh l-${sHalf(a)} r-${b > sh ? 'x' : sHalf(b)}${b > sh ? ' is-half' : ''}${o.warded ? ' is-warded' : ''}"></i>`;
-  }
-  for (let i = 0; i < Math.ceil(max / 2); i++) {
-    const a = 2 * i + 1, b = 2 * i + 2;
-    out += `<i class="ht l-${half(a)} r-${b > max ? 'x' : half(b)}${b > max ? ' is-half' : ''}"></i>`;
-  }
+  // one heart = one HP (user, v120; it was 2 HP per heart with halves)
+  for (let p = 1; p <= sh; p++) out += `<i class="ht sh l-${sHalf(p)} r-${sHalf(p)}${o.warded ? ' is-warded' : ''}"></i>`;
+  for (let p = 1; p <= max; p++) out += `<i class="ht l-${half(p)} r-${half(p)}"></i>`;
   const low = n > 0 && n <= Math.max(2, Math.ceil(max / 4));
   const tip = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.burn ? `, ${o.burn} will burn away` : ''}${o.poison ? `, ${o.poison} to the gas` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
-  const width = max / 2 + sh / 2 + (sh ? 0.3 : 0); // in hearts, so the row can size its hearts to fit the token
+  const all = max + sh, width = all <= 10 ? all + (sh ? 0.3 : 0) : Math.ceil(all / Math.ceil(all / 10)); // rows of 10 at most, evenly split // in hearts, so the row can size its hearts to fit the token
   return `<div class="hearts${low ? ' is-low' : ''}${n === 0 ? ' is-zero' : ''}${o.threat ? ' is-threat' : ''}" style="--hn:${Math.max(3, width).toFixed(1)}" title="${tip}" aria-label="${tip}">${out}</div>`;
 }
 
@@ -3098,7 +3093,7 @@ function monsterHtml(m) {
     : `<div class="die badge ${dead ? 'is-empty' : 'is-pending'}" data-die="${m.id}">${state.phase === 'formation' || dead ? '' : '·'}</div>`;
   return `
     <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
-            data-action="hit" data-id="${m.id}" ${canHit ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
+            data-action="${canHit ? 'hit' : 'foeCard'}" data-id="${m.id}" ${canHit || (!state.rolling && foeViewDef(m.name)) ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
       ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
       ${hearts(m.hp, m.maxHp, { shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m) + (m.tox || 0)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 })}
@@ -4619,12 +4614,13 @@ window.addEventListener('pointerup', () => {
 });
 
 $app.addEventListener('click', e => {
+  if (performance.now() - longPressAt < 500) { e.stopPropagation(); return; } // the long press already opened the card
   if (performance.now() - dragEndAt < 400 && e.target.closest('[data-cell]')) return; // the end of a drag isn't a tap
   const el = e.target.closest('[data-action], [data-stop]');
   if (!el || el.disabled || el.hasAttribute('data-stop')) return; // taps inside the bag panel don't close it
   const id = el.dataset.id;
   if (placingOn() && !['placeHere', 'placeKeep', 'placeTrash', 'card', 'closeCard', 'side', 'artOnly', 'settings', 'closeSettings'].includes(el.dataset.action)) return; // place the newcomer first
-  if (state.anim || state.phase === 'enemy') { if (!['card', 'closeCard', 'side', 'title'].includes(el.dataset.action)) return; }
+  if (state.anim || state.phase === 'enemy') { if (!['card', 'foeCard', 'closeCard', 'side', 'title'].includes(el.dataset.action)) return; }
   state.hits = {}; state.heals = {}; // old damage numbers shouldn't replay on every tap
   switch (el.dataset.action) {
     case 'swap': return swapRow(id);
@@ -4732,7 +4728,7 @@ try {
   const R = document.documentElement.style, B = f => `url(${art('art/battle/' + f)})`;
   [['--wood-bg', 'wood_background.jpg'], ['--board-frame', 'board_frame.png'], ['--tray-art', 'dice_tray.png'], ['--palisade', 'palisade.png'],
    ['--hills', 'backline_hills.png'], ['--btn-blank', 'button_blank.png'], ['--btn-fight', 'fight.png'], ['--btn-items', 'items.png'],
-   ['--btn-settings', 'settings.png'], ['--col-frame', 'column_frame.png'], ['--tok-frame', 'token_frame.png'], ['--die-slot', 'dice_slot_empty.png']]
+   ['--btn-settings', 'settings.png'], ['--col-frame', 'column_frame.png'], ['--cell-px', 'cell_px.png'], ['--tok-frame', 'token_frame.png'], ['--die-slot', 'dice_slot_empty.png']]
     .forEach(([k, f]) => R.setProperty(k, B(f)));
   for (let i = 1; i <= 6; i++) R.setProperty('--g' + i, B(`grass_tile_${i}.png`));
 } catch (e) {}
@@ -4872,3 +4868,24 @@ function fieldBarHtml() {
   } else main = `<button class="btn" disabled>${icon('boot')}Move</button><button class="btn" disabled>↶ Undo</button><button class="btn primary" disabled>${icon('swords')}End turn</button>`;
   return `${corner}<div class="btns fbar">${main}</div>`;
 }
+
+// Long press on anyone on the board opens their card (dice + what each face does), whatever a tap would do (user, v120).
+var longPressAt = -1e9;
+(() => {
+  let t = null, x0 = 0, y0 = 0;
+  const cancel = () => { if (t) clearTimeout(t); t = null; };
+  $app.addEventListener('pointerdown', e => {
+    if (state.screen !== 'battle' || state.phase === 'formation') return;
+    const u = e.target.closest('.monster[data-id], .slot.hero[data-unit]'); if (!u) return;
+    x0 = e.clientX; y0 = e.clientY; cancel();
+    t = setTimeout(() => {
+      t = null; longPressAt = performance.now();
+      if (u.classList.contains('monster')) { const m = state.monsters.find(x => x.id === u.dataset.id); if (m && foeViewDef(m.name)) state.ui = { foe: m.id }; }
+      else state.ui = { card: u.dataset.unit };
+      if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {}
+      render();
+    }, 480);
+  });
+  $app.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 9) cancel(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => $app.addEventListener(k, cancel));
+})();

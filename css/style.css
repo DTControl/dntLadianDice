@@ -3063,3 +3063,42 @@ body.look-field.tray-low :is(.side-hero, .tray-lineup .lineup-cards) {
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 88%, transparent 100%);
           mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 88%, transparent 100%);
 }
+
+/* ===== v120 (user): board tokens with more charm. Retro, clear, minimal. ===== */
+/* pixel grid: dotted edges, bright L corners, never a plain line */
+body.look-field :is(.eb-cell, .board .party .row > *) { box-shadow: none !important; background-color: transparent !important; }
+body.look-field :is(.eb-cell, .board .party .row > *)::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  border: 15px solid transparent; border-image: var(--cell-px) 15 fill / 15px round; image-rendering: pixelated;
+}
+body.look-field :is(.eb-cell, .board .party .row > *) > * { position: relative; z-index: 1; }
+/* no little "i": tap someone with nothing else to do (or long-press anyone) to open their card */
+body.look-field .board :is(.info-btn, .foe-info) { display: none !important; }
+/* names: small pixel type, black outline */
+body.look-field :is(.tk-name, .board .party .h-name) {
+  font: 400 clamp(9px, 11cqw, 13px)/1 'Pixelify Sans', var(--font-display) !important; text-transform: none; letter-spacing: .2px;
+  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000 !important; margin-bottom: 3px;
+}
+/* standees: the portrait stands on the ground, tilted back a little, on a dark base with a shadow, and breathes */
+body.look-field :is(.monster, .slot.hero):not(.is-phasing) .pf-wrap {
+  transform-origin: 50% 100%; transform: perspective(260px) rotateX(14deg);
+  animation: standee-idle 3.2s ease-in-out infinite; animation-delay: calc(var(--sd, 0) * -1s); will-change: transform;
+}
+@keyframes standee-idle { 0%, 100% { transform: perspective(260px) rotateX(14deg) translateY(0); } 50% { transform: perspective(260px) rotateX(11deg) translateY(-2px); } }
+body.look-field :is(.monster, .slot.hero) .pf-wrap > .portrait {
+  border-radius: 0 !important;
+  box-shadow: 0 0 0 2px #0b0705, 0 0 0 4px var(--ring, #e8d49a), 0 0 0 6px #0b0705, 0 7px 0 2px #20140b, 0 9px 0 2px #0b0705 !important;
+}
+body.look-field .slot.hero.is-pawn .pf-wrap > .portrait { --ring: #9fb0c0; }
+body.look-field :is(.monster, .slot.hero .h-body) { background: radial-gradient(ellipse 30% 7% at 50% 76%, #000a, #0000 100%) no-repeat !important; }
+body.look-field :is(.monster:not(:disabled), .slot.hero .h-body:not(:disabled)):active .pf-wrap { animation: none; transform: perspective(260px) rotateX(6deg) translateY(-5px); transition: transform .12s; }
+/* hearts: one per HP, sitting on the ground in front of the standee, no dark bar behind them */
+body.look-field :is(.monster, .board .party) .hearts {
+  background: none !important; box-shadow: none !important; border-radius: 0; padding: 0; margin-top: 7px; gap: 1px; justify-content: center; max-width: 92%;
+  --hs: clamp(5px, calc(76cqw / max(6, var(--hn, 5))), 11px); max-width: calc(var(--hn, 5) * (var(--hs) + 1px) + 1px); filter: drop-shadow(0 1px 0 #000) drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000);
+}
+/* the A / B letters that tie arrows to intents: small pixel chips */
+body.look-field :is(.tk-label, .aim-tag b) { font: 400 11px/1 'Pixelify Sans', var(--font-display) !important; border-radius: 0 !important; box-shadow: 0 0 0 1px #000, 0 2px 0 #000 !important; }
+@media (prefers-reduced-motion: reduce) { body.look-field :is(.monster, .slot.hero) .pf-wrap { animation: none; } }
+body.look-field :is(.monster, .board .party) .pf-wrap { --pf: min(62cqw, 44cqh); }
+body.look-field :is(.monster, .board .party) .hearts { margin-top: 6px; }
