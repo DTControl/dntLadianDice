@@ -3032,3 +3032,34 @@ body.look-field .board .controls .btn.cb-fight { min-height: 84px; }
 /* the dice never land under the Reroll / Done Rolling bar: the tray's floor stops above it */
 body.look-field.fight-on.tray-low .tray-box { padding-bottom: 72px; box-sizing: border-box; }
 body.look-field.fight-on .field { --fit: calc((100dvh - 230px) * 0.44); }
+
+/* ===== v119 (user): whole screen for the fight. No side menu, no tip line, one button bar at the very bottom. ===== */
+body.look-field.fight-on .board { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mon" "tray" "party" "ctl"; grid-template-rows: auto minmax(140px, 1fr) auto auto; row-gap: 6px; position: relative; }
+body.look-field.fight-on.tray-low .board { grid-template-areas: "mon" "party" "tray" "ctl"; grid-template-rows: auto auto minmax(160px, 1fr) auto; }
+body.look-field.fight-on .hint-bar { display: none; }
+body.look-field.fight-on .tray-acts, body.look-field.fight-on .tray-lineup .roll-big { display: none !important; }
+body.look-field.fight-on.tray-low .tray-box { padding-bottom: 0; }
+/* the grids use the full width; their cells flatten a little so both boards + the roll area fit the height */
+body.look-field.fight-on .field > .monsters, body.look-field.fight-on .field > .party { width: 100%; }
+body.look-field.fight-on :is(.eb-cell, .board .party .row > *) { aspect-ratio: auto !important; height: clamp(64px, calc((100dvh - 330px) / 6), 140px); }
+/* the bar */
+body.look-field.fight-on .board > .controls { grid-area: ctl; position: static; min-height: 0; padding: 0 0 max(6px, env(safe-area-inset-bottom, 0px)); border: 0; background: none; border-radius: 0; }
+body.look-field.fight-on .board > .controls .hint { display: none; }
+body.look-field.fight-on .fbar { display: flex; flex-direction: row; gap: 8px; height: auto; }
+body.look-field.fight-on .fbar .btn { flex: 1 1 0; min-height: 60px; flex-direction: row; justify-content: center; gap: 8px; font-size: clamp(14px, 4.4vw, 20px) !important; padding: 6px 8px; }
+body.look-field.fight-on .fbar .btn .px { width: 24px; height: 24px; }
+body.look-field .fbar .sh-l { display: flex; flex-direction: column; align-items: flex-start; line-height: 1; }
+body.look-field .fbar .sh-l small { font-size: .78em; color: #aab3c8; margin-top: 3px; }
+body.look-field.fight-on .fbar .btn.fb-roll:not(:disabled) { border-color: #c9902e !important; color: #ffd76e !important; }
+body.look-field.fight-on .fbar .btn.is-on { border-color: #7fd0ff !important; }
+/* Auto, dev skull, Settings: small icons in the top corner of the field */
+body.look-field.fight-on .fc-corner { position: absolute; top: 2px; right: 2px; z-index: 12; display: flex; gap: 5px; }
+body.look-field.fight-on .fc-corner .btn { min-height: 0 !important; width: auto; height: 34px; padding: 0 8px !important; font-size: 13px !important; flex-direction: row !important; aspect-ratio: auto; }
+body.look-field.fight-on .fc-corner .btn .cb-t { display: none !important; }
+body.look-field.fight-on .fc-corner .btn .px { width: 18px; height: 18px; }
+/* the rolling heroes fill the whole roll area, softly see-through and fading at the edges */
+body.look-field.tray-low :is(.side-hero, .tray-lineup .lineup-cards) {
+  opacity: .82;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 88%, transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 88%, transparent 100%);
+}

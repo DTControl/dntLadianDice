@@ -3538,6 +3538,7 @@ function devKill() {
 }
 function controlsHtml() {
   if (placingOn() && state.screen === 'battle') return placeControlsHtml();
+  if (fieldBarOn()) return fieldBarHtml();
   const out = controlsFor().replace('<div class="btns">', '<div class="btns">' + autoBtn());
   const skull = devKillOk() ? `<button class="btn dev-kill" data-action="devKill" title="Dev: kill every enemy" aria-label="Kill every enemy">${icon('skull')}</button>` : ''; // the user's explore button (v111)
   return out.includes('<div class="btns">') ? out.replace(/<\/div>\s*$/, skull + settingsBtn() + '</div>') : out + `<div class="btns">${state.screen === 'map' ? itemsBtn() : ''}${skull}${settingsBtn()}</div>`;
@@ -4840,4 +4841,34 @@ function fieldLayout() {
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
     e.animate([{ transform: `translate3d(${dx}px,${dy}px,0)` }, { transform: 'translate3d(0,0,0)' }], { duration: 520, easing: 'cubic-bezier(.25,.9,.3,1)' });
   });
+  // the arrows and AoE boxes are drawn from where the squares are: hide them while the grids glide, redraw after
+  const aims = $('aims'); if (aims) { aims.style.opacity = '0'; setTimeout(() => { drawAims(); aims.style.transition = 'opacity .2s'; aims.style.opacity = ''; }, 540); }
+}
+
+// v119 (user): in the open-field look the fight has no side menu and no tip line. One bar of big buttons sits at
+// the very bottom from the start of the turn: Roll / Reroll on the left, Done Rolling on the right, then Move,
+// Undo and End turn once the dice are out. Auto, the dev skull and Settings shrink to icons in the top corner.
+function fieldBarOn() {
+  return fightLook() === 'field' && state.screen === 'battle' && !['formation', 'won', 'lost', 'reward', 'choose', 'victory'].includes(state.phase);
+}
+function fieldBarHtml() {
+  const skull = devKillOk() ? `<button class="btn dev-kill" data-action="devKill" title="Dev: kill every enemy" aria-label="Kill every enemy">${icon('skull')}</button>` : '';
+  const corner = `<div class="fc-corner">${autoBtn()}${skull}${settingsBtn()}</div>`;
+  const rr = `<span class="sh-l">Reroll<small>${state.rerolls}/${Math.max(REROLLS_PER_TURN, state.rerolls)}</small></span>`;
+  const done = on => `<button class="btn primary" data-action="done" ${on ? '' : 'disabled'}>${icon('swords')}<span class="sh-l">Done Rolling</span></button>`;
+  let main = '';
+  if (state.using) main = `<button class="btn" data-action="cancel">Cancel</button>`;
+  else if (state.phase === 'intent' && !state.rolling) {
+    const stars = livingHeroes().filter(h => !h.pawn && !h.charmed), hasPawns = livingHeroes().some(h => h.pawn);
+    const label = !stars.length || !hasPawns ? 'Roll' : state.pawnsRolled ? 'Roll heroes' : 'Roll pawns';
+    main = `<button class="btn fb-roll" data-action="roll">${icon('die')}<span class="sh-l">${label}</span></button>${done(false)}`;
+  } else if (state.rolling || state.phase === 'intent') main = `<button class="btn" disabled>${icon('die')}${rr}</button>${done(false)}`;
+  else if (state.phase === 'rolling') main = `<button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>${icon('die')}${rr}</button>${done(true)}`;
+  else if (state.phase === 'assign') {
+    const h = hero(state.selected), left = livingHeroes().filter(usable).length;
+    main = `<button class="btn ${state.moving ? 'is-on' : ''}" data-action="move" ${h && canMoveNow(h) ? '' : 'disabled'}>${icon('boot')}Move</button>
+      <button class="btn" data-action="undo" ${h || state.undo.length ? '' : 'disabled'}>↶ Undo</button>
+      <button class="btn primary ${left ? '' : 'is-pulse'}" data-action="end">${icon('swords')}End turn</button>`;
+  } else main = `<button class="btn" disabled>${icon('boot')}Move</button><button class="btn" disabled>↶ Undo</button><button class="btn primary" disabled>${icon('swords')}End turn</button>`;
+  return `${corner}<div class="btns fbar">${main}</div>`;
 }
