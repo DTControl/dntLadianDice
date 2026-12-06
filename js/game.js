@@ -3896,6 +3896,7 @@ function render() {
   if (state.screen === 'battle') { sweepCommanders(); applyPassives(); noteDeaths(); } // backup: whoever's commander fell goes with them
   if (!(drag && drag.ghost)) dropGhosts(); // a dragged card can never outlive its drag
   document.body.dataset.screen = state.screen;
+  applyFightLook();
   document.body.dataset.bg = (actNow() || {}).bg || '';
   document.body.classList.toggle('spot-on', !!state.spot);
   // In a fight the street panorama slides up to a thin HUD strip (room for both 3x3 boards); it comes back when the fight ends (user, v109).
@@ -4315,6 +4316,7 @@ function screenHtml() {
     return `<div class="sub-screen"><h2 class="sub-title">Settings</h2>
       <div class="setting frame-sm"><span>Dice speed</span><button class="btn small" data-action="speed">${Tray.speedLabel()}</button></div>
       <div class="setting frame-sm"><span>Sound</span><button class="btn small" data-action="sound">${Sfx.on ? 'On' : 'Off'}</button></div>
+      <div class="setting frame-sm"><span>Fight look</span><button class="btn small" data-action="fightLook">${fightLook() === 'field' ? 'Open field' : 'Old table'}</button></div>
       <div class="setting frame-sm"><span>Saved run</span><button class="btn small" data-action="erase" ${hasSave() ? '' : 'disabled'}>Erase</button></div>
       <button class="btn" data-action="back">Back</button></div>`;
   }
@@ -4644,6 +4646,7 @@ $app.addEventListener('click', e => {
     case 'auto': return Bot.toggle();
     case 'hire': return hire();
     case 'sound': Sfx.toggle(); return render();
+    case 'fightLook': try { localStorage.setItem('ld-fightlook', fightLook() === 'field' ? 'table' : 'field'); } catch (e) {} return render();
     case 'hit': return hitMonster(id);
     case 'hitCharm': return hitCharmed(id);
     case 'hitcol': return hitColumn(id);
@@ -4790,4 +4793,22 @@ function canonSeen() {
   const c = canonLoad();
   for (const t of TEAMS) if (c.found[t.id]) c.seen[t.id] = [...c.found[t.id]];
   canonStore(c);
+}
+
+// ---------- fight look (user, v117) ----------
+// "Open field": no wooden table, no framed grids or tray. One continuous picture for the fight or the act
+// sits behind everything and the dice roll straight on it. The old table stays one tap away in Settings.
+function fightLook() { try { return localStorage.getItem('ld-fightlook') || 'field'; } catch (e) { return 'field'; } }
+function fightBgPath() {
+  if (state.arena || state.fightKind === 'arena') return 'art/places/arena.jpg';
+  const own = `art/battle/field_act${state.act || 1}.jpg`;
+  return ART_DATA[own] ? own : 'art/battle/field_act1.jpg';
+}
+var fightBgNow = ''; // var: render() runs before this line
+function applyFightLook() {
+  const on = fightLook() === 'field';
+  document.body.classList.toggle('look-field', on);
+  if (!on) return;
+  const p = fightBgPath();
+  if (p !== fightBgNow) { fightBgNow = p; document.documentElement.style.setProperty('--fight-bg', `url(${art(p)})`); }
 }

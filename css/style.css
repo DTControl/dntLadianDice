@@ -2964,3 +2964,30 @@ body.fight-on .hud-route { opacity: 0; transition: opacity .3s; pointer-events: 
 /* six drawers fit a phone (v116) */
 .drawers .col-tab { min-width: 0; font-size: clamp(10px, 2.9vw, 16px); letter-spacing: 0; }
 .drawers .col-tab span { max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+
+/* ===== v117 "open field" fight look (user): no wooden table, one continuous fight picture, dice roll straight on it.
+   Everything is scoped to body.look-field, so Settings > Fight look > Old table brings the old board back untouched. ===== */
+body.look-field #app { background: linear-gradient(#00000026, #00000026), var(--fight-bg, none) center top / cover no-repeat, #0c1408; }
+body.look-field .monsters, body.look-field .board .party { border: 0 !important; border-image: none !important; background: none !important; box-shadow: none !important; padding: 0; }
+body.look-field .monsters::before, body.look-field .monsters::after { display: none; }
+body.look-field .eb-cell, body.look-field .board .party .row > * {
+  background-image: none !important; background-color: #0000001a;
+  box-shadow: inset 0 0 0 1px #ffffff24; image-rendering: auto;
+}
+body.look-field .eb-row + .eb-row .eb-cell, body.look-field .board .party .row-wrap + .row-wrap .row > * { }
+body.look-field .tray-box, body.look-field .tray { border: 0 !important; border-image: none !important; background: none !important; box-shadow: none !important; }
+body.look-field .tray-box { margin: 0 -10px; }
+body.look-field .tray.is-settled::after { box-shadow: none; }
+body.look-field .tray-box.is-flash, body.look-field .tray.is-flash { animation: none; }
+body.look-field .board .controls { border: 0 !important; border-image: none !important; background: #0000004d; border-radius: 8px; }
+body.look-field .hint-bar { text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+/* the art of whoever rolls fades into the field instead of sitting in a hard box */
+body.look-field .side-hero, body.look-field .tray-lineup .lineup-cards {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+}
+body.look-field .side-hero .sh-fig::before { box-shadow: none; }
+/* PC: the space beside the phone-width column shows the same picture, dimmed, instead of the wood */
+@media (min-width: 700px) {
+  body.look-field:is([data-screen="battle"], [data-screen="map"])::before { background: #070b05 var(--fight-bg, none) center / cover; filter: blur(10px) brightness(.45) saturate(.85); }
+}
