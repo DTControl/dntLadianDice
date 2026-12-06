@@ -3092,7 +3092,7 @@ function monsterHtml(m) {
       : `<div class="die badge m-die" data-die="${m.id}">${m.intent.roll.value}</div>`)
     : `<div class="die badge ${dead ? 'is-empty' : 'is-pending'}" data-die="${m.id}">${state.phase === 'formation' || dead ? '' : '·'}</div>`;
   return `
-    <button class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
+    <button style="--nc:${MONSTER_COLORS[m.type] || '#ffb0a0'};${stoneOff(m.id)}" class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="${canHit ? 'hit' : 'foeCard'}" data-id="${m.id}" ${canHit || (!state.rolling && foeViewDef(m.name)) ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
       ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
@@ -3241,7 +3241,7 @@ function heroHtml(h) {
   else if (assign) { action = 'tap'; enabled = targeting || canMoveNow(h); }
   if (!enabled && !busy) { action = 'card'; enabled = true; } // nothing to do with this one: a tap opens their card
   return `
-    <div class="${cls}" ${drag} data-unit="${h.id}">
+    <div class="${cls}" ${drag} data-unit="${h.id}" style="--nc:${(HEROES[h.hero] || {}).color || '#f3e7c8'};${stoneOff(h.id)}">
       <button class="h-body" data-action="${action}" data-id="${action === 'moveHere' ? `${h.row}:${h.pos}` : h.id}" ${enabled ? '' : 'disabled'}
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
         <div class="h-name">${h.nick || h.name}</div>
@@ -4728,7 +4728,7 @@ try {
   const R = document.documentElement.style, B = f => `url(${art('art/battle/' + f)})`;
   [['--wood-bg', 'wood_background.jpg'], ['--board-frame', 'board_frame.png'], ['--tray-art', 'dice_tray.png'], ['--palisade', 'palisade.png'],
    ['--hills', 'backline_hills.png'], ['--btn-blank', 'button_blank.png'], ['--btn-fight', 'fight.png'], ['--btn-items', 'items.png'],
-   ['--btn-settings', 'settings.png'], ['--col-frame', 'column_frame.png'], ['--cell-px', 'cell_px.png'], ['--tok-frame', 'token_frame.png'], ['--die-slot', 'dice_slot_empty.png']]
+   ['--btn-settings', 'settings.png'], ['--col-frame', 'column_frame.png'], ['--cell-px', 'cell_px.png'], ['--stone', 'stone.png'], ['--tok-frame', 'token_frame.png'], ['--die-slot', 'dice_slot_empty.png']]
     .forEach(([k, f]) => R.setProperty(k, B(f)));
   for (let i = 1; i <= 6; i++) R.setProperty('--g' + i, B(`grass_tile_${i}.png`));
 } catch (e) {}
@@ -4889,3 +4889,6 @@ var longPressAt = -1e9;
   $app.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 9) cancel(); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => $app.addEventListener(k, cancel));
 })();
+
+// each stone slab shows a different patch of the stone texture
+function stoneOff(id) { let k = 0; for (const c of String(id)) k = (k * 31 + c.charCodeAt(0)) % 9973; return `--sx:-${k % 96}px;--sy:-${(k * 7) % 96}px`; }
