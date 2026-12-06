@@ -1375,7 +1375,7 @@ function startTurn() {
       log(`${m.label} ${m.name} heals ${to === m ? 'itself' : to.label + ' ' + to.name} for ${healed}.`);
     }
     for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Shield')) {
-      const to = foeShieldTarget(m); to.shield = (to.shield || 0) + m.intent.roll.value; m.intent.allyId = to.id;
+      const to = foeShieldTarget(m); to.shield = (to.shield || 0) + m.intent.roll.value; m.intent.allyId = to.id; m.intent.done = true; // its die is spent (user, v127)
       log(`${m.label} ${m.name} shields ${to === m ? 'itself' : to.label + ' ' + to.name} for ${m.intent.roll.value}.`);
     }
   };
@@ -3009,7 +3009,7 @@ function hearts(hp, max, o = {}) {
   // a tick every 5, the same colours as the hearts) and the number (user, v123)
   // big pools on the board (user, v125): "(+N)" on the left in heart red, then the top of the HP, then the
   // shields on the right end. Damage eats from the right. A new shield pushes the row left and N grows.
-  if (o.board && max + sh > 10) {
+  if (o.board && Math.max(max, n + sh) > 10) {
     const C = 8, pts = [];
     for (let p = 1; p <= n; p++) pts.push(`<i class="ht l-${half(p)} r-${half(p)}"></i>`);
     for (let p = sh; p >= 1; p--) pts.push(`<i class="ht sh l-${sHalf(p)} r-${sHalf(p)}${o.warded ? ' is-warded' : ''}"></i>`);
@@ -3019,11 +3019,17 @@ function hearts(hp, max, o = {}) {
     return `<div class="hearts is-capped${n > 0 && n <= Math.max(2, Math.ceil(max / 4)) ? ' is-low' : ''}" style="--hn:${C + 2}" title="${tip2}" aria-label="${tip2}">${hidden ? `<b class="hp-more${hidThreat ? ' is-threat' : ''}">(+${hidden})</b>` : ''}${pts.slice(hidden).join('')}</div>`;
   }
   // one heart = one HP (user, v120; it was 2 HP per heart with halves)
-  for (let p = 1; p <= sh; p++) out += `<i class="ht sh l-${sHalf(p)} r-${sHalf(p)}${o.warded ? ' is-warded' : ''}"></i>`;
-  for (let p = 1; p <= max; p++) out += `<i class="ht l-${half(p)} r-${half(p)}"></i>`;
+  if (o.board) { // v127 (user): shields sit on top of the row right after the current HP, covering the empty hearts first; past the max they keep adding hearts
+    for (let p = 1; p <= n; p++) out += `<i class="ht l-${half(p)} r-${half(p)}"></i>`;
+    for (let p = sh; p >= 1; p--) out += `<i class="ht sh l-${sHalf(p)} r-${sHalf(p)}${o.warded ? ' is-warded' : ''}"></i>`;
+    for (let p = n + sh + 1; p <= max; p++) out += `<i class="ht l-e r-e"></i>`;
+  } else {
+    for (let p = 1; p <= sh; p++) out += `<i class="ht sh l-${sHalf(p)} r-${sHalf(p)}${o.warded ? ' is-warded' : ''}"></i>`;
+    for (let p = 1; p <= max; p++) out += `<i class="ht l-${half(p)} r-${half(p)}"></i>`;
+  }
   const low = n > 0 && n <= Math.max(2, Math.ceil(max / 4));
   const tip = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.burn ? `, ${o.burn} will burn away` : ''}${o.poison ? `, ${o.poison} to the gas` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
-  const all = max + sh, width = all <= 10 ? all + (sh ? 0.3 : 0) : Math.ceil(all / Math.ceil(all / 10)); // rows of 10 at most, evenly split // in hearts, so the row can size its hearts to fit the token
+  const all = o.board ? Math.max(max, n + sh) : max + sh, width = all <= 10 ? all + (sh ? 0.3 : 0) : Math.ceil(all / Math.ceil(all / 10)); // rows of 10 at most, evenly split // in hearts, so the row can size its hearts to fit the token
   return `<div class="hearts${low ? ' is-low' : ''}${n === 0 ? ' is-zero' : ''}${o.threat ? ' is-threat' : ''}" style="--hn:${Math.max(3, width).toFixed(1)}" title="${tip}" aria-label="${tip}">${out}</div>`;
 }
 
@@ -3119,7 +3125,7 @@ function monsterHtml(m) {
   const rally = m.intent && isFoeAttack(m.intent.roll) && rallyFor(m);
   const die = shown || cancelled(m)
     ? (fa
-      ? `<div class="die badge m-die face${rally ? ' is-rallied' : ''}" data-die="${m.id}"><img src="${art(fa)}" alt="${m.intent.roll.value}">${rally ? `<i class="m-rally">+${rally}</i>` : ''}</div>`
+      ? `<div class="die badge m-die face${rally ? ' is-rallied' : ''}${m.intent.done ? ' is-spent' : ''}" data-die="${m.id}"><img src="${art(fa)}" alt="${m.intent.roll.value}">${rally ? `<i class="m-rally">+${rally}</i>` : ''}</div>`
       : `<div class="die badge m-die" data-die="${m.id}">${m.intent.roll.value}</div>`)
     : `<div class="die badge ${dead ? 'is-empty' : 'is-pending'}" data-die="${m.id}">${state.phase === 'formation' || dead ? '' : '·'}</div>`;
   return `

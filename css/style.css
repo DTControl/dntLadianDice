@@ -3245,3 +3245,6 @@ body.look-field .hearts.is-capped { flex-wrap: nowrap !important; max-width: 96%
 body.look-field .side-hero:not([data-n="1"]):not([data-n="2"]) .sh-fig img {
   height: 160%; bottom: auto; top: clamp(-60%, calc(42% - var(--fy, .2) * 160%), 0%);
 }
+/* v127: a monster whose shield or heal already went up shows its die as used */
+.die.badge.m-die.is-spent { filter: grayscale(.75) brightness(.55); }
+.die.badge.m-die.is-spent::after { content: '✓'; position: absolute; right: 2px; top: 1px; font: 700 11px/1 'Pixelify Sans', sans-serif; color: #e8e0c8; text-shadow: 1px 1px 0 #000; }
