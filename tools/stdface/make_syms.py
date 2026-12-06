@@ -26,7 +26,7 @@ SPECS = {
     # ---- the user's standards ----
     'sword':    ('dundee/sword_2.png', 'light', 150, BODY, NUM + CORNERS, 12),
     'blank':    ('dundee/blank.png', 'near:(255,30,30)', 120, BODY, C4, 40),
-    'hammer':   ('balasar/colossus.png', 'near:(238,232,226)', 60, BODY, NUM, 20),
+    'hammer':   ('balasar/colossus.png', 'notred', 110, BODY, NUM + C4, 40),
     'bow':      ('foe/bow_2.png', 'light', 170, BODY, NUM + CORNERS, 12),
     'bolt':     ('zaza/bolt_2.png', 'near:(140,232,120)', 30, BODY, NUM + CORNERS, 12),
     'heal':     ('zaza/heal_2.png', 'near:(120,205,110)', 80, BODY, NUM + CORNERS, 12),
@@ -39,7 +39,7 @@ SPECS = {
     'cleave':   ('zaza/cleave_2.png', 'near:(250,255,246)', 14, (14, 36, 116, 100), [(84, 84, 128, 128)], 12),
     'poison':   ('stentor/poison_2.png', 'light', 120, BODY, NUM + CORNERS, 12),
     'dodge':    ('baltus/dodge.png', 'dark', 70, (18, 18, 110, 110), C4, 20),
-    'spear':    ('rodrik/spear_1.png', 'light', 200, (18, 18, 110, 110), C4 + NUM, 6),
+    'spear':    ('rodrik/spear_1.png', 'light', 170, (18, 18, 110, 110), C4 + NUM, 6),
     'move':     ('sgex/move_2.png', 'dark', 110, BODY, NUM + CORNERS, 12),
     # ---- no standard yet: keep the current symbol ----
     'thickskin': ('dundee/thickskin_2.png', 'light', 150, BODY, NUM + CORNERS, 12),
@@ -83,6 +83,9 @@ def lum(p):
     return 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]
 
 
+HOLE = 6  # enclosed gaps up to this many pixels get filled
+
+
 def cut(src, mode, thr, box, erase, minpx):
     im = Image.open(os.path.join(D, src)).convert('RGBA')
     if im.size != (128, 128):
@@ -102,7 +105,8 @@ def cut(src, mode, thr, box, erase, minpx):
             p = px[x, y]
             if p[3] < 128:
                 continue
-            if mode == 'light': on = lum(p) > thr
+            if mode == 'notred': on = lum(p) > thr and not (p[0] - p[2] > 60)  # light, but not the red swoosh
+            elif mode == 'light': on = lum(p) > thr
             elif mode == 'dark': on = lum(p) < thr
             elif mode == 'far': on = sum((p[i] - bg[i]) ** 2 for i in range(3)) ** .5 > thr
             else: on = sum((p[i] - near[i]) ** 2 for i in range(3)) ** .5 < thr
@@ -121,6 +125,21 @@ def cut(src, mode, thr, box, erase, minpx):
                             seen[ny][nx] = True; stack.append((nx, ny))
                 if len(comp) < minpx:
                     for cx, cy in comp: m[cy][cx] = False
+    # fill small holes left by texture or shading inside the symbol (keying specks)
+    bgseen = [[False] * 128 for _ in range(128)]
+    for sy in range(128):
+        for sx in range(128):
+            if m[sy][sx] or bgseen[sy][sx]: continue
+            stack, comp, edge = [(sx, sy)], [], False
+            bgseen[sy][sx] = True
+            while stack:
+                cx, cy = stack.pop(); comp.append((cx, cy))
+                if cx in (0, 127) or cy in (0, 127): edge = True
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= nx < 128 and 0 <= ny < 128 and not m[ny][nx] and not bgseen[ny][nx]:
+                        bgseen[ny][nx] = True; stack.append((nx, ny))
+            if not edge and len(comp) <= HOLE:
+                for cx, cy in comp: m[cy][cx] = True
     out = Image.new('RGBA', (128, 128), (0, 0, 0, 0))
     op = out.load()
     for y in range(128):
@@ -130,11 +149,33 @@ def cut(src, mode, thr, box, erase, minpx):
     return out.crop(bb) if bb else out
 
 
+def x_shape(n=64, t=7):
+    # the Blank: a clean, even X (user v114: 'a normal cross')
+    im = Image.new('RGBA', (n, n), (0, 0, 0, 0)); px = im.load()
+    for y in range(n):
+        for x in range(n):
+            if abs(x - y) <= t or abs(x + y - (n - 1)) <= t: px[x, y] = (255, 255, 255, 255)
+    return im
+
+
+def plus_shape(n=60, w=20):
+    # Heal: a plain, even plus
+    im = Image.new('RGBA', (n, n), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    a = (n - w) // 2
+    d.rectangle((a, 0, a + w - 1, n - 1), fill=(255, 255, 255, 255)); d.rectangle((0, a, n - 1, a + w - 1), fill=(255, 255, 255, 255))
+    return im
+
+
+SHAPES = {'blank': x_shape, 'heal': plus_shape}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     made = {}
     for key, spec in SPECS.items():
-        s = cut(*spec)
+        global HOLE
+        HOLE = {'hammer': 30}.get(key, 6)
+        s = SHAPES[key]() if key in SHAPES else cut(*spec)
         s.save(os.path.join(OUT, key + '.png'))
         made[key] = s
     if '--sheet' in sys.argv:

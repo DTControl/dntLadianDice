@@ -166,6 +166,7 @@ function cornerLine(g, x, y, dx, dy, ink) {
   const R = (a, b, w, h) => g.fillRect(dx > 0 ? x + a : x - a - w, dy > 0 ? y + b : y - b - h, w, h);
   R(0, 6, 3, 8); R(1, 3, 3, 4); R(3, 1, 4, 3); R(6, 0, 8, 3);
 }
+const darkInk = hex => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 60; };
 const SYM_IMG = {};
 let FACES_READY = false;
 function loadSymbols() {
@@ -181,7 +182,7 @@ function loadSymbols() {
   }
 }
 const FACE_CACHE = new Map();
-let faceCanvas = null, tintCanvas = null;
+let faceCanvas = null, tintCanvas = null, lineCanvas = null;
 function paintFace(key) {
   const [, st, sym, area, num, ult] = key.split('|');
   const S = FACE_STYLES[st] || FACE_STYLES.plain;
@@ -234,13 +235,15 @@ function paintFace(key) {
     let k = m > room ? room / m : m < 50 ? 64 / m : 1;
     if (num && !big) k = Math.min(k, 68 / m);
     const w = Math.round(iw * k), h = Math.round(ih * k);
-    const t = tintCanvas || (tintCanvas = document.createElement('canvas'));
-    t.width = iw; t.height = ih;
-    const tg = t.getContext('2d');
-    tg.clearRect(0, 0, iw, ih); tg.globalCompositeOperation = 'source-over'; tg.drawImage(im, 0, 0);
-    tg.globalCompositeOperation = 'source-in'; tg.fillStyle = sym === 'blank' ? BLANK_RED : S.ink; tg.fillRect(0, 0, iw, ih);
+    const tint = (c, col) => { c.width = iw; c.height = ih; const x = c.getContext('2d'); x.clearRect(0, 0, iw, ih); x.globalCompositeOperation = 'source-over'; x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, iw, ih); return c; };
+    const t = tint(tintCanvas || (tintCanvas = document.createElement('canvas')), sym === 'blank' ? BLANK_RED : S.ink);
+    const o = tint(lineCanvas || (lineCanvas = document.createElement('canvas')), '#000');
     const cx = num ? 59 : 64, cy = (num ? 59 : 64) + top / 2;
-    g.drawImage(t, Math.round(cx - w / 2), Math.round(cy - h / 2), w, h);
+    const x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
+    // black outline (user, v114): the symbol stamped in black 2px around, then the symbol on top
+    // (a near-black ink is its own outline: stamping black round it would fill its inner lines)
+    if (!darkInk(S.ink) || sym === 'blank') for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if ((dx || dy) && dx * dx + dy * dy <= 5) g.drawImage(o, x0 + dx, y0 + dy, w, h);
+    g.drawImage(t, x0, y0, w, h);
   }
   return c.toDataURL('image/png');
 }
