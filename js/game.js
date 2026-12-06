@@ -3092,13 +3092,14 @@ function monsterHtml(m) {
       : `<div class="die badge m-die" data-die="${m.id}">${m.intent.roll.value}</div>`)
     : `<div class="die badge ${dead ? 'is-empty' : 'is-pending'}" data-die="${m.id}">${state.phase === 'formation' || dead ? '' : '·'}</div>`;
   return `
-    <button style="--nc:${MONSTER_COLORS[m.type] || '#ffb0a0'};${stoneOff(m.id)}" class="monster ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
+    <button style="--nc:${MONSTER_COLORS[m.type] || '#ffb0a0'};${stoneOff(m.id)}" class="monster ${dead ? '' : slabCls(m, true)} ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="${canHit ? 'hit' : 'foeCard'}" data-id="${m.id}" ${canHit || (!state.rolling && foeViewDef(m.name)) ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
       ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
       ${hearts(m.hp, m.maxHp, { shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m) + (m.tox || 0)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 })}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
       ${foeHiding(m) && !dead && state.phase !== 'formation' ? '<div class="tk-tag is-hide">Hidden</div>' : m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
+      ${dead ? '' : slabChips(m, true)}
       ${hit ? `<div class="float">-${hit}</div>` : ''}
     </button>`;
 }
@@ -3232,6 +3233,7 @@ function heroHtml(h) {
     state.spot && state.spot.has(h.id) ? 'is-rolling-now' : '',
     assign && !state.selected && usable(h) ? 'is-ready' : '',
     assign && state.selected && state.selected !== h.id && !targeting && !moveTargetsOn() ? 'is-faded' : '',
+    slabCls(h, false),
   ].join(' ');
   let action = '', enabled = false;
   if (moveTargetsOn() && h.id !== state.moving && inMoveRange(h.row, h.pos)) { action = 'moveHere'; enabled = true; }
@@ -3247,6 +3249,7 @@ function heroHtml(h) {
         <div class="h-name">${h.nick || h.name}</div>
         ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}${h.undead ? undeadMark(h) : ''}${laeBuffed(h) ? '<i class="tk-lae" title="Next to Laedina: +2 to her skills">+2</i>' : ''}${h.tox ? `<i class="tk-tox" title="Poisoned: loses ${h.tox} every turn, plus the gas on their square">☠${h.tox}</i>` : ''}</div>`; })()}
         ${(() => { const inc = incoming(h), px = toxNext(h); return hearts(h.hp, h.maxHp, { threat: inc.hp, poison: Math.min(Math.max(0, h.hp - inc.hp), px), shield: h.shield, shieldThreat: inc.shield, warded: (h.wards || []).length > 0 }); })()}
+        ${slabChips(h, false)}
         ${h.charmed ? '<div class="h-charm" title="Seduced: this turn the die works for the enemy. Back next turn.">♥ Seduced</div>' : ''}
         ${h.untargetable || h.stunned || h.rage || h.reflect || h.regen || (h.wards || []).length ? `<div class="h-foot">
           ${h.rage ? '<span class="h-rage" title="Rage: next attack x3, hits the whole column">RAGE</span>' : ''}
@@ -4892,3 +4895,36 @@ var longPressAt = -1e9;
 
 // each stone slab shows a different patch of the stone texture
 function stoneOff(id) { let k = 0; for (const c of String(id)) k = (k * 31 + c.charCodeAt(0)) % 9973; return `--sx:-${k % 96}px;--sy:-${(k * 7) % 96}px`; }
+
+// v122 (user): statuses read on the stone slab itself. Burning = embers and an orange glow, poison = green haze
+// with bubbles, stunned = grey stone with dizzy stars, regen = a soft green pulse. Pixel chips on the slab's
+// left edge give the numbers.
+function slabStatus(u, foe) {
+  const st = [];
+  if (u.burn > 0) st.push(['burn', `🔥${u.burn}`, `Burning: takes ${u.burn} damage every turn`]);
+  const tox = (u.tox || 0) + (foe ? zoneAt(u) : pzoneAt(u.row, u.pos));
+  if (tox > 0) st.push(['poison', `☠${tox}`, `Poisoned: loses ${tox} at the end of the turn (${u.tox || 0} on them, the rest from the gas under them)`]);
+  if (u.regen > 0) st.push(['regen', `✚${u.regen}`, `Regen: heals ${u.regen} next turn, then drops by 1`]);
+  if (u.stunned) st.push(['stun', '✦✦', 'Stunned: loses its turn']);
+  if (u.silenced || (!foe && u.silence > 0)) st.push(['stun', 'Mute', 'Silenced']);
+  if (foe && u.confused && u.intent) st.push(['confuse', '?!', 'Confused: its attack hits itself']);
+  if (foe && foeHiding(u) && state.phase !== 'formation') st.push(['hide', 'Hidden', 'Hidden: cannot be picked this turn']);
+  if (foe && willFlee(u) && state.phase !== 'formation') st.push(['poison', 'Flee', 'Steps out of the gas instead of attacking']);
+  if (foe && cancelled(u)) st.push(['hide', 'X', 'Its attack is cancelled']);
+  if (!foe && u.rage) st.push(['rage', 'RAGE', 'Rage: next attack x3, hits the whole column']);
+  if (!foe && u.reflect) st.push(['shield', `⟲${u.reflect}`, `Retribution: reflects damage for ${u.reflect} more turn(s)`]);
+  if (!foe && (u.wards || []).length) st.push(['shield', u.wards.join(' '), `Blocks all ${u.wards.join(' and ')} damage`]);
+  if (!foe && u.untargetable) st.push(['hide', '⊘', "Can't be attacked this turn"]);
+  return st;
+}
+function slabCls(u, foe) {
+  if (fightLook() !== 'field' || state.screen !== 'battle') return '';
+  const k = new Set(slabStatus(u, foe).map(x => x[0]));
+  return ['burn', 'poison', 'stun', 'regen'].filter(x => k.has(x)).map(x => 'st-' + x).join(' ');
+}
+function slabChips(u, foe) {
+  if (fightLook() !== 'field' || state.screen !== 'battle') return '';
+  const st = slabStatus(u, foe);
+  const fx = (st.some(x => x[0] === 'burn') ? '<i class="st-fx fx-burn"><b></b><b></b><b></b></i>' : '') + (st.some(x => x[0] === 'poison') ? '<i class="st-fx fx-poison"><b></b><b></b><b></b></i>' : '') + (st.some(x => x[0] === 'stun') ? '<i class="st-fx fx-stun"><b>✦</b><b>✦</b></i>' : '');
+  return fx + (st.length ? `<div class="st-chips">${st.map(([k, t, tip]) => `<i class="st-chip c-${k}" title="${escA(tip)}">${t}</i>`).join('')}</div>` : '');
+}
