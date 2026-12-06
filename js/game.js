@@ -2989,17 +2989,16 @@ function hearts(hp, max, o = {}) {
   const sHalf = p => p <= used ? 't' : 'f';
   // big pools on the board (more than 10 with shields): one heart icon, a segmented bar (1 segment per HP,
   // a tick every 5, the same colours as the hearts) and the number (user, v123)
-  // big pools on the board (user, v123b): one row of hearts, then "(+N)" for the HP that doesn't fit
+  // big pools on the board (user, v125): "(+N)" on the left in heart red, then the top of the HP, then the
+  // shields on the right end. Damage eats from the right. A new shield pushes the row left and N grows.
   if (o.board && max + sh > 10) {
-    const C = 8; let out2 = '', k = 0;
-    for (let p = 1; p <= sh && k < C; p++, k++) out2 += `<i class="ht sh l-${sHalf(p)} r-${sHalf(p)}${o.warded ? ' is-warded' : ''}"></i>`;
-    const room = C - k;
-    for (let p = 1; p <= Math.min(max, room); p++) out2 += `<i class="ht l-${half(p)} r-${half(p)}"></i>`;
-    const extraSh = Math.max(0, sh - C), extraHp = Math.max(0, n - room);
-    const hidThreat = n > room && half(n) !== 'f';
+    const C = 8, pts = [];
+    for (let p = 1; p <= n; p++) pts.push(`<i class="ht l-${half(p)} r-${half(p)}"></i>`);
+    for (let p = sh; p >= 1; p--) pts.push(`<i class="ht sh l-${sHalf(p)} r-${sHalf(p)}${o.warded ? ' is-warded' : ''}"></i>`);
+    const hidden = Math.max(0, pts.length - C);
+    const hidThreat = [...Array(hidden)].some((_, q) => half(q + 1) !== 'f');
     const tip2 = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
-    const more = extraHp + extraSh;
-    return `<div class="hearts is-capped${n > 0 && n <= Math.max(2, Math.ceil(max / 4)) ? ' is-low' : ''}" style="--hn:${C + 2}" title="${tip2}" aria-label="${tip2}">${out2}${more ? `<b class="hp-more${hidThreat ? ' is-threat' : ''}">(+${more})</b>` : ''}</div>`;
+    return `<div class="hearts is-capped${n > 0 && n <= Math.max(2, Math.ceil(max / 4)) ? ' is-low' : ''}" style="--hn:${C + 2}" title="${tip2}" aria-label="${tip2}">${hidden ? `<b class="hp-more${hidThreat ? ' is-threat' : ''}">(+${hidden})</b>` : ''}${pts.slice(hidden).join('')}</div>`;
   }
   // one heart = one HP (user, v120; it was 2 HP per heart with halves)
   for (let p = 1; p <= sh; p++) out += `<i class="ht sh l-${sHalf(p)} r-${sHalf(p)}${o.warded ? ' is-warded' : ''}"></i>`;
