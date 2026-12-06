@@ -3459,3 +3459,6 @@ body.look-field.fight-on .eb-row:not(:has(.monster)) .eb-cell, body.look-field.f
 .snoopo.is-shake .sn-col { animation: ty-shake .5s cubic-bezier(.36, .07, .19, .97); }
 @keyframes ty-shake { 10%, 90% { transform: translate3d(-2px, 0, 0); } 20%, 80% { transform: translate3d(4px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-6px, 0, 0); } 40%, 60% { transform: translate3d(6px, 0, 0); } }
 @media (prefers-reduced-motion: reduce) { .ty-char img, .snoopo.is-tops .ty-tops, .snoopo.is-shake .sn-col, .snoopo.is-flash .ty-flash { animation: none; } .snoopo.is-tops .ty-tops { opacity: 1; } }
+/* v132 (user): both grids stay a fixed 3x3; empty rows keep the full height */
+body.look-field.fight-on .eb-row:not(:has(.monster)) .eb-cell, body.look-field.fight-on .board .party .row-wrap:not(:has(.h-body)) .row > * { height: var(--cell-h, clamp(52px, calc((100dvh - 330px) / 6), 140px)); }
+body.look-field.fight-on :is(.eb-cell, .board .party .row > *) { transition: none; }

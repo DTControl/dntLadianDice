@@ -4992,10 +4992,10 @@ function fieldRows() {
   const root = document.documentElement;
   if (state.screen !== 'battle' || !document.body.classList.contains('look-field')) return;
   const rows = [...document.querySelectorAll('#monsters .eb-row, #party .row-wrap')]; if (!rows.length) return;
-  const full = rows.filter(r => r.querySelector('.monster, .h-body')).length || 1, empty = rows.length - full;
-  const H = window.innerHeight, emptyH = 38;
+  // v132 (user): two steady 3x3 grids. Every row gets the same height, empty or not, so nothing shifts.
+  const H = window.innerHeight;
   const avail = H - 60 - 150 - 24 - rows.length * 2; // bottom bar, the dice area, gaps
-  const h = Math.round(Math.max(64, Math.min(150, (avail - empty * emptyH) / full)));
+  const h = Math.round(Math.max(52, Math.min(150, avail / rows.length))), emptyH = h;
   const v = h + '|' + emptyH;
   if (root._rows === v) return; root._rows = v;
   root.style.setProperty('--cell-h', h + 'px'); root.style.setProperty('--cell-e', emptyH + 'px');
