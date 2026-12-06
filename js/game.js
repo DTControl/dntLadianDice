@@ -1087,7 +1087,7 @@ function ruDiceHtml() {
   const foe = { 'bolt': 'std|zaza|bolt||3|', 'steal': 'std|foe|steal||3|', 'fist': 'std|neon|fist|2x2|2|', 'cleave': 'std|zaza|cleave|2x2|2|', 'poison': 'std|neon|poison|1x1|3|' };
   const syms = RU_SYMBOLS.map(([k, label, side]) => `<li><img src="${art(foe[k] || faceArt(parseSide(side), 'plain'))}" alt=""><span>${label}</span></li>`).join('');
   const frame = (key, t) => `<figure><img src="${art(key)}" alt=""><figcaption>${t}</figcaption></figure>`;
-  return `<p>Every die is a <b>d6</b>, and its six sides always sit in the same places. The <b>Ult</b> side (the back of the die) holds the ultimate, and for pawns and enemies their best side.</p>
+  return `<p>Every die is a <b>d6</b>, and its six sides always sit in the same places. The <b>Ult</b> side (the back of the die) holds the ultimate, and for pawns and enemies their best side. The <b>worst</b> side always sits on the <b>Right</b>, the second worst on the <b>Bottom</b>.</p>
     <div class="ru-net">${net}</div>
     <p class="ru-cap">Dundee's die laid flat. Ult, Left, Middle and Right go round the die; Top and Bottom sit over and under the Middle. Items can aim at a position: <i>+1 to your Middle</i>, <i>copy your Top onto your Middle</i>, <i>your Right becomes Shield 2</i>.</p>
     <p>A symbol always means the same thing. Only the colours and the rim change with the owner: heroes, special pawns and bosses get a <b>thick coloured rim</b>, pawns and small enemies a <b>thin black rim</b>. The number sits bottom right (it can read +1 or -1). Area sides print their size top left. The X is always the same red X.</p>

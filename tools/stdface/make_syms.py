@@ -31,7 +31,7 @@ SPECS = {
     'bolt':     ('zaza/bolt_2.png', 'near:(140,232,120)', 30, BODY, NUM + CORNERS, 12),
     'heal':     ('zaza/heal_2.png', 'near:(120,205,110)', 80, BODY, NUM + CORNERS, 12),
     'shield':   ('foe/shield_2.png', 'light', 170, BODY, NUM + CORNERS, 12),
-    'steal':    ('foe/steal.png', 'light', 170, BODY, CORNERS, 12),
+    'steal':    ('foe/steal.png', 'light', 170, BODY, C4, 30),
     'fire':     ('foe/fire_2.png', 'light', 170, BODY, NUM + CORNERS, 12),
     'water':    ('foe/wave_2.png', 'light', 170, BODY, NUM + CORNERS, 12),
     'empower':  ('foe/rally_2.png', 'light', 170, BODY, NUM + CORNERS, 6),

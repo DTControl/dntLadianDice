@@ -6,6 +6,7 @@
 //   [Ult][Left][Middle][Right]
 //          [Bottom]
 //      Ult (the back side) is the most desirable side, for heroes, pawns and enemies alike.
+//      The worst side sits on the Right, the second worst on the Bottom (user, v113).
 //      Side arrays in data.js are written in this order: [Ult, Left, Middle, Right, Top, Bottom].
 //   2. A symbol means one thing, everywhere. Only the frame colours (border, background, ink) change per owner.
 //      Heroes, special pawns and strong enemies/bosses: thick coloured border (Dundee's red rim).
@@ -51,6 +52,8 @@ const FACE_STYLES = {
   pinkboss:{ border: '#ffd1ea', bg: '#d9508f', ink: '#ffffff', thick: true }, // Aelita and her specials
   neon:    { border: '#19d9ff', bg: '#02090e', ink: '#5ff4ff', thick: true }, // the Stentor
   zaza:    { border: '#3aa14a', bg: '#f3fdef', ink: '#2e8a3c', thick: true }, // Team Zaza
+  base:    { border: '#9a9a9a', bg: '#3a3a3a', ink: '#ffffff', thick: true },  // grey base (asset export)
+  basethin:{ bg: '#3a3a3a', ink: '#ffffff' },
 };
 const BLANK_RED = '#ff1f1f';
 const styleKey = style => String(style || '').split(',').find(s => FACE_STYLES[s]) || 'plain';
