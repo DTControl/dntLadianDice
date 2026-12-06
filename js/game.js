@@ -2989,12 +2989,17 @@ function hearts(hp, max, o = {}) {
   const sHalf = p => p <= used ? 't' : 'f';
   // big pools on the board (more than 10 with shields): one heart icon, a segmented bar (1 segment per HP,
   // a tick every 5, the same colours as the hearts) and the number (user, v123)
-  if (o.board && max + Math.max(0, o.shield || 0) > 10) {
-    let seg = '';
-    for (let p = 1; p <= sh; p++) seg += `<i class="hb is-sh s-${sHalf(p)}"></i>`;
-    for (let p = 1; p <= max; p++) seg += `<i class="hb s-${half(p)}${p % 5 === 0 && p < max ? ' k5' : ''}"></i>`;
+  // big pools on the board (user, v123b): one row of hearts, then "(+N)" for the HP that doesn't fit
+  if (o.board && max + sh > 10) {
+    const C = 8; let out2 = '', k = 0;
+    for (let p = 1; p <= sh && k < C; p++, k++) out2 += `<i class="ht sh l-${sHalf(p)} r-${sHalf(p)}${o.warded ? ' is-warded' : ''}"></i>`;
+    const room = C - k;
+    for (let p = 1; p <= Math.min(max, room); p++) out2 += `<i class="ht l-${half(p)} r-${half(p)}"></i>`;
+    const extraSh = Math.max(0, sh - C), extraHp = Math.max(0, n - room);
+    const hidThreat = n > room && half(n) !== 'f';
     const tip2 = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
-    return `<div class="hearts is-bar${n > 0 && n <= Math.max(2, Math.ceil(max / 4)) ? ' is-low' : ''}" title="${tip2}" aria-label="${tip2}"><i class="ht l-f r-f"></i><span class="hb-track">${seg}</span><b class="hb-num">${n}${sh ? `<small>+${sh}</small>` : ''}</b></div>`;
+    const more = extraHp + extraSh;
+    return `<div class="hearts is-capped${n > 0 && n <= Math.max(2, Math.ceil(max / 4)) ? ' is-low' : ''}" style="--hn:${C + 2}" title="${tip2}" aria-label="${tip2}">${out2}${more ? `<b class="hp-more${hidThreat ? ' is-threat' : ''}">(+${more})</b>` : ''}</div>`;
   }
   // one heart = one HP (user, v120; it was 2 HP per heart with halves)
   for (let p = 1; p <= sh; p++) out += `<i class="ht sh l-${sHalf(p)} r-${sHalf(p)}${o.warded ? ' is-warded' : ''}"></i>`;

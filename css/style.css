@@ -3234,3 +3234,7 @@ body.look-field .hearts.is-bar > .ht { flex: none; width: 10px; height: 9px; }
 body.look-field :is(.monster, .board .party) .pf-wrap { --pw: min(42cqw, calc(100cqh - 36px)); }
 body.look-field :is(.monster, .slot.hero .h-body) { justify-content: center; gap: 2px; padding-top: 2px !important; padding-bottom: 3px !important; }
 body.look-field :is(.monster, .board .party) .hearts { margin-top: 2px !important; }
+/* v123b: capped hearts row + (+N) */
+body.look-field .hearts.is-capped { flex-wrap: nowrap !important; max-width: 96% !important; align-items: center; }
+.hp-more { flex: none; margin-left: 3px; font: 700 11px/1 'Pixelify Sans', var(--font-display); color: #fff; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+.hp-more.is-threat { color: #ffb050; }
