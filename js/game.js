@@ -78,6 +78,24 @@ Object.assign(MONSTER_ART, {
 });
 // Full-body portraits (like a hero's card art): the monster's card and its panel in the tray when it rolls (user, v98).
 const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art/zaza/vestia_full.jpg', 'bianca': 'art/zaza/bianca_full.jpg', 'geopolitical': 'art/monsters/full/geopolitical.jpg', 'stratosphere': 'art/monsters/full/stratosphere.jpg', 'stentor l2': 'art/monsters/full/stentor_l2.jpg', 'luke simitar': 'art/luke/full.jpg' };
+// Where the face is in each full-body card, as [x, y] fractions (Claude's eye, v126). The roll area crops these
+// to whatever shape the panels have; object-position at the face keeps the face inside the crop for any count.
+const FACE_FOCUS = {
+  akuma: [.45, .10], balasar: [.5, .17], baltus: [.55, .32], blizhard: [.5, .28], coconia: [.45, .22], dundee: [.4, .19],
+  edgar: [.4, .31], gideon: [.45, .22], grey: [.45, .28], kalius: [.4, .22], kichiro: [.4, .15], laedina: [.45, .29],
+  lukesimitar: [.45, .22], noir: [.55, .22], paleturquoise: [.42, .38], rodrik: [.45, .22], stinger: [.5, .16],
+  'art/luke/full.jpg': [.45, .22], 'art/snoopo/horse.jpg': [.5, .22],
+  'art/zaza/vod_blod_full.jpg': [.45, .17], 'art/zaza/vestia_full.jpg': [.4, .2], 'art/zaza/bianca_full.jpg': [.45, .22],
+  'art/monsters/full/geopolitical.jpg': [.4, .1], 'art/monsters/full/stratosphere.jpg': [.6, .18], 'art/monsters/full/stentor_l2.jpg': [.5, .25],
+};
+function faceFocus(path) {
+  const m = path && path.match(/^art\/heroes\/([^/]+)\/art\./);
+  const f = FACE_FOCUS[path] || (m && FACE_FOCUS[m[1]]);
+  if (!f) return '';
+  // a wide roll panel shows about 30% of a card's height: aim so the face sits 40% down that band (below the top fade)
+  const y = Math.max(0, Math.min(1, (f[1] - 0.4 * 0.3) / 0.7));
+  return ` style="object-position:${Math.round(f[0] * 100)}% ${Math.round(y * 100)}%;--fy:${f[1]}"`;
+}
 const foeCardArt = m => MONSTER_CARDS[(m.suit ? STENTOR_SUIT.name : m.name).toLowerCase()] || null;
 const short = h => h.tag;
 let pawnCount = {};
@@ -3522,7 +3540,7 @@ function lineupHtml() {
     const def = HEROES[h.hero];
     const pic = def.card || h.portrait;
     return `<button class="lineup-card${def.card ? ' has-card' : ''}" style="--pc:${def.color};--i:${i}" data-action="card" data-id="${h.id}" aria-label="${h.name}'s card">
-      ${pic ? `<img src="${art(pic)}" alt="">` : `<span class="lineup-letter">${def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0]}</span>`}<b>${h.name}</b></button>`;
+      ${pic ? `<img src="${art(pic)}" alt=""${faceFocus(pic)}>` : `<span class="lineup-letter">${def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0]}</span>`}<b>${h.name}</b></button>`;
   }).join('');
   const hasPawns = livingHeroes().some(h => h.pawn);
   const label = !stars.length || !hasPawns ? 'ROLL' : state.pawnsRolled ? 'ROLL HEROES' : 'ROLL PAWNS';
@@ -3851,9 +3869,9 @@ function sideHeroUpdate() {
   const key = stars.map(h => h.id + (h.suit ? 's' : '')).join(',');
   if (el._key !== key) {
     el._key = key;
-    el.innerHTML = foes.length ? foes.map((m, i) => `<div class="sh-fig is-foe" data-id="${m.id}" style="--i:${i};--n:${foes.length};--pc:${MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt}"><img src="${art(foeCardArt(m))}" alt=""><b>${m.name}</b></div>`).join('') : stars.map((h, i) => {
+    el.innerHTML = foes.length ? foes.map((m, i) => `<div class="sh-fig is-foe" data-id="${m.id}" style="--i:${i};--n:${foes.length};--pc:${MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt}"><img src="${art(foeCardArt(m))}" alt=""${faceFocus(foeCardArt(m))}><b>${m.name}</b></div>`).join('') : stars.map((h, i) => {
       const def = HEROES[h.hero], pic = def.card || h.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
-      return `<div class="sh-fig${def.card ? '' : ' is-px'}" data-id="${h.id}" style="--i:${i};--n:${stars.length};--pc:${def.color}">${pic ? `<img src="${art(pic)}" alt="">` : ''}<b>${h.nick || h.name}</b><span class="sh-kept">Kept</span></div>`;
+      return `<div class="sh-fig${def.card ? '' : ' is-px'}" data-id="${h.id}" style="--i:${i};--n:${stars.length};--pc:${def.color}">${pic ? `<img src="${art(pic)}" alt=""${faceFocus(pic)}>` : ''}<b>${h.nick || h.name}</b><span class="sh-kept">Kept</span></div>`;
     }).join('');
   }
   const showKept = state.phase === 'rolling';

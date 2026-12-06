@@ -3240,3 +3240,8 @@ body.look-field .hearts.is-capped { flex-wrap: nowrap !important; max-width: 96%
 .hp-more.is-threat { color: #ffb050; }
 .hp-more { margin: 0 3px 0 0 !important; color: #ff4a3a !important; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 0 0 4px #ff3a2a88 !important; }
 .hp-more.is-threat { color: #ffb050 !important; }
+/* v126: 3+ heroes = narrow panels that show almost the whole card, so the face sat under the name and the top fade.
+   Zoom the card in (a box 1.6x the panel's height) and slide it so the face lands 42% down the panel. */
+body.look-field .side-hero:not([data-n="1"]):not([data-n="2"]) .sh-fig img {
+  height: 160%; bottom: auto; top: clamp(-60%, calc(42% - var(--fy, .2) * 160%), 0%);
+}
