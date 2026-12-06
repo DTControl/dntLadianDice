@@ -271,7 +271,7 @@ function liveSides(unit) {
   const mods = faceMods(unit);
   if (!mods.length || base.length !== 6) return base;
   const out = base.map(sd => ({ ...sd }));
-  for (const m of [...mods.filter(x => !x.add), ...mods.filter(x => x.add)]) { // copies and swaps first, then the +N
+  for (const m of mods) { // v131 (user): gear applies in slot order, slot 1 then slot 2
     const i = posIndex(m.pos); if (i < 0) continue;
     if (m.copy) { const j = posIndex(m.copy); if (j >= 0) out[i] = { ...out[j], ult: i === 0 && out[j].ult, gear: true }; }
     if (m.set) out[i] = { ...(unit.foe ? parseFoeSide(m.set) : parseSide(m.set)), gear: true };

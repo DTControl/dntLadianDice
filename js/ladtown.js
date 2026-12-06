@@ -280,8 +280,8 @@ function storyEnter(i) {
     case 4: return place('tvhouse', () => openScene('toMid'));
     case 5: return runEncounter(encounter3());
     case 6: return place('tvhouse', () => openScene('toTyphon'));
-    case 7: return place('typhon', () => openScene('aelita'));
-    case 8: return openScene('final');
+    case 7: return place('typhon', () => openTyphon('intro'));
+    case 8: return openTyphon('handover'); // v131: Aelita hands TOPS over, then Infinite
   }
 }
 // The pools. enc = what happened so far: the first pick, what it missed, Jacha met, Luke beaten, horse dead.
@@ -319,6 +319,13 @@ function runEncounter(id) {
   }
 }
 const ENC_NAMES = { criminals: 'criminals', ogres: 'the Arena, 2 vs 2', vampire: 'the Arena, 1 vs 1', snoopo: 'the Snoopo Brothers', jacha: 'N. Jacha', luke: 'Luke Simitar', lukeGang: 'Luke Simitar and his goons', zaza: 'Team Zaza' };
+// v131 (user): the Typhoon choice is a standard Euler Hub pick: 3 discs on the table where the heroes and items sit.
+const TY_KEYS = ['heal', 'item', 'pawn'];
+const TY_OFFERS = {
+  heal: { name: 'Full rest', desc: 'Everyone heals to 100% HP.', icon: 'heart', rarity: 'Good', tag: 'Heal' },
+  item: { name: 'Super rare item', desc: 'Pick 1 of 3 Legendaries.', icon: 'star', rarity: 'Legendary', tag: 'Legendary' },
+  pawn: { name: 'Super rare pawn', desc: 'A special pawn joins the team.', icon: 'recruit', rarity: 'Legendary', tag: 'Recruit' },
+};
 // "Tops is in the Typhoon": heal everyone to full, a super rare item (1 of 3 Legendaries) or a super rare pawn.
 function typhoonAskHtml() {
   return retroAsk({ who: { name: 'Euler Lolar', portrait: 'art/cards/euler_smile.jpg' }, line: 'Before the Typhoon: what do you need?', place: 'Euler Hub · TV House', bg: 'art/places/tvhouse.jpg', opts: [
@@ -345,12 +352,13 @@ function sceneThen(then) {
   switch (then) {
     case 'step': return finishNode(); // route v2: the hub's Go out = on to the next step
     case 'geo': return openScene('geo') || startBattle('mid');
+    case 'typhoonDo': { const k = state.tyChoice || 'heal'; state.tyChoice = null; state.screen = 'map'; state.phase = 'map'; return typhoonPick(k); }
     case 'typhoonAsk': state.typhoonAsk = true; state.screen = 'map'; state.phase = 'event'; state.event = null; return render();
     case 'actOver': return actOver();
     case 'explore': return openPoolEvent('fight1');
     case 'luke': return openLuke();
     case 'event': return openStoryEvent();
-    case 'typhon': return place('typhon', () => openScene('aelita'));
+    case 'typhon': return place('typhon', () => openTyphon('intro'));
     case 'typhonFight': return startBattle('typhon');
     case 'mid': return startBattle('mid');
     case 'restOrEvent': return openPoolEvent('afterMid');

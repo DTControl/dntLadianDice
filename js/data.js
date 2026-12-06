@@ -410,7 +410,7 @@ const ACT_SCENES = {
         kicker: 'Event · Act start', title: 'The Green Beacon', gold: 20, then: 'fight',
         beats: [
           { mood: 'calm',  text: 'Welcome! I am Euler Lolar.', hold: 1300 },
-          { mood: 'calm',  text: 'Yes, the firstborn daughter of Laedo Lolar.[pause] In my dad\'s name I am managing a team of heroes, and you have been chosen to join my new team for ', secret: 'the Eternal Crown', hold: 2400 },
+          { mood: 'calm',  text: 'Daughter of Laedo Lolar.[pause] You\'ve been chosen for my team, for ', secret: 'the Eternal Crown', hold: 2000 }, // v131: shorter (user)
           { mood: 'stern', text: 'Firstly, destroy these criminals nearby to test the waters.[pause] Take 2 of my men, and here is your first payment.', show: 'guards', wait: 'button', button: 'Take and go' },
         ],
         leave: { mood: 'sad', text: 'Why, father...' },
@@ -452,11 +452,12 @@ const ACT_SCENES = {
         ],
       },
       toTyphon: { // "Euler tells you Tops is in the Typhoon... a ladies establishment" (user), then heal / super rare item / super rare pawn
-        kicker: 'Euler Hub', title: 'The Typhoon', then: 'typhoonAsk',
+        kicker: 'Euler Hub', title: 'The Typhoon', then: 'typhoonDo', offers: 'typhoon', // v131: the 3 choices sit on the table like the heroes/items
         beats: [
           { mood: 'calm',     text: 'Welcome back! My SGE girl reported in.', hold: 1300 },
           { mood: 'thinking', text: 'TOPS is in the Typhoon...[pause] a ladies establishment.', hold: 1700 },
-          { mood: 'stern',    text: 'Before you go in, take what you need.', wait: 'button', button: 'Choose' },
+          { mood: 'stern',    text: 'Before you go in, take what you need.', show: 'items', wait: 'pickItem', button: 'This one' },
+          { mood: 'smile',    text: 'Good. Now go get her.', wait: 'button', button: 'Go to the Typhoon' },
         ],
       },
       actEnd: { // "Euler congratulates you (Act 1 end)" (user)

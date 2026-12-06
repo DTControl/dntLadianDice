@@ -16,7 +16,7 @@ const JACHA = {
   slots: [[9.5, 45.5, 26.6, 13], [39, 45.5, 22.4, 13], [64.4, 45.5, 26.6, 13], [9.3, 60.6, 26.8, 14], [39, 60.6, 22.6, 14], [64.4, 60.6, 26.6, 14]],
 };
 const jcPrice = it => RARITY[(it.kind === 'gear' ? ITEMS : CONSUMABLES)[it.key].rarity].price;
-const jcDef = it => (it.kind === 'gear' ? ITEMS : CONSUMABLES)[it.key];
+const jcDef = it => (it.kind === 'ty' ? TY_OFFERS : it.kind === 'gear' ? ITEMS : CONSUMABLES)[it.key];
 function jcStock() {
   const gearKeys = Object.keys(ITEMS), gear = [];
   while (gear.length < 2 && gearKeys.length) gear.push({ kind: 'gear', key: gearKeys.splice(Math.floor(Math.random() * gearKeys.length), 1)[0] });

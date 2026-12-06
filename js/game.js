@@ -154,7 +154,7 @@ function noteDeaths() {
   for (const u of [...state.heroes.filter(h => h.dead), ...state.monsters.filter(m => m.hp <= 0)]) {
     if (u.diedAt) continue;
     state.deathSeq = (state.deathSeq || 0) + 1;
-    u.diedAt = state.deathSeq; u.diedFight = state.fight; u.diedT = INSTANT ? -1e9 : now; fresh = true;
+    u.diedAt = state.deathSeq; u.diedFight = state.fight; u.diedAct = state.act; u.diedStep = state.step; u.diedKind = state.fightKind; u.diedT = INSTANT ? -1e9 : now; fresh = true;
   }
   if (fresh && !INSTANT) setTimeout(() => state.screen === 'battle' && render(), PHASE_MS + 60); // clear the square once it's gone
 }
@@ -205,7 +205,7 @@ function newRun() {
   state.detour = false; if (typeof closeJacha === 'function') closeJacha();
   state.snoopoJob = null; state.zazaAt = null; state.zazaRevenge = false; if (typeof closeSnoopo === 'function') closeSnoopo();
   state.chosen = {}; state.sold = []; state.stash = []; state.dock = []; state.actStart = null; state.team = null; state.seenEvents = []; state.met = {}; state.luke = null; state.aelita = null;
-  state.enc = null; state.actEndShown = null; state.typhoonAsk = false; state.reward = []; state.rewardTaken = null; state.rewardFrom = null; state.lukeGoons = null; state.arena = null;
+  state.enc = null; state.actEndShown = null; state.typhoonAsk = false; state.tyChoice = null; state.reward = []; state.rewardTaken = null; state.rewardFrom = null; state.lukeGoons = null; state.arena = null;
   state.gold = GOLD.start;
   state.monsters = [];
   const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && !/^Hero \d/.test(HEROES[k].name)); // placeholder "Hero N" rows are not offered
@@ -363,6 +363,18 @@ function letGo(id) {
   r.then(true);
 }
 function keepTeam() { const r = state.makeRoom; state.makeRoom = null; if (r) r.then(false); }
+// v131 (user): true fullscreen on the phone, to judge the real proportions.
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+function toggleFullscreen() {
+  const d = document.documentElement;
+  if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  const go = d.requestFullscreen || d.webkitRequestFullscreen;
+  const fail = () => notice('No fullscreen here', 'This browser (or the page it sits in) blocks fullscreen. On iPhone, Safari can only do it from the Home Screen: Share, then Add to Home Screen, and open it from there.', 'question');
+  if (!go) return fail();
+  try { const r = go.call(d, { navigationUI: 'hide' }); if (r && r.catch) r.catch(fail); } catch (e) { fail(); }
+}
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { $('app') && render(); setTimeout(() => window.dispatchEvent(new Event('resize')), 120); }));
+const fsBtn = () => `<button class="btn fs-btn" data-action="fullscreen" aria-label="${fsEl() ? 'Leave fullscreen' : 'Fullscreen'}">${fsEl() ? '<svg viewBox="0 0 16 16"><path d="M6 1v5H1M10 1v5h5M6 15v-5H1M10 15v-5h5"/></svg>' : '<svg viewBox="0 0 16 16"><path d="M1 6V1h5M15 6V1h-5M1 10v5h5M15 10v5h-5"/></svg>'}</button>`;
 function notice(title, text, icon, then) { state.notice = { title, text, icon, then }; render(); }
 function closeNotice() { const n = state.notice; state.notice = null; n && n.then ? n.then() : render(); }
 
@@ -400,6 +412,17 @@ function fightGold() {
   return lo + Math.floor(Math.random() * (hi - lo + 1)) + GOLD.elite * state.monsters.filter(m => m.type === 'Elite').length;
 }
 
+// v131: does this win go straight to a pick-1-of-3? If not (Euler, a scene, a payout comes next), the victory screen shows Continue.
+function winHasPick() {
+  if (state.testMode || state.snoopoJob || state.arena || state.fightKind === 'luke') return false;
+  if (storyOn() && state.fightKind === 'boss') return false;
+  if (state.zazaRevenge) return true;
+  const key = `${state.act}:${state.fightInAct}`;
+  if (!state.detour && state.fightInAct === 1 && state.fightKind === 'fight' && !state.chosen[key] && sceneDef('afterFight1')) return false;
+  const ev = EVENTS.find(e => e.act === state.act && e.afterFight === state.fightInAct);
+  if (ev && !state.detour && /choose a hero/i.test(ev.event) && !state.chosen[key]) return false;
+  return true;
+}
 // After a won fight: gold, then the hero choice (if this is the spot for it), then a reward, then the map.
 function afterWin() {
   if (state.testMode) return openTest(); // test fights go back to the setup
@@ -1245,7 +1268,7 @@ async function pzoneTick() {
     const d = pzoneAt(h.row, h.pos) + (h.tox || 0);
     h.hp = Math.max(0, h.hp - d); state.hits = { [h.id]: d };
     log(`${h.name} chokes on the poison: ${d} damage.`);
-    if (h.hp === 0) { h.dead = true; log(`${h.name} died. Dead stays dead.`); }
+    if (h.hp === 0) { h.dead = true; h.killedBy = h.killedBy || { who: 'Poison', how: 'gas' }; log(`${h.name} died. Dead stays dead.`); }
     if (!INSTANT) { flash(h.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); render(); await pause(500); }
   }
   sweepCommanders();
@@ -1821,6 +1844,18 @@ function enrage(h) {
 // Monsters keep a fixed place on the board: col 0-2 (left to right) and sub (extra rows if a row has more than 3).
 // A lone monster stands in the middle, two stand left and middle. Columns are what you see.
 function ensureCols() {
+  // v131 (user: "the caster should be in the back and they should be in a line"): the back row lines up behind the front
+  // row, so a caster or archer stands right behind someone. Front first, then the back takes the covered columns first.
+  const fresh = state.monsters.filter(m => m.col == null);
+  if (fresh.length && !fresh.some(m => (m.sub || 0) > 0)) {
+    const front = state.monsters.filter(m => m.row !== 'back'), back = state.monsters.filter(m => m.row === 'back');
+    if (front.length <= 3 && back.length <= 3 && front.concat(back).every(m => m.col == null)) {
+      const fc = front.length === 1 ? [1] : front.length === 2 ? [0, 1] : [0, 1, 2];
+      front.forEach((m, j) => { m.col = fc[j]; m.sub = 0; });
+      const order = [...fc.filter(c => c === 1), ...fc.filter(c => c !== 1), ...[1, 0, 2].filter(c => !fc.includes(c))];
+      back.forEach((m, j) => { m.col = order[j]; m.sub = 0; });
+    }
+  }
   for (const back of [true, false]) {
     const list = state.monsters.filter(m => (m.row === 'back') === back);
     if (list.every(m => m.col != null)) continue;
@@ -2017,8 +2052,9 @@ function afterUse() {
     state.wonGold = state.testMode ? 0 : fightGold();
     if (state.wonGold) addGold(state.wonGold);
     state.goldPending = INSTANT ? 0 : state.wonGold; // the HUD counts up as the coins land
+    state.vicPick = winHasPick();
     render();
-    if (!INSTANT) vicCoins();
+    if (!INSTANT) { vicCoins(); vicSequence(); }
     return;
   }
   state.selected = null;
@@ -2061,7 +2097,7 @@ function hitMonster(mid, viaLane) {
     if (h.roll.recoil) { // Charge: the horse takes it too
       h.hp = Math.max(0, h.hp - h.roll.recoil); state.hits[h.id] = h.roll.recoil;
       log(`${h.name} takes ${h.roll.recoil} from the charge.`);
-      if (h.hp === 0) { h.dead = true; log(`${h.name} ${h.undead ? 'falls apart' : 'died'}.`); }
+      if (h.hp === 0) { h.dead = true; h.killedBy = { who: h.name, how: 'its own Charge' }; log(`${h.name} ${h.undead ? 'falls apart' : 'died'}.`); }
     }
     if (!INSTANT) (h.roll.face === 'chomp' ? Sfx.chomp : Sfx.hit)();
     afterUse();
@@ -2601,7 +2637,7 @@ async function endTurn() {
         if (m.hp === 0) log(`${m.label} ${m.name} is down.`);
       }
       if (t.hp === 0) {
-        t.dead = true;
+        t.dead = true; t.killedBy = { who: m.name, how: `${m.intent.roll.action}${m.intent.roll.value ? ' ' + m.intent.roll.value : ''}` };
         log(`${t.name} died. Dead stays dead.`);
       } else if (act.stun) { t.stun = 1; log(`${t.name} is stunned: no roll next turn.`); }
     }
@@ -2698,7 +2734,7 @@ async function charmedAct() {
       const dmg = v - blocked; t.hp = Math.max(0, t.hp - dmg);
       state.hits = { [t.id]: dmg };
       log(`${h.name}, seduced, hits ${t.name} for ${dmg}${blocked ? ` (${blocked} blocked)` : ''}.`);
-      if (t.hp === 0) { t.dead = true; log(`${t.name} died. Dead stays dead.`); }
+      if (t.hp === 0) { t.dead = true; t.killedBy = { who: h.name, how: `${r.action} ${v} (seduced)` }; log(`${t.name} died. Dead stays dead.`); }
     } else if ((r.action === 'Heal' || r.action === 'Shield' || r.action === 'DivineHeal') && v > 0 && livingMonsters().length) {
       const to = foeShieldTarget(livingMonsters()[0]);
       if (r.action === 'Shield') { to.shield = (to.shield || 0) + v; log(`${h.name}, seduced, shields ${to.label} ${to.name} for ${v}.`); }
@@ -2767,7 +2803,7 @@ function sweepCommanders() {
     for (const u of state.heroes) {
       if (u.dead || !u.owner) continue;
       const c = commanderOf(u, ours);
-      if (c && c.dead) { u.dead = true; u.hp = 0; u.charmed = false; changed = true; log(`${u.name} ${u.undead ? 'crumbles back into the dirt' : 'falls'} with ${c.name}.`); }
+      if (c && c.dead) { u.dead = true; u.hp = 0; u.killedBy = { who: c.name, how: 'fell with its master' }; u.charmed = false; changed = true; log(`${u.name} ${u.undead ? 'crumbles back into the dirt' : 'falls'} with ${c.name}.`); }
     }
     const foes = [...(state.monsters || []), ...(state.awayFoes || [])];
     const aelita = foes.find(x => x.kind === 'Aelita Braum');
@@ -3186,7 +3222,7 @@ function hitCharmed(id) {
     t.hp = Math.max(0, t.hp - (dmg - blocked));
     state.hits = { [t.id]: dmg - blocked };
     log(`${h.name} hits ${t.name}, seduced, for ${dmg - blocked}${blocked ? ` (${blocked} blocked)` : ''}.`);
-    if (t.hp === 0) { t.dead = true; log(`${t.name} died. Dead stays dead.`); }
+    if (t.hp === 0) { t.dead = true; t.killedBy = { who: h.name, how: `${h.roll.action} ${h.roll.value}` }; log(`${t.name} died. Dead stays dead.`); }
     else if (stun) { t.stunned = true; log(`${t.name} is knocked dizzy and won't act for them this turn.`); }
     if (!INSTANT) Sfx.hit();
     afterUse();
@@ -3416,9 +3452,9 @@ function sideHelp(sd) {
 // Cross net for a d6, the standard positions (v112): Top over the Middle, then Ult | Left | Middle | Right, Bottom under the Middle.
 // Side n = index n-1 of the sides array, written [Ult, Left, Middle, Right, Top, Bottom] (faces.js FACE_POS).
 const NET6 = [[5, 1, 3], [1, 2, 1], [2, 2, 2], [3, 2, 3], [4, 2, 4], [6, 3, 3]]; // [side, row, col]
-function netHtml(sides, pick, style) {
+function netHtml(sides, pick, style, extra = '') {
   const cell = (sd, i, r, c) => `<button class="net-face ${i === pick ? 'is-on' : ''}${sides.length === 6 && i === 0 ? ' is-ultpos' : ''}" data-action="side" data-id="${i}" style="grid-row:${r};grid-column:${c}" aria-label="${sides.length === 6 ? FACE_POS_NAME[FACE_POS[i]] : 'Side ' + (i + 1)}: ${sideName(sd)}">${faceHtml(sd, 'net', '', style)}</button>`;
-  if (sides.length === 6) return `<div class="net is-cross">${NET6.map(([n, r, c]) => cell(sides[n - 1], n - 1, r, c)).join('')}</div>`;
+  if (sides.length === 6) return `<div class="net is-cross">${NET6.map(([n, r, c]) => cell(sides[n - 1], n - 1, r, c)).join('')}${extra}</div>`;
   if (sides.length === 10) { // d10: kites like the net, 1-5 point up, 6-10 point down slotted between them
     const kite = (sd, i) => `<button class="net-face${i >= 5 ? ' is-down' : ''} ${i === pick ? 'is-on' : ''}" data-action="side" data-id="${i}" style="--k:${i % 5}" aria-label="Side ${i + 1}: ${sideName(sd)}">${faceHtml(sd, 'net', '', style)}</button>`;
     return `<div class="net is-kites">${sides.map(kite).join('')}</div>`;
@@ -3530,13 +3566,29 @@ function cardHtml() {
         <div class="hc-rule"><i></i></div>
         <div class="hc-dice">
           <div class="hc-left"><div class="hc-count">${icon('die', 'tiny')} Dice</div>${cubeHtml(live, def.dieStyle)}</div>
-          ${netHtml(live, pick, def.dieStyle)}
+          ${netHtml(live, pick, def.dieStyle, gearSlotsHtml(h))}
         </div>
       </div>
     </div>
     ${def.passive ? `<div class="hc-passive"><b>Passive · ${def.passive.name}</b> ${def.passive.text}${state.ui.card && def.passive.id === 'undeadBoost' ? ` <i>Now: +${Math.min(14, undeadOnField())}</i>` : ''}</div>` : ''}
     <div class="hc-caption">${caption}</div>
+    ${gearStripHtml(h)}
   </div></div>`;
+}
+// v131 (user): a party member's card has their 2 item slots in the net's free corners (slot 1 top right, slot 2 bottom
+// right). Outside fights, drag gear in and out and the die above changes on the spot. Slot 1 applies before slot 2.
+const gearEditable = h => !!h && !h.foe && state.ui && state.ui.card && (state.team || state.screen !== 'battle') && state.heroes.includes(h) && !h.dead;
+function gearSlotsHtml(h) {
+  if (!gearEditable(h)) return '';
+  return [0, 1].map(i => { const key = h.items[i], r = i ? 3 : 1;
+    return `<div class="hc-slot" data-cell="slot:${h.id}:${i}" style="grid-row:${r};grid-column:4"><small>${i + 1}</small>${key ? teamItemGem(key, `${h.id}:${i}`, false) : ''}</div>`; }).join('');
+}
+function gearStripHtml(h) {
+  if (!gearEditable(h)) return '';
+  const spare = (state.stash || []).map((k, i) => teamItemGem(k, `stash:${i}`, false)).join('');
+  const names = h.items.map((k, i) => k ? `<span><b>${i + 1}</b> ${ITEMS[k].name}: ${ITEMS[k].desc}</span>` : '').join('');
+  return `<div class="hc-gear" data-cell="stash"><div class="rv-label">Spare gear <small>drag into a slot, drag out to take off</small></div>
+    <div class="hc-gear-row">${spare || '<i class="muted">Nothing spare.</i>'}</div>${names ? `<div class="hc-gear-on">${names}</div>` : ''}</div>`;
 }
 
 // The party stands on a 3x3 grid: Frontline, Midline, Backline, 3 cells each. Every cell is always shown,
@@ -3751,26 +3803,54 @@ function victoryHtml() {
   const title = gift ? 'A super rare item' : rewarding && state.vicTitle ? state.vicTitle : VIC_TITLES[state.fightKind] || 'Victory';
   if (!rewarding) state.vicTitle = title;
   const alive = state.heroes.filter(h => !h.dead && !h.escort);
-  const fallen = [...state.heroes.filter(h => h.dead && !h.escort), ...(state.fallen || [])];
+  const fallen = [...state.heroes.filter(h => h.dead && !h.escort), ...(state.fallen || []).filter(h => h.diedFight === state.fight)]; // this fight only (user, v131); the rest live in the Cemetery
   const unit = (h, i, dead) => `<div class="rv-unit${dead ? ' is-dead' : ''}" style="--i:${i}">${portraitHtml(h)}${dead ? '<i class="rv-skull">' + icon('skull') + '</i>' : ''}<b>${h.nick || h.name}</b>${dead ? '<small>fallen</small>' : `<small class="rv-hp">${h.hp}/${h.maxHp}</small>`}</div>`;
   const team = alive.map((h, i) => unit(h, i, false)).join('');
   const dead = fallen.map((h, i) => unit(h, alive.length + i, true)).join('');
   const taken = state.rewardTaken;
-  const items = rewarding ? `<div class="rv-box rv-items"><div class="rv-label">${taken ? 'Taken' : 'Choose 1 of 3'}</div>
+  const items = rewarding ? `<div class="rv-box rv-items${taken ? '' : ' is-spawn'}"><div class="rv-label rv-pick-l">${taken ? 'Taken' : gift ? 'Euler offers' : 'Pick one'}</div>
       <div class="rewards">${state.reward.map(k => itemCard(k, 'reward', k, !!taken && k !== taken).replace('class="reward rar"', `class="reward rar${k === taken ? ' is-taken' : ''}"`)).join('')}</div></div>` : '';
   const graves = (state.fallen || []).length;
   const btns = state.testMode ? `<button class="btn primary" data-action="next">Back to test setup</button>`
     : `<button class="btn" data-action="rewardGraves">${icon('skull')}<span class="sh-l">Cemetery<small>${graves}</small></span></button>
        <button class="btn" data-action="rewardTeam" ${rewarding && taken || !rewarding ? '' : 'disabled'}>${icon('swords')}<span class="sh-l">Team Setup</span></button>
-       <button class="btn primary" data-action="${rewarding ? 'rewardDone' : 'next'}" ${rewarding && !taken ? 'disabled' : ''}>${icon('die')}<span class="sh-l">Continue</span></button>`;
-  return `<div class="overlay vic-ov rv-ov${rewarding ? ' is-settled' : ''}"><div class="rv">
+       ${!rewarding && state.vicPick ? '' : `<button class="btn primary" data-action="${rewarding ? 'rewardDone' : 'next'}" ${rewarding && !taken ? 'disabled' : ''}>${icon('die')}<span class="sh-l">Continue</span></button>`}`;
+  return `<div class="overlay vic-ov rv-ov${rewarding ? ' is-settled' : ''}"><div class="rv"${!rewarding && state.vicPick && !state.testMode ? ' data-action="next"' : ''}>
     <h2 class="rv-title"><small>${gift ? 'Euler Hub' : 'Stage clear'}</small>${title}</h2>
     ${!gift && state.wonGold ? `<div class="vic-gold rv-gold">${icon('coin')}<b>+${state.wonGold}</b> gold</div>` : ''}
     ${gift ? '' : `<div class="rv-box"><div class="rv-label">Team</div><div class="rv-team">${team}</div>${dead ? `<div class="rv-label rv-fallen-l">Fallen</div><div class="rv-team is-fallen">${dead}</div>` : ''}</div>`}
+    ${gift || state.testMode ? '' : vicRouteHtml(rewarding)}
     ${items}
-    <p class="rv-note">${state.testMode ? 'Test fight won.' : rewarding ? (taken ? 'Equip it in Team Setup, then Continue.' : 'Pick one. Wounds stay until you rest.') : 'Wounds stay until you rest.'}</p>
+    <p class="rv-note">${state.testMode ? 'Test fight won.' : rewarding ? (taken ? 'Equip it in Team Setup, then Continue.' : 'Wounds stay. Choose well.') : state.vicPick ? 'Tap to skip ahead.' : 'Wounds stay until you rest.'}</p>
     <div class="rv-bar">${btns}</div>
   </div></div>`;
+}
+// v131 (user): the route banner lives in the victory screen and scrolls forward to show the progress.
+function vicProgress(next) {
+  const n = (state.route || []).length; if (n < 2) return 0;
+  return Math.min((state.step || 0) + (next ? 1 : 0), n - 1) / (n - 1);
+}
+function vicRouteHtml(settled) {
+  const route = state.route || []; if (!route.length) return '';
+  const nx = Math.min((state.step || 0) + 1, route.length - 1);
+  const pips = route.map((t, i) => `<i class="pip ${t === 'Boss' ? 'is-boss' : t === 'Mid boss' ? 'is-mid' : ''} ${i <= state.step ? 'is-done' : ''} ${i === nx ? 'is-next' : ''}"></i>`).join('');
+  const src = PANOS[state.act], lead = livingHeroes().find(h => !h.pawn) || livingHeroes()[0];
+  return `<div class="rv-route${settled ? ' is-there' : ''}"><div class="rv-route-img" style="${src ? `background-image:url(${art(src)});` : ''}--p:${vicProgress(settled)}"></div>
+    ${lead ? `<div class="rv-walker">${portraitHtml(lead)}</div>` : ''}<div class="rv-route-bar"><div class="pips">${pips}</div><span>${route[nx] === 'Boss' ? 'Next: the boss' : `Next: ${route[nx]}`}</span></div></div>`;
+}
+let vicTimer = 0;
+function vicSequence() {
+  clearTimeout(vicTimer);
+  const coins = state.wonGold ? 900 + Math.min(16, 3 + state.wonGold) * 90 + 1000 : 700;
+  vicTimer = setTimeout(() => {
+    if (state.phase !== 'won') return;
+    const r = document.querySelector('.rv-route'), img = r && r.querySelector('.rv-route-img');
+    if (img) { img.style.setProperty('--p', vicProgress(true)); r.classList.add('is-walking'); Sfx.whoosh ? Sfx.whoosh() : Sfx.select && Sfx.select(); }
+    vicTimer = setTimeout(() => {
+      if (r) r.classList.remove('is-walking');
+      if (state.phase === 'won' && state.vicPick && !state.team) { state.goldPending = 0; afterWin(); }
+    }, 1900);
+  }, coins);
 }
 function vicCoins() {
   const n = state.goldPending; if (!n) return;
@@ -4288,7 +4368,7 @@ let walkTimer = 0;
 function walkOn() {
   clearTimeout(walkTimer);
   if (INSTANT || state.choosing || state.actStart || state.screen !== 'map' || state.phase !== 'map' || state.intro || state.cine) return; // choosing: the popup is up, don't re-open it every 250 ms
-  const busy = () => state.lukeTalk || state.arenaPick || state.snoopo || state.jacha || state.notice || document.querySelector('.place-card'); // a scene of its own is up
+  const busy = () => state.lukeTalk || state.arenaPick || state.snoopo || state.tycine || state.jacha || state.notice || document.querySelector('.place-card'); // a scene of its own is up
   const opts = nextOptions(), step = state.step;
   const wait = Math.max(0, (state.walkUntil || 0) - performance.now());
   walkTimer = setTimeout(() => {
@@ -4359,6 +4439,7 @@ function titleHtml() {
     <div class="ts-hero"><img src="${art(d.card)}" alt="${escA(d.fullName || d.name)}"></div>
     <div class="ts-dice">${cubes}</div>
     <div class="ts-sparks">${sparks}</div>
+    ${fsBtn()}
     <div class="ts-top">
       <div class="title-banner">${D20}</div>
       <h1 class="logo ts-logo">LadianDice</h1>
@@ -4393,6 +4474,7 @@ function screenHtml() {
     return `<div class="sub-screen"><h2 class="sub-title">Settings</h2>
       <div class="setting frame-sm"><span>Dice speed</span><button class="btn small" data-action="speed">${Tray.speedLabel()}</button></div>
       <div class="setting frame-sm"><span>Sound</span><button class="btn small" data-action="sound">${Sfx.on ? 'On' : 'Off'}</button></div>
+      <div class="setting frame-sm"><span>Fullscreen</span><button class="btn small" data-action="fullscreen">${fsEl() ? 'On' : 'Off'}</button></div>
       <div class="setting frame-sm"><span>Fight look</span><button class="btn small" data-action="fightLook">${fightLook() === 'field' ? 'Open field' : 'Old table'}</button></div>
       <div class="setting frame-sm"><span>Saved run</span><button class="btn small" data-action="erase" ${hasSave() ? '' : 'disabled'}>Erase</button></div>
       <button class="btn" data-action="back">Back</button></div>`;
@@ -4724,13 +4806,14 @@ $app.addEventListener('click', e => {
     case 'auto': return Bot.toggle();
     case 'hire': return hire();
     case 'sound': Sfx.toggle(); return render();
+    case 'fullscreen': return toggleFullscreen();
     case 'fightLook': try { localStorage.setItem('ld-fightlook', fightLook() === 'field' ? 'table' : 'field'); } catch (e) {} return render();
     case 'hit': return hitMonster(id);
     case 'hitCharm': return hitCharmed(id);
     case 'hitcol': return hitColumn(id);
     case 'end': return endTurn();
     case 'devKill': return devKill();
-    case 'next': state.goldPending = 0; return afterWin();
+    case 'next': clearTimeout(vicTimer); state.goldPending = 0; return afterWin();
     case 'continue': return continueRun();
     case 'title': if (state.testMode) return leaveTest(); state.screen = 'title'; state.ui = null; state.titleHero = null; return render();
     case 'test': return openTest();
@@ -4761,6 +4844,8 @@ $app.addEventListener('click', e => {
     case 'jcDeal': return jcDeal();
     case 'jcBack': return jcBack();
     case 'jcSkip': return jcSkip();
+    case 'tyTap': return tyTap();
+    case 'tySkip': return tySkip();
     case 'snTap': return snTap();
     case 'snSkip': return snSkip();
     case 'evsPick': return evsPick(id);
@@ -4777,6 +4862,7 @@ $app.addEventListener('click', e => {
     case 'teamSlot': return teamSlot(id);
     case 'teamTrash': return teamTrash();
     case 'teamPos': return teamPos(id);
+    case 'teamOpen': { const h = state.heroes.find(x => x.id === id); if (state.teamPick && h) return teamPos(`${h.row}:${h.pos}`); state.ui = { card: id }; Sfx.select(); return render(); }
     case 'stashItem': return stashItem(id);
     case 'eventChoice': return eventChoice(id);
     case 'typhoonPick': return typhoonPick(id);
@@ -4943,7 +5029,7 @@ function fieldBarOn() {
 }
 function fieldBarHtml() {
   const skull = devKillOk() ? `<button class="btn dev-kill" data-action="devKill" title="Dev: kill every enemy" aria-label="Kill every enemy">${icon('skull')}</button>` : '';
-  const corner = `<div class="fc-corner">${autoBtn()}${skull}${settingsBtn()}</div>`;
+  const corner = `<div class="fc-corner">${autoBtn()}${skull}${fsBtn()}${settingsBtn()}</div>`;
   const rr = `<span class="sh-l">Reroll<small>${state.rerolls}/${Math.max(REROLLS_PER_TURN, state.rerolls)}</small></span>`;
   const done = on => `<button class="btn primary" data-action="done" ${on ? '' : 'disabled'}>${icon('swords')}<span class="sh-l">Done Rolling</span></button>`;
   let main = '';

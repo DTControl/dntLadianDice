@@ -59,7 +59,7 @@ function openScene(key) {
   const shows = def.beats.map(b => b.show).filter(Boolean);
   state.actStart = { act: state.act, scene: key, beat: 0, who: def.who, gold: def.gold || 0,
     guards: shows.includes('guards') ? drawGuards(RULES.startingPawns) : [], heroes: shows.includes('heroes') ? drawHeroes(3) : [],
-    items: shows.includes('items') ? eulerItems() : [] };
+    items: shows.includes('items') ? (def.offers === 'typhoon' ? TY_KEYS.map(key => ({ kind: 'ty', key })) : eulerItems()) : [] };
   if (INSTANT) { evsAutoplay(); return true; }
   saveRun();
   buildEvs();
@@ -192,7 +192,7 @@ function buildEvs() {
         <div class="evs-gift-head"><span>Pick your new teammate</span></div>
         <div class="evs-heroes n${a.heroes.length}">${a.heroes.map(heroOfferHtml).join('')}</div></div>`);
   if ((a.items || []).length) table.push(`<div class="evs-gift" data-show="items">
-        <div class="evs-gift-head"><span>Euler's gifts: pick one</span></div>
+        <div class="evs-gift-head"><span>${def.offers === 'typhoon' ? 'Before the Typhoon: pick one' : 'Euler\'s gifts: pick one'}</span></div>
         <div class="evs-items">${a.items.map(eulerItemHtml).join('')}</div></div>`);
   if (def.beats.some(b => b.show === 'reports')) table.push(reportsHtml());
   el.innerHTML = `<div class="evs-col">
@@ -375,7 +375,7 @@ function eulerItemHtml(it, i) {
   const d = jcDef(it);
   return `<button class="evs-disc" style="--i:${i};--rar:${RARITY[d.rarity].color}" data-action="evsItem" data-id="${i}">
     <span class="evs-disc-ico">${icon(d.icon)}</span>
-    <b>${d.name}</b><span class="evs-disc-rar">${d.rarity}${it.kind === 'gear' ? ' · Gear' : ''}</span><small>${d.desc}</small>
+    <b>${d.name}</b><span class="evs-disc-rar">${it.kind === 'ty' ? d.tag : d.rarity}${it.kind === 'gear' ? ' · Gear' : ''}</span><small>${d.desc}</small>
   </button>`;
 }
 function evsItem(i) {
@@ -389,6 +389,7 @@ function evsItem(i) {
 function evsGiveItem() {
   const a = state.actStart; if (!a || a.itemGiven || a.itemPick == null) return;
   const it = a.items[a.itemPick]; a.itemGiven = true; a.gotGear = it.kind === 'gear';
+  if (it.kind === 'ty') { state.tyChoice = it.key; return saveRun(); } // the Typhoon pick happens when you head out
   if (it.kind === 'gear') (state.stash = state.stash || []).push(it.key);
   else state.bag[it.key] = (state.bag[it.key] || 0) + 1;
   log(`Euler gives you ${jcDef(it).name}.`);
@@ -521,11 +522,20 @@ function itemDrop(ref, cell) {
   const key = list[Number(i)]; state.teamSel = null; $('teamScr')._html = null;
   if (!key || !cell) return render();
   if (cell === 'stash') { if (from) { list.splice(Number(i), 1); state.stash.push(key); } }
-  else if (cell.startsWith('slot:')) {
-    const to = hero(cell.slice(5)); if (!to || to === from) return render();
+  else if (cell.startsWith('slot:') || cell.startsWith('tm:')) {
+    let to, at = null;
+    if (cell.startsWith('tm:')) { const [r, p] = cell.slice(3).split(':'); to = memberAt(r, Number(p)); }
+    else { const [hid, si] = cell.slice(5).split(':'); to = hero(hid); at = si != null ? Number(si) : null; }
+    if (!to) return render();
+    if (to === from && at != null) { // moving between your own two slots: swap them
+      const j = Number(i); if (j !== at) { const o = to.items[at]; to.items[at] = key; if (o) to.items[j] = o; else to.items.splice(j, 1); to.items = to.items.filter(Boolean); }
+      Sfx.pop(3); saveRun(); return render();
+    }
+    if (to === from) return render();
     list.splice(Number(i), 1);
-    if (to.items.length >= ITEM_SLOTS) { const out = to.items.pop(); (from ? from.items : state.stash).push(out); } // full: swap
-    to.items.push(key);
+    if (at != null && at < to.items.length) { const out = to.items[at]; to.items[at] = key; (from ? from.items : state.stash).push(out); } // a full slot: swap
+    else if (to.items.length >= ITEM_SLOTS) { const out = to.items.pop(); (from ? from.items : state.stash).push(out); to.items.push(key); }
+    else to.items.push(key);
     gearHp(to);
   } else return render();
   gearHp(from);
@@ -535,6 +545,12 @@ function stashItem(i) { state.teamSel = { id: 'stash', i: Number(i) }; state.tea
 function teamItemGem(key, ref, on) {
   const it = ITEMS[key];
   return `<button class="tm-item rar${on ? ' is-sel' : ''}" style="--rar:${RARITY[it.rarity].color}" data-action="teamItem" data-id="${ref}" data-drag="it:${ref}" title="${escA(it.name + ': ' + it.desc)}">${icon(it.icon)}</button>`;
+}
+// Where they fell: act and route step (user, v131).
+function graveWhere(h) {
+  if (h.diedAct == null && h.diedFight == null) return '';
+  const step = h.diedStep != null ? (typeof STORY_ROUTE !== 'undefined' && STORY_ROUTE[h.diedStep] ? `Step ${h.diedStep + 1} · ${STORY_ROUTE[h.diedStep]}` : `Step ${h.diedStep + 1}`) : `Fight ${h.diedFight}`;
+  return `<span class="gv-where">Act ${h.diedAct || 1} · ${step}</span>`;
 }
 function teamHtml() {
   const t = state.team; if (!t) return '';
@@ -555,11 +571,11 @@ function teamHtml() {
         <div class="tm-dice">${liveSides(h).map(sd => faceHtml(sd, 'mini', '', dieStyleOf(h))).join('')}</div>
       </div>`;
     }).join('');
-    const hint = holding ? `Holding <b>${ITEMS[holding].name}</b>: tap a free slot to hand it over, or tap it again to take it off.` : `Drag an item onto a hero (or tap it, then a slot). Tap a portrait for the full card. ${ITEM_SLOTS} items each.`;
+    const hint = holding ? `Holding <b>${ITEMS[holding].name}</b>: tap a free slot to hand it over, or tap it again to take it off.` : `Drag an item onto a stone's slots. Slot 1 works before slot 2. Tap a hero to see their dice.`;
     const spare = (state.stash || []).map((k, i) => `<div class="tm-spare">${teamItemGem(k, `stash:${i}`, sel && sel.id === 'stash' && sel.i === i)}<span><b>${ITEMS[k].name}</b>${ITEMS[k].desc}</span></div>`).join('');
     const gearBox = `<div class="tm-gear" data-cell="stash"><div class="bag-label">Spare gear <small>drag onto a hero</small></div>${spare ? `<div class="tm-spares">${spare}</div>` : '<p class="tm-hint">Nothing spare. Drag an item here to take it off.</p>'}</div>`;
     const newbie = (state.dock || [])[0];
-    body = `${newbie ? `<div class="tm-place">${portraitHtml(newbie)}<div><b>${state.dock.length > 1 ? state.dock.length + ' newcomers wait' : (newbie.nick || newbie.name) + ' joins the team!'}</b><span>Drag them from the platform onto the field. No room, or no need? Drop them in the trash.</span></div></div>` : ''}${teamBoardHtml()}<p class="tm-hint">${hint}</p><div class="tm-list">${list}</div>${gearBox}`;
+    body = `${newbie ? `<div class="tm-place">${portraitHtml(newbie)}<div><b>${state.dock.length > 1 ? state.dock.length + ' newcomers wait' : (newbie.nick || newbie.name) + ' joins the team!'}</b><span>Drag them from the platform onto the field. No room, or no need? Drop them in the trash.</span></div></div>` : ''}${teamBoardHtml()}<p class="tm-hint">${hint}</p>${gearBox}`;
   } else if (t.tab === 'items') {
     const gear = (state.stash || []).map((k, i) => `<li class="bag-item rar" style="--rar:${RARITY[ITEMS[k].rarity].color}"><div class="bag-icon equip">${icon(ITEMS[k].icon)}</div><div class="bag-text"><b>${ITEMS[k].name}</b><br><span class="muted">${ITEMS[k].desc}</span></div><button class="btn small primary" data-action="stashItem" data-id="${i}">Give</button></li>`).join('');
     const bag = Object.entries(CONSUMABLES).filter(([id]) => state.bag[id]).map(([id, c]) => `<li class="bag-item rar" style="--rar:${RARITY[c.rarity].color}"><div class="bag-icon">${icon(c.icon)}</div><div class="bag-text"><b>${c.name}</b> <span class="muted">×${state.bag[id]}</span><br><span class="muted">${c.desc}</span></div></li>`).join('');
@@ -567,7 +583,7 @@ function teamHtml() {
       <div class="bag-label">Bag</div><ul class="bag">${bag || '<li class="muted">Empty.</li>'}</ul>`;
   } else {
     // in the order they fell, as they were (user, v108): a die that was cut or stitched shows it
-    const dead = (state.fallen || []).map((h, i) => `<div class="tm-grave"><i class="gv-n">#${i + 1}</i>${portraitHtml(h)}<b>${h.nick || h.name}</b><span>${h.pawn ? h.category : h.role}${h.diedFight ? ` · fight ${h.diedFight}` : ''}</span>${h.operated ? '<span class="gv-mod">✂ altered die</span>' : ''}</div>`).join('');
+    const dead = (state.fallen || []).map((h, i) => `<div class="tm-grave"><i class="gv-n">#${i + 1}</i>${portraitHtml(h)}<b>${h.nick || h.name}</b><span>${h.pawn ? h.category : h.role}</span>${graveWhere(h)}${h.killedBy ? `<span class="gv-kill">${icon('skull')} ${h.killedBy.who}${h.killedBy.how ? ` · <i>${h.killedBy.how}</i>` : ''}</span>` : ''}${h.operated ? '<span class="gv-mod">✂ altered die</span>' : ''}</div>`).join('');
     body = dead ? `<div class="tm-graves">${dead}</div>` : '<p class="tm-hint">No one has fallen. Yet.</p>';
   }
   const tab = (id, name, n) => `<button class="tm-tab${t.tab === id ? ' is-on' : ''}" data-action="teamTab" data-id="${id}">${name}${n != null ? ` <small>${n}</small>` : ''}</button>`;
@@ -582,11 +598,13 @@ function teamHtml() {
 // Under it: the platform where newcomers wait, and the trash can.
 function tmFind(id) { return state.heroes.find(h => h.id === id && h.hp > 0) || (state.dock || []).find(h => h.id === id) || null; }
 function tmUnit(h, pick, where) {
-  return `<button class="tb-cell has-unit${pick === h ? ' is-pick' : ''}${pick && pick !== h ? ' is-target' : ''}${where === 'dock' ? ' tb-new' : ''}" data-action="teamPos" data-id="${where}" data-drag="tm:${h.id}"${where === 'dock' ? '' : ` data-cell="tm:${where}"`}>${portraitHtml(h)}<b>${h.nick || h.name}</b></button>`;
+  const dock = where === 'dock';
+  const slots = dock ? '' : `<span class="tb-slots">${[0, 1].map(i => `<i class="tb-slot" data-cell="slot:${h.id}:${i}">${h.items[i] ? `<img class="px" src="${(() => { const m = /src="([^"]+)"/.exec(icon(ITEMS[h.items[i]].icon)); return m ? m[1] : ''; })()}" alt="" data-drag="it:${h.id}:${i}" style="--rar:${RARITY[ITEMS[h.items[i]].rarity].color}">` : ''}</i>`).join('')}</span>`;
+  return `<button class="tb-cell has-unit tb-stone${pick === h ? ' is-pick' : ''}${pick && pick !== h ? ' is-target' : ''}${dock ? ' tb-new' : ''}" style="${typeof stoneOff === 'function' ? stoneOff(h.id) : ''};--nc:${(HEROES[h.hero] || {}).color || '#e8dcc0'}" data-action="${dock ? 'teamPos' : 'teamOpen'}" data-id="${dock ? where : h.id}" data-drag="tm:${h.id}"${dock ? '' : ` data-cell="tm:${where}"`}><b>${h.nick || h.name}</b>${portraitHtml(h)}${dock ? '' : hearts(h.hp, h.maxHp)}${slots}</button>`;
 }
 function teamBoardHtml() {
   const pick = state.teamPick && tmFind(state.teamPick), c = rowCounts(), dock = state.dock || [];
-  const rows = ROWS.map(r => `<div class="tb-row"><span class="tb-label">${ROW_NAMES[r]} <b>${c[r]}</b></span><div class="tb-cells">${Array.from({ length: ROW_SIZE }, (_, p) => {
+  const rows = ROWS.map(r => `<div class="tb-row"><div class="tb-cells">${Array.from({ length: ROW_SIZE }, (_, p) => {
     const h = memberAt(r, p);
     if (h) return tmUnit(h, pick, `${r}:${p}`);
     return `<button class="tb-cell${pick ? ' is-target' : ''}" data-action="teamPos" data-id="${r}:${p}" data-cell="tm:${r}:${p}" ${pick ? '' : 'disabled'} aria-label="Empty square"></button>`;

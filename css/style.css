@@ -3349,3 +3349,113 @@ body.look-field.fight-on .eb-row:not(:has(.monster)) .eb-cell, body.look-field.f
 .die-tip .dt-name { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font: 700 16px/1.1 'Pixelify Sans', monospace; color: var(--rp-gold-text); text-shadow: 0 2px 0 #000; margin-bottom: 4px; }
 .die-tip p { margin: 0; }
 .die-tip small { display: block; margin-top: 4px; color: #ff9a8a; }
+
+/* ===== v131 (user): Team Setup rework. Tokens are the board's stone slabs, with the 2 item slots on them.
+   The spare items sit at the bottom. No row labels. ===== */
+.tb .tb-row { grid-template-columns: minmax(0, 1fr); }
+.tb .tb-cell.tb-stone { --stone-hi: #c8b88a; --stone-lo: #2a2622; border: 0; border-radius: 3px; padding: 4px 3px 5px; gap: 2px; justify-content: flex-start;
+  background: var(--stone) var(--sx, 0) var(--sy, 0) / 96px 96px repeat, #514c46; image-rendering: pixelated;
+  box-shadow: inset 2px 2px 0 var(--stone-hi), inset -2px -2px 0 var(--stone-lo), 0 0 0 2px #0b0907, 0 4px 0 0 #3a3530, 0 4px 0 2px #0b0907, 0 8px 8px 2px #000a;
+  margin-bottom: 6px; }
+.tb .tb-cell.tb-stone > b { font: 700 11px/1 var(--font-display); color: var(--nc); text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 2px 0 #000; letter-spacing: .02em; }
+.tb .tb-cell.tb-stone .portrait { width: 52%; --pf: 40px; box-shadow: 0 0 0 2px #0b0907; }
+.tb .tb-cell.tb-stone .hearts { transform: scale(.8); margin: -2px 0; }
+.tb .tb-cell.tb-stone.is-pick { transform: translate3d(0, -5px, 0) scale(1.04); box-shadow: inset 2px 2px 0 #fff0b8, inset -2px -2px 0 var(--stone-lo), 0 0 0 2px #0b0907, 0 0 16px 4px #ffd98a99; }
+.tb .tb-cell.tb-stone.is-over { outline: 2px solid #fff3c4; outline-offset: 1px; }
+.tb-slots { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; }
+.tb-slot { width: 22px; height: 22px; display: grid; place-items: center; background: #0d0907d9; box-shadow: inset 0 0 0 2px #6b5a3e, 0 0 0 1px #000; border-radius: 2px; position: relative; }
+.tb-slot::before { content: ''; position: absolute; inset: 4px; border: 1px dashed #6b5a3e88; }
+.tb-slot:has(img)::before { display: none; }
+.tb-slot img { width: 18px; height: 18px; image-rendering: pixelated; filter: drop-shadow(0 0 2px var(--rar)); }
+.tb-slot.is-over { box-shadow: inset 0 0 0 2px #fff3c4, 0 0 8px #f6d27a; }
+.tb-slot.is-drop { box-shadow: inset 0 0 0 2px #f6d27a, 0 0 0 1px #000; }
+.tm-gear { margin-top: 8px; }
+/* hero card: the 2 item slots sit in the empty corners of the die net, right of Top and Bottom */
+.hc-slot { position: relative; margin: 1.6cqw; display: grid; place-items: center; background: #0d0907e6; border: 0.6cqw dashed #b8862e; border-radius: 1.2cqw; }
+.hc-slot > small { position: absolute; left: 1cqw; top: .6cqw; font: 700 3.2cqw/1 var(--font-display); color: #f2c25a; }
+.hc-slot:has(.tm-item) { border-style: solid; }
+.hc-slot .tm-item { width: 70%; height: 70%; }
+.hc-slot.is-over, .hc-slot.is-drop { border-color: #fff3c4; box-shadow: 0 0 3cqw #f6d27aaa; }
+.hc-gear { width: min(420px, calc(100vw - 20px)); margin-top: 6px; padding: 8px 10px; background: var(--rp-bg, #121a33); border: 2px solid var(--rp-rim, #8aa0c8); box-shadow: 0 0 0 2px #000; color: #dfe6f5; font-size: 12px; }
+.hc-gear-row { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; align-items: center; }
+.hc-gear-row .tm-item { width: 40px; height: 40px; }
+.hc-gear-on { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.hc-gear-on b { color: #f2c25a; font-family: var(--font-display); }
+.hc-gear.is-over { border-color: #fff3c4; }
+.drag-ghost { z-index: 9999; }
+/* v131 cemetery: where and who */
+.tm-grave .gv-where { font: 700 10px/1.2 var(--font-display); color: #c9b98f; }
+.tm-grave .gv-kill { font-size: 10.5px; line-height: 1.25; color: #ff9a84; }
+.tm-grave .gv-kill i { color: #e8dcc0; font-style: normal; }
+.tm-grave .gv-kill .icon, .tm-grave .gv-kill img { width: 11px; height: 11px; vertical-align: -1px; }
+
+/* ===== v131 (user): the full victory sequence. Gold flies, the route banner scrolls forward, then 3 items spawn. ===== */
+.rv-route { position: relative; height: 78px; overflow: hidden; border: 2px solid #232a3c; border-radius: 4px; box-shadow: inset 0 2px 0 #000, 0 0 0 1px #000; background: #1a1030; flex: none; }
+.rv-route-img { position: absolute; left: 0; top: 0; width: 200%; height: 100%; background: #1a1030 50% 72% / cover no-repeat;
+  transform: translate3d(calc(var(--p, 0) * -50%), 0, 0); transition: transform 1.7s cubic-bezier(.45, .05, .3, 1); will-change: transform; }
+.rv-route::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 45%, #000b); }
+.rv-walker { position: absolute; left: 16%; bottom: 22px; z-index: 2; --pf: 30px; width: 30px; height: 30px; filter: drop-shadow(0 3px 2px #000c); }
+.rv-walker .portrait { box-shadow: 0 0 0 2px #0b0705, 0 0 0 3px var(--gold); }
+.rv-route.is-walking .rv-walker { animation: walk-bob .38s ease-in-out infinite alternate; }
+.rv-route-bar { position: absolute; left: 6px; right: 6px; bottom: 4px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 6px; font: 600 11px/1 'Pixelify Sans', monospace; color: #e8dcc0; text-shadow: 0 1px 0 #000; }
+.rv-route .pip.is-next { background: var(--gold-hi); transform: scale(1.5); box-shadow: 0 0 6px var(--gold); transition-delay: 1.5s; }
+.rv-route:not(.is-there):not(.is-walking) .pip.is-next { background: #f3e6c833; transform: none; box-shadow: 0 0 0 1px #0008; }
+/* the pick: a burst of light, then the 3 items flip in one after another */
+.rv-items.is-spawn { position: relative; animation: rv-box-in .35s ease-out both; }
+.rv-items.is-spawn::before { content: ''; position: absolute; left: 50%; top: 55%; width: 10px; height: 10px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #fff 0, #ffe9a8 30%, #ffb84a55 60%, transparent 70%); transform: translate(-50%, -50%) scale(0); animation: rv-burst .9s cubic-bezier(.2, .8, .3, 1) .1s both; z-index: 3; }
+.rv-items.is-spawn .rv-pick-l { animation: rv-pick-l .6s cubic-bezier(.2, 1.4, .4, 1) .15s both; font-size: 14px; color: var(--rp-gold-text, #ffd76e); text-align: center; }
+.rv-items.is-spawn .reward { animation: rv-card-in .7s cubic-bezier(.2, 1.3, .4, 1) both; transform-origin: 50% 100%; }
+.rv-items.is-spawn .reward:nth-child(1) { animation-delay: .35s; }
+.rv-items.is-spawn .reward:nth-child(2) { animation-delay: .55s; }
+.rv-items.is-spawn .reward:nth-child(3) { animation-delay: .75s; }
+.rv-items.is-spawn .reward::after { content: ''; position: absolute; inset: -3px; border-radius: 5px; pointer-events: none; box-shadow: 0 0 0 2px #fff, 0 0 22px 6px var(--rar, #ffd76e); opacity: 0; animation: rv-card-glow 1.1s ease-out both; animation-delay: inherit; }
+.rv .reward { position: relative; }
+@keyframes rv-box-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rv-burst { 0% { transform: translate(-50%, -50%) scale(0); opacity: 1; } 60% { opacity: .9; } 100% { transform: translate(-50%, -50%) scale(60); opacity: 0; } }
+@keyframes rv-pick-l { from { transform: scale(2.2); opacity: 0; letter-spacing: 8px; } to { transform: none; opacity: 1; } }
+@keyframes rv-card-in { 0% { transform: translateY(40px) rotateY(90deg) scale(.6); opacity: 0; filter: brightness(3); } 60% { opacity: 1; filter: brightness(1.6); } 100% { transform: none; opacity: 1; filter: none; } }
+@keyframes rv-card-glow { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+.rv[data-action] { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .rv-items.is-spawn, .rv-items.is-spawn *, .rv-items.is-spawn::before, .rv-items.is-spawn .reward::after { animation: none !important; } }
+.rv-items .rewards { perspective: 700px; }
+/* v131: fullscreen toggle */
+.fs-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+.title-screen .fs-btn { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); z-index: 5; width: 42px; height: 42px; min-height: 0; padding: 0; display: grid; place-items: center;
+  background: var(--rp-bg, #121a33); border: 2px solid var(--rp-rim, #8aa0c8); box-shadow: 0 0 0 2px #000; color: #e8dcc0; }
+
+/* ===== v131 (user): the Typhoon cinematic, on the Snoopo stage ===== */
+.is-typhon .sn-art img { filter: brightness(.55) saturate(1.1); }
+.ty-char { position: absolute; inset: 6cqh 0 0; z-index: 1; pointer-events: none; }
+.ty-char img { position: absolute; left: 50%; bottom: 0; height: 100%; width: auto; max-width: none; transform: translateX(-50%); object-fit: cover;
+  -webkit-mask-image: linear-gradient(#000 70%, #0000 96%); mask-image: linear-gradient(#000 70%, #0000 96%);
+  animation: ty-in .9s cubic-bezier(.2, .8, .2, 1) both; transition: filter 1s ease, transform 1.2s cubic-bezier(.3, .8, .3, 1); }
+.ty-char img:not(:last-child) { animation: ty-out .7s ease forwards; }
+@keyframes ty-in { from { opacity: 0; transform: translate3d(-50%, 6%, 0) scale(1.06); } to { opacity: 1; transform: translate3d(-50%, 0, 0); } }
+@keyframes ty-out { to { opacity: 0; } }
+.snoopo.is-beaten .ty-char img { filter: brightness(.7) saturate(.6) sepia(.15); transform: translate3d(-50%, 5%, 0) rotate(-2deg); }
+.ty-place { position: absolute; top: 2.5cqh; right: 3cqw; z-index: 3; text-align: right; color: #ffd6ea; font: 400 clamp(22px, 7cqw, 34px)/1 var(--font-title, serif); text-shadow: 0 2px 0 #000, 0 0 12px #ff3a8a88; }
+.ty-place small { display: block; font: 600 11px/1.2 'Pixelify Sans', monospace; letter-spacing: 2px; text-transform: uppercase; color: #ff9ac4; }
+.ty-flash { position: absolute; inset: 0; z-index: 5; background: #fff; opacity: 0; pointer-events: none; }
+.snoopo.is-flash .ty-flash { animation: ty-flash .55s ease-out; }
+@keyframes ty-flash { 0% { opacity: 0; } 12% { opacity: .95; } 100% { opacity: 0; } }
+/* TOPS: a green comet light rises between you and Aelita (no art for her yet) */
+.ty-tops { position: absolute; left: 50%; top: 46%; z-index: 2; width: 34cqw; aspect-ratio: 1; margin: -17cqw 0 0 -17cqw; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, #f4fff0 0, #9effa8 18%, #3ad06a66 42%, #0000 68%); filter: blur(1px); }
+.snoopo.is-tops .ty-tops { animation: ty-tops 1.6s cubic-bezier(.2, .8, .2, 1) forwards, ty-pulse 2.4s ease-in-out 1.6s infinite; }
+@keyframes ty-tops { from { opacity: 0; transform: translate3d(0, 30%, 0) scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes ty-pulse { 50% { transform: scale(1.08); opacity: .85; } }
+.snoopo.is-tops .ty-char img { filter: brightness(.5) saturate(.5); }
+/* Infinite: the room goes dark, two eyes open, the screen shakes */
+.ty-eyes { position: absolute; left: 50%; top: 30%; z-index: 4; display: flex; gap: 9cqw; transform: translateX(-50%); opacity: 0; pointer-events: none; }
+.ty-eyes b { width: 7cqw; height: 2.2cqw; border-radius: 50%; background: #ffe9a8; box-shadow: 0 0 10px 3px #ffb84a, 0 0 30px 8px #e8b84a88; }
+.snoopo.is-dark .sn-art img, .snoopo.is-dark .ty-char img { filter: brightness(.12) saturate(.3); transition: filter .9s ease; }
+.snoopo.is-dark .ty-tops { opacity: .25 !important; animation: none; transition: opacity .9s; }
+.snoopo.is-dark .ty-eyes { animation: ty-eyes .5s ease-out .9s forwards; }
+@keyframes ty-eyes { from { opacity: 0; transform: translateX(-50%) scaleY(0); } to { opacity: 1; transform: translateX(-50%) scaleY(1); } }
+.snoopo.is-dark[data-who="i"] .sn-box { border-color: #e8b84a; background: linear-gradient(#0b0810f5, #000f); }
+.snoopo.is-dark[data-who="i"] .sn-name { border-color: #e8b84a; color: #e8b84a; }
+.snoopo.is-dark[data-who="i"] .sn-say { font-size: clamp(18px, 6cqw, 30px); letter-spacing: .04em; }
+.snoopo.is-shake .sn-col { animation: ty-shake .5s cubic-bezier(.36, .07, .19, .97); }
+@keyframes ty-shake { 10%, 90% { transform: translate3d(-2px, 0, 0); } 20%, 80% { transform: translate3d(4px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-6px, 0, 0); } 40%, 60% { transform: translate3d(6px, 0, 0); } }
+@media (prefers-reduced-motion: reduce) { .ty-char img, .snoopo.is-tops .ty-tops, .snoopo.is-shake .sn-col, .snoopo.is-flash .ty-flash { animation: none; } .snoopo.is-tops .ty-tops { opacity: 1; } }
