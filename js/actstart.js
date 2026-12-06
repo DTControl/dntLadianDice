@@ -40,20 +40,14 @@ function actGift() {
   const a = state.actStart;
   if (!a || a.given) return;
   a.given = true;
+  // guards hold the front, center first, so a ranged starter in mid-center is covered (user, v116)
   for (const k of a.guards || []) {
     if (livingHeroes().length >= PARTY_MAX) break;
     const m = makeMember(k, 1, 'front');
-    if (!seat(m, newcomerRow(false))) continue;
+    const p = !memberAt('front', 1) ? 1 : freePos('front');
+    if (p != null) { m.row = 'front'; m.pos = p; } else if (!seat(m, 'front')) continue;
     state.heroes.push(m);
     log(`${m.name} joins the party.`);
-  }
-  // the guards now hold the front: a hero who fights from range steps back (the start had to put them in front, alone)
-  for (const h of livingHeroes().filter(x => !x.pawn && x.row === 'front')) {
-    const melee = h.sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
-    const p = freePos('back');
-    if (melee || p == null) continue;
-    const was = [h.row, h.pos]; h.row = 'back'; h.pos = p;
-    if (formationProblem()) [h.row, h.pos] = was;
   }
   addGold(a.gold || 0, a.who);
   saveRun();

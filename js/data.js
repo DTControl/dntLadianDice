@@ -849,3 +849,11 @@ const monstersInGroup = g => MONSTERS.filter(m => m.group === g);
 const REROLLS_PER_TURN = RULES.rerollsPerTurn;
 const ROW_SIZE = RULES.maxPerRow;
 const PARTY_MAX = RULES.maxParty;
+
+// Canon teams (user, v116): who really fought together. Masks are black silhouettes the size of the picture.
+// The second party's art hasn't come in yet, so it shows locked.
+const TEAMS = [
+  { id: 'maroon', name: 'The Maroon Six', pic: 'art/teams/maroon_six.jpg',
+    members: ['stinger', 'balasar', 'gideon', 'akuma', 'laedina'].map(hero => ({ hero, mask: `art/teams/maroon_${hero}.png` })) },
+  { id: 'second', name: '???', note: 'A second party. Its picture is still being painted.' },
+];

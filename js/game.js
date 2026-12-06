@@ -196,8 +196,9 @@ function pickStarter(key) {
   if (state.picked || !HEROES[key]) return;
   state.picked = key;
   const melee = HEROES[key].levels[1].sides.some(sd => (sd.action === 'Damage' || sd.action === 'Colossus') && !sd.tags.includes('ranged'));
+  // user (v116): a melee starter stands front-center, a ranged one mid-center so the first guard covers them
   const h = makeMember(key, 1, 'front', [...HEROES[key].items]);
-  if (!seat(h, newcomerRow(!melee))) seat(h, 'front');
+  h.row = melee ? 'front' : 'mid'; h.pos = 1;
   state.heroes.push(h);
   log(`${h.name} starts the run.`);
   Sfx.reveal(true);
@@ -465,7 +466,7 @@ function finishNode() {
   if (state.skipMid && state.route[state.step] === 'Mid boss') { state.step++; log('The Snoopo Brothers drive you past the mid boss.'); }
   if (wasBoss) {
     state.act++;
-    if (state.act > ACTS.length) { state.screen = 'map'; state.phase = 'victory'; clearSave(); return render(); }
+    if (state.act > ACTS.length) { state.screen = 'map'; state.phase = 'victory'; canonCheck(); clearSave(); return render(); }
     return startAct();
   }
   toMap();
@@ -1955,7 +1956,7 @@ function summonShow(r, by, o2 = {}) {
 
 function lose() {
   if (state.arena && !state.testMode) return arenaLost();
-  state.phase = 'lost'; if (!state.testMode) clearSave(); render();
+  state.phase = 'lost'; if (!state.testMode) { canonCheck(); clearSave(); } render();
 }
 function afterUse() {
   sweepCommanders();
@@ -3797,6 +3798,7 @@ function overlayHtml() {
   if (state.phase === 'victory') {
     return `<div class="overlay"><div class="panel">
       <h2>Run complete</h2>
+      ${canonNewsHtml()}
       <p>${ACTS.length === 1 ? `${ACTS[0].area} is yours: the Green Tops are safe` : `All ${ACTS.length} acts cleared`}, with ${livingHeroes().length} still standing and ${state.gold} gold.</p>
       <button class="btn primary" data-action="restart">New run</button>
       <button class="btn" data-action="title">Title</button>
@@ -3806,6 +3808,7 @@ function overlayHtml() {
     return `<div class="overlay"><div class="panel">
       <h2>Party wiped</h2>
       <p>${state.testMode ? 'Test fight lost.' : `You made it to act ${state.act}, fight ${state.fightInAct}.`}</p>
+      ${state.testMode ? '' : canonNewsHtml()}
       ${state.testMode ? '<button class="btn primary" data-action="test">Back to test setup</button>' : '<button class="btn primary" data-action="restart">New run</button>'}
       <button class="btn" data-action="title">Title</button>
     </div></div>`;
@@ -4319,7 +4322,7 @@ function screenHtml() {
 }
 
 // The encyclopedia, as a cabinet with four drawers: Heroes | Pawns | Enemies | Items (events tucked under Enemies).
-const COL_TABS = [['heroes', 'Heroes', 'people'], ['pawns', 'Pawns', 'die'], ['enemies', 'Enemies', 'swords'], ['items', 'Items', 'potion'], ['anims', 'Animations', 'star']];
+const COL_TABS = [['heroes', 'Heroes', 'people'], ['pawns', 'Pawns', 'die'], ['enemies', 'Enemies', 'swords'], ['items', 'Items', 'potion'], ['teams', 'Teams', 'book'], ['anims', 'Anims', 'star']];
 // The animation archive: every big animation, one tap from playing, with a made-up scenario so you never have to roll for it.
 const ANIMS = [
   { id: 'stentor', group: 'Ultimates', name: 'Stentor suit-up', note: 'One of the duo hits the blue button: full portrait, "For my homeland...", smoke, the suit.', pic: 'art/monsters/stentor_l2.jpg' },
@@ -4461,6 +4464,7 @@ function collectionHtml() {
     sections.push(`<details><summary class="bag-label">Events</summary>${events}</details>`);
     body = sections.join('');
   }
+  if (tab === 'teams') body = teamsHtml();
   if (tab === 'anims') body = animsHtml();
   if (tab === 'items') {
     const all = [...Object.values(ITEMS).map(i => ({ ...i, kind: 'Equip' })), ...Object.values(CONSUMABLES).map(c => ({ ...c, kind: 'Consumable' }))];
@@ -4722,3 +4726,68 @@ try {
   for (let i = 1; i <= 6; i++) R.setProperty('--g' + i, B(`grass_tile_${i}.png`));
 } catch (e) {}
 render(); // start on the title screen
+
+// ---------- canon teams (user, v116) ----------
+// The Collection's Teams drawer shows each canon party with everyone blacked out. When a run ends
+// (won or wiped) with 2+ heroes of the same party in it, the end screen says they were together in
+// canon and their silhouettes lift. Progress lives across runs in its own localStorage key.
+const CANON_KEY = 'ld-canon';
+function canonLoad() { try { return JSON.parse(localStorage.getItem(CANON_KEY) || 'null') || { found: {}, seen: {} }; } catch (e) { return { found: {}, seen: {} }; } }
+function canonStore(c) { try { localStorage.setItem(CANON_KEY, JSON.stringify(c)); } catch (e) { /* private mode */ } }
+// Every hero the run had: still standing, fallen, sold or waiting on the dock.
+function runHeroKeys() {
+  return new Set([...state.heroes, ...(state.fallen || []), ...(state.sold || []), ...(state.dock || [])].filter(h => h && h.hero && HEROES[h.hero] && HEROES[h.hero].category === 'Hero').map(h => h.hero));
+}
+function canonCheck() {
+  state.canonNews = [];
+  const had = runHeroKeys(), c = canonLoad();
+  for (const t of TEAMS) {
+    if (!t.members) continue;
+    const met = t.members.filter(m => had.has(m.hero));
+    if (met.length < 2) continue;
+    const found = new Set(c.found[t.id] || []);
+    const fresh = met.filter(m => !found.has(m.hero));
+    met.forEach(m => found.add(m.hero));
+    c.found[t.id] = [...found];
+    state.canonNews.push({ team: t.id, met: met.map(m => m.hero), fresh: fresh.map(m => m.hero) });
+  }
+  canonStore(c);
+}
+const heroNick = k => (HEROES[k] && HEROES[k].name) || k;
+const andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+function canonNewsHtml() {
+  const news = state.canonNews || [];
+  if (!news.length) return '';
+  return news.map(n => {
+    const t = TEAMS.find(x => x.id === n.team);
+    const pic = `<div class="canon-pic is-small">${teamPicHtml(t, new Set(canonLoad().found[t.id] || []), new Set(n.fresh))}</div>`;
+    return `<div class="canon-news"><div class="canon-stamp">Canon!</div>
+      <p><b>${andList(n.met.map(heroNick))}</b> really fought together, in <b>${t.name}</b>.</p>
+      ${pic}
+      <p class="muted">${n.fresh.length ? `${n.fresh.length} uncovered in the Collection's Teams drawer.` : 'You had already found them.'}</p></div>`;
+  }).join('');
+}
+// The picture with a silhouette over everyone not found yet. Freshly found ones fade out once.
+function teamPicHtml(t, found, fading = new Set()) {
+  const masks = t.members.filter(m => !found.has(m.hero) || fading.has(m.hero))
+    .map(m => `<img class="canon-mask ${fading.has(m.hero) ? 'is-lifting' : ''}" src="${art(m.mask)}" alt="">`).join('');
+  return `<img class="canon-art" src="${art(t.pic)}" alt="${t.name}">${masks}`;
+}
+function teamsHtml() {
+  const c = canonLoad();
+  const cards = TEAMS.map(t => {
+    if (!t.members) return `<div class="canon-card is-locked"><div class="canon-pic canon-blank"><span>?</span></div><b>${t.name}</b><span class="muted">${t.note}</span></div>`;
+    const found = new Set(c.found[t.id] || []), seen = new Set(c.seen[t.id] || []);
+    const lifting = new Set([...found].filter(k => !seen.has(k)));
+    const names = t.members.map(m => found.has(m.hero) ? `<b>${heroNick(m.hero)}</b>` : '<span class="muted">???</span>').join(' · ');
+    return `<div class="canon-card"><div class="canon-pic">${teamPicHtml(t, found, lifting)}</div>
+      <b>${t.name}</b> <span class="muted">${found.size} / ${t.members.length} found</span><div class="canon-names">${names}</div></div>`;
+  }).join('');
+  canonSeen(); // the lift plays once
+  return `<p class="muted col-note">Two parties fought together in canon. End a run with 2 or more heroes from the same party and they are uncovered here.</p><div class="canon-list">${cards}</div>`;
+}
+function canonSeen() {
+  const c = canonLoad();
+  for (const t of TEAMS) if (c.found[t.id]) c.seen[t.id] = [...c.found[t.id]];
+  canonStore(c);
+}

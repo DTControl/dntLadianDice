@@ -2943,3 +2943,24 @@ body.fight-on .hud-route { opacity: 0; transition: opacity .3s; pointer-events: 
 .ra-opt:hover .ra-cur, .ra-opt:focus-visible .ra-cur, .ra-menu:not(:hover) .ra-opt:first-child .ra-cur { opacity: 1; transform: none; animation: raBlink .8s ease-in-out infinite; }
 .ra-menu:not(:hover) .ra-opt:first-child { color: #ffd45a; }
 @keyframes raBlink { 50% { opacity: .25; } }
+
+/* ---------- canon teams (v116) ---------- */
+.canon-list { display: grid; gap: 14px; }
+.canon-card { display: grid; gap: 4px; padding: 8px; border-radius: 10px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.12); }
+.canon-pic { position: relative; aspect-ratio: 1200 / 676; border-radius: 8px; overflow: hidden; background: #120c18; border: 2px solid #6e1f2c; box-shadow: 0 0 0 1px #000, 0 4px 14px rgba(0,0,0,.5); }
+.canon-pic.is-small { width: min(320px, 100%); margin: 6px auto; }
+.canon-art, .canon-mask { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.canon-mask { filter: drop-shadow(0 0 1.5px rgba(220,60,80,.85)); will-change: opacity; }
+.canon-mask.is-lifting { animation: canonLift 1.6s ease-out .7s both; }
+@keyframes canonLift { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.02); } }
+.canon-blank { display: grid; place-items: center; border-color: #333; }
+.canon-blank span { font: 64px/1 'VT323', monospace; color: #555; }
+.canon-card.is-locked { opacity: .75; }
+.canon-names { font-size: 13px; }
+.canon-news { margin: 10px 0; padding: 8px; border-radius: 10px; background: rgba(110,31,44,.35); border: 1px solid #b23a4c; }
+.canon-stamp { display: inline-block; font: 28px/1 'VT323', monospace; color: #ffd36b; letter-spacing: 2px; text-shadow: 2px 2px 0 #000; animation: canonStamp .5s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes canonStamp { from { transform: scale(2.2) rotate(-8deg); opacity: 0; } to { transform: scale(1) rotate(-3deg); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .canon-mask.is-lifting, .canon-stamp { animation-duration: .01s; animation-delay: 0s; } }
+/* six drawers fit a phone (v116) */
+.drawers .col-tab { min-width: 0; font-size: clamp(10px, 2.9vw, 16px); letter-spacing: 0; }
+.drawers .col-tab span { max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; }
