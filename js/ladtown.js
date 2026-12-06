@@ -56,7 +56,7 @@ function bountyCrew() {
 }
 function lukeCrew() {
   const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name));
-  return [MONSTERS.find(m => m.name === 'Luke Simitar'), ...Array.from({ length: 4 }, () => pick(crooks))];
+  return [MONSTERS.find(m => m.name === 'Luke Simitar'), ...Array.from({ length: state.lukeGoons || 4 }, () => pick(crooks))];
 }
 
 // ---------- Luke Simitar ----------
@@ -153,7 +153,7 @@ function lkLeave() {
   const s = state.lukeTalk; if (!s || s.leaving) return;
   s.leaving = true; state.typhon = true;
   log('Luke Simitar points you to the Typhon. TOPS should be there.');
-  const go = () => { lkClose(); s.stage === 'beaten' ? offerReward() : finishNode(); };
+  const go = () => { lkClose(); s.stage === 'beaten' || s.stage === 'arenaWin' ? offerReward() : finishNode(); }; // every won fight: pick 1 of 3 (v129)
   if (INSTANT) return go();
   $('luke').classList.add('is-leaving');
   setTimeout(go, 500);
@@ -168,9 +168,13 @@ function lukeBeaten() {
 // ---------- the Arena ----------
 const ARENA_BG = 'art/places/arena.jpg'; // the user's LadTown Arena painting (v110)
 const ARENA_FOES = ['Vod Blod', 'Kaho Byuabu', 'Stentor Dog', 'Regicide'];
-function openArena() {
-  const foes = ARENA_FOES.map(n => MONSTERS.find(m => m.name === n)).filter(Boolean);
-  state.arenaPick = { foe: pick(foes), sel: null };
+// opts (Act 1 route v2, user Dec 6): { foes: [names], n: how many champions go in, purse }. No opts = Luke's favor (1v1, random foe, he takes the purse).
+function openArena(opts = null) {
+  const luke = !opts;
+  const list = luke ? [pick(ARENA_FOES)] : opts.foes;
+  const foes = list.map(n => MONSTERS.find(m => m.name === n)).filter(Boolean);
+  const n = luke ? 1 : opts.n || foes.length;
+  state.arenaPick = { foe: foes[0], foes, n, sel: [], luke, purse: luke ? ARENA.purse : (opts.purse ?? ARENA.encounterPurse) };
   const el = $('luke'), f = state.arenaPick.foe;
   const crowd = r => Array.from({ length: 22 }, (_, i) => `<i style="--d:${((i * 53 + r * 17) % 40) / 100}s;--h:${['#7a3a2a', '#3a4a7a', '#6a5a2a', '#2a5a3a', '#5a2a5a'][(i + r) % 5]}"></i>`).join('');
   const confetti = Array.from({ length: 46 }, (_, i) => `<i style="--x:${(i * 29) % 100}%;--d:${(i % 12) * 0.09}s;--r:${(i * 47) % 360}deg;--c:${['#ffd23a', '#ff5a6a', '#5ad0ff', '#7aff8a', '#ffffff', '#ff9a3a'][i % 6]};--t:${2.2 + (i % 5) * 0.35}s"></i>`).join('');
@@ -184,8 +188,8 @@ function openArena() {
     <div class="ar-title"><small>LadTown</small><h2>THE ARENA</h2></div>
     <div class="ar-confetti">${confetti}</div>
     <div class="ar-panel">
-      <div class="ar-vs"><span>Tonight's challenger</span>${portraitHtml({ name: f.name, color: '#8a2a20', portrait: MONSTER_ART[f.name.toLowerCase()] || null, kind: 'is-monster' })}<b>${f.name}</b><small>${f.hpMax} HP</small></div>
-      <p class="ar-ask">Pick your champion. Just one goes in.</p>
+      <div class="ar-vs"><span>Tonight's challenger${foes.length > 1 ? 's' : ''}</span><div class="ar-foes">${foes.map(f => `<div class="ar-foe">${portraitHtml({ name: f.name, color: '#8a2a20', portrait: MONSTER_ART[f.name.toLowerCase()] || null, kind: 'is-monster' })}<b>${f.name}</b><small>${f.hpMax} HP</small></div>`).join('')}</div></div>
+      <p class="ar-ask">${n > 1 ? `Pick ${n} champions. ${n} vs ${foes.length}.` : 'Pick your champion. Just one goes in.'}</p>
       <div class="ar-heroes">${heroes}</div>
       <button class="btn primary ar-go" data-action="arGo" disabled>Into the Arena!</button>
     </div>
@@ -199,32 +203,40 @@ function openArena() {
 }
 function arPick(id) {
   const a = state.arenaPick; if (!a) return;
-  a.sel = String(id);
-  document.querySelectorAll('#luke .ar-hero').forEach(b => b.classList.toggle('is-picked', b.dataset.id === a.sel));
-  document.querySelector('#luke .ar-go').disabled = false;
+  id = String(id);
+  if (a.sel.includes(id)) a.sel = a.sel.filter(x => x !== id);
+  else { a.sel.push(id); if (a.sel.length > a.n) a.sel.shift(); }
+  document.querySelectorAll('#luke .ar-hero').forEach(b => b.classList.toggle('is-picked', a.sel.includes(b.dataset.id)));
+  document.querySelector('#luke .ar-go').disabled = a.sel.length !== Math.min(a.n, livingHeroes().filter(h => !h.escort).length);
   Sfx.select && Sfx.select();
 }
 function arenaGo() {
-  const a = state.arenaPick; if (!a || a.sel == null) return;
-  const champ = state.heroes.find(h => String(h.id) === a.sel && !h.dead); if (!champ) return;
-  state.arena = { champ: champ.id, order: state.heroes.map(h => h.id), bench: state.heroes.filter(h => h !== champ), was: [champ.row, champ.pos], foe: a.foe };
+  const a = state.arenaPick; if (!a || !a.sel.length) return;
+  const champs = a.sel.map(id => state.heroes.find(h => String(h.id) === id && !h.dead)).filter(Boolean); if (!champs.length) return;
+  state.arena = { champ: champs[0].id, champs: champs.map(h => h.id), order: state.heroes.map(h => h.id), bench: state.heroes.filter(h => !champs.includes(h)), was: champs.map(h => [h.row, h.pos]), foe: a.foe, foes: a.foes, luke: a.luke, purse: a.purse };
   state.arenaPick = null;
-  state.heroes = [champ]; champ.row = 'front'; champ.pos = 1;
-  log(`${champ.name} steps into the Arena against ${a.foe.name}.`);
+  state.heroes = champs; champs.forEach((h, i) => { h.row = 'front'; h.pos = champs.length === 1 ? 1 : i; });
+  log(`${champs.map(h => h.name).join(' and ')} step${champs.length > 1 ? '' : 's'} into the Arena against ${a.foes.map(f => f.name).join(' and ')}.`);
   lkClose();
   startBattle('arena');
 }
 // Everyone back on the bench side of the field, the champion back in their square.
 function arenaRestore() {
   const ar = state.arena; if (!ar) return null;
+  const ids = ar.champs || [ar.champ];
   const champ = state.heroes.find(h => h.id === ar.champ);
   const all = [...ar.bench, ...state.heroes.filter(h => !ar.bench.includes(h))];
   state.heroes = ar.order.map(id => all.find(h => h.id === id)).filter(Boolean).concat(all.filter(h => !ar.order.includes(h.id)));
-  if (champ) [champ.row, champ.pos] = ar.was;
+  ids.forEach((id, i) => { const h = state.heroes.find(x => x.id === id); if (h && ar.was[i]) [h.row, h.pos] = Array.isArray(ar.was[0]) ? ar.was[i] : ar.was; });
   state.arena = null;
   return champ;
 }
 function arenaWon() {
+  if (state.arena && !state.arena.luke) { // an Arena encounter (route v2): the purse is yours, then the usual pick of 3
+    const champ = arenaRestore();
+    log(`${champ ? champ.name : 'Your champions'} win${champ ? 's' : ''} the Arena!`);
+    return offerReward();
+  }
   const champ = arenaRestore();
   log(`${champ ? champ.name : 'Your champion'} wins the Arena! Luke takes his ${ARENA.fee}.`);
   addGold(-ARENA.fee, 'Luke\'s cut');
@@ -245,32 +257,96 @@ function arenaLost() {
 // takes the case → a forced event → (TV House) off to the Typhon → Aelita won't let you see TOPS: her girls fight you →
 // Geopolitical and Stratosphere walk in: the mid boss → (TV House) rest or an event → the criminals ambush you (veterans)
 // → (TV House) Euler is proud, then Infinite appears: the final boss.
-const STORY_ROUTE = ['Fight', 'Event', 'Fight', 'Event', 'Event', 'Fight', 'Mid boss', 'Event', 'Fight', 'Boss']; // v115: jumped on the way back (index 2)
+// ---------- Act 1 route v2 (user, 2026-12-06: "abstract the story, snappier, better paced") ----------
+// 0 Fight · 1 Euler Hub: Choosing Day · 2 encounter 1 · 3 encounter 2 · 4 Euler Hub -> mid boss · 5 encounter 3
+// · 6 Euler Hub: Tops is in the Typhoon (heal / super rare item / super rare pawn) · 7 Secs district fight · 8 final boss · then Euler's act end.
+// Every won fight: pick 1 of 3 items, then Team Setup, then Continue.
+const STORY_ROUTE = ['Fight', 'Event', 'Event', 'Event', 'Mid boss', 'Event', 'Event', 'Fight', 'Boss'];
+const ENCOUNTER = { jacha2: 1 / 7, jacha3: 1 / 5 }; // N. Jacha's odds at encounters 2 and 3 (0 once you've met him)
 const storyOn = () => state.act === 1 && !state.testMode && typeof ACT_SCENES !== 'undefined' && !!ACT_SCENES[1];
 const PLACES = {
-  tvhouse: { name: 'TV House', sub: 'Euler\'s office', pic: 'art/places/tvhouse.jpg' },
-  typhon:  { name: 'The Typhon', sub: 'Red Lights District', pic: 'art/cards/district_bar.jpg' },
-  ambush:  { name: 'Ambush!', sub: 'A back alley in LadTown', pic: 'art/jacha/alley.jpg' },
-  wayback: { name: 'Jumped!', sub: 'On the way back to the TV House', pic: 'art/jacha/alley.jpg' },
+  tvhouse: { name: 'TV House', sub: 'Euler Hub', pic: 'art/places/tvhouse.jpg' },
+  typhon:  { name: 'The Typhoon', sub: 'Secs District', pic: 'art/cards/district_bar.jpg' },
+  arena:   { name: 'The Arena', sub: 'LadTown', pic: 'art/places/arena.jpg' },
+  street:  { name: 'LadTown', sub: 'Out on the streets', pic: 'art/jacha/alley.jpg' },
 };
 function storyEnter(i) {
   state.screen = 'map'; state.phase = 'map'; state.monsters = []; render();
   switch (i) {
     case 0: return startBattle('fight');
-    case 1: return openScene('afterFight1');
-    case 2: return place('wayback', () => startBattle('wayback')); // user v115: 3 melee + 3 ranged criminals
-    case 3: return place('tvhouse', () => openScene('afterTown'));
-    case 4: return place('tvhouse', () => openScene('afterLuke'));
-    case 5: return place('tvhouse', () => openScene('toTyphon'));
-    case 6: return openScene('geo') || startBattle('mid');
-    case 7: return place('tvhouse', () => openScene('afterMid'));
-    case 8: return state.zazaAt === i ? openZazaScene() : place('ambush', () => startBattle('ambush'));
-    case 9: return place('tvhouse', () => openScene('final'));
+    case 1: return place('tvhouse', () => openScene('afterFight1'));
+    case 2: return runEncounter(encounter1());
+    case 3: return runEncounter(encounter2());
+    case 4: return place('tvhouse', () => openScene('toMid'));
+    case 5: return runEncounter(encounter3());
+    case 6: return place('tvhouse', () => openScene('toTyphon'));
+    case 7: return place('typhon', () => openScene('aelita'));
+    case 8: return openScene('final');
   }
+}
+// The pools. enc = what happened so far: the first pick, what it missed, Jacha met, Luke beaten, horse dead.
+const encState = () => state.enc || (state.enc = { missed: [], jacha: false, done: [] });
+function encounter1() {
+  const e = encState(), all = ['criminals', 'ogres', 'snoopo'], got = pick(all);
+  e.missed = all.filter(x => x !== got);
+  return got;
+}
+function encounter2() {
+  const e = encState();
+  if (!e.jacha && Math.random() < ENCOUNTER.jacha2) return 'jacha';
+  return pick([...e.missed, 'luke']); // whatever fight was missed, or Luke Simitar's offer
+}
+function encounter3() {
+  const e = encState();
+  const horseDied = state.zazaAt != null || e.horseDied;
+  if (horseDied && !e.done.includes('zaza')) return 'zaza'; // mandatory once the horse died
+  if (!e.jacha && Math.random() < ENCOUNTER.jacha3) return 'jacha';
+  const lukeOk = !(state.luke && state.luke.beaten) && !state.heroes.some(h => h.hero === 'lukesimitar');
+  return pick(['vampire', 'zaza', ...(lukeOk ? ['lukeGang'] : [])]);
+}
+function runEncounter(id) {
+  const e = encState(); e.done.push(id);
+  log(`Encounter: ${ENC_NAMES[id] || id}.`);
+  switch (id) {
+    case 'criminals': return place('street', () => startBattle('fight'));
+    case 'ogres':     return place('arena', () => openArena({ foes: ['Ogre 1', 'Ogre 2'], n: 2 }));
+    case 'vampire':   return place('arena', () => openArena({ foes: ['Vampire Man 1'], n: 1 }));
+    case 'snoopo':    return openSnoopo();
+    case 'jacha':     e.jacha = true; return openJacha();
+    case 'luke':      return openLuke();
+    case 'lukeGang':  state.lukeGoons = 3; return place('street', () => startBattle('luke'));
+    case 'zaza':      e.horseDied = false; state.zazaAt = null; return openZazaScene();
+  }
+}
+const ENC_NAMES = { criminals: 'criminals', ogres: 'the Arena, 2 vs 2', vampire: 'the Arena, 1 vs 1', snoopo: 'the Snoopo Brothers', jacha: 'N. Jacha', luke: 'Luke Simitar', lukeGang: 'Luke Simitar and his goons', zaza: 'Team Zaza' };
+// "Tops is in the Typhoon": heal everyone to full, a super rare item (1 of 3 Legendaries) or a super rare pawn.
+function typhoonAskHtml() {
+  return retroAsk({ who: { name: 'Euler Lolar', portrait: 'art/cards/euler_smile.jpg' }, line: 'Before the Typhoon: what do you need?', place: 'Euler Hub · TV House', bg: 'art/places/tvhouse.jpg', opts: [
+    { label: 'Heal everyone to 100%', action: 'typhoonPick', id: 'heal' },
+    { label: 'A super rare item', action: 'typhoonPick', id: 'item' },
+    { label: 'A super rare pawn', action: 'typhoonPick', id: 'pawn' },
+  ] });
+}
+function typhoonPick(id) {
+  state.typhoonAsk = false;
+  if (id === 'heal') { for (const h of livingHeroes()) h.hp = h.maxHp; log('Everyone rests up to full HP.'); Sfx.heal && Sfx.heal(); return finishNode(); }
+  if (id === 'item') { state.reward = shuffle([...drawGear(2, i => i.rarity === 'Legendary'), ...drawItems(1, i => i.rarity === 'Legendary')]); state.rewardFrom = 'gift'; state.phase = 'reward'; return render(); }
+  // a super rare pawn: the best special pawn you don't have yet
+  const have = new Set(state.heroes.map(h => h.hero));
+  const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Special pawn' && HEROES[k].levels[1] && !have.has(k) && !HEROES[k].escort && k !== 'lukesimitar' && HEROES[k].pool !== 'Undead');
+  const k = pick(pool.length ? pool : ['ladianguard']);
+  if (!HEROES[k]) return finishNode();
+  const h = makeMember(k, 1, 'front');
+  state.screen = 'map'; state.phase = 'map';
+  welcome(h, 'step'); render();
 }
 // Where a scene's last button goes.
 function sceneThen(then) {
   switch (then) {
+    case 'step': return finishNode(); // route v2: the hub's Go out = on to the next step
+    case 'geo': return openScene('geo') || startBattle('mid');
+    case 'typhoonAsk': state.typhoonAsk = true; state.screen = 'map'; state.phase = 'event'; state.event = null; return render();
+    case 'actOver': return actOver();
     case 'explore': return openPoolEvent('fight1');
     case 'luke': return openLuke();
     case 'event': return openStoryEvent();

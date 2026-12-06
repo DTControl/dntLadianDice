@@ -205,6 +205,7 @@ function newRun() {
   state.detour = false; if (typeof closeJacha === 'function') closeJacha();
   state.snoopoJob = null; state.zazaAt = null; state.zazaRevenge = false; if (typeof closeSnoopo === 'function') closeSnoopo();
   state.chosen = {}; state.sold = []; state.stash = []; state.dock = []; state.actStart = null; state.team = null; state.seenEvents = []; state.met = {}; state.luke = null; state.aelita = null;
+  state.enc = null; state.actEndShown = null; state.typhoonAsk = false; state.reward = []; state.rewardTaken = null; state.rewardFrom = null; state.lukeGoons = null; state.arena = null;
   state.gold = GOLD.start;
   state.monsters = [];
   const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && !/^Hero \d/.test(HEROES[k].name)); // placeholder "Hero N" rows are not offered
@@ -283,7 +284,7 @@ function startAct() {
   state.fightInAct = 0; state.smallFight = 0;
   // Luke Simitar shows up at most once per run, and only when Act 1 is The Battle for Tops: decided now, for small fights 2-5.
   // Aelita Braum too: rarer, and only ever the last small fight before the mid boss. Luke never takes her slot.
-  if (!state.aelita && (actNow() || {}).subtitle === AELITA.arc) state.aelita = { act: state.act, fight: Math.random() < AELITA.showChance ? AELITA.fight : null };
+  if (!state.aelita && !storyOn() && (actNow() || {}).subtitle === AELITA.arc) state.aelita = { act: state.act, fight: Math.random() < AELITA.showChance ? AELITA.fight : null };
   const taken = state.aelita && state.aelita.act === state.act ? state.aelita.fight : null;
   if (!state.luke && (actNow() || {}).subtitle === LUKE.arc) state.luke = { act: state.act, fight: Math.random() < LUKE.showChance ? pick(LUKE.fights.filter(f => f !== taken)) : null, beaten: false };
   state.choosing = false;
@@ -392,7 +393,7 @@ function fightGold() {
   if (k === 'boss') return GOLD.boss;
   if (k === 'bounty') return state.bountyGold || 10;
   if (k === 'ambush') return AMBUSH.gold;
-  if (k === 'arena') return ARENA.purse;
+  if (k === 'arena') return state.arena && state.arena.purse != null ? state.arena.purse : ARENA.purse;
   if (k === 'luke') return LUKE_TALK.gold;
   if (state.fightInAct === 1 && !state.detour && sceneDef('afterFight1')) return GOLD.firstFight; // the first act fight's criminals drop a little purse
   const [lo, hi] = GOLD.fight;
@@ -404,11 +405,12 @@ function afterWin() {
   if (state.testMode) return openTest(); // test fights go back to the setup
   if (state.snoopoJob) return snoopoOutcome(); // the Snoopo Brothers pay up (or sulk), then the reward
   if (state.arena) return arenaWon();
+  if (storyOn() && state.fightKind === 'boss') return finishNode(); // Euler's act-end scene next
   if (state.fightKind === 'luke') return lukeBeaten();
   if (state.zazaRevenge) { // Team Zaza beaten: their purse (fightGold) and a rare item, 1 of 3 Legendaries
     state.zazaRevenge = false; state.zazaAt = null;
     log('Team Zaza is beaten. They drop their purse and something rare.');
-    state.reward = shuffle([...drawGear(2, i => i.rarity === 'Legendary'), ...drawItems(1, i => i.rarity === 'Legendary')]); state.phase = 'reward'; return render();
+    state.reward = shuffle([...drawGear(2, i => i.rarity === 'Legendary'), ...drawItems(1, i => i.rarity === 'Legendary')]); state.rewardTaken = null; state.phase = 'reward'; return render();
   }
   if (state.luke && state.monsters.some(m => m.name === 'Luke Simitar')) { state.luke.beaten = true; log('Luke Simitar is beaten. He might turn up in a shop later, looking for work.'); }
   const key = `${state.act}:${state.fightInAct}`;
@@ -455,15 +457,29 @@ function drawGear(n, filter = () => true, weight = RARITY_WEIGHT) {
   return out;
 }
 function offerReward() {
-  state.reward = shuffle([...drawGear(2), ...drawItems(1)]); // v110: mostly gear
+  const rare = state.fightKind === 'mid' ? (i => i.rarity === 'Good' || i.rarity === 'Legendary') : undefined; // route v2: the mid boss drops 3 rare items
+  state.reward = shuffle([...drawGear(2, rare), ...drawItems(1, rare)]); // v110: mostly gear
+  state.rewardTaken = null;
   state.phase = 'reward';
   render();
 }
-
+// v129 (user): pick 1 of 3, then the Team Setup pop-up opens with it in hand; Continue moves on.
 function takeReward(key) {
+  if (state.rewardTaken) return;
   if (ITEMS[key]) (state.stash = state.stash || []).push(key); // gear: equip it on the Team screen
   else state.bag[key] = (state.bag[key] || 0) + 1;
-  state.reward = [];
+  state.rewardTaken = key;
+  Sfx.pop && Sfx.pop(3);
+  if (INSTANT) return rewardDone();
+  state.team = { tab: ITEMS[key] ? 'team' : 'items', after: 'reward' };
+  state.teamPick = null;
+  state.teamSel = ITEMS[key] ? { id: 'stash', i: state.stash.length - 1 } : null;
+  render();
+}
+function rewardDone() {
+  state.reward = []; state.rewardTaken = null; state.team = null;
+  const from = state.rewardFrom; state.rewardFrom = null;
+  if (from === 'gift') { state.phase = 'map'; }
   finishNode();
 }
 
@@ -487,11 +503,15 @@ function finishNode() {
   state.walkUntil = performance.now() + 2300; // the street slides to the next stop
   if (state.skipMid && state.route[state.step] === 'Mid boss') { state.step++; log('The Snoopo Brothers drive you past the mid boss.'); }
   if (wasBoss) {
-    state.act++;
-    if (state.act > ACTS.length) { state.screen = 'map'; state.phase = 'victory'; canonCheck(); clearSave(); return render(); }
-    return startAct();
+    if (sceneDef('actEnd') && state.actEndShown !== state.act) { state.actEndShown = state.act; toMap(); return openScene('actEnd'); } // Euler congratulates you (route v2)
+    return actOver();
   }
   toMap();
+}
+function actOver() {
+  state.act++;
+  if (state.act > ACTS.length) { state.screen = 'map'; state.phase = 'victory'; canonCheck(); clearSave(); return render(); }
+  return startAct();
 }
 
 // ---------- shop ----------
@@ -890,14 +910,14 @@ const rankFor = name => Math.min(3, metCount(name) + 1);
 function pickMonsters() {
   const act = actNow();
   if (state.fightKind === 'mid') return monstersInGroup(act.midBoss);
-  if (state.fightKind === 'boss') return monstersInGroup(act.boss);
+  if (state.fightKind === 'boss') return act.act === 1 ? ['Infinite', 'Stratosphere', 'Catastrophe'].map(n => MONSTERS.find(m => m.name === n)).filter(Boolean) : monstersInGroup(act.boss); // route v2 (user)
   if (state.fightKind === 'zaza') return monstersInGroup('Team Zaza');
   if (state.fightKind === 'bounty') return bountyCrew();
   if (state.fightKind === 'ambush') return ambushCrew();
   if (state.fightKind === 'wayback') return waybackCrew();
   if (state.fightKind === 'typhon') return [...Array.from({ length: AELITA.guards }, () => pick(MONSTERS.filter(m => m.group === 'Aelita' && m.type === 'Grunt' && m.row === 'front'))), MONSTERS.find(m => m.name === 'Aelita Braum')];
   if (state.fightKind === 'luke') return lukeCrew();
-  if (state.fightKind === 'arena') return [state.arena.foe];
+  if (state.fightKind === 'arena') return state.arena.foes || [state.arena.foe];
   if (state.fightKind === 'snoopo') { const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name)); return Array.from({ length: SNOOPO.foes }, () => pick(crooks)); } // the escort: 3 random criminals
   const enc = ENCOUNTERS.filter(e => e.act === act.act).find(e => e.fight === state.smallFight) || ENCOUNTERS.filter(e => e.act === act.act).slice(-1)[0];
   const mine = MONSTERS.filter(m => m.act === act.act);
@@ -3722,22 +3742,34 @@ function eventHtml() {
   </div></div>`;
 }
 
-// Victory: banner, the survivors pop in one by one (fallen stay greyed), gold flies up into the HUD purse.
+// Victory (v129, user: "retro, consistent with the reroll buttons"): one screen for the whole win. Banner, gold, the team
+// (alive with hearts, the fallen of this run greyed with a skull), the pick of 3 items, then Cemetery / Team Setup / Continue.
+// Phase 'won' shows the team and Continue; Continue lands the reward (phase 'reward') in the same frame, without replaying the intro.
+const VIC_TITLES = { mid: 'Mid boss defeated', boss: 'Final boss defeated', zaza: 'Team Zaza beaten', bounty: 'Bounty collected', arena: 'Arena champions', luke: 'Luke Simitar beaten', typhon: 'The Typhoon is yours', ambush: 'Ambush survived', snoopo: 'Escort done' };
 function victoryHtml() {
-  const kind = { mid: 'Mid boss defeated', boss: 'Final boss defeated', zaza: 'Team Zaza beaten', bounty: 'Bounty collected', arena: 'Arena champion', luke: 'Luke Simitar beaten', typhon: 'The Typhon is yours', ambush: 'Ambush survived' }[state.fightKind] || 'Victory';
-  const crew = state.heroes.filter(h => !h.escort || !h.dead);
-  const n = crew.length, sz = n > 4 ? 'is-many' : n > 2 ? 'is-mid' : 'is-few';
-  const cards = crew.map((h, i) => `<div class="vic-hero ${h.dead ? 'is-fallen' : ''}" style="--i:${i}">
-      ${portraitHtml(h, true)}<b>${h.name}</b><small>${h.dead ? 'fallen' : `${h.maxHp} HP`}</small></div>`).join('');
-  const fallen = state.heroes.filter(h => h.dead).length;
-  const purse = state.fightInAct === 1 && !state.detour && state.fightKind === 'fight' && sceneDef('afterFight1') ? '<p class="vic-note">The criminals drop their purse.</p>' : '';
-  return `<div class="overlay vic-ov"><div class="vic">
-    <div class="vic-rays"></div>
-    <h2 class="vic-title"><span>${kind}</span></h2>
-    <div class="vic-row ${sz}">${cards}</div>
-    ${state.wonGold ? `<div class="vic-gold">${icon('coin')}<b>+${state.wonGold}</b> gold</div>${purse}` : ''}
-    <p class="vic-note">${state.testMode ? 'Test fight won.' : `${fallen ? `${fallen} fallen stay dead. ` : ''}${RULES.healBetweenFights ? 'The rest heal to full.' : 'Wounds stay until you rest.'}`}</p>
-    <button class="btn primary vic-go" data-action="next">${state.testMode ? 'Back to test setup' : 'Continue'}</button>
+  const rewarding = state.phase === 'reward', gift = state.rewardFrom === 'gift';
+  const title = gift ? 'A super rare item' : rewarding && state.vicTitle ? state.vicTitle : VIC_TITLES[state.fightKind] || 'Victory';
+  if (!rewarding) state.vicTitle = title;
+  const alive = state.heroes.filter(h => !h.dead && !h.escort);
+  const fallen = [...state.heroes.filter(h => h.dead && !h.escort), ...(state.fallen || [])];
+  const unit = (h, i, dead) => `<div class="rv-unit${dead ? ' is-dead' : ''}" style="--i:${i}">${portraitHtml(h)}${dead ? '<i class="rv-skull">' + icon('skull') + '</i>' : ''}<b>${h.nick || h.name}</b>${dead ? '<small>fallen</small>' : `<small class="rv-hp">${h.hp}/${h.maxHp}</small>`}</div>`;
+  const team = alive.map((h, i) => unit(h, i, false)).join('');
+  const dead = fallen.map((h, i) => unit(h, alive.length + i, true)).join('');
+  const taken = state.rewardTaken;
+  const items = rewarding ? `<div class="rv-box rv-items"><div class="rv-label">${taken ? 'Taken' : 'Choose 1 of 3'}</div>
+      <div class="rewards">${state.reward.map(k => itemCard(k, 'reward', k, !!taken && k !== taken).replace('class="reward rar"', `class="reward rar${k === taken ? ' is-taken' : ''}"`)).join('')}</div></div>` : '';
+  const graves = (state.fallen || []).length;
+  const btns = state.testMode ? `<button class="btn primary" data-action="next">Back to test setup</button>`
+    : `<button class="btn" data-action="rewardGraves">${icon('skull')}<span class="sh-l">Cemetery<small>${graves}</small></span></button>
+       <button class="btn" data-action="rewardTeam" ${rewarding && taken || !rewarding ? '' : 'disabled'}>${icon('swords')}<span class="sh-l">Team Setup</span></button>
+       <button class="btn primary" data-action="${rewarding ? 'rewardDone' : 'next'}" ${rewarding && !taken ? 'disabled' : ''}>${icon('die')}<span class="sh-l">Continue</span></button>`;
+  return `<div class="overlay vic-ov rv-ov${rewarding ? ' is-settled' : ''}"><div class="rv">
+    <h2 class="rv-title"><small>${gift ? 'Euler Hub' : 'Stage clear'}</small>${title}</h2>
+    ${!gift && state.wonGold ? `<div class="vic-gold rv-gold">${icon('coin')}<b>+${state.wonGold}</b> gold</div>` : ''}
+    ${gift ? '' : `<div class="rv-box"><div class="rv-label">Team</div><div class="rv-team">${team}</div>${dead ? `<div class="rv-label rv-fallen-l">Fallen</div><div class="rv-team is-fallen">${dead}</div>` : ''}</div>`}
+    ${items}
+    <p class="rv-note">${state.testMode ? 'Test fight won.' : rewarding ? (taken ? 'Equip it in Team Setup, then Continue.' : 'Pick one. Wounds stay until you rest.') : 'Wounds stay until you rest.'}</p>
+    <div class="rv-bar">${btns}</div>
   </div></div>`;
 }
 function vicCoins() {
@@ -3783,14 +3815,7 @@ function overlayHtml() {
       <div class="picks">${opts}</div>
     </div></div>`;
   }
-  if (state.phase === 'reward') {
-    const cards = state.reward.map(k => itemCard(k, 'reward', k)).join('');
-    return `<div class="overlay"><div class="panel ornate reward-panel">
-      <h2>Reward</h2>
-      <p>Choose one:</p>
-      <div class="rewards">${cards}</div>
-    </div></div>`;
-  }
+  if (state.phase === 'reward') return victoryHtml();
   if (state.intro) {
     const act = ACTS[state.intro - 1];
     return `<div class="overlay act-intro" data-action="intro"><div class="intro-card">
@@ -3817,6 +3842,7 @@ function overlayHtml() {
       <button class="btn primary" data-action="leaveShop">Leave</button>
     </div></div>`;
   }
+  if (state.phase === 'event' && state.typhoonAsk) return typhoonAskHtml();
   if (state.phase === 'event' && state.event) return state.event.id === 'crossroads' && state.event.stage === 'card' ? townHtml() : eventHtml();
   if (state.picking) {
     const h = hero(state.picking);
@@ -4752,6 +4778,10 @@ $app.addEventListener('click', e => {
     case 'teamPos': return teamPos(id);
     case 'stashItem': return stashItem(id);
     case 'eventChoice': return eventChoice(id);
+    case 'typhoonPick': return typhoonPick(id);
+    case 'rewardTeam': state.team = { tab: 'team', after: 'reward' }; state.teamSel = null; state.teamPick = null; Sfx.select(); return render();
+    case 'rewardGraves': state.team = { tab: 'graves', after: 'reward' }; state.teamSel = null; state.teamPick = null; Sfx.select(); return render();
+    case 'rewardDone': return rewardDone();
     case 'eventPick': return eventPick(id);
     case 'sell': return sellHero(id);
     case 'pickSide': return pickSide(id);

@@ -489,6 +489,8 @@ function closeTeam() {
   if (after === 'evs') evsAfterPlace();
   if (after === 'evsEquip') evsAfterEquip();
   if (after === 'snoopo') snoopoFight();
+  if (after === 'step') finishNode(); // a pawn joined between steps (route v2): on to the next one
+  if (after === 'reward') render(); // back to the victory screen: Continue moves on
 }
 function teamTab(t) { if (state.team) { state.team.tab = t; render(); } }
 function holderOf(sel) { return sel.id === 'stash' ? null : hero(sel.id); }

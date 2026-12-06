@@ -144,8 +144,14 @@ const MONSTER_ROWS = [
   ['Rogues',              'Grunt',    'Front',  7,  9, 'd6', -2, '-', 'Rogue', null, 'Was the duo\'s crew. Out of the mid boss fight since v96: the user\'s layout is the duo alone.'],
   // --- Act 1 final boss fight ---
   ['Infinite',            'Boss',  'Back',  22, 26, 'd8', -1, 1, 'Commander', 'Act 1 boss', 'Final boss of Act 1. A Commander.'],
-  ['Regicide',            'Elite', 'Front', 12, 14, 'd6',  0, 1, 'Blade',     'Act 1 boss', 'Fights beside Infinite.'],
-  ['Stentor Dog',         'Elite', 'Front', 10, 12, 'd6', -1, 1, 'Fighter',   'Act 1 boss', 'Fights beside Infinite.'],
+  // Route v2 (user, Dec 6): the final boss is Infinite, Stratosphere and Catastrophe (the dog). Regicide and the Stentor Dog left the boss group (Arena only).
+  ['Catastrophe',         'Elite', 'Front', 12, 14, 'd6',  0, 1, 'Fighter',   'Act 1 boss', 'The dog. Fights beside Infinite and Stratosphere. Dice and HP are placeholders.'],
+  ['Regicide',            'Elite', 'Front', 12, 14, 'd6',  0, '-', 'Blade',   null, 'Arena challenger (was in the Act 1 boss fight).'],
+  ['Stentor Dog',         'Elite', 'Front', 10, 12, 'd6', -1, '-', 'Fighter', null, 'Arena challenger (was in the Act 1 boss fight).'],
+  // Arena special pawns (user, Dec 6): art and dice to come, everything here is a placeholder.
+  ['Ogre 1',              'Elite', 'Front', 10, 11, 'd6',  0, '-', 'Fighter', null, 'Arena 2v2, with Ogre 2. Placeholder.'],
+  ['Ogre 2',              'Elite', 'Front', 10, 11, 'd6',  0, '-', 'Fighter', null, 'Arena 2v2, with Ogre 1. Placeholder.'],
+  ['Vampire Man 1',       'Elite', 'Front', 15, 16, 'd6',  0, '-', 'Rogue',   null, 'Arena 1v1 after the mid boss. Placeholder.'],
   // --- Event fight (Blue Skirt Sena) ---
   // Team Zaza (user, 2026-12-04): the Snoopo Brothers' special pawns. They stand in one column: Vod Blod in front, Vestia behind
   // him, Bianca at the back healing and buffing (she loves casting Regenerate: Regen 3 on her whole team, user v107). HP is Claude's placeholder.
@@ -192,6 +198,11 @@ const MONSTER_DICE = {
   'Stentor L2':        ['Quake 1', 'Gas 1', 'Gas 1', 'Gas 1', 'Smash 1', 'Smash 1'],
   // Team Zaza (light green and white dice, art/dice/zaza, drawn by tools/zaza/make_faces.py). Ultimates per the user;
   // the other sides and every number except Venom 5 and Cleave 2 are Claude's placeholders. "Heavy" after a side makes it Heavy.
+  // Route v2 placeholders (Claude's, until the user designs them)
+  'Ogre 1':            ['Hammer 5', 'Sword 3', 'Hammer 3', 'Blank', 'Sword 2', 'Shield 2'],
+  'Ogre 2':            ['Stun 2', 'Sword 3', 'Hammer 3', 'Blank', 'Sword 2', 'Shield 3'],
+  'Vampire Man 1':     ['Backstab 5', 'Sword 3', 'Heal 3', 'Blank', 'Sword 3', 'Heal 2'],
+  'Catastrophe':       ['Hammer 6', 'Sword 3', 'Sword 4', 'Blank', 'Sword 3', 'Stun 2'],
   'Vod Blod':          ['Cleave 2', 'Sword 3', 'Sword 4', 'Blank', 'Sword 3', 'Shield 2'],
   'Vestia':            ['Poison 5 Heavy', 'Bolt 2', 'Bolt 3', 'Blank', 'Bolt 3', 'Bolt 2'],
   'Bianca':            ['Regenerate 3', 'Fire 2', 'Regenerate 3', 'Rally 1', 'Heal 3', 'Shield 2'],
@@ -379,7 +390,7 @@ const BOUNTY = { min: 3, max: 4, gold: { 3: 10, 4: 20 } }; // user v115: gold by
 const AMBUSH = { count: 5, rank: 3, gold: 20 };
 // The Arena (Luke's favor, user v109): one of yours vs one special enemy. Win: the purse (then Luke takes his 100).
 // Lose: that hero stays dead and all your gold is gone.
-const ARENA = { purse: 100, fee: 100 };
+const ARENA = { purse: 100, fee: 100, encounterPurse: 20 }; // encounterPurse: an Arena encounter on the route (v129, placeholder)
 // Act scenes (full-screen, js/actstart.js): the act's quest-giver, and the scenes you come back to her for.
 // Every act hands over 2 Ladian guards (RULES.startingPawns) in its 'start' scene. Mood = which portrait shows.
 // A beat is one line. [pause] in a line = a short stop while typing. show = what lands on the table with that line
@@ -405,7 +416,7 @@ const ACT_SCENES = {
         leave: { mood: 'sad', text: 'Why, father...' },
       },
       afterFight1: {
-        kicker: 'Event · A new teammate', title: 'Choosing Day', then: 'explore',
+        kicker: 'Euler Hub', title: 'Choosing Day', then: 'step', // route v2: Go out = the next random encounter
         beats: [
           { mood: 'smile',    text: 'Hello again, hero! I am choosing a new teammate for you! Exciting, isn\'t it?[pause] I narrowed our options down to 3. Take a look.', show: 'heroes', wait: 'pick', button: 'This one looks good' },
           { mood: 'smile',    text: 'I was thinking of that one too! Very well, it shall be done.', wait: 'place' },
@@ -432,11 +443,27 @@ const ACT_SCENES = {
           { mood: 'smile',    text: 'In the meantime, LadTown never sleeps. Something will come up, I am sure of it.', wait: 'button', button: 'Head out' },
         ],
       },
-      toTyphon: { // the SGE report is in: off to the Typhon
-        kicker: 'Event · TV House', title: 'The Report', then: 'typhon',
+      // ---- route v2 (user, Dec 6): the Euler Hub sends you to the mid boss, then to the Typhoon ----
+      toMid: {
+        kicker: 'Euler Hub', title: 'The Stentor', then: 'geo',
         beats: [
-          { mood: 'calm',     text: 'Welcome back! My SGE girl reported in.', hold: 1400 },
-          { mood: 'stern',    text: 'TOPS is inside the Typhon. Go there and bring her to me.', wait: 'button', button: 'To the Typhon' },
+          { mood: 'calm',  text: 'Welcome back! The Stentor are in town, and they want TOPS too.', hold: 1600 },
+          { mood: 'stern', text: 'Get to her before they do.', wait: 'button', button: 'Go out' },
+        ],
+      },
+      toTyphon: { // "Euler tells you Tops is in the Typhoon... a ladies establishment" (user), then heal / super rare item / super rare pawn
+        kicker: 'Euler Hub', title: 'The Typhoon', then: 'typhoonAsk',
+        beats: [
+          { mood: 'calm',     text: 'Welcome back! My SGE girl reported in.', hold: 1300 },
+          { mood: 'thinking', text: 'TOPS is in the Typhoon...[pause] a ladies establishment.', hold: 1700 },
+          { mood: 'stern',    text: 'Before you go in, take what you need.', wait: 'button', button: 'Choose' },
+        ],
+      },
+      actEnd: { // "Euler congratulates you (Act 1 end)" (user)
+        kicker: 'Euler Hub', title: 'Act 1 Complete', then: 'actOver',
+        beats: [
+          { mood: 'smile', text: 'You did it! Father would be proud of this team.', hold: 1700 },
+          { mood: 'smile', text: 'Rest now, hero. LadTown is safe tonight.', wait: 'button', button: 'The end of Act 1' },
         ],
       },
       aelita: { // "Aelita appears and denies us seeing Tops. She summons her girls" (user)
@@ -465,10 +492,8 @@ const ACT_SCENES = {
         ],
       },
       final: { // she praises you, then Infinite appears: the final boss
-        kicker: 'Event · TV House', title: 'Infinite', then: 'boss',
+        kicker: 'Euler Hub', title: 'Infinite', then: 'boss',
         beats: [
-          { mood: 'smile',    text: 'Welcome back! You did everything right so far. Father would be proud of this team.', hold: 1800 },
-          { mood: 'smile',    text: 'Tonight we celebrate, and tomorrow, TOPS...', hold: 1500 },
           { mood: 'sad',      text: 'Wait. Who let you in?', hold: 1300 },
           { mood: 'stern', who: 'Infinite', dark: true, text: 'Nobody lets me in anywhere, little Lolar.', wait: 'button', button: 'Fight Infinite' },
         ],

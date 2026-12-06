@@ -75,7 +75,7 @@ function snoopoOutcome() {
   const alive = !!(horse && !horse.dead && horse.hp > 0);
   state.heroes = state.heroes.filter(h => !h.escort); // the horse goes home either way
   state.snoopoJob = null;
-  if (!alive) scheduleZaza(); // they don't forget
+  if (!alive) { scheduleZaza(); if (storyOn()) encState().horseDied = true; } // they don't forget
   log(alive ? 'The Head of Labor made it. The Snoopo Brothers pay up.' : 'The Head of Labor fell. The Snoopo Brothers are not pleased.');
   state.snoopo = { stage: 'outro', lines: alive ? SNOOPO.paid : SNOOPO.sulk, i: -1, mood: alive ? 'happy' : 'sad', done: null };
   snBuild(' is-' + state.snoopo.mood + ' is-outro');
@@ -179,7 +179,7 @@ function snBlack() {
 }
 // Closing the Team screen: the escort fight. 3 random criminals, a detour (the route stays put).
 function snoopoFight() {
-  state.event = null; state.detour = true;
+  state.event = null; state.detour = !storyOn(); // on the story route the escort IS the step
   log('You set out with the Head of Labor. Criminals block the road to the rebellion.');
   startBattle('snoopo');
 }

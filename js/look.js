@@ -172,6 +172,10 @@
     'infinite':             ['hood', ['#1a1a1a', '#0a0a0a', '#c8c0d8', '#e8b84a', '#e8b84a', '#4fc0e0']],
     'regicide':             ['helm', ['#6a1a1a', '#3a0a0a', null, '#1a0a0a', '#e8b84a', '#ff3b2a']],
     'stentor dog':          ['cap',  ['#8a6a3a', '#5a4424', '#b08a5a', '#5a4424', '#3a2a1a']],
+    'catastrophe':          ['cap',  ['#4a2a2a', '#2a1414', '#8a5a4a', '#1a0a0a', '#ff3b2a']],
+    'ogre 1':               ['helm', ['#5a7a3a', '#3a5a24', '#8aa86a', '#2a3a1a', '#c8c8d0']],
+    'ogre 2':               ['cap',  ['#5a7a3a', '#3a5a24', '#8aa86a', '#2a3a1a', '#e8b84a']],
+    'vampire man 1':        ['long', ['#2a1a2a', '#140a14', '#e0d8e8', '#1a0a12', '#c81a2a', '#ff3b2a']],
     'zaza':                 ['long', ['#3a8a3a', '#245a24', null, '#1a1a1a', '#e8e040']],
     'zaza goon':            ['cap',  ['#3a8a3a', '#245a24', null, '#1a1a1a', '#e8e040']],
   };
