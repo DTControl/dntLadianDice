@@ -4753,6 +4753,14 @@ function aoeCells(m) {
   return null;
 }
 // Dotted line from each monster to whoever it's going to hit.
+// v134e (user: "more pixely and retro"): arrows run in square steps on a 4px grid: down, across, down.
+function aimStep(x1, y1, x2, y2) {
+  const g = v => Math.round(v / 4) * 4;
+  x1 = g(x1); y1 = g(y1); x2 = g(x2); y2 = g(y2);
+  if (Math.abs(x2 - x1) < 6) return `M${x1},${y1} V${y2}`;
+  const ym = g(y2 > y1 ? y1 + Math.min(24, (y2 - y1) / 2) : Math.min(y1, y2) - 16);
+  return `M${x1},${y1} V${ym} H${x2} V${y2}`;
+}
 function drawAims() {
   if (placingOn()) { $('aims').innerHTML = ''; return; } // placing the newcomer: nothing else on top of the seat
   const svg = $('aims');
@@ -4773,7 +4781,7 @@ function drawAims() {
       zones.push(`<rect${tox ? ' class="is-tox"' : ''} x="${L + 2}" y="${T + 2}" width="${R - L - 4}" height="${B - T - 4}" rx="6" />`);
       const a = from.getBoundingClientRect(), x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top, x2 = (L + R) / 2, y2 = T;
       const bend = (x2 - x1) * 0.25;
-      paths.push(`<path class="${tox ? 'is-tox' : 'is-aoe'}" d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 6}" />`);
+      paths.push(`<path class="${tox ? 'is-tox' : 'is-aoe'}" d="${aimStep(x1, y1, x2, y2 - 8)}" />`);
       continue;
     }
     if (!(isFoeAttack(m.intent.roll) || foeAct(m.intent.roll).aims)) continue;
@@ -4786,7 +4794,7 @@ function drawAims() {
     const x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top;
     const x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top;
     const bend = (x2 - x1) * 0.25;
-    paths.push(`<path${m.intent.roll.action === 'Seduce' ? ' class="is-seduce"' : ''} d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 4}" />`);
+    paths.push(`<path${m.intent.roll.action === 'Seduce' ? ' class="is-seduce"' : ''} d="${aimStep(x1, y1, x2, y2 - 6)}" />`);
     }
   }
   for (const h of livingHeroes().filter(x => x.charmed && !x.stunned && x.charmTarget && x.roll && !state.hidden.has(x.id))) {
@@ -4794,11 +4802,11 @@ function drawAims() {
     if (!from || !to) continue;
     const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
     const x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top, x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top, bend = (x2 - x1) * 0.25;
-    paths.push(`<path class="is-seduce" d="M${x1},${y1} C${x1 + bend},${y1 + 60} ${x2 - bend},${y2 - 80} ${x2},${y2 - 4}" />`);
+    paths.push(`<path class="is-seduce" d="${aimStep(x1, y1, x2, y2 - 6)}" />`);
   }
-  svg.innerHTML = `<defs><marker id="aim-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e0483a"/></marker>` +
-    `<marker id="aim-head-aoe" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd23a"/></marker>` +
-    `<marker id="aim-head-tox" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7dff4a"/></marker></defs>` +
+  const px = 'M0,0 H1 V1 H2 V2 H3 V3 H4 V4 H3 V5 H2 V6 H1 V7 H0 Z'; // a pixel arrowhead (v134e)
+  const head = (id, c) => `<marker id="${id}" viewBox="-0.5 -0.5 5 8" refX="3" refY="3.5" markerWidth="1.9" markerHeight="3" orient="auto-start-reverse"><path d="${px}" fill="${c}" stroke="#000" stroke-width=".45" shape-rendering="crispEdges"/></marker>`;
+  svg.innerHTML = `<defs>${head('aim-head', '#e0483a')}${head('aim-head-aoe', '#ffd23a')}${head('aim-head-tox', '#7dff4a')}</defs>` +
     `<g class="aim-zones">${zones.join('')}</g><g class="aim-lines">${paths.join('')}</g>`;
 }
 window.addEventListener('resize', () => drawAims());

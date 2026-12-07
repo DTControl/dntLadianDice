@@ -3667,3 +3667,22 @@ body.look-field.bg-board.fight-on:not(.arena-vs) #app { padding-left: calc(var(-
 body.look-field :is(.monster, .slot.hero .h-body) { margin: 2px 2px 6px !important; width: calc(100% - 4px) !important; height: calc(100% - 8px) !important; padding-left: 2px !important; padding-right: 2px !important; }
 body.look-field :is(.monster, .board .party) .pf-wrap { --pw: min(46.5cqw, calc(100cqh - 36px)); gap: 2cqw; }
 @container (max-height: 96px) { body.look-field :is(.monster, .board .party) .pf-wrap { --pw: min(47cqw, calc(100cqh - 25px)); gap: 1.5cqw; } }
+/* ===== v134e (user): the vertical squeeze too. No A/B letters (the arrows say it), a bigger name on top,
+   bigger hearts using the bottom of the stone, and less bare stone above and below. ===== */
+body.look-field .aim-tag { display: none !important; }
+body.look-field :is(.monster, .slot.hero .h-body) { justify-content: space-between !important; padding-top: 2px !important; padding-bottom: 2px !important; gap: 1px !important; }
+body.look-field :is(.tk-name, .board .party .h-name) { font-size: clamp(11px, 14.5cqw, 19px) !important; line-height: 1.05 !important; margin: 0 !important; padding: 0 4px !important; max-width: 100%; }
+body.look-field :is(.monster, .board .party) .hearts { --hs: clamp(8px, calc(92cqw / max(6, var(--hn, 5))), 15px); margin-top: 1px !important; margin-bottom: 0 !important; }
+body.look-field :is(.monster, .board .party) .pf-wrap { --pw: min(46.5cqw, calc(100cqh - 42px)); }
+body.look-field .hp-more { font-size: clamp(10px, 11cqw, 14px); }
+@container (max-height: 96px) {
+  body.look-field :is(.tk-name, .board .party .h-name) { font-size: clamp(10px, 12.5cqw, 15px) !important; }
+  body.look-field :is(.monster, .board .party) .hearts { --hs: clamp(7px, calc(88cqw / max(6, var(--hn, 5))), 11px); }
+  body.look-field :is(.monster, .board .party) .pf-wrap { --pw: min(47cqw, calc(100cqh - 31px)); }
+}
+/* pixel arrows and areas: square steps, hard black shadow, no soft glow */
+.aim-lines path { stroke-width: 5 !important; stroke-linecap: square !important; stroke-linejoin: miter !important; stroke-dasharray: 8 5 !important; shape-rendering: crispEdges;
+  filter: drop-shadow(2px 2px 0 #000) drop-shadow(-1px -1px 0 #000) !important; }
+.aim-lines path.is-seduce { stroke-dasharray: 4 4 !important; }
+.aim-zones rect { rx: 0; stroke-width: 4 !important; stroke-dasharray: 8 6 !important; stroke-linecap: square; shape-rendering: crispEdges; filter: drop-shadow(2px 2px 0 #000) !important; }
+body.look-field .tk-label { display: none !important; }
