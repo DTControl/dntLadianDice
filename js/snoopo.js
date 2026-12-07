@@ -6,28 +6,21 @@
 // Which brother is which robe is Claude's pick.
 const SNOOPO = {
   who: { b: { name: 'Brogo', side: 'l', color: '#9a4ad8' }, d: { name: 'Droggo', side: 'r', color: '#4a6ae0' } },
+  // v134 (user): "too much text and confusion". A gold "Pardon! Excuse me!" on black, then three short lines (the user's).
+  call: ['Pardon!', 'Excuse me!'],
   intro: [
-    ['b', 'How fare thee, my familiar?'],
-    ['d', 'We rich money in LadTown. Thanks to our wagon business. But now our horses are refusing to pull their wagons now...'],
-    ['b', 'Here is a tip, my familiar...', 'tip'],
-    ['d', 'If you want 5 times that one... escort our Head of Labor to the rebellion.'],
-    ['b', 'You work for Euler, right? I know we can trust you.'],
-    ['d', 'We desperate out here.'],
+    ['b', 'Hello! An enemy company is trying to take out our Head of Labor.'],
+    ['d', 'Please protect him. He controls all the horses in our wagon business.'],
+    ['b', 'Here is a tip.', 'tip'],
   ],
-  black: 'The deal is too good to ignore...',
-  tip: 5, pay: 25, horse: 'headoflabor', foes: 3,
-  paid: [['d', 'The Head of Labor lives! You did it, my familiar.'], ['b', 'Five times the tip, as promised.', 'pay'], ['d', 'Tell Euler the Snoopo Brothers send their love.']],
-  sulk: [['b', '...Our Head of Labor.'], ['d', 'No horse, no coin, my familiar.'], ['b', 'We trusted you.']],
-  // The horse died: later, after the mid boss, they send Team Zaza (user, 2026-12-04). The last line is the user's;
-  // the rest says what the user described (a horse whisperer to hire, money lost, someone has to pay) in Claude's words.
-  zaza: [
-    ['b', 'Well, well. Our familiar.'],
-    ['d', 'Our Head of Labor is gone. Now we have to hire a horse whisperer to get the horses pulling again.'],
-    ['b', 'We lost so much money, my familiar...'],
-    ['d', 'Someone has to pay.'],
-    ['b', 'Team Zaza! In here.', 'trio'],
-    ['d', 'Lay waste to these incompetent fools.'],
-  ],
+  black: '',
+  tip: 5, pay: 30, horse: 'headoflabor', foes: 3,
+  // after the escort, one brother pops up under the victory screen (user's ideas, Claude's exact words for the thanks)
+  thanks: { w: 'd', text: 'Thank you, my familiar! Here, 30 gold.' },
+  again: { w: 'b', text: 'Our Head of Labor... We will meet again.' },
+  // part 2, Team Zaza (user, v134). Horse alive: it's on the wheel. Horse dead: forced, no wheel.
+  zazaOk: [['d', 'You did good. But we just realized we need that 30g back anyway.'], ['b', 'Team Zaza! Take them out.', 'trio']],
+  zazaMad: [['b', 'You punked us. Now pay.'], ['d', 'Team Zaza! Take them out.', 'trio']],
   trio: [['Vod Blod', 'art/zaza/vod_blod_full.jpg'], ['Vestia', 'art/zaza/vestia_full.jpg'], ['Bianca', 'art/zaza/bianca_full.jpg']],
   zazaGold: 30,
 };
@@ -39,7 +32,7 @@ function scheduleZaza() {
 }
 // At that fight: the brothers call Team Zaza in, then the fight starts. opts.preview: the scene only.
 function openZazaScene(opts = {}) {
-  state.snoopo = { stage: 'zaza', lines: SNOOPO.zaza, i: -1, preview: !!opts.preview, done: opts.done || null, mood: 'sad' };
+  state.snoopo = { stage: 'zaza', lines: opts.mad === false ? SNOOPO.zazaOk : SNOOPO.zazaMad, i: -1, preview: !!opts.preview, done: opts.done || null, mood: 'sad' };
   snBuild(' is-sad is-zaza');
   if (INSTANT || reduced()) return snNext();
   Sfx.rumble && Sfx.rumble();
@@ -64,23 +57,28 @@ function snZazaGo() {
 // opts.preview (the Animations tab): the intro only, nothing is paid and no fight starts.
 function openSnoopo(opts = {}) {
   state.snoopo = { stage: 'intro', lines: SNOOPO.intro, i: -1, preview: !!opts.preview, done: opts.done || null };
-  snBuild('');
+  snBuild(' is-call');
   if (INSTANT || reduced()) return snNext();
-  Sfx.rumble && Sfx.rumble();
-  state.snoopo.t = setTimeout(snNext, 2300); // the art rises out of the dark first
+  Sfx.knock && Sfx.knock(.8); setTimeout(() => Sfx.knock && Sfx.knock(.8), 650); // "Pardon!" ... "Excuse me!"
+  setTimeout(() => Sfx.rumble && Sfx.rumble(), 1700);
+  state.snoopo.t = setTimeout(snNext, 3900); // the call, then the art rises out of the dark with a slow pan and zoom
 }
-// After the escort fight: they pay up or sulk, then the usual reward.
-function snoopoOutcome() {
-  const horse = state.heroes.find(h => h.escort);
-  const alive = !!(horse && !horse.dead && horse.hp > 0);
+// v134: is the Head of Labor still standing? (read when the fight is won, before the horse goes home)
+function snoopoHorseAlive() { const horse = state.heroes.find(h => h.escort); return !!(horse && !horse.dead && horse.hp > 0); }
+// After the escort fight: the horse goes home, and they remember if it died. The victory screen shows a brother's line.
+function snoopoSettle() {
+  const alive = snoopoHorseAlive();
   state.heroes = state.heroes.filter(h => !h.escort); // the horse goes home either way
   state.snoopoJob = null;
-  if (!alive) { scheduleZaza(); if (storyOn()) encState().horseDied = true; } // they don't forget
+  if (!alive) { if (storyOn()) encState().horseDied = true; else scheduleZaza(); } // they don't forget
   log(alive ? 'The Head of Labor made it. The Snoopo Brothers pay up.' : 'The Head of Labor fell. The Snoopo Brothers are not pleased.');
-  state.snoopo = { stage: 'outro', lines: alive ? SNOOPO.paid : SNOOPO.sulk, i: -1, mood: alive ? 'happy' : 'sad', done: null };
-  snBuild(' is-' + state.snoopo.mood + ' is-outro');
-  if (INSTANT || reduced()) return snNext();
-  state.snoopo.t = setTimeout(snNext, 1400);
+}
+function snoopoOutcome() { snoopoSettle(); saveRun(); offerReward(); }
+// The brother who pops up under the victory screen.
+function snoopoPopHtml() {
+  const k = state.snoopoWin; if (!k) return '';
+  const l = SNOOPO[k], who = SNOOPO.who[l.w], face = l.w === 'b' ? 'art/snoopo/brogo_face.jpg' : 'art/snoopo/droggo_face.jpg';
+  return `<div class="rv-sn is-${k}" style="--sc:${who.color}"><img src="${art(face)}" alt=""><p><b>${who.name}</b>${l.text}</p></div>`;
 }
 function snBuild(cls) {
   const el = $('snoopo');
@@ -91,6 +89,7 @@ function snBuild(cls) {
     <div class="sn-box"><b class="sn-name"></b><p class="sn-say"></p><i class="sn-next">▸</i></div>
     ${cls.includes('is-zaza') ? `<div class="sn-trio">${SNOOPO.trio.map(([n, a], i) => `<figure class="sn-pc" style="--i:${i}"><img src="${art(a)}" alt=""><figcaption>${n}</figcaption></figure>`).join('')}</div>` : ''}
     <div class="sn-black"><p></p></div>
+    ${cls.includes('is-call') ? `<div class="sn-call">${SNOOPO.call.map((w, i) => `<b style="--i:${i}">${w}</b>`).join('')}</div>` : ''}
     <button class="sn-skip" data-action="snSkip">Skip ▸▸</button>
   </div>`;
   el.className = 'snoopo is-open' + cls;
@@ -174,8 +173,8 @@ function snBlack() {
     Sfx.reveal && Sfx.reveal(false);
     render();
   };
-  if (INSTANT) { el.querySelector('.sn-black p').textContent = SNOOPO.black; return go(); }
-  setTimeout(() => jcTypeIn('#snoopo .sn-black p', SNOOPO.black, 55, () => setTimeout(go, 1700)), 900);
+  if (INSTANT) return go();
+  setTimeout(go, 1200); // v134: straight to the Team screen, no extra text
 }
 // Closing the Team screen: the escort fight. 3 random criminals, a detour (the route stays put).
 function snoopoFight() {

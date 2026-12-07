@@ -379,6 +379,9 @@ function notice(title, text, icon, then) { state.notice = { title, text, icon, t
 function closeNotice() { const n = state.notice; state.notice = null; n && n.then ? n.then() : render(); }
 
 // kind: fight | mid | boss | zaza (Blue Skirt Sena's event fight)
+// v134 (user): Arena fights have no board. Portraits face off with a VS; melee / ranged / area rules are off (every attack
+// can land, an area hits both foes unless it's 1x1), poison sticks to the target, summons don't work, nobody moves.
+function arenaVs() { return state.screen === 'battle' && state.fightKind === 'arena'; }
 function startBattle(kind) {
   state.fightKind = kind;
   state.boss = kind === 'mid' || kind === 'boss';
@@ -398,7 +401,10 @@ function gearHp(h) {
   h.hp = want > had ? h.hp + (want - had) : Math.min(h.hp, h.maxHp);
 }
 function addGold(n, why) { state.gold = (state.gold || 0) + n; if (why) log(`+${n} gold (${why}).`); }
-function fightGold() {
+function fightGold() { // v134: the Snoopo Brothers add 30 on top if their horse made it
+  return fightGoldBase() + (state.snoopoJob && snoopoHorseAlive() ? SNOOPO.pay : 0);
+}
+function fightGoldBase() {
   const k = state.fightKind;
   if (k === 'mid') return GOLD.midBoss;
   if (k === 'zaza' && state.zazaRevenge) return SNOOPO.zazaGold;
@@ -414,7 +420,7 @@ function fightGold() {
 
 // v131: does this win go straight to a pick-1-of-3? If not (Euler, a scene, a payout comes next), the victory screen shows Continue.
 function winHasPick() {
-  if (state.testMode || state.snoopoJob || state.arena || state.fightKind === 'luke') return false;
+  if (state.testMode || state.arena || state.fightKind === 'luke') return false;
   if (storyOn() && state.fightKind === 'boss') return false;
   if (state.zazaRevenge) return true;
   const key = `${state.act}:${state.fightInAct}`;
@@ -500,7 +506,7 @@ function takeReward(key) {
   render();
 }
 function rewardDone() {
-  state.reward = []; state.rewardTaken = null; state.team = null;
+  state.reward = []; state.rewardTaken = null; state.team = null; state.snoopoWin = null;
   const from = state.rewardFrom; state.rewardFrom = null;
   if (from === 'gift') { state.phase = 'map'; }
   finishNode();
@@ -671,7 +677,7 @@ function testDefaults() {
 }
 function openTest() {
   state.test = state.test || testDefaults();
-  if (state.testMode) { state.heroes = []; state.monsters = []; state.phase = 'map'; Tray.clear(); }
+  if (state.testMode) { state.heroes = []; state.monsters = []; state.phase = 'map'; state.arena = null; state.fightKind = null; Tray.clear(); }
   state.screen = 'test'; state.ui = null;
   render();
 }
@@ -822,6 +828,7 @@ function testScreenHtml() {
       <button class="btn" data-action="testEdit" data-id="reset">Reset</button>
     </section>
     <button class="btn primary" data-action="startTest" ${testCount('P') && testCount('F') ? '' : 'disabled'}>${icon('swords')}Start test fight</button>
+    <button class="btn primary" data-action="arenaTest">${icon('swords')}Arena fight (1v1 / 2v2)</button>
     <button class="btn" data-action="leaveTest">Back</button>
   </div>`;
 }
@@ -1146,21 +1153,21 @@ function rulesHtml() {
     <h2 class="ru-title">Rules of the Board</h2>
     <p class="ru-lead">Every die side carries little keyword chips. They tell you <b>who</b> it can hit and <b>how</b> it picks. Tap a chip anywhere in the game to jump here.</p>
     <ul class="ru-legend">${legend}</ul>
-    ${sec('', 'The board', '', `<p>Your party stands on 3 rows (front, mid, back) and 3 <b>columns</b>. The enemy stands on its own board the same way. Stand wherever you like, 3 to a row. What matters is <b>who stands in front of whom</b> in each column: the first unit in a column covers everyone behind it.</p>
+    ${sec('', 'The board <small class="ru-na">(not applicable in arena)</small>', '', `<p>Your party stands on 3 rows (front, mid, back) and 3 <b>columns</b>. The enemy stands on its own board the same way. Stand wherever you like, 3 to a row. What matters is <b>who stands in front of whom</b> in each column: the first unit in a column covers everyone behind it.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma', cls: 'is-front', mark: '1st' }, 'mid:1': { who: 'gideon' }, 'back:1': { who: 'laedina' } }, 'Akuma is first in the middle column. Gideon and Laedina stand behind him. The left and right columns are empty all the way back.')}`)}
-    ${sec('M', 'Melee', kwChips(['M']), `<p>A Melee hit can only land on the <b>first unit in a column</b>, the one with nobody in front of it. And whoever swings it must have <b>nobody of their own in front of them</b> in their column: with an ally in front, the die can't be used (monsters too). It's the mirror of Ranged.</p>
+    ${sec('M', 'Melee <small class="ru-na">(not applicable in arena)</small>', kwChips(['M']), `<p>A Melee hit can only land on the <b>first unit in a column</b>, the one with nobody in front of it. And whoever swings it must have <b>nobody of their own in front of them</b> in their column: with an ally in front, the die can't be used (monsters too). It's the mirror of Ranged.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma', cls: 'is-hit', mark: '✓' }, 'mid:1': { who: 'gideon', cls: 'is-safe', mark: '✗' }, 'back:1': { who: 'laedina', cls: 'is-safe', mark: '✗' } }, 'A Sword can only hit Akuma here. Gideon and Laedina are covered.')}
       <p>If someone steps in front of a Melee target before the hit lands, <b>they</b> take it instead.</p>`)}
-    ${sec('R', 'Ranged', kwChips(['R']), `<p>A Ranged hit can land on <b>anyone</b>, front or back. But whoever uses it needs an <b>ally standing in front of them</b> in the same column. With nobody in front, the die can't be used (monsters too).</p>
+    ${sec('R', 'Ranged <small class="ru-na">(not applicable in arena)</small>', kwChips(['R']), `<p>A Ranged hit can land on <b>anyone</b>, front or back. But whoever uses it needs an <b>ally standing in front of them</b> in the same column. With nobody in front, the die can't be used (monsters too).</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma', cls: 'is-safe', mark: '✗' }, 'mid:1': { who: 'gideon', cls: 'is-hit', mark: '✓' }, 'back:1': { who: 'laedina', cls: 'is-hit', mark: '✓' } }, 'Gideon and Laedina can shoot: someone stands in front of them. Akuma can\'t: nobody covers him.')}`)}
     ${sec('L', 'Light and Heavy', kwChips(['L', 'H']), `<p><b class="kw-t-L">Light</b>: pick any target you can reach, whatever its HP. <b class="kw-t-H">Heavy</b>: you <b>must</b> hit the target with the <b>most HP</b> among the ones you can reach.</p>
       ${miniBoard(['back', 'front'], { 'back:1': { who: 'm:Stratosphere', hp: 13, cls: 'is-safe' }, 'front:0': { who: 'm:Rogues', hp: 7, cls: 'is-light' }, 'front:1': { who: 'm:Geopolitical', hp: 16, cls: 'is-heavy' } }, 'A Melee Heavy blow must take Geopolitical (16). A Melee Light one can pick him or the Rogue. Stratosphere is covered either way.', true)}`)}
-    ${sec('A', 'Area attacks', kwChips(['A']), `<p>An Area attack covers a block of squares: <b>1x2</b>, <b>2x2</b>, a whole row or the whole <b>3x3</b>. The block is drawn on your board (yellow) as soon as the enemy rolls, and it <b>never moves</b>. Step out of it before the turn ends to dodge.</p>
+    ${sec('A', 'Area attacks <small class="ru-na">(not applicable in arena)</small>', kwChips(['A']), `<p>An Area attack covers a block of squares: <b>1x2</b>, <b>2x2</b>, a whole row or the whole <b>3x3</b>. The block is drawn on your board (yellow) as soon as the enemy rolls, and it <b>never moves</b>. Step out of it before the turn ends to dodge.</p>
       <p>A <b>Melee</b> area has to start on a square that nobody stands in front of. From there it spreads. A <b>Ranged</b> area (like a poison vial) can go anywhere.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'mid:1': { who: 'gideon' }, 'back:1': { who: 'laedina', cls: 'is-area' }, 'back:2': { cls: 'is-area is-anchor', mark: '★' } }, 'Laedina is covered in her column, but the right column is open all the way back. A Melee 1x2 can start on the empty square ★ and reach her.')}`)}
-    ${sec('P', 'Poison', kwChips(['P']), `<p>Poison aims at a <b>square</b> (green). Whoever stands there when it lands is poisoned: it <b>stays on them</b> (☠N on their portrait) and every turn they lose that much, <b>plus</b> the gas of the square they stand on. Step out before it lands and it only gasses empty grass. The green hearts show what poison will take this turn.</p>
+    ${sec('P', 'Poison <small class="ru-na">(squares not applicable in arena)</small>', kwChips(['P']), `<p>Poison aims at a <b>square</b> (green). Whoever stands there when it lands is poisoned: it <b>stays on them</b> (☠N on their portrait) and every turn they lose that much, <b>plus</b> the gas of the square they stand on. Step out before it lands and it only gasses empty grass. The green hearts show what poison will take this turn.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'front:2': { who: 'gideon', cls: 'is-tox', mark: '☠3' } }, 'Poison 3 lands on Gideon: 3 a turn on him, and the square deals 3 to whoever stands on it.')}`)}
-    ${sec('X', 'Moving', kwChips(['X']), `<p>Anyone can move, unless they're <b>Rooted</b>. In a fight a unit moves <b>one square</b>: up, down, left or right (swapping with whoever is there), once a turn. Do it before the roll by dragging, or after the roll by skipping its die. Before a fight, place your team freely on the Team screen. Just remember: whoever has nobody in front can get hit by Melee.</p>`)}
+    ${sec('X', 'Moving <small class="ru-na">(not applicable in arena)</small>', kwChips(['X']), `<p>Anyone can move, unless they're <b>Rooted</b>. In a fight a unit moves <b>one square</b>: up, down, left or right (swapping with whoever is there), once a turn. Do it before the roll by dragging, or after the roll by skipping its die. Before a fight, place your team freely on the Team screen. Just remember: whoever has nobody in front can get hit by Melee.</p>`)}
     ${sec('dice', 'Dice standard', '', ruDiceHtml())}
     ${sec('support', 'Support dice', '', ruSupportHtml())}
     ${sec('overlays', 'Overlays on the tokens', '', ruOverlayHtml())}
@@ -1209,13 +1216,13 @@ function heroKw(sd) {
 // Single-target attacks a monster can make right now: Melee only the front of each column.
 function foeTargets(m, roll) {
   const fa = foeAct(roll), open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
-  let pool = fa.reach === 'M' ? open.filter(heroIsFront) : open;
+  let pool = fa.reach === 'M' && !arenaVs() ? open.filter(heroIsFront) : open;
   if (fa.heavy && pool.length) { const top = Math.max(...pool.map(h => h.hp)); pool = pool.filter(h => h.hp === top); }
   return pool;
 }
 // A Ranged side with no ally in front of the monster can't be used (user rule, both sides).
 // Ranged needs an ally in front; Melee can't have one (user, v109). Either way the side is wasted.
-const foeNoCover = (m, roll) => !!(roll && (foeAct(roll).reach === 'R' ? !foeCovered(m) : foeAct(roll).reach === 'M' && foeCovered(m)));
+const foeNoCover = (m, roll) => !arenaVs() && !!(roll && (foeAct(roll).reach === 'R' ? !foeCovered(m) : foeAct(roll).reach === 'M' && foeCovered(m)));
 // Where a Melee area starts: the open square that catches the most heroes (ties: random).
 function aimArea(m, roll) {
   const fa = foeAct(roll), open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
@@ -1235,7 +1242,7 @@ function makeIntent(m, roll) {
 }
 // The hero a single Melee hit lands on: its target, unless someone now stands in front of it (they take it instead).
 function meleeVictim(m, t) {
-  if (!t || t.dead || foeAct(m.intent.roll).reach !== 'M') return t;
+  if (!t || t.dead || foeAct(m.intent.roll).reach !== 'M' || arenaVs()) return t;
   const f = heroFirstInCol(t.pos);
   return f && f !== t ? f : t;
 }
@@ -1268,7 +1275,10 @@ function hitsOf(m) {
   const dmg = Math.max(0, roll.value + rallyFor(m) - (m.soaked || 0));
   const el = foeAct(roll).element || m.element;
   const fa = foeAct(roll), open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
-  const who = fa.row ? open.filter(h => h.row === (m.intent.row || (t ? t.row : 'front')))
+  const big = fa.area && !(fa.area[0] === 1 && fa.area[1] === 1);
+  const who = arenaVs() && (fa.row || fa.all || big) ? open // Arena: an area hits both, unless it's 1x1
+    : arenaVs() && fa.area ? (t && !t.dead ? [t] : [])
+    : fa.row ? open.filter(h => h.row === (m.intent.row || (t ? t.row : 'front')))
     : fa.all ? open
     : fa.area ? (() => { const at = areaAnchor(m); return at ? open.filter(h => areaCells(at, fa.area).has(`${h.row}:${h.pos}`)) : []; })()
     : t && !t.dead ? [t] : [];
@@ -1456,6 +1466,11 @@ function startTurn() {
   // just before your heroes: their pawns, your pawns, their heroes, your heroes.
   const theirPawns = livingHeroes().filter(h => h.charmed && h.pawn && !h.stunned);
   for (const h of theirPawns) charmRoll(h);
+  if (arenaVs()) { // v134 Arena: everyone's dice roll together in the little box when you press Roll
+    for (const h of theirPawns) h.roll = null;
+    state.hidden = new Set(livingMonsters().map(m => m.id)); state.arenaShields = shields;
+    return render();
+  }
   animateRoll([{ title: 'Monsters roll', units: livingMonsters() }, { title: 'Their pawns roll', units: theirPawns }], () => { shields(); render(); });
 }
 
@@ -1471,6 +1486,13 @@ function rollParty() {
   const pawns = livingHeroes().filter(h => h.pawn && !h.stunned && !h.charmed), heroes = livingHeroes().filter(h => !h.pawn && !h.stunned && !h.charmed); // the seduced already rolled, on the other side
   const theirs = livingHeroes().filter(h => h.charmed && !h.pawn && !h.stunned && !h.roll); // seduced heroes: their AI rolls (and rerolls)
   const theirPhase = () => { for (const h of theirs) charmRoll(h); return { title: 'Their heroes roll', units: theirs }; };
+  if (arenaVs()) { // the Arena: both sides at once, in one box. Their dice stay put while you reroll yours.
+    state.phase = 'rolling'; state.pawnsRolled = true;
+    const ours = [...heroes, ...pawns], foes = livingMonsters();
+    for (const h of [...ours, ...theirs]) h.roll = rollHero(h);
+    if (!canReroll()) state.rerolls = 0;
+    return animateRoll([{ title: 'Roll!', units: [...foes, ...ours, ...theirs] }], () => { const f = state.arenaShields; state.arenaShields = null; if (f) f(); afterRoll(); }, { stay: true });
+  }
   if (pawns.length && !state.pawnsRolled) {
     for (const h of pawns) h.roll = rollHero(h);
     state.pawnsRolled = true;
@@ -1713,7 +1735,7 @@ function reroll() {
   state.rerolls--;
   const final = state.rerolls === 0; // the last throw of the turn: make it count
   feelRoll(final);
-  const keep = livingHeroes().filter(h => h.locked && h.roll).flatMap(h => throwsFor(h).map(t => t.key));
+  const keep = [...livingHeroes().filter(h => h.locked && h.roll), ...(arenaVs() ? livingMonsters() : [])].flatMap(h => throwsFor(h).map(t => t.key)); // Arena: their dice stay in the box
   animateRoll([{ title: final ? 'Final reroll' : 'Reroll', units: toRoll }], afterRoll, { final, stay: true, keep });
 }
 
@@ -1724,7 +1746,7 @@ function isRanged(r) { return sideTags(r).includes('ranged'); }
 // Melee is the mirror (user, v109): it can't be used with an ally standing in front of you. It reaches the first enemy in a column.
 const heroAttack = r => !!r && ['Damage', 'Colossus', 'Stun'].includes(r.action);
 function outOfReach(h) {
-  if (!h.roll || !heroAttack(h.roll)) return false;
+  if (!h.roll || !heroAttack(h.roll) || arenaVs()) return false;
   if (isRanged(h.roll)) return !colAttack(h) && !heroCovered(h);
   return heroCovered(h); // melee: someone stands in front of them
 }
@@ -1732,12 +1754,13 @@ function outOfReach(h) {
 // Hide (Luke): a monster showing Hide can't be picked by your heroes this turn.
 const foeHiding = m => !!(m && m.hp > 0 && m.intent && m.intent.roll && m.intent.roll.action === 'Hide' && !m.stunned && !m.confused);
 function heroTargets(h) {
-  let pool = (isRanged(h.roll) ? livingMonsters() : livingMonsters().filter(foeIsFront)).filter(m => !foeHiding(m));
+  let pool = (isRanged(h.roll) || arenaVs() ? livingMonsters() : livingMonsters().filter(foeIsFront)).filter(m => !foeHiding(m));
   if (h.roll.heavy || h.roll.action === 'Colossus') { const top = Math.max(...pool.map(m => m.hp)); pool = pool.filter(m => m.hp === top); }
   return pool;
 }
 
-function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !== 'Blank' && !outOfReach(h); }
+function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !== 'Blank' && !outOfReach(h) && !(arenaVs() && ARENA_OFF.has(h.roll.action)); }
+const ARENA_OFF = new Set(['Recruit', 'Move']); // no summons in the Arena, and nowhere to move
 
 // Who a hero can hit with the die they hold (see heroTargets): Melee the front of a column, Ranged anyone.
 function canReach(h, m) {
@@ -1769,6 +1792,7 @@ function doneRolling() {
     state.rolling = true; state.phase = 'rolling'; render();
     const targets = {};
     for (const u of livingHeroes()) if (u.roll) for (const t of throwsFor(u)) targets[t.key] = document.querySelector(`[data-die="${u.id}"]`);
+    if (arenaVs()) for (const u of livingMonsters()) if (u.intent) for (const t of throwsFor(u)) targets[t.key] = document.querySelector(`[data-die="${u.id}"]`);
     return Tray.flyOut(targets).then(() => { state.rolling = false; state.hidden.clear(); doneRolling(); });
   }
   state.hidden.clear();
@@ -1787,7 +1811,7 @@ function selectedAction() {
 
 // In the assign phase a tap on a hero either picks their die, or (with a Shield/Heal die picked) targets them.
 // Any unit with an unspent die can skip it and move instead: swap with a unit or step into an empty cell.
-function canMoveNow(h) { return state.phase === 'assign' && h && !h.dead && !h.used && !h.moved && !h.rooted && !!h.roll; } // Rooted: can't move (keyword, no source yet)
+function canMoveNow(h) { return !arenaVs() && state.phase === 'assign' && h && !h.dead && !h.used && !h.moved && !h.rooted && !!h.roll; } // Rooted: can't move (keyword, no source yet)
 function moveTargetsOn() { return state.phase === 'assign' && !!state.moving && !state.anim; }
 const ROW_IDX = { front: 0, mid: 1, back: 2 };
 // With a Move die, only squares within its range light up.
@@ -2081,6 +2105,7 @@ function afterUse() {
     state.phase = 'won';
     state.selected = null;
     log(`Fight ${state.fight} won.`);
+    state.snoopoWin = state.snoopoJob && !state.testMode ? (snoopoHorseAlive() ? 'thanks' : 'again') : null;
     state.wonGold = state.testMode ? 0 : fightGold();
     if (state.wonGold) addGold(state.wonGold);
     state.goldPending = INSTANT ? 0 : state.wonGold; // the HUD counts up as the coins land
@@ -2097,7 +2122,7 @@ function hitMonster(mid, viaLane) {
   const h = hero(state.selected);
   const m = state.monsters.find(x => x.id === mid);
   if (state.anim || !usable(h) || !canReach(h, m)) return;
-  if (colAttack(h) && !viaLane) return hitColumn(m.col);
+  if (colAttack(h) && !viaLane && !arenaVs()) return hitColumn(m.col);
   if (h.roll.action === 'Poison') return poisonCell(h, m);
   if (h.roll.action === 'Confuse') return confuseMonster(h, m);
   if (h.roll.action === 'Taunt') return tauntMonster(h, m);
@@ -2111,7 +2136,7 @@ function hitMonster(mid, viaLane) {
   const el = elementOf(h.roll);
   const column = sideTags(h.roll).includes('column');
   const pull = sideTags(h.roll).includes('pull');
-  const targets = rage || column ? columnOf(m) : [m];
+  const targets = rage || column ? (arenaVs() ? livingMonsters() : columnOf(m)) : [m]; // Arena: an area hits them all
   h.used = true; h.rage = false;
   const land = () => {
     state.hits = {};
@@ -2139,7 +2164,7 @@ function hitMonster(mid, viaLane) {
   if (INSTANT) return land();
   state.anim = true;
   fly(portraitOf(h.id), portraitOf(m.id), (ACTION_FX[h.roll.action] || ACTION_FX.Damage)(h.roll), { size: 52, aim: !isRanged(h.roll), spin: isRanged(h.roll) ? 0 : 0 })
-    .then(() => { state.anim = false; if (rage || column) colSweep(m.col); land(); });
+    .then(() => { state.anim = false; if ((rage || column) && !arenaVs()) colSweep(m.col); land(); });
 }
 // A gold slash down the whole lane, so a column hit reads as a column hit.
 function colSweep(col) {
@@ -2158,8 +2183,8 @@ function poisonCell(h, m) {
   h.used = true;
   const key = cellKey(m), v = h.roll.value;
   const land = () => {
-    state.zones = { ...(state.zones || {}), [key]: ((state.zones || {})[key] || 0) + v };
-    log(`${h.name} shatters a poison vial under ${m.label} ${m.name}. That square now deals ${state.zones[key]} each turn.`);
+    if (!arenaVs()) { state.zones = { ...(state.zones || {}), [key]: ((state.zones || {})[key] || 0) + v };
+    log(`${h.name} shatters a poison vial under ${m.label} ${m.name}. That square now deals ${state.zones[key]} each turn.`); }
     if (m.hp > 0) { // it stays on them too and chips every turn (user's poison rule, v101)
       m.tox = (m.tox || 0) + v;
       log(`${m.label} ${m.name} is poisoned: ${m.tox} a turn, wherever it stands.`);
@@ -2585,21 +2610,21 @@ async function endTurn() {
         log(took ? `${m.label} ${m.name} steals ${took} gold.` : `${m.label} ${m.name} finds your purse empty.`);
         if (!INSTANT && took) { flash(m.id, 'is-attacking'); Sfx.claw(); render(); await pause(550); }
       } else if (roll.action === 'Rally') log(`${m.label} ${m.name} rallies the others: +${roll.value} to their attacks.`);
-      else if (roll.action === 'Summon') await foeSummon(m);
+      else if (roll.action === 'Summon') { if (arenaVs()) log(`${m.label} ${m.name} calls for help. Nobody comes: no summons in the Arena.`); else await foeSummon(m); }
       else if (roll.action === 'Suit') { if (!m.suit) await suitUp(m); }
       else if (roll.action === 'Gas') {
-        ROWS.forEach(r => { for (let p = 0; p < ROW_SIZE; p++) addPzone(`${r}:${p}`, roll.value); });
+        if (!arenaVs()) ROWS.forEach(r => { for (let p = 0; p < ROW_SIZE; p++) addPzone(`${r}:${p}`, roll.value); });
         log(`${m.label} ${m.name} floods your whole board with gas: +${roll.value} on every square.`);
         if (!INSTANT) { flash(m.id, 'is-attacking'); Sfx.poison && Sfx.poison(); render(); await pause(600); }
         await poisonLands(livingHeroes().filter(x => !x.charmed), roll.value);
       } else if (roll.action === 'Poison') { // it aims at a SQUARE: step out and it lands on empty grass (user, v101)
         let cell = m.intent.cell;
-        if (!cell) { const t0 = aimFor(m, roll); if (!t0) continue; cell = `${t0.row}:${t0.pos}`; }
+        if (!cell || arenaVs()) { const t0 = arenaVs() ? hero(m.intent.targetId) || aimFor(m, roll) : aimFor(m, roll); if (!t0) continue; cell = `${t0.row}:${t0.pos}`; }
         const [cr, cp] = cell.split(':'), t = memberAt(cr, Number(cp));
         const at = t && !t.dead && !t.charmed ? t : null;
         if (!INSTANT) { flash(m.id, 'is-attacking'); await pause(300); const to = at ? portraitOf(at.id) : partyCellEl(cell); if (to) await fly(portraitOf(m.id), to, art(foeFaceArt(roll)), { size: 44, spin: 540 }); Sfx.poison && Sfx.poison(); }
-        addPzone(cell, roll.value);
-        log(`${m.label} ${m.name} poisons a square: ${pzoneAt(cr, Number(cp))} damage each turn to whoever stands there.`);
+        if (!arenaVs()) addPzone(cell, roll.value);
+        if (!arenaVs()) log(`${m.label} ${m.name} poisons a square: ${pzoneAt(cr, Number(cp))} damage each turn to whoever stands there.`);
         if (at && at.untargetable) log(`${at.name} slips the vial.`);
         else if (at) await poisonLands([at], roll.value);
         else log('Nobody was standing there.');
@@ -3225,7 +3250,7 @@ function monsterHtml(m) {
   const target = m.intent && hero(m.intent.targetId);
   const a = selectedAction();
   const sel = hero(state.selected);
-  const canHit = state.phase === 'assign' && !state.rolling && !state.moveFoe && !state.moving && a && (a.target === 'monster' || (sel && sel.roll.action === 'Move')) && canReach(sel, m) && !colAttack(sel);
+  const canHit = state.phase === 'assign' && !state.rolling && !state.moveFoe && !state.moving && a && (a.target === 'monster' || (sel && sel.roll.action === 'Move')) && canReach(sel, m) && (!colAttack(sel) || arenaVs());
   const hit = state.hits[m.id];
   const shown = aimVisible(m);
   let intent = '';
@@ -3655,7 +3680,13 @@ function gearStripHtml(h) {
 
 // The party stands on a 3x3 grid: Frontline, Midline, Backline, 3 cells each. Every cell is always shown,
 // so you can see where a unit could move. Portrait size follows the party's width (cqw).
+// v134 Arena: no grid. Each side is a column of big slabs facing the other, with a VS between them.
+function arenaSideHtml(foe) {
+  const units = foe ? state.monsters.filter(m => m.hp > 0 || phasing(m)) : state.heroes.filter(h => !h.charmed && (!h.dead || phasing(h)));
+  return `<div class="vs-side ${foe ? 'is-them' : 'is-us'}" data-n="${units.length}">${units.map((u, i) => `<div class="vs-slot" style="--i:${i}">${foe ? monsterHtml(u) : heroHtml(u)}</div>`).join('')}</div>`;
+}
 function partyHtml() {
+  if (arenaVs()) return arenaSideHtml(false);
   const c = rowCounts();
   const moving = moveTargetsOn();
   const row = (name, ri) => {
@@ -3886,6 +3917,7 @@ function victoryHtml() {
     ${items}
     <p class="rv-note">${state.testMode ? 'Test fight won.' : rewarding ? (taken ? 'Equip it in Team Setup, then Continue.' : 'Wounds stay. Choose well.') : state.vicPick ? 'Tap to skip ahead.' : 'Wounds stay until you rest.'}</p>
     <div class="rv-bar">${btns}</div>
+    ${state.snoopoWin && typeof snoopoPopHtml === 'function' ? snoopoPopHtml() : ''}
   </div></div>`;
 }
 // v131 (user): the route banner lives in the victory screen and scrolls forward to show the progress.
@@ -4121,6 +4153,7 @@ function render() {
   // In a fight the street panorama slides up to a thin HUD strip (room for both 3x3 boards); it comes back when the fight ends (user, v109).
   document.body.classList.toggle('fight-on', state.screen === 'battle' && !['won', 'lost', 'reward', 'choose', 'formation'].includes(state.phase));
   applyFightLook();
+  document.body.classList.toggle('arena-vs', arenaVs());
   document.body.classList.toggle('has-pick', state.phase === 'assign' && !!state.selected);
   if (state.screen === 'battle' || state.screen === 'map') {
     $('top').innerHTML = hudHtml();
@@ -4397,6 +4430,7 @@ function hudHtml() {
 // Monsters stand on their own grass board: back row on top, front row nearest your party. 3 per row.
 const GRASS = i => `g${[1, 4, 2, 6, 3, 5, 2, 1, 4][i % 9]}`;
 function enemyBoardHtml() {
+  if (arenaVs()) return `<i class="vs-badge">VS</i>${arenaSideHtml(true)}`;
   ensureCols();
   const subs = back => Math.max(back ? 2 : 1, ...state.monsters.filter(m => (m.row === 'back') === back).map(m => (m.sub || 0) + 1));
   const bands = [];
@@ -4431,7 +4465,7 @@ let walkTimer = 0;
 function walkOn() {
   clearTimeout(walkTimer);
   if (INSTANT || state.choosing || state.actStart || state.screen !== 'map' || state.phase !== 'map' || state.intro || state.cine) return; // choosing: the popup is up, don't re-open it every 250 ms
-  const busy = () => state.lukeTalk || state.arenaPick || state.snoopo || state.tycine || state.jacha || state.notice || document.querySelector('.place-card'); // a scene of its own is up
+  const busy = () => state.lukeTalk || state.arenaPick || state.snoopo || state.tycine || state.jacha || state.notice || document.querySelector('.place-card, .rt-wipe, .ex-wheel, .as-sel'); // a scene of its own is up
   const opts = nextOptions(), step = state.step;
   const wait = Math.max(0, (state.walkUntil || 0) - performance.now());
   walkTimer = setTimeout(() => {
@@ -4882,6 +4916,7 @@ $app.addEventListener('click', e => {
     case 'test': return openTest();
     case 'leaveTest': return leaveTest();
     case 'startTest': return startTest();
+    case 'arenaTest': return openArenaSelect({ test: true });
     case 'testEdit': { const [w, ...rest] = id.split(':'); return testEdit(w, rest.join(':')); }
     case 'heroes': state.screen = 'collection'; state.colTab = 'heroes'; return render();
     case 'collection': state.screen = 'collection'; state.colTab = state.colTab || 'heroes'; return render();
@@ -5031,8 +5066,16 @@ function canonSeen() {
 // "Open field": no wooden table, no framed grids or tray. One continuous picture for the fight or the act
 // sits behind everything and the dice roll straight on it. The old table stays one tap away in Settings.
 function fightLook() { try { return localStorage.getItem('ld-fightlook') || 'field'; } catch (e) { return 'field'; } }
+// v134 (user): most fights happen on a LadTown street. A board is 3 layers: houses left, the street, houses right.
+// The houses hug the screen edges and repeat down; the street fills the middle, so it works at any resolution.
+// BOARDS lives in data.js (render() can run before this line)
+function fightBoard() {
+  if (state.arena || state.fightKind === 'arena') return null;
+  return 'street';
+}
 function fightBgPath() {
   if (state.arena || state.fightKind === 'arena') return 'art/places/arena.jpg';
+  const b = BOARDS[fightBoard()]; if (b) return b.c;
   const own = `art/battle/field_act${state.act || 1}.jpg`;
   return ART_DATA[own] ? own : 'art/battle/field_act1.jpg';
 }
@@ -5043,7 +5086,12 @@ function applyFightLook() {
   if (!on) return;
   fieldLayout();
   const p = fightBgPath();
-  if (p !== fightBgNow) { fightBgNow = p; document.documentElement.style.setProperty('--fight-bg', `url(${art(p)})`); }
+  if (p !== fightBgNow) {
+    fightBgNow = p; const st = document.documentElement.style, b = BOARDS[fightBoard()];
+    st.setProperty('--fight-bg', `url(${art(p)})`);
+    if (b) { st.setProperty('--board-l', `url(${art(b.l)})`); st.setProperty('--board-c', `url(${art(b.c)})`); st.setProperty('--board-r', `url(${art(b.r)})`); }
+  }
+  document.body.classList.toggle('bg-board', !!fightBoard());
 }
 
 // v118 (user): the street strip goes away in a fight. While the monsters roll, their dice tumble in the middle
@@ -5099,7 +5147,7 @@ function fieldBarHtml() {
   if (state.using) main = `<button class="btn" data-action="cancel">Cancel</button>`;
   else if (state.phase === 'intent' && !state.rolling) {
     const stars = livingHeroes().filter(h => !h.pawn && !h.charmed), hasPawns = livingHeroes().some(h => h.pawn);
-    const label = !stars.length || !hasPawns ? 'Roll' : state.pawnsRolled ? 'Roll heroes' : 'Roll pawns';
+    const label = !stars.length || !hasPawns || arenaVs() ? 'Roll' : state.pawnsRolled ? 'Roll heroes' : 'Roll pawns';
     main = `<button class="btn fb-roll" data-action="roll">${icon('die')}<span class="sh-l">${label}</span></button>${done(false)}`;
   } else if (state.rolling || state.phase === 'intent') main = `<button class="btn" disabled>${icon('die')}${rr}</button>${done(false)}`;
   else if (state.phase === 'rolling') main = `<button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>${icon('die')}${rr}</button>${done(true)}`;

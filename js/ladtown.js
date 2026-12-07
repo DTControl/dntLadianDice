@@ -175,31 +175,10 @@ function openArena(opts = null) {
   const foes = list.map(n => MONSTERS.find(m => m.name === n)).filter(Boolean);
   const n = luke ? 1 : opts.n || foes.length;
   state.arenaPick = { foe: foes[0], foes, n, sel: [], luke, purse: luke ? ARENA.purse : (opts.purse ?? ARENA.encounterPurse) };
-  const el = $('luke'), f = state.arenaPick.foe;
-  const crowd = r => Array.from({ length: 22 }, (_, i) => `<i style="--d:${((i * 53 + r * 17) % 40) / 100}s;--h:${['#7a3a2a', '#3a4a7a', '#6a5a2a', '#2a5a3a', '#5a2a5a'][(i + r) % 5]}"></i>`).join('');
-  const confetti = Array.from({ length: 46 }, (_, i) => `<i style="--x:${(i * 29) % 100}%;--d:${(i % 12) * 0.09}s;--r:${(i * 47) % 360}deg;--c:${['#ffd23a', '#ff5a6a', '#5ad0ff', '#7aff8a', '#ffffff', '#ff9a3a'][i % 6]};--t:${2.2 + (i % 5) * 0.35}s"></i>`).join('');
-  const heroes = livingHeroes().filter(h => !h.escort).map((h, i) => {
-    const ranged = h.sides.every(sd => sd.action === 'Blank' || !['Damage', 'Colossus'].includes(sd.action) || (sd.tags || []).includes('ranged'));
-    return `<button class="ar-hero" style="--i:${i}" data-action="arPick" data-id="${h.id}">${portraitHtml(h)}<b>${h.nick || h.name}</b>${hearts(h.hp, h.maxHp)}
-      <span class="ar-dice">${liveSides(h).map(sd => faceHtml(sd, 'mini', '', dieStyleOf(h))).join('')}</span>${ranged ? '<small class="ar-warn">Ranged needs an ally in front: weak alone</small>' : ''}</button>`;
-  }).join('');
-  el.innerHTML = `<div class="sn-col ar-col">
-    <div class="ar-bg"><img src="${art(ARENA_BG)}" alt=""></div>
-    <div class="ar-title"><small>LadTown</small><h2>THE ARENA</h2></div>
-    <div class="ar-confetti">${confetti}</div>
-    <div class="ar-panel">
-      <div class="ar-vs"><span>Tonight's challenger${foes.length > 1 ? 's' : ''}</span><div class="ar-foes">${foes.map(f => `<div class="ar-foe">${portraitHtml({ name: f.name, color: '#8a2a20', portrait: MONSTER_ART[f.name.toLowerCase()] || null, kind: 'is-monster' })}<b>${f.name}</b><small>${f.hpMax} HP</small></div>`).join('')}</div></div>
-      <p class="ar-ask">${n > 1 ? `Pick ${n} champions. ${n} vs ${foes.length}.` : 'Pick your champion. Just one goes in.'}</p>
-      <div class="ar-heroes">${heroes}</div>
-      <button class="btn primary ar-go" data-action="arGo" disabled>Into the Arena!</button>
-    </div>
-  </div>`;
-  el.className = 'luke snoopo is-open is-arena';
-  document.body.classList.add('snoopo-on');
-  state.lukeTalk = null;
-  Sfx.reveal && Sfx.reveal(true);
+  // v134 (user): a fighting-game character select instead of the old pick list
   if (INSTANT) return;
-  [300, 700, 1100].forEach(t => setTimeout(() => Sfx.pop && Sfx.pop(4), t));
+  openArenaSelect({ members: livingHeroes().filter(h => !h.escort), foes: foes.map(f => f.name), n: Math.min(n, livingHeroes().filter(h => !h.escort).length), purse: state.arenaPick.purse, luke,
+    done: ids => { if (!state.arenaPick) return; state.arenaPick.sel = ids; arenaGo(); } });
 }
 function arPick(id) {
   const a = state.arenaPick; if (!a) return;
@@ -214,7 +193,7 @@ function arenaGo() {
   const a = state.arenaPick; if (!a || !a.sel.length) return;
   const champs = a.sel.map(id => state.heroes.find(h => String(h.id) === id && !h.dead)).filter(Boolean); if (!champs.length) return;
   state.arena = { champ: champs[0].id, champs: champs.map(h => h.id), order: state.heroes.map(h => h.id), bench: state.heroes.filter(h => !champs.includes(h)), was: champs.map(h => [h.row, h.pos]), foe: a.foe, foes: a.foes, luke: a.luke, purse: a.purse };
-  state.arenaPick = null;
+  state.arenaPick = null; if (typeof closeArenaSelect === 'function') closeArenaSelect();
   state.heroes = champs; champs.forEach((h, i) => { h.row = 'front'; h.pos = champs.length === 1 ? 1 : i; });
   log(`${champs.map(h => h.name).join(' and ')} step${champs.length > 1 ? '' : 's'} into the Arena against ${a.foes.map(f => f.name).join(' and ')}.`);
   lkClose();
@@ -265,7 +244,7 @@ const STORY_ROUTE = ['Fight', 'Event', 'Event', 'Event', 'Mid boss', 'Event', 'E
 const ENCOUNTER = { jacha2: 1 / 7, jacha3: 1 / 5 }; // N. Jacha's odds at encounters 2 and 3 (0 once you've met him)
 const storyOn = () => state.act === 1 && !state.testMode && typeof ACT_SCENES !== 'undefined' && !!ACT_SCENES[1];
 const PLACES = {
-  tvhouse: { name: 'TV House', sub: 'Euler Hub', pic: 'art/places/tvhouse.jpg' },
+  tvhouse: { name: 'Euler Hub', sub: 'LadTown', pic: 'art/places/tvhouse.jpg' },
   typhon:  { name: 'The Typhoon', sub: 'Secs District', pic: 'art/cards/district_bar.jpg' },
   arena:   { name: 'The Arena', sub: 'LadTown', pic: 'art/places/arena.jpg' },
   street:  { name: 'LadTown', sub: 'Out on the streets', pic: 'art/jacha/alley.jpg' },
@@ -275,10 +254,10 @@ function storyEnter(i) {
   switch (i) {
     case 0: return startBattle('fight');
     case 1: return place('tvhouse', () => openScene('afterFight1'));
-    case 2: return runEncounter(encounter1());
-    case 3: return runEncounter(encounter2());
+    case 2: return exploreWheel(encounter1());
+    case 3: return exploreWheel(encounter2());
     case 4: return place('tvhouse', () => openScene('toMid'));
-    case 5: return runEncounter(encounter3());
+    case 5: return exploreWheel(encounter3());
     case 6: return place('tvhouse', () => openScene('toTyphon'));
     case 7: return place('typhon', () => openTyphon('intro'));
     case 8: return openTyphon('handover'); // v131: Aelita hands TOPS over, then Infinite
@@ -286,36 +265,104 @@ function storyEnter(i) {
 }
 // The pools. enc = what happened so far: the first pick, what it missed, Jacha met, Luke beaten, horse dead.
 const encState = () => state.enc || (state.enc = { missed: [], jacha: false, done: [] });
+// v134: each pool also sets encPool (what could have come out), so the wheel can show it. null = a set event, no wheel.
+let encPool = null;
 function encounter1() {
   const e = encState(), all = ['criminals', 'ogres', 'snoopo'], got = pick(all);
   e.missed = all.filter(x => x !== got);
+  encPool = all;
   return got;
 }
 function encounter2() {
   const e = encState();
+  encPool = [...(e.jacha ? [] : ['jacha']), ...e.missed, 'luke'];
   if (!e.jacha && Math.random() < ENCOUNTER.jacha2) return 'jacha';
   return pick([...e.missed, 'luke']); // whatever fight was missed, or Luke Simitar's offer
 }
 function encounter3() {
   const e = encState();
   const horseDied = state.zazaAt != null || e.horseDied;
-  if (horseDied && !e.done.includes('zaza')) return 'zaza'; // mandatory once the horse died
-  if (!e.jacha && Math.random() < ENCOUNTER.jacha3) return 'jacha';
+  if (horseDied && !e.done.includes('zaza')) { encPool = null; return 'zaza'; } // mandatory once the horse died: no wheel
   const lukeOk = !(state.luke && state.luke.beaten) && !state.heroes.some(h => h.hero === 'lukesimitar');
-  return pick(['vampire', 'zaza', ...(lukeOk ? ['lukeGang'] : [])]);
+  const zazaOk = e.done.includes('snoopo') && !e.done.includes('zaza'); // part 2 only follows a done escort (user, v134)
+  const rest = ['vampire', ...(zazaOk ? ['zaza'] : []), ...(lukeOk ? ['lukeGang'] : [])];
+  encPool = [...(e.jacha ? [] : ['jacha']), ...rest];
+  if (!e.jacha && Math.random() < ENCOUNTER.jacha3) return 'jacha';
+  return pick(rest);
 }
-function runEncounter(id) {
+// v134 (user): "the player should be keyed into the randomness". Heading out: a black screen, "Exploring LadTown" in gold
+// pixel letters, and a reel of little icons (what could come out) that scrolls, slows and lands on what you get.
+const ENC_ICONS = {
+  criminals: { pic: 'art/monsters/criminal_knight.jpg', name: 'Criminals' },
+  ogres:     { pic: 'art/icons/double_sword.png', name: 'Arena 2 vs 2', px: true },
+  vampire:   { pic: 'art/icons/double_sword.png', name: 'Arena 1 vs 1', px: true },
+  snoopo:    { pic: 'art/snoopo/horse_face.jpg', name: 'The Snoopo Brothers' },
+  jacha:     { pic: 'art/jacha/face.jpg', name: "N. Jacha's Emporium" },
+  luke:      { pic: 'art/luke/face.jpg', name: 'Luke Simitar' },
+  lukeGang:  { pic: 'art/luke/face.jpg', name: 'Luke Simitar' },
+  zaza:      { pic: 'art/snoopo/duo_face.jpg', name: 'The Snoopo Brothers' },
+};
+const WHEEL = { reps: 9, tile: 84, gap: 10, ms: 3200 };
+function exploreWheel(id) {
+  const pool = encPool; encPool = null;
+  if (INSTANT || !pool || pool.length < 2) return runEncounter(id);
+  const el = document.createElement('div'); el.className = 'ex-wheel';
+  const strip = [];
+  for (let r = 0; r < WHEEL.reps; r++) for (const k of pool) strip.push(k);
+  // land on a copy of the winner near the end of the strip
+  const land = (WHEEL.reps - 2) * pool.length + pool.indexOf(id);
+  el.innerHTML = `<div class="ex-in">
+    <h2 class="ex-title"><small>Act ${state.act} · heading out</small>Exploring LadTown</h2>
+    <div class="ex-reel"><i class="ex-mark"></i><div class="ex-strip">${strip.map((k, i) => `<figure class="ex-tile${ENC_ICONS[k].px ? ' is-px' : ''}" data-i="${i}"><img src="${art(ENC_ICONS[k].pic)}" alt=""></figure>`).join('')}</div></div>
+    <div class="ex-odds">${pool.map(k => `<span>${ENC_ICONS[k].name}</span>`).join('')}</div>
+    <p class="ex-got"></p>
+  </div>`;
+  document.body.appendChild(el);
+  const reel = el.querySelector('.ex-reel'), sEl = el.querySelector('.ex-strip');
+  const step = WHEEL.tile + WHEEL.gap, off = () => reel.clientWidth / 2 - WHEEL.tile / 2;
+  const to = off() - land * step, from = off() - (pool.length * 1) * step;
+  let done = false, last = -1, raf = 0;
+  const finish = () => {
+    if (done) return; done = true; cancelAnimationFrame(raf);
+    anim.cancel(); sEl.style.transform = `translate3d(${to}px,0,0)`;
+    const t = sEl.querySelector(`[data-i="${land}"]`); t && t.classList.add('is-win');
+    el.querySelector('.ex-got').textContent = ENC_ICONS[id].name;
+    el.classList.add('is-landed');
+    Sfx.reveal ? Sfx.reveal(true) : Sfx.select && Sfx.select();
+    setTimeout(() => {
+      el.classList.add('is-out');
+      runEncounter(id, true);
+      setTimeout(() => el.remove(), 700);
+    }, 1300);
+  };
+  const anim = sEl.animate([{ transform: `translate3d(${from}px,0,0)` }, { transform: `translate3d(${to}px,0,0)` }],
+    { duration: WHEEL.ms, delay: 650, easing: 'cubic-bezier(.12,.62,.18,1)', fill: 'both' });
+  anim.finished.then(finish, () => {});
+  // a tick each time a tile passes the marker
+  const tick = () => {
+    if (done || !sEl.isConnected) return;
+    const m = new DOMMatrixReadOnly(getComputedStyle(sEl).transform);
+    const i = Math.round((off() - m.m41) / step);
+    if (i !== last) { if (last >= 0 && Sfx.typeBlip) Sfx.typeBlip(); last = i; }
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  el.addEventListener('click', () => { if (!done) finish(); });
+  Sfx.whoosh && Sfx.whoosh();
+}
+function runEncounter(id, wheeled) {
   const e = encState(); e.done.push(id);
   log(`Encounter: ${ENC_NAMES[id] || id}.`);
+  const street = then => wheeled ? then() : place('street', then); // the wheel already set the scene
   switch (id) {
-    case 'criminals': return place('street', () => startBattle('fight'));
+    case 'criminals': return street(() => startBattle('fight'));
     case 'ogres':     return place('arena', () => openArena({ foes: ['Ogre 1', 'Ogre 2'], n: 2 }));
     case 'vampire':   return place('arena', () => openArena({ foes: ['Vampire Man 1'], n: 1 }));
     case 'snoopo':    return openSnoopo();
     case 'jacha':     e.jacha = true; return openJacha();
     case 'luke':      return openLuke();
-    case 'lukeGang':  state.lukeGoons = 3; return place('street', () => startBattle('luke'));
-    case 'zaza':      e.horseDied = false; state.zazaAt = null; return openZazaScene();
+    case 'lukeGang':  state.lukeGoons = 3; return street(() => startBattle('luke'));
+    case 'zaza': { const mad = !!(e.horseDied || state.zazaAt != null); e.horseDied = false; state.zazaAt = null; return openZazaScene({ mad }); }
   }
 }
 const ENC_NAMES = { criminals: 'criminals', ogres: 'the Arena, 2 vs 2', vampire: 'the Arena, 1 vs 1', snoopo: 'the Snoopo Brothers', jacha: 'N. Jacha', luke: 'Luke Simitar', lukeGang: 'Luke Simitar and his goons', zaza: 'Team Zaza' };
@@ -387,13 +434,18 @@ function ambushCrew() {
   return [MONSTERS.find(m => m.name === 'Criminal (Knight)'), MONSTERS.find(m => m.name === 'Criminal (Knight)'), ...Array.from({ length: AMBUSH.count - 2 }, () => pick(crooks))];
 }
 // A location card: the place's painting fills the screen, its name slides in, then it fades into what happens there.
+// v134 (user): no more place pictures (the TV House card). A smooth retro wipe instead: black bars sweep in,
+// the place name flashes in gold pixel letters, the bars sweep out on the next screen.
 function place(key, then) {
   const p = PLACES[key];
-  if (!p || INSTANT) return then();
+  if (INSTANT) return then();
+  retroWipe(p ? p.name : '', p ? p.sub : '', then);
+}
+function retroWipe(title, sub, then, hold = 650) {
+  if (INSTANT || reduced()) return then();
   const el = document.createElement('div');
-  el.className = 'place-card';
-  el.innerHTML = `<div class="pc-img" style="background-image:url(${art(p.pic)})"></div><i class="pc-shade"></i>
-    <div class="pc-name"><small>${p.sub}</small><b>${p.name}</b></div>`;
+  el.className = 'rt-wipe';
+  el.innerHTML = `${Array.from({ length: 6 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}${title ? `<div class="rt-name"><small>${sub || ''}</small><b>${title}</b></div>` : ''}`;
   document.body.appendChild(el);
   Sfx.whoosh && Sfx.whoosh();
   let gone = false;
@@ -401,8 +453,8 @@ function place(key, then) {
     if (gone) return; gone = true;
     then();
     el.classList.add('is-out');
-    setTimeout(() => el.remove(), 700);
+    setTimeout(() => el.remove(), 800);
   };
   el.addEventListener('click', go);
-  setTimeout(go, reduced() ? 1200 : 2400);
+  setTimeout(go, 520 + hold);
 }

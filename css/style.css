@@ -3509,3 +3509,152 @@ body.look-field .st-chip.c-burn { font-size: 12px; padding: 3px 4px; animation: 
 .ru-ovdemo .st-chip.c-fireshield { background: #d0601a; } .ru-ovdemo .st-chip.c-watershield { background: #1a7ad0; } .ru-ovdemo .st-chip.c-x2 { background: #b0140c; color: #fff36a; }
 .ru-x2 .x2-tag { right: -8px; top: -8px; }
 .die.face.is-x2 { overflow: visible !important; } .die.face.is-x2 > img { border-radius: inherit; } .die.badge .x2-tag { right: -6px; top: -8px; font-size: 12px; }
+
+/* ===== v134 (user): the LadTown street board. Houses on both edges (repeating down), the street in the middle. ===== */
+body.look-field.bg-board { --sw: clamp(34px, 13vw, 150px); }
+body.look-field.bg-board #app { background:
+    linear-gradient(90deg, #0006, #0000 var(--sw), #0000 calc(100% - var(--sw)), #0006),
+    var(--board-l) left top / var(--sw) auto repeat-y,
+    var(--board-r) right top / var(--sw) auto repeat-y,
+    var(--board-c) center top / calc(100% - 2 * var(--sw) + 4px) auto repeat-y,
+    #a08c78; }
+/* v134: the retro wipe between places (no pictures). Six black bars sweep in from alternate sides, then out. */
+.rt-wipe { position: fixed; inset: 0; z-index: 90; pointer-events: auto; display: grid; place-items: center; }
+.rt-wipe > i { position: absolute; left: 0; right: 0; height: calc(100% / 6 + 1px); top: calc(var(--i) * 100% / 6); background: #05040a;
+  transform: translateX(calc((var(--i) - var(--i) / 2 * 2) * 0%)); animation: rt-in .5s cubic-bezier(.6, .05, .3, 1) calc(var(--i) * 30ms) both; }
+.rt-wipe > i:nth-child(odd) { --from: -101%; } .rt-wipe > i:nth-child(even) { --from: 101%; }
+@keyframes rt-in { from { transform: translateX(var(--from)); } to { transform: none; } }
+.rt-wipe.is-out > i { animation: rt-out .55s cubic-bezier(.6, .05, .3, 1) calc(var(--i) * 30ms) both; }
+@keyframes rt-out { from { transform: none; } to { transform: translateX(calc(var(--from) * -1)); } }
+.rt-name { position: relative; z-index: 2; text-align: center; animation: rt-name .9s ease-out .35s both; }
+.rt-name small { display: block; font: 600 12px/1.2 'Pixelify Sans', monospace; letter-spacing: 3px; text-transform: uppercase; color: #c9b98f; }
+.rt-name b { font: 400 clamp(30px, 9vw, 48px)/1 var(--font-title, serif); color: #ffd76e; text-shadow: 0 3px 0 #000, 0 0 18px #ffb84a66; }
+.rt-wipe.is-out .rt-name { opacity: 0; transition: opacity .2s; }
+@keyframes rt-name { from { opacity: 0; transform: scale(1.4); letter-spacing: 6px; } to { opacity: 1; transform: none; } }
+/* v134 (user): every Euler Hub screen looks exactly like the first one: the table always keeps its size,
+   empty or not, and the button sits at its bottom. */
+.evs-table { min-height: clamp(270px, 44dvh, 440px); grid-template-rows: 1fr auto; align-content: stretch; }
+.evs-table .evs-yes { align-self: end; }
+.evs-table .evs-gift, .evs-table .evs-sketch { align-self: center; }
+/* v134 (user): "Exploring LadTown" — a black screen, gold pixel title, a reel of event icons that scrolls and lands. */
+.ex-wheel { position: fixed; inset: 0; z-index: 88; background: #05040a; display: grid; place-items: center; animation: ex-fade .45s ease-out both; }
+.ex-wheel.is-out { animation: ex-fadeout .6s ease-in both; pointer-events: none; }
+@keyframes ex-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ex-fadeout { from { opacity: 1; } to { opacity: 0; } }
+.ex-in { width: min(100%, 560px); display: grid; justify-items: center; gap: 18px; padding: 0 16px; }
+.ex-title { margin: 0; text-align: center; font: 400 clamp(34px, 11vw, 60px)/1 'Jacquard 24', 'Pixelify Sans', monospace; color: #ffd36a;
+  text-shadow: 0 3px 0 #6b3d08, 0 0 18px #ffb52e66; animation: rt-name .9s ease-out .1s both; }
+.ex-title small { display: block; margin-bottom: 8px; font: 600 12px/1.2 'Pixelify Sans', monospace; letter-spacing: 3px; text-transform: uppercase; color: #c9b98f; text-shadow: none; }
+.ex-reel { position: relative; width: 100%; height: 108px; overflow: hidden; border-block: 3px solid #3a2e1a;
+  background: linear-gradient(#0d0b14, #15111f 50%, #0d0b14);
+  -webkit-mask: linear-gradient(90deg, #0000, #000 22%, #000 78%, #0000); mask: linear-gradient(90deg, #0000, #000 22%, #000 78%, #0000); }
+.ex-strip { position: absolute; left: 0; top: 12px; display: flex; gap: 10px; will-change: transform; }
+.ex-tile { margin: 0; flex: 0 0 84px; height: 84px; border: 3px solid #6d5a33; border-radius: 6px; background: #1b1626; overflow: hidden;
+  box-shadow: inset 0 0 0 2px #000, 0 3px 0 #000; transition: transform .35s cubic-bezier(.2,.9,.3,1.4), border-color .3s, box-shadow .3s; }
+.ex-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ex-tile.is-px img { image-rendering: pixelated; object-fit: contain; padding: 10px; box-sizing: border-box; }
+.ex-tile.is-win { border-color: #ffd36a; transform: scale(1.12); box-shadow: inset 0 0 0 2px #000, 0 0 0 2px #000, 0 0 24px #ffc23f; }
+.ex-mark { position: absolute; z-index: 2; left: 50%; top: 0; bottom: 0; width: 96px; transform: translateX(-50%); pointer-events: none;
+  border-inline: 2px solid #ffd36a88; background: linear-gradient(#ffd36a22, #0000 30%, #0000 70%, #ffd36a22); }
+.ex-mark::before, .ex-mark::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); border: 8px solid transparent; }
+.ex-mark::before { top: -2px; border-top-color: #ffd36a; }
+.ex-mark::after { bottom: -2px; border-bottom-color: #ffd36a; }
+.ex-odds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font: 500 12px/1.2 'Pixelify Sans', monospace; color: #8f8296; }
+.ex-odds span::before { content: '◆ '; color: #6d5a33; }
+.ex-got { margin: 0; min-height: 1.2em; font: 700 clamp(20px, 6vw, 30px)/1.2 'Pixelify Sans', monospace; color: #ffd36a; text-shadow: 0 2px 0 #000; opacity: 0; transform: scale(1.3); transition: opacity .3s, transform .45s cubic-bezier(.2,.9,.3,1.3); }
+.ex-wheel.is-landed .ex-got { opacity: 1; transform: none; }
+.ex-wheel.is-landed .ex-odds { opacity: .35; transition: opacity .4s; }
+/* v134 Snoopo: "Pardon! Excuse me!" in gold pixel letters on black, then the art rises with its pan and zoom. */
+.sn-call { position: absolute; inset: 0; z-index: 7; display: grid; place-content: center; gap: 2cqh; background: #000; pointer-events: none; animation: sn-call-bg 3.6s ease forwards; }
+.sn-call b { display: block; text-align: center; font: 400 clamp(36px, 15cqw, 80px)/1 'Jacquard 24', 'Pixelify Sans', monospace; color: #ffd36a;
+  text-shadow: 0 4px 0 #6b3d08, 0 0 22px #ffb52e77; opacity: 0; animation: sn-call-w .5s cubic-bezier(.2, 1.4, .4, 1) calc(.2s + var(--i) * .65s) forwards; }
+@keyframes sn-call-w { from { opacity: 0; transform: scale(1.6); } to { opacity: 1; transform: none; } }
+@keyframes sn-call-bg { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }
+.snoopo.is-call .sn-art img { animation: sn-rise 3.4s cubic-bezier(.2, .7, .2, 1) 1.9s both; }
+@media (prefers-reduced-motion: reduce) { .sn-call { display: none; } }
+/* v134: a brother pops up under the victory screen */
+.rv-sn { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 10px; border: 3px solid var(--rp-rim, #6d7a99); border-radius: 6px;
+  background: linear-gradient(180deg, #161b28f5, #0b0d14f8); box-shadow: inset 0 0 0 2px #000, 0 4px 0 #04050a;
+  animation: rv-sn-pop .6s cubic-bezier(.2, 1.4, .4, 1) 1.4s both; }
+.rv-ov.is-settled .rv-sn { animation: none; }
+.rv-sn img { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 4px; border: 2px solid var(--sc); object-fit: cover; }
+.rv-sn p { margin: 0; color: #f7ecd6; font: 600 14px/1.3 'Pixelify Sans', monospace; text-align: left; }
+.rv-sn p b { display: block; color: var(--sc); filter: brightness(1.5); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+@keyframes rv-sn-pop { from { opacity: 0; transform: translateY(40px) scale(.9); } to { opacity: 1; transform: none; } }
+/* ===== v134 Arena VS (user): no board. Our side left, theirs right, a VS between, one little dice box in the middle. ===== */
+body.look-field.fight-on.arena-vs .board, body.look-field.fight-on.tray-low.arena-vs .board {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "party mon" "tray tray" "ctl ctl";
+  grid-template-rows: minmax(0, 1.7fr) minmax(150px, .8fr) auto; column-gap: 26px; row-gap: 10px; }
+body.arena-vs #party { grid-area: party !important; } body.arena-vs #monsters { grid-area: mon !important; position: relative; overflow: visible; }
+body.arena-vs .vs-side { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding-top: 34px; box-sizing: border-box; }
+body.arena-vs .vs-slot { position: relative; height: min(100%, clamp(130px, 27dvh, 260px)); animation: vs-in .7s cubic-bezier(.2, 1.1, .3, 1) calc(var(--i) * .12s) both; }
+body.arena-vs .vs-side[data-n="2"] .vs-slot { height: calc(50% - 5px); max-height: 220px; }
+body.arena-vs .vs-side.is-us .vs-slot { --from: -120%; } body.arena-vs .vs-side.is-them .vs-slot { --from: 120%; }
+@keyframes vs-in { from { transform: translateX(var(--from)); opacity: 0; } to { transform: none; opacity: 1; } }
+body.arena-vs .vs-slot > * { width: 100% !important; height: 100% !important; }
+/* whoever is acting glows (selected hero, an attacking enemy) */
+body.arena-vs .vs-slot { transition: filter .3s ease, transform .3s ease; }
+body.arena-vs .vs-slot:has(.is-selected, .is-attacking) { filter: drop-shadow(0 0 10px #ffd36a) drop-shadow(0 0 3px #ffd36a); transform: scale(1.03); z-index: 2; }
+body.arena-vs .vs-side.is-them .vs-slot:has(.is-attacking) { filter: drop-shadow(0 0 10px #ff5a4a) drop-shadow(0 0 3px #ff5a4a); }
+.vs-badge { position: absolute; z-index: 6; left: -13px; top: 50%; transform: translate(-50%, -50%) rotate(-8deg); font: 400 clamp(38px, 12vw, 64px)/1 'Jacquard 24', 'Pixelify Sans', monospace; font-style: normal;
+  color: #ffd36a; text-shadow: 0 3px 0 #8a1f1f, 0 0 0 #000, 2px 2px 0 #000, -2px -2px 0 #000, 0 0 18px #ff7a2a99; pointer-events: none;
+  animation: vs-badge .8s cubic-bezier(.2, 1.6, .4, 1) .35s both, vs-pulse 2.4s ease-in-out 1.2s infinite; }
+@keyframes vs-badge { from { transform: translate(-50%, -50%) rotate(-8deg) scale(3); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-8deg) scale(1); opacity: 1; } }
+@keyframes vs-pulse { 50% { transform: translate(-50%, -50%) rotate(-8deg) scale(1.08); } }
+/* the little dice box */
+body.arena-vs .tray-box { margin: 0 auto !important; width: min(100%, 420px); padding-bottom: 0 !important; border: 3px solid #c9902e !important; border-radius: 8px !important;
+  background: linear-gradient(#0d1018d9, #070910e6) !important; box-shadow: inset 0 0 0 2px #000, 0 4px 0 #04050a, 0 10px 24px #000c !important; }
+body.arena-vs :is(.side-hero, .tray-lineup .lineup-cards) { display: none !important; }
+body.arena-vs .eb-lanes, body.arena-vs .row-label { display: none; }
+@media (prefers-reduced-motion: reduce) { body.arena-vs .vs-slot, .vs-badge { animation: none; } }
+/* ===== v134 Arena character select (user: "like a fighting game", retro pixel vibe) ===== */
+.as-sel { position: fixed; inset: 0; z-index: 70; background: #05040a; color: #eee4c8; animation: ex-fade .4s ease-out both; overflow: hidden; }
+.as-sel.is-go { animation: as-go .9s ease-in forwards; }
+@keyframes as-go { 0% { filter: none; } 15% { filter: brightness(3); } 100% { filter: brightness(1); opacity: 0; } }
+.as-bg { position: absolute; inset: 0; } .as-bg img { width: 100%; height: 100%; object-fit: cover; filter: brightness(.22) saturate(.8) blur(2px); transform: scale(1.06); }
+.as-in { position: relative; height: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); box-sizing: border-box; }
+.as-title { margin: 0; text-align: center; font: 400 clamp(28px, 9vw, 46px)/1 'Jacquard 24', 'Pixelify Sans', monospace; color: #ffd36a; text-shadow: 0 3px 0 #6b3d08, 0 0 16px #ffb52e55; text-transform: uppercase; }
+.as-title small { display: block; margin-bottom: 4px; font: 600 11px/1.2 'Pixelify Sans', monospace; letter-spacing: 3px; color: #c9b98f; text-shadow: none; }
+.as-mode, .as-tabs { display: flex; justify-content: center; gap: 8px; }
+.as-mode button, .as-tabs button, .as-bar .btn { font: 600 15px/1 'Pixelify Sans', monospace !important; color: #eee4c8; background: linear-gradient(180deg, #1a2030, #0d1018); border: 3px solid #3b4560; border-radius: 5px;
+  box-shadow: inset 0 0 0 2px #070910, 0 3px 0 #04050a; padding: 8px 14px; cursor: pointer; }
+.as-mode button.is-on, .as-tabs button.is-on { border-color: #c9902e; color: #ffd76e; }
+.as-stage { position: relative; flex: 0 0 auto; height: clamp(190px, 37dvh, 360px); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.as-big { position: relative; overflow: hidden; border: 3px solid #3b4560; border-radius: 6px; background: #0d1018; box-shadow: inset 0 0 0 2px #000, 0 4px 0 #04050a; }
+.as-big.is-p1 { border-color: #4a8ad8; } .as-big.is-cpu { border-color: #c8443a; }
+.as-pic { position: absolute; inset: 0; } .as-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.as-big.is-cpu .as-pic img { transform: scaleX(-1); }
+.as-pic.is-swap { animation: as-swap-l .45s cubic-bezier(.2, .9, .3, 1); } .is-cpu .as-pic.is-swap { animation-name: as-swap-r; }
+@keyframes as-swap-l { from { transform: translateX(-30%); opacity: 0; filter: brightness(3); } to { transform: none; opacity: 1; filter: none; } }
+@keyframes as-swap-r { from { transform: translateX(30%); opacity: 0; filter: brightness(3); } to { transform: none; opacity: 1; filter: none; } }
+.as-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 8px 7px; background: linear-gradient(#0000, #05040ae8 40%); }
+.as-cap.is-swap { animation: as-cap .45s ease-out; } @keyframes as-cap { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.as-cap small { font: 700 11px/1 'Pixelify Sans', monospace; color: #7fb8ff; letter-spacing: 2px; } .is-cpu .as-cap small { color: #ff8a7a; }
+.as-cap b { display: block; font: 700 clamp(15px, 4.6vw, 21px)/1.1 'Pixelify Sans', monospace; color: #fff; text-shadow: 0 2px 0 #000; }
+.as-cap span { display: block; font: 500 11px/1.3 'Pixelify Sans', monospace; color: #c9b98f; }
+.as-dice { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 4px; } .as-dice .die.mini { width: 22px; height: 22px; }
+.as-dice .die.mini img { width: 100%; height: 100%; }
+.as-empty { position: absolute; inset: 0; display: grid; place-items: center; font: 400 64px/1 'Jacquard 24', monospace; color: #3b4560; }
+.as-vs { position: absolute; z-index: 3; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-8deg); font: 400 clamp(40px, 13vw, 64px)/1 'Jacquard 24', 'Pixelify Sans', monospace; font-style: normal;
+  color: #ffd36a; text-shadow: 0 3px 0 #8a1f1f, 2px 2px 0 #000, -2px -2px 0 #000, 0 0 18px #ff7a2a99; pointer-events: none; animation: vs-pulse 2.4s ease-in-out infinite; }
+.as-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.as-team { display: flex; gap: 6px; } .as-team.is-cpu { justify-content: flex-end; }
+.as-slot { width: 48px; height: 48px; padding: 0; border: 2px dashed #3b4560; border-radius: 5px; background: #0d1018aa; color: #3b4560; font: 700 20px/1 'Pixelify Sans', monospace; cursor: pointer; overflow: hidden; }
+.as-slot.is-full { border-style: solid; border-color: #4a8ad8; animation: sn-pop .4s cubic-bezier(.2, 1.6, .4, 1); } .is-cpu .as-slot.is-full { border-color: #c8443a; }
+.as-slot .portrait { width: 100% !important; height: 100% !important; --pf: 44px; }
+.as-note { margin: 0; text-align: center; font: 500 12px/1.3 'Pixelify Sans', monospace; color: #c9b98f; }
+.as-grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; align-content: start; padding: 2px; }
+.as-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 2px; border: 3px solid #2a3044; border-radius: 5px; background: #0d1018d0; color: #eee4c8; cursor: pointer;
+  animation: as-tile .35s ease-out calc(var(--i) * 18ms) both; transition: border-color .2s, transform .2s; }
+@keyframes as-tile { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.as-tile .portrait { --pf: 48px; }
+.as-tile b { font: 600 10px/1.1 'Pixelify Sans', monospace; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.as-tile.is-cur { border-color: #ffd36a; transform: translateY(-2px); }
+.as-tile.is-picked { border-color: #4a8ad8; box-shadow: 0 0 12px #4a8ad8aa; }
+.as-tabs button.is-on ~ * {} .as-tile i { position: absolute; top: 2px; right: 3px; font: 700 9px/1 'Pixelify Sans', monospace; font-style: normal; color: #7fb8ff; }
+.as-bar { display: flex; gap: 8px; } .as-bar .btn { flex: 1; min-height: 54px; font-size: 20px !important; }
+.as-bar .btn.primary { border-color: #c9902e; color: #ffd76e; }
+.as-bar .btn:disabled { opacity: .4; filter: grayscale(.6); }
+@media (prefers-reduced-motion: reduce) { .as-tile, .as-pic.is-swap, .as-cap.is-swap, .as-vs { animation: none; } }
+body.arena-vs .field > #monsters, body.arena-vs .field > #party { align-self: stretch !important; height: auto !important; min-height: 0; max-height: none !important; }
+.ru-sec h3 .ru-na { margin-left: 6px; font: 500 11px/1 'Pixelify Sans', monospace; color: #9a8f7a; text-transform: none; letter-spacing: 0; }

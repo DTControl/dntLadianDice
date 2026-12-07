@@ -193,6 +193,7 @@ const Bot = (() => {
       if (!state.auto) return;
       const busy = state.anim || state.rolling || state.phase === 'enemy' || state.picking || state.ui;
       if (busy || !step()) tick(); // try again shortly
+      else if (state.auto) tick(); // v134: a step that didn't re-render (a self-buff like Rage) must not stall Auto
     }, state.phase === 'assign' ? 650 : 450);
   }
   function toggle() { state.auto = !state.auto; Sfx.select(); render(); tick(); }

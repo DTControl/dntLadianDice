@@ -890,3 +890,6 @@ const TEAMS = [
     members: ['stinger', 'balasar', 'gideon', 'akuma', 'laedina'].map(hero => ({ hero, mask: `art/teams/maroon_${hero}.png` })) },
   { id: 'second', name: '???', note: 'A second party. Its picture is still being painted.' },
 ];
+
+// v134 (user): fight boards made of 3 layers (houses left, street, houses right). See fightBoard() in game.js.
+const BOARDS = { street: { l: 'art/battle/street_l.jpg', c: 'art/battle/street_c.jpg', r: 'art/battle/street_r.jpg' } };
