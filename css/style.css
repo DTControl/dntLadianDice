@@ -3694,3 +3694,9 @@ body.look-field :is(.monster, .slot.hero .h-body) > * { --left: max(calc(100cqh 
 body.look-field :is(.tk-name, .board .party .h-name) { font-size: clamp(9px, min(14cqw, calc(var(--left) * .46)), 24px) !important; line-height: 1 !important; }
 body.look-field :is(.monster, .board .party) .hearts { --hs: clamp(6px, min(calc(80cqw / max(6, var(--hn, 5))), calc(var(--left) * .36)), 20px); margin: 0 !important; flex-wrap: nowrap !important; }
 body.look-field .hp-more { font-size: clamp(10px, calc(var(--left) * .4), 16px); }
+/* v134g (user): the rolling heroes' art rises above the roll area, behind the party board (the slabs stay on top). */
+body.look-field.fight-on.tray-low:not(.arena-vs) .tray-box { z-index: 1 !important; overflow: visible; }
+body.look-field.fight-on.tray-low:not(.arena-vs) .field > .party { position: relative; z-index: 3 !important; }
+body.look-field.fight-on.tray-low:not(.arena-vs) .side-hero { top: calc(-1 * var(--rise, min(300px, 36dvh))) !important; overflow: visible;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 92%, transparent 100%) !important;
+          mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 92%, transparent 100%) !important; }
