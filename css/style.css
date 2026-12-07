@@ -3513,7 +3513,7 @@ body.look-field .st-chip.c-burn { font-size: 12px; padding: 3px 4px; animation: 
 /* ===== v134 (user): the LadTown street board. Houses on both edges (repeating down), the street in the middle. ===== */
 /* v134b (user): a wider street, the houses mostly off-screen (only their street edge shows), the slabs stay on the
    cobbles, and the centre is one seamless (mirrored) tile anchored at the bottom so no seam crosses the middle. */
-body.look-field.bg-board { --sw: clamp(12px, 4vw, 44px); --hw: calc(var(--sw) * 3.2); } /* v134c (user): street as wide as the tokens need */
+body.look-field.bg-board { --sw: clamp(20px, 7vw, 80px); --hw: calc(var(--sw) * 1.45); } /* v134d (user): a bit more house, room taken from the slabs' grey edges */
 body.look-field.bg-board #app { background:
     linear-gradient(90deg, #0007, #0000 var(--sw), #0000 calc(100% - var(--sw)), #0007),
     var(--board-l) left calc(var(--sw) - var(--hw)) top / var(--hw) auto repeat-y,
@@ -3660,3 +3660,10 @@ body.arena-vs .eb-lanes, body.arena-vs .row-label { display: none; }
 @media (prefers-reduced-motion: reduce) { .as-tile, .as-pic.is-swap, .as-cap.is-swap, .as-vs { animation: none; } }
 body.arena-vs .field > #monsters, body.arena-vs .field > #party { align-self: stretch !important; height: auto !important; min-height: 0; max-height: none !important; }
 .ru-sec h3 .ru-na { margin-left: 6px; font: 500 11px/1 'Pixelify Sans', monospace; color: #9a8f7a; text-transform: none; letter-spacing: 0; }
+
+/* v134d (user): more house showing; the room comes from the slabs' grey edges and the gaps, not from the tokens.
+   The grids start where the houses end, slabs sit closer together, and the portrait + die fill more of the stone. */
+body.look-field.bg-board.fight-on:not(.arena-vs) #app { padding-left: calc(var(--sw) + 1px) !important; padding-right: calc(var(--sw) + 1px) !important; }
+body.look-field :is(.monster, .slot.hero .h-body) { margin: 2px 2px 6px !important; width: calc(100% - 4px) !important; height: calc(100% - 8px) !important; padding-left: 2px !important; padding-right: 2px !important; }
+body.look-field :is(.monster, .board .party) .pf-wrap { --pw: min(46.5cqw, calc(100cqh - 36px)); gap: 2cqw; }
+@container (max-height: 96px) { body.look-field :is(.monster, .board .party) .pf-wrap { --pw: min(47cqw, calc(100cqh - 25px)); gap: 1.5cqw; } }
