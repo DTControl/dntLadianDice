@@ -33,7 +33,10 @@ function openArenaSelect(opts) {
   const themList = test ? [...ARENA_REGULARS, ...Object.keys(HEROES).filter(k => HEROES[k].category === 'Hero' && HEROES[k].levels[1] && testListed(HEROES[k]))].map(asFoe).filter(Boolean)
     : opts.foes.map(asFoe).filter(Boolean);
   const n = test ? (AS && AS.n) || 1 : opts.n;
-  AS = { test, n, side: 'you', you: [], them: test ? [] : themList.map(u => u.id), cur: { you: youList[0], them: themList[0] }, youList, themList, opts };
+  AS = { test, n, side: 'you', you: [], them: test ? [] : themList.map(u => u.id), cur: { you: youList[0], them: themList[0] }, youList, themList, opts,
+    // v137 (user): 2 item slots under each of your fighters, filled from the items bar
+    gear: Object.fromEntries(youList.map(u => [u.id, [...(u.items || [])].filter(k => ITEMS[k]).slice(0, 2)])),
+    pool: test ? Object.keys(ITEMS) : [...(state.stash || [])], held: null };
   const el = document.createElement('div');
   el.className = 'as-sel'; el.id = 'asSel';
   el.innerHTML = `<div class="as-bg"><img src="${art('art/places/arena.jpg')}" alt=""></div>
@@ -45,7 +48,7 @@ function openArenaSelect(opts) {
       ${test ? `<div class="as-tabs"><button data-as="side:you">Your side</button><button data-as="side:them">Opponents</button></div>` : `<p class="as-note">${opts.luke ? 'Luke\'s favour: win and the crowd pays.' : `${n} vs ${themList.length}. Win: ${opts.purse ?? ARENA.encounterPurse} gold. Lose: your champion${n > 1 ? 's' : ''} die${n > 1 ? '' : 's'} and your gold is gone.`}</p>`}
       <div class="as-lab">Characters</div>
       <div class="as-grid"></div>
-      <div class="as-lab">Items</div>
+      <div class="as-lab">Items <small class="as-hint"></small></div>
       <div class="as-items"></div>
       <div class="as-bar">${test ? '<button class="btn" data-as="back">Back</button>' : ''}<button class="btn primary as-go" data-as="go">Fight!</button></div>
     </div>`;
@@ -59,6 +62,7 @@ function closeArenaSelect() { const el = document.getElementById('asSel'); if (e
 // tall panels a side). The next empty panel previews whoever you're browsing; the strip under it shows their dice.
 function asPanel(u, tag, side, i, preview) {
   if (!u) return `<button class="as-big is-empty" data-as="slot:${side}:${i}"><span>?</span></button>`;
+  if (side === 'them' && !AS.test) return `<button class="as-big is-mystery" data-as="slot:${side}:${i}" data-key="${u.id}"><div class="as-pic"><img src="${art(u.pic)}" alt=""${asFocus(u.pic)}></div><b class="as-qm">?</b><div class="as-cap"><small>CPU · ${i + 1}</small><b>???</b><span>Challenger</span></div></button>`; // v137: who you face stays a secret until the announcer names them
   const f = asFocus(u.pic);
  return `<button class="as-big${preview ? ' is-preview' : ''}${u.pixel ? ' is-pixel' : ''}" data-as="slot:${side}:${i}" data-key="${u.id}" style="--uc:${u.color || '#888'}">
     <div class="as-pic"><img src="${art(u.pic)}" alt=""${f}></div>
@@ -66,7 +70,7 @@ function asPanel(u, tag, side, i, preview) {
 }
 function asFocus(pic) {
   const m = pic && pic.match(/^art\/heroes\/([^/]+)\/art\./), f = FACE_FOCUS[pic] || (m && FACE_FOCUS[m[1]]);
-  return f ? ` style="object-position:${Math.round(f[0] * 100)}% ${Math.round(Math.max(0, Math.min(1, (f[1] - .15) / .45)) * 100)}%"` : '';
+  return f ? ` style="object-position:${Math.round(f[0] * 100)}% ${Math.round(Math.max(0, Math.min(1, (f[1] - .12) / .5)) * 100)}%"` : ' style="object-position:50% 20%"';
 }
 function asDraw() {
   const el = document.getElementById('asSel'); if (!el || !AS) return;
@@ -79,9 +83,11 @@ function asDraw() {
     let shown = false;
     return Array.from({ length: count }, (_, i) => {
       const u = list[i] && find(side, list[i]);
-      if (u) return asPanel(u, side === 'you' ? `P1 · ${i + 1}` : `CPU · ${i + 1}`, side, i, false);
-      if (browsing && !shown && (AS.test ? AS.side === side : true)) { shown = true; return asPanel(cur, '', side, i, true); }
-      return asPanel(null, '', side, i, false);
+      let html;
+      if (u) html = asPanel(u, side === 'you' ? `P1 · ${i + 1}` : `CPU · ${i + 1}`, side, i, false);
+      else if (browsing && !shown && (AS.test ? AS.side === side : true)) { shown = true; html = asPanel(cur, '', side, i, true); }
+      else html = asPanel(null, '', side, i, false);
+      return side === 'you' ? `<div class="as-colm">${html}${asGearRow(u)}</div>` : `<div class="as-colm">${html}</div>`;
     }).join('');
   };
   const pIn = el.querySelector('.as-side.is-p1'), cIn = el.querySelector('.as-side.is-cpu');
@@ -93,9 +99,30 @@ function asDraw() {
   const list = AS.side === 'you' ? AS.youList : AS.themList, picked = AS.side === 'you' ? AS.you : AS.them;
   const cur = AS.cur[AS.side];
   el.querySelector('.as-grid').innerHTML = (AS.side === 'them' && !AS.test) ? '' : list.map((u, i) => `<button class="as-tile${picked.includes(u.id) ? ' is-picked' : ''}${cur && cur.id === u.id ? ' is-cur' : ''}" data-as="pick:${i}" style="--i:${i}">${u.face}<b>${u.name}</b>${picked.includes(u.id) ? `<i>${AS.side === 'you' ? 'P1' : 'CPU'}</i>` : ''}</button>`).join('');
-  const gear = info && info.items || [];
-  el.querySelector('.as-items').innerHTML = gear.length ? gear.map(k => ITEMS[k] ? `<span class="as-item" style="--rar:${RARITY[ITEMS[k].rarity].color}" title="${ITEMS[k].desc}">${icon(ITEMS[k].icon)}<b>${ITEMS[k].name}</b></span>` : '').join('') : `<span class="as-noitem">${info ? `${info.name} carries no gear.` : ''}</span>`;
+  el.querySelector('.as-items').innerHTML = AS.pool.length ? AS.pool.map((k, i) => ITEMS[k] ? `<button class="as-item${AS.held && AS.held.from === 'pool' && AS.held.i === i ? ' is-held' : ''}" data-as="gitem:${i}" style="--rar:${RARITY[ITEMS[k].rarity].color}" title="${ITEMS[k].name}: ${ITEMS[k].desc}">${icon(ITEMS[k].icon)}<b>${ITEMS[k].name}</b></button>` : '').join('')
+    : `<span class="as-noitem">No spare gear. Tap an item under a fighter to take it off.</span>`;
+  const h = AS.held, hk = h && (h.from === 'pool' ? AS.pool[h.i] : (AS.gear[h.id] || [])[h.i]);
+  el.querySelector('.as-hint').textContent = hk ? `${ITEMS[hk].name}: ${ITEMS[hk].desc} Tap a fighter's slot.` : 'Tap an item, then a slot under a fighter.';
   el.querySelector('.as-go').disabled = AS.you.length !== AS.n || AS.them.length < 1 || (AS.test && AS.them.length !== AS.n);
+}
+function asGearRow(u) {
+  if (!u) return `<div class="as-gear is-off"><i></i><i></i></div>`;
+  const g = AS.gear[u.id] || [];
+  return `<div class="as-gear">${[0, 1].map(i => { const k = g[i], it = k && ITEMS[k], held = AS.held && AS.held.from === 'slot' && AS.held.id === u.id && AS.held.i === i;
+    return `<button class="as-gs${it ? ' is-full' : ''}${held ? ' is-held' : ''}" data-as="gslot:${u.id}:${i}"${it ? ` style="--rar:${RARITY[it.rarity].color}" title="${it.name}: ${it.desc}"` : ''}>${it ? icon(it.icon) : '<span>+</span>'}</button>`; }).join('')}</div>`;
+}
+function asGear(cmd, a, c) {
+  if (cmd === 'gitem') { const i = Number(a); AS.held = AS.held && AS.held.from === 'pool' && AS.held.i === i ? null : { from: 'pool', i }; Sfx.select && Sfx.select(); return asDraw(); }
+  const id = a, i = Number(c), g = AS.gear[id] || (AS.gear[id] = []), h = AS.held;
+  if (!h) { if (g[i]) { AS.held = { from: 'slot', id, i }; Sfx.select && Sfx.select(); } return asDraw(); }
+  if (h.from === 'slot' && h.id === id && h.i === i) { // tap it again: back to the bar
+    const k = g.splice(i, 1)[0]; if (k) AS.pool.push(k); AS.held = null; Sfx.cancel && Sfx.cancel(); return asDraw();
+  }
+  const key = h.from === 'pool' ? AS.pool[h.i] : (AS.gear[h.id] || [])[h.i]; if (!key) { AS.held = null; return asDraw(); }
+  if (h.from === 'pool') AS.pool.splice(h.i, 1); else AS.gear[h.id].splice(h.i, 1);
+  if (g[i]) { const out = g[i]; g[i] = key; if (h.from === 'pool') AS.pool.push(out); else AS.gear[h.id].push(out); }
+  else if (g.length < 2) g.push(key); else { AS.pool.push(key); }
+  AS.held = null; Sfx.pop ? Sfx.pop(3) : Sfx.select && Sfx.select(); asDraw();
 }
 function asSwap(el) { if (!el) return; el.classList.remove('is-swap'); void el.offsetWidth; el.classList.add('is-swap'); }
 function asPop(side, id) { // the panel that just changed punches in
@@ -104,6 +131,7 @@ function asPop(side, id) { // the panel that just changed punches in
 function asClick(e) {
   const b = e.target.closest('[data-as]'); if (!b || !AS) return;
   const [cmd, a, c] = b.dataset.as.split(':');
+  if (cmd === 'gitem' || cmd === 'gslot') return asGear(cmd, a, c);
   if (cmd === 'mode') { AS.n = Number(a); AS.you = AS.you.slice(0, AS.n); AS.them = AS.them.slice(0, AS.n); Sfx.select && Sfx.select(); return asDraw(); }
   if (cmd === 'side') { AS.side = a; Sfx.select && Sfx.select(); return asDraw(); }
   if (cmd === 'slot') { // tap a filled slot: show that unit in the big panel (and, in Test Mode, open that side)
@@ -129,20 +157,22 @@ function asClick(e) {
     const el = document.getElementById('asSel'); el.classList.add('is-go');
     setTimeout(() => {
       closeArenaSelect(); AS = null;
-      if (go.test) return startArenaTest(go.you, go.them);
+      if (!INSTANT) { const k = document.createElement('div'); k.className = 'as-black'; document.body.appendChild(k); setTimeout(() => k.classList.add('is-out'), 120); setTimeout(() => k.remove(), 900); } // v137: black, then the arena fades in (no flash of the screen underneath)
+      if (go.test) return startArenaTest(go.you, go.them, go.gear);
+      if (!go.test) { for (const id of go.you) { const h = state.heroes.find(x => String(x.id) === id); if (h) { h.items = [...(go.gear[id] || [])]; typeof gearHp === 'function' && gearHp(h); } } state.stash = [...go.pool]; }
       go.opts.done(go.you);
     }, INSTANT ? 0 : 900);
   }
 }
 
 // Test Mode: your picks (level from the test options) against theirs, straight into the VS fight.
-function startArenaTest(you, them) {
+function startArenaTest(you, them, gear) {
   const t = state.test || (state.test = testDefaults());
   state.testMode = true; t.held = null;
   pawnCount = {}; state.heroes = []; state.fallen = []; state.fallenFoes = []; state.log = []; state.dock = [];
   state.bag = { ...STARTING_BAG }; state.ui = null; state.using = null; state.team = null;
   state.act = 1; state.fight = 0; state.fightInAct = 0; state.chosen = {};
-  you.forEach((k, i) => { const lv = HEROES[k].levels[t.level] ? t.level : 1; state.heroes.push(makeMember(k, lv, 'front', [...(HEROES[k].items || [])], you.length === 1 ? 1 : i)); });
+  you.forEach((k, i) => { const lv = HEROES[k].levels[t.level] ? t.level : 1; state.heroes.push(makeMember(k, lv, 'front', [...(gear && gear[k] || HEROES[k].items || [])], you.length === 1 ? 1 : i)); });
   const foes = them.map(n => MONSTERS.find(m => m.name === n) || (HEROES[n] ? heroAsFoe(n) : null)).filter(Boolean);
   state.arena = { test: true, champ: state.heroes[0].id, champs: state.heroes.map(h => h.id), foes, foe: foes[0], bench: [], order: state.heroes.map(h => h.id), was: [] };
   startBattle('arena');

@@ -1115,7 +1115,7 @@ const KW = {
   L: { name: 'Light', tip: 'Free choice of target, whatever its HP.' },
   H: { name: 'Heavy', tip: 'Must hit the target with the most HP among those it can reach.' },
   A: { name: 'Area', tip: 'Hits a block of squares. Melee areas must start on a square with nobody in front of it. Locked once shown: step out to dodge.' },
-  P: { name: 'Poison', tip: 'Stays on whoever it lands on and chips every turn, plus the gas on the square they stand on.' },
+  P: { name: 'Poison', tip: 'A vial leaves a cloud: end the turn in it and you are poisoned. Poison stays on you and chips every turn.' },
   X: { name: 'Rooted', tip: 'Can\'t move.' },
 };
 const kwChips = (list, small) => (list || []).map(k => `<b class="kw kw-${k}${small ? ' is-sm' : ''}" title="${KW[k].name}: ${escA(KW[k].tip)}"${small ? '' : ` data-action="rules" data-id="${k}" role="button"`}>${k}</b>`).join('');
@@ -1164,7 +1164,7 @@ function rulesHtml() {
     <ul class="ru-legend">${legend}</ul>
     ${sec('', 'The board <small class="ru-na">(not applicable in arena)</small>', '', `<p>Your party stands on 3 rows (front, mid, back) and 3 <b>columns</b>. The enemy stands on its own board the same way. Stand wherever you like, 3 to a row. What matters is <b>who stands in front of whom</b> in each column: the first unit in a column covers everyone behind it.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma', cls: 'is-front', mark: '1st' }, 'mid:1': { who: 'gideon' }, 'back:1': { who: 'laedina' } }, 'Akuma is first in the middle column. Gideon and Laedina stand behind him. The left and right columns are empty all the way back.')}`)}
-    ${sec('M', 'Melee <small class="ru-na">(not applicable in arena)</small>', kwChips(['M']), `<p>A Melee hit can only land on the <b>first unit in a column</b>, the one with nobody in front of it. And whoever swings it must have <b>nobody of their own in front of them</b> in their column: with an ally in front, the die can't be used (monsters too). It's the mirror of Ranged.</p>
+    ${sec('M', 'Melee <small class="ru-na">(not applicable in arena)</small>', kwChips(['M']), `<p>A Melee hit can only land on the <b>first unit in a column</b>, the one with nobody in front of it. And whoever swings it must have <b>nobody of their own in front of them</b> in their column: with an ally in front, the die can't be used (monsters too). It's the mirror of Ranged.</p><p><b>Redirects:</b> a Melee hit is aimed at a column, not a person. If its target moves behind someone, or someone steps in front of it, the one now standing first in that column takes the hit, and the arrow moves to them. Ranged hits, single-target poison and areas don't redirect: an area hits whoever stands on its squares.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma', cls: 'is-hit', mark: '✓' }, 'mid:1': { who: 'gideon', cls: 'is-safe', mark: '✗' }, 'back:1': { who: 'laedina', cls: 'is-safe', mark: '✗' } }, 'A Sword can only hit Akuma here. Gideon and Laedina are covered.')}
       <p>If someone steps in front of a Melee target before the hit lands, <b>they</b> take it instead.</p>`)}
     ${sec('R', 'Ranged <small class="ru-na">(not applicable in arena)</small>', kwChips(['R']), `<p>A Ranged hit can land on <b>anyone</b>, front or back. But whoever uses it needs an <b>ally standing in front of them</b> in the same column. With nobody in front, the die can't be used (monsters too).</p>
@@ -1174,8 +1174,9 @@ function rulesHtml() {
     ${sec('A', 'Area attacks <small class="ru-na">(not applicable in arena)</small>', kwChips(['A']), `<p>An Area attack covers a block of squares: <b>1x2</b>, <b>2x2</b>, a whole row or the whole <b>3x3</b>. The block is drawn on your board (yellow) as soon as the enemy rolls, and it <b>never moves</b>. Step out of it before the turn ends to dodge.</p>
       <p>A <b>Melee</b> area has to start on a square that nobody stands in front of. From there it spreads. A <b>Ranged</b> area (like a poison vial) can go anywhere.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'mid:1': { who: 'gideon' }, 'back:1': { who: 'laedina', cls: 'is-area' }, 'back:2': { cls: 'is-area is-anchor', mark: '★' } }, 'Laedina is covered in her column, but the right column is open all the way back. A Melee 1x2 can start on the empty square ★ and reach her.')}`)}
-    ${sec('P', 'Poison <small class="ru-na">(squares not applicable in arena)</small>', kwChips(['P']), `<p>Poison aims at a <b>square</b> (green). Whoever stands there when it lands is poisoned: it <b>stays on them</b> (☠N on their portrait) and every turn they lose that much, <b>plus</b> the gas of the square they stand on. Step out before it lands and it only gasses empty grass. The green hearts show what poison will take this turn.</p>
-      ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'front:2': { who: 'gideon', cls: 'is-tox', mark: '☠3' } }, 'Poison 3 lands on Gideon: 3 a turn on him, and the square deals 3 to whoever stands on it.')}`)}
+    ${sec('P', 'Poison <small class="ru-na">(squares not applicable in arena)</small>', kwChips(['P']), `<p>A <b>poison vial</b> is a 1x1 <b>area</b> (green box). It leaves a <b>poison cloud</b> on its square, and the cloud stays for the fight (vials on the same square stack). Nobody is poisoned when it lands: whoever is <b>standing in a cloud when the turn ends</b> is poisoned, at least as strong as the cloud. Step out in time and you're fine.</p>
+      <p>Once poisoned, it <b>stays on you</b> (☠N) and you lose that much every turn, wherever you go. A <b>targeted</b> poison (a Ranged or Melee poison hit, like Vestia's Venom Bolt) skips the cloud and poisons the one it hits. The green hearts show what poison will take this turn.</p>
+      ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'front:2': { who: 'gideon', cls: 'is-tox', mark: '☠3' } }, 'A Poison 3 cloud on Gideon\'s square: if he ends the turn there, he\'s poisoned for 3 a turn.')}`)}
     ${sec('X', 'Moving <small class="ru-na">(not applicable in arena)</small>', kwChips(['X']), `<p>Anyone can move, unless they're <b>Rooted</b>. In a fight a unit moves <b>one square</b>: up, down, left or right (swapping with whoever is there), once a turn. Do it before the roll by dragging, or after the roll by skipping its die. Before a fight, place your team freely on the Team screen. Just remember: whoever has nobody in front can get hit by Melee.</p>`)}
     ${sec('dice', 'Dice standard', '', ruDiceHtml())}
     ${sec('support', 'Support dice', '', ruSupportHtml())}
@@ -1216,7 +1217,7 @@ function foeKw(sd) {
 function heroKw(sd) {
   if (!sd) return [];
   const atk = ['Damage', 'Colossus', 'Stun'].includes(sd.action), out = [];
-  if (!atk) return sd.action === 'Poison' ? ['R', 'P'] : [];
+  if (!atk) return sd.action === 'Poison' ? ['R', 'A', 'P'] : []; // v137: every poison vial is a 1x1 area
   out.push((sd.tags || []).includes('ranged') ? 'R' : 'M');
   if ((sd.tags || []).includes('column') || sd.action === 'Rage') out.push('A');
   else out.push(sd.heavy || sd.action === 'Colossus' ? 'H' : 'L');
@@ -1307,12 +1308,18 @@ function areaCells(t, area = [2, 2]) {
   const rows = area[0] > 1 ? [t.row, r2] : [t.row], cols = area[1] > 1 ? [t.pos, p2] : [t.pos];
   return new Set(rows.flatMap(r => cols.map(p => `${r}:${p}`)));
 }
+// v137 poison rule (user): a poison VIAL is a 1x1 area. It leaves a poison cloud on its square (it stays, and stacks).
+// Nobody is poisoned when it lands: whoever stands in a cloud when the turn ends is poisoned (at least as strong as
+// the cloud), and every poisoned unit loses its poison each turn wherever it goes. A TARGETED poison (Vestia's Venom
+// Bolt, and anything in the Arena) poisons the character it hits, no cloud.
+const poisonTargeted = roll => !!roll && roll.action === 'Poison' && (!!roll.zaza || arenaVs());
 // Gas on your board (the Stentor's poison): square "row:pos" -> damage each turn to whoever stands there. Stacks.
 const pzoneAt = (row, pos) => (state.pzones || {})[`${row}:${pos}`] || 0;
 function addPzone(key, n) { (state.pzones = state.pzones || {})[key] = (state.pzones[key] || 0) + n; }
 async function pzoneTick() {
-  for (const h of livingHeroes().filter(x => !x.charmed && (pzoneAt(x.row, x.pos) > 0 || x.tox > 0))) {
-    const d = pzoneAt(h.row, h.pos) + (h.tox || 0);
+  for (const h of livingHeroes().filter(x => !x.charmed && pzoneAt(x.row, x.pos) > (x.tox || 0))) { h.tox = pzoneAt(h.row, h.pos); log(`${h.name} ends the turn in the cloud: poisoned, ${h.tox} a turn.`); } // v137
+  for (const h of livingHeroes().filter(x => !x.charmed && x.tox > 0)) {
+    const d = h.tox || 0;
     h.hp = Math.max(0, h.hp - d); state.hits = { [h.id]: d };
     log(`${h.name} chokes on the poison: ${d} damage.`);
     if (h.hp === 0) { h.dead = true; h.killedBy = h.killedBy || { who: 'Poison', how: 'gas' }; log(`${h.name} died. Dead stays dead.`); }
@@ -1971,12 +1978,15 @@ function burnOne(m) {
 }
 async function burnTick() {
   for (const m of livingMonsters().filter(x => x.burn > 0)) { burnOne(m); flash(m.id, 'is-burning'); render(); await pause(650); }
-  for (const m of livingMonsters().filter(x => zoneAt(x) > 0 || x.tox > 0)) { poisonOne(m); flash(m.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); render(); await pause(650); }
+  cloudMonsters();
+  for (const m of livingMonsters().filter(x => x.tox > 0)) { poisonOne(m); flash(m.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); render(); await pause(650); }
   state.hits = {};
 }
 // Poison (user, v101, everywhere): what landed on you stays on you (tox) and chips every turn, plus the gas you stand on.
+function cloudMonsters() { for (const m of livingMonsters().filter(x => zoneAt(x) > (x.tox || 0))) { m.tox = zoneAt(m); log(`${m.label} ${m.name} ends the turn in the cloud: poisoned, ${m.tox} a turn.`); } } // v137
 function poisonOne(m, gasOnly) {
-  const z = zoneAt(m) + (gasOnly ? 0 : m.tox || 0);
+  if (gasOnly) return; // v137: walking into a cloud doesn't hurt by itself; ending the turn there poisons
+  const z = m.tox || 0;
   m.hp = Math.max(0, m.hp - z);
   state.hits = { [m.id]: z };
   log(`${m.label} ${m.name} chokes on the poison for ${z}.`);
@@ -2197,9 +2207,9 @@ function poisonCell(h, m) {
   h.used = true;
   const key = cellKey(m), v = h.roll.value;
   const land = () => {
-    if (!arenaVs()) { state.zones = { ...(state.zones || {}), [key]: ((state.zones || {})[key] || 0) + v };
-    log(`${h.name} shatters a poison vial under ${m.label} ${m.name}. That square now deals ${state.zones[key]} each turn.`); }
-    if (m.hp > 0) { // it stays on them too and chips every turn (user's poison rule, v101)
+    if (!poisonTargeted(h.roll)) { state.zones = { ...(state.zones || {}), [key]: ((state.zones || {})[key] || 0) + v };
+    log(`${h.name} shatters a poison vial under ${m.label} ${m.name}: a ${state.zones[key]} cloud. Whoever ends the turn there is poisoned.`); }
+    else if (m.hp > 0) { // targeted poison: straight onto them
       m.tox = (m.tox || 0) + v;
       log(`${m.label} ${m.name} is poisoned: ${m.tox} a turn, wherever it stands.`);
       if (!INSTANT) flash(m.id, 'is-poisoned');
@@ -2569,7 +2579,7 @@ async function endTurn() {
   state.phase = 'enemy';
   if (!INSTANT) { render(); await pause(250); }
   const fleeing = new Set(livingMonsters().filter(willFlee).map(m => m.id)); // decided before the gas ticks, as shown
-  if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); livingMonsters().filter(x => zoneAt(x) > 0 || x.tox > 0).forEach(m => poisonOne(m)); state.hits = {}; } else await burnTick();
+  if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); cloudMonsters(); livingMonsters().filter(x => x.tox > 0).forEach(m => poisonOne(m)); state.hits = {}; } else await burnTick();
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); }
   await charmedAct(); // the seduced use their die for the other side first
   if (wiped()) return lose();
@@ -2637,9 +2647,8 @@ async function endTurn() {
         const [cr, cp] = cell.split(':'), t = memberAt(cr, Number(cp));
         const at = t && !t.dead && !t.charmed ? t : null;
         if (!INSTANT) { flash(m.id, 'is-attacking'); await pause(300); const to = at ? portraitOf(at.id) : partyCellEl(cell); if (to) await fly(portraitOf(m.id), to, art(foeFaceArt(roll)), { size: 44, spin: 540 }); Sfx.poison && Sfx.poison(); }
-        if (!arenaVs()) addPzone(cell, roll.value);
-        if (!arenaVs()) log(`${m.label} ${m.name} poisons a square: ${pzoneAt(cr, Number(cp))} damage each turn to whoever stands there.`);
-        if (at && at.untargetable) log(`${at.name} slips the vial.`);
+        if (!poisonTargeted(roll)) { addPzone(cell, roll.value); log(`${m.label} ${m.name} drops a poison cloud: ${pzoneAt(cr, Number(cp))}. Whoever ends the turn there is poisoned.`); }
+        else if (at && at.untargetable) log(`${at.name} slips the bolt.`);
         else if (at) await poisonLands([at], roll.value);
         else log('Nobody was standing there.');
         if (!INSTANT) { render(); await pause(300); }
@@ -3198,9 +3207,10 @@ function toxNext(h) {
   for (const m of state.monsters) {
     if (!aimVisible(m) || m.confused || m.stunned || willFlee(m)) continue;
     const r = m.intent.roll;
-    if (r.action === 'Gas' || (r.action === 'Poison' && m.intent.cell === key && !h.untargetable)) { tox += r.value; gas += r.value; }
+    if (r.action === 'Gas') { tox += r.value; gas += r.value; }
+    else if (r.action === 'Poison' && !h.untargetable) { if (poisonTargeted(r)) { if (m.intent.targetId === h.id) tox += r.value; } else if (m.intent.cell === key) gas += r.value; }
   }
-  return tox + gas;
+  return Math.max(tox, gas); // v137: the cloud poisons you up to its strength; you lose your poison once
 }
 // v133: element immunity = an element shield this turn (Fire Shield, Water Shield) or Akuma's Fireproof passive.
 function wardedVs(h, el) { return !!el && (((h.wards || []).includes(el)) || (el === 'Fire' && ((HEROES[h.hero] || {}).passive || {}).id === 'fireproof')); }
@@ -3252,7 +3262,7 @@ function foeIntentText0(m, target) {
   if (a === 'Gas') return `Gasses your <b>whole board</b>: everyone poisoned <b>+${r.value}</b>, every square +${r.value}`;
   if (a === 'Quake') return `Shakes your <b>whole board</b> for <b>${v}</b>`;
   if (!target) return 'No one to hit';
-  if (a === 'Poison') return `Poisons <b>${target ? target.name + '\'s square' : 'a square'}</b>: <b>+${r.value}</b> a turn on whoever is there`;
+  if (a === 'Poison') return poisonTargeted(r) ? `Poisons <b>${target ? target.name : 'a hero'}</b>: <b>${r.value}</b> a turn` : `A poison cloud on <b>${target ? target.name + '\'s square' : 'a square'}</b>: <b>${r.value}</b> a turn on whoever ends the turn there`;
   if (foeAct(r).area && target) return `${foeAct(r).verb} a <b>${foeAct(r).area.join('x')} block</b> at <b>${target.name}</b> for <b>${v}</b>`;
   if (a === 'Wave') return `Floods your <b>whole ${ROW_NAMES[target.row].toLowerCase()}</b> for <b>${v}</b>`;
   if (a === 'Hammer') return `Smashes <b>${target.name}</b> for <b>${v}</b>, through shields`;
@@ -3291,7 +3301,7 @@ function monsterHtml(m) {
             data-action="${canHit ? 'hit' : 'foeCard'}" data-id="${m.id}" ${canHit || (!state.rolling && foeViewDef(m.name)) ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
       ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
-      ${hearts(m.hp, m.maxHp, { board: true, shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m) + (m.tox || 0)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 })}
+      ${hearts(m.hp, m.maxHp, { board: true, shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), Math.max(zoneAt(m), m.tox || 0)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - Math.max(zoneAt(m), m.tox || 0)), m.intent.roll.value || 0) : 0 })}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
       ${foeHiding(m) && !dead && state.phase !== 'formation' ? '<div class="tk-tag is-hide">Hidden</div>' : m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
       ${dead ? '' : slabChips(m, true)}
@@ -3517,7 +3527,7 @@ function sideHelp(sd) {
   if (sd.face === 'tentacle') return `Pick a column: a tentacle slams down the whole lane, ${sd.value} damage to every monster in it.`;
   if (sd.action === 'Damage' && tg.includes('column')) return `Pick a column: a spear thrust through the whole lane, ${sd.value} damage to every monster in it.`;
 
-  if (sd.action === 'Poison') return `Throw a poison vial at any monster. It's poisoned for ${sd.value} a turn wherever it goes, and that square deals ${sd.value} damage every turn to whoever stands on it, for the rest of the fight. Vials on the same square stack. Monsters may step out of the gas instead of attacking.`;
+  if (sd.action === 'Poison') return `A 1x1 area: throw a poison vial at any monster's square. It leaves a ${sd.value} poison cloud there for the fight (vials stack). Whoever ends a turn in the cloud is poisoned for ${sd.value} a turn, wherever it goes. Monsters may step out of the cloud instead of attacking.`;
   if (sd.action === 'ThickSkin') return `Tap twice: he hardens up, shield ${sd.value} on himself.`;
   if (sd.action === 'Stun') return `Hit the first monster in any column for ${sd.value} and stun it: it loses its turn.`;
   if (sd.action === 'Damage' && tg.includes('ranged') && elementOf(sd) === 'Fire') return `Throw a firebolt at any monster: ${sd.value} damage and +1 Burn. Needs an ally standing in front of the thrower.`;
@@ -3650,7 +3660,7 @@ function cardHtml() {
   const tags = sd ? (sd.tags || []).filter(t => t !== 'ranged').map(t => `${TAGS[t].label}: ${TAGS[t].desc}`).join(' ') : '';
   const caption = sd
     ? `${faceHtml(sd, 'mini', '', def.dieStyle)}<div>${ult && pick === ult.i ? '<b class="ult-tag">Ultimate</b> ' : ''}<b>${sideName(sd)}</b> ${kwChips(sd.foe ? foeKw(sd) : heroKw(sd))} ${sideHelp(sd)} ${tags}</div>`
-    : `<div>${roleHelp ? roleHelp + '<br>' : ''}Tap a face to see what it does.${extra ? ` <span class="muted">${extra}</span>` : ''}</div>`;
+    : `<div>${roleHelp ? roleHelp + '<br>' : ''}Tap a face to see what it does, or the picture to look closer.${extra ? ` <span class="muted">${extra}</span>` : ''}</div>`;
   const cardArt = h.card || def.card;
   const bg = cardArt
     ? `<div class="hc-bg" data-action="artOnly" style="background-image:url('${art(cardArt)}')"></div>`
@@ -3700,12 +3710,62 @@ function gearStripHtml(h) {
 // v135: the slide-in plays once per fight. A re-render (every tap) used to restart it, so the fighters left and came back;
 // now later renders carry on from where the animation is (negative delay) and stop animating once it's done.
 let vsIn = { of: null, t0: 0 };
+// v137 (user): the fighters keep their places all fight. Whoever falls stays as a grey "K.O." panel (it fades over,
+// nothing grows or jumps). The enemies stand hidden (black, "?") until the announcer calls their names.
 function arenaSideHtml(foe) {
-  const units = foe ? state.monsters.filter(m => m.hp > 0 || phasing(m)) : state.heroes.filter(h => !h.charmed && (!h.dead || phasing(h)));
-  if (vsIn.of !== state.arena) vsIn = { of: state.arena, t0: performance.now() };
+  if (vsIn.of !== state.arena) { vsIn = { of: state.arena, t0: performance.now(), roster: null, said: {}, shown: false }; arenaIntro(); }
+  if (!vsIn.roster) vsIn.roster = { us: state.heroes.filter(h => !h.charmed).map(h => ({ id: h.id, name: h.nick || h.name, pic: arenaPicOf(h, false), portrait: h.portrait, color: (HEROES[h.hero] || {}).color })),
+    them: state.monsters.map(m => ({ id: m.id, name: m.name, pic: arenaPicOf(m, true), portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })) };
+  const list = vsIn.roster[foe ? 'them' : 'us'];
+  const live = id => foe ? state.monsters.find(m => m.id === id && m.hp > 0) : state.heroes.find(h => h.id === id && !h.dead && !h.charmed);
   const gone = (performance.now() - vsIn.t0) / 1000;
   const anim = i => { const d = i * .12 - gone; return d < -.75 ? ' is-still' : `" style="--i:${i};animation-delay:${d.toFixed(3)}s`; };
-  return `<div class="vs-side ${foe ? 'is-them' : 'is-us'}" data-n="${units.length}">${units.map((u, i) => `<div class="vs-slot${anim(i)}">${arenaCard(foe ? monsterHtml(u) : heroHtml(u), u, foe)}</div>`).join('')}</div>`;
+  const hide = foe && !vsIn.shown ? ' is-hidden' : '';
+  return `<div class="vs-side ${foe ? 'is-them' : 'is-us'}${hide}" data-n="${list.length}">${list.map((r, i) => { const u = live(r.id);
+    return `<div class="vs-slot${anim(i)}${u ? '' : ' is-ko'}">${u ? arenaCard(foe ? monsterHtml(u) : heroHtml(u), u, foe) : arenaKoHtml(r, foe)}${foe ? '<b class="vs-q">?</b>' : ''}</div>`; }).join('')}</div>`;
+}
+function arenaKoHtml(r, foe) {
+  const pic = r.pic || r.portrait;
+  return `<div class="${foe ? 'monster' : 'slot hero'} vs-ko"><div class="${foe ? 'tk-name' : 'h-name'}">${r.name}</div><div class="pf-wrap is-bare"><div class="portrait is-card${r.pic ? '' : ' is-pixel'}">${pic ? `<img src="${art(pic)}" alt="">` : ''}</div></div><b class="ko-stamp">K.O.</b></div>`;
+}
+// The announcer (user, v137): quick lines that pop in and out for flavour. Who fights whom (the enemies are unmasked as
+// he names them), "X is down!", "It's a real 1v1 now!", "X WINS!!".
+const ANNC = { name: 'Announcer East', pic: 'art/arena/announcer.jpg' };
+function annc(text, ms = 1700) {
+  if (INSTANT) return;
+  let el = document.getElementById('annc');
+  if (!el) { el = document.createElement('div'); el.id = 'annc'; el.innerHTML = `<img src="${art(ANNC.pic)}" alt=""><p><b>${ANNC.name}</b><span></span></p>`; document.body.appendChild(el); }
+  clearTimeout(el._t);
+  el.querySelector('span').textContent = text;
+  el.classList.remove('is-on'); void el.offsetWidth; el.classList.add('is-on');
+  Sfx.typeBlip && Sfx.typeBlip();
+  el._t = setTimeout(() => el.classList.remove('is-on'), ms);
+}
+const nameList = a => a.length < 2 ? (a[0] || '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
+function arenaIntro() {
+  const v = vsIn, us = state.heroes.filter(h => !h.charmed).map(h => h.nick || h.name), them = state.monsters.map(m => m.name);
+  if (INSTANT) { v.shown = true; return; }
+  state.arenaIntro = true;
+  setTimeout(() => annc(`Ladies and gents! In this corner: ${nameList(us)}!`, 1900), 700);
+  setTimeout(() => { annc(`And their opponents... ${nameList(them).toUpperCase()}!`, 2000); if (vsIn !== v) return; v.shown = true; Sfx.reveal && Sfx.reveal(true); render(); }, 2700);
+  setTimeout(() => { if (vsIn !== v) return; state.arenaIntro = false; render(); }, 3500);
+}
+// Called every render in the Arena: who fell since the last look, and the result.
+function arenaWatch() {
+  const v = vsIn; if (!v.roster || !arenaVs()) return;
+  const downUs = v.roster.us.filter(r => !state.heroes.find(h => h.id === r.id && !h.dead)), downThem = v.roster.them.filter(r => !state.monsters.find(m => m.id === r.id && m.hp > 0));
+  const fresh = [...downUs, ...downThem].filter(r => !v.said[r.id]);
+  if (!fresh.length && !['won', 'lost'].includes(state.phase)) return;
+  fresh.forEach(r => v.said[r.id] = true);
+  const leftUs = v.roster.us.length - downUs.length, leftThem = v.roster.them.length - downThem.length;
+  let line = fresh.length ? `${nameList(fresh.map(r => r.name))} ${fresh.length > 1 ? 'are' : 'is'} down!` : '';
+  if (fresh.length && leftUs === 1 && leftThem === 1 && v.roster.us.length + v.roster.them.length > 2 && !v.said.oneVone) { v.said.oneVone = true; setTimeout(() => annc("It's a real 1v1 now!", 1600), 1500); }
+  if ((state.phase === 'won' || state.phase === 'lost' || !leftUs || !leftThem) && !v.said.end) {
+    v.said.end = true;
+    const winners = leftUs ? v.roster.us.filter(r => !downUs.includes(r)) : v.roster.them.filter(r => !downThem.includes(r));
+    setTimeout(() => annc(`${nameList(winners.map(r => r.name)).toUpperCase()} ${winners.length > 1 ? 'WIN' : 'WINS'}!!`, 2200), line ? 1300 : 200);
+  }
+  if (line) annc(line, 1400);
 }
 // v135 (user: "enjoy the portraits more, like a fighter game"): in the Arena the slab shows the full-body card art in a
 // tall panel (face kept in frame), not the little square portrait. Monsters without a card keep their pixel portrait.
@@ -3717,7 +3777,7 @@ function arenaPicOf(u, foe) {
 }
 function arenaCard(html, u, foe) {
   const pic = arenaPicOf(u, foe);
-  if (!pic) return html.replace('class="portrait ', 'class="portrait is-pixel ');
+  if (!pic) return foe ? html.replace('class="portrait ', 'class="portrait is-pixel ') : html.replace('class="portrait ', 'class="portrait is-card ').replace(/<img src="([^"]*)" alt="">/, '<img src="$1" alt="" style="object-position:50% 20%">');
   const m = pic.match(/^art\/heroes\/([^/]+)\/art\./), f = FACE_FOCUS[pic] || (m && FACE_FOCUS[m[1]]) || [.5, .25];
   const y = Math.max(0, Math.min(1, (f[1] - .2) / .4)); // the panel shows ~60% of the card: the face sits a fifth of the way down
   return html.replace(/<div class="portrait ([^"]*)"([^>]*)><img src="[^"]*" alt="">/, `<div class="portrait is-card $1"$2><img src="${art(pic)}" alt="" style="object-position:${Math.round(f[0] * 100)}% ${Math.round(y * 100)}%">`);
@@ -3830,7 +3890,7 @@ function controlsFor() {
       const verb = {
         Damage: colAttack(h) ? `Pick a column: ${h.roll.value * (h.rage ? 3 : 1)} damage to every monster in it.` : `${kwChips(heroKw(h.roll))} Tap a monster to hit it for ${h.roll.value}${isRanged(h.roll) ? ': anyone.' : ': only the first in a column.'}`,
         Stun: `${kwChips(heroKw(h.roll))} Tap the first monster in a column: ${h.roll.value} damage and it loses its turn.`,
-        Poison: `Tap a monster: it's poisoned for ${h.roll.value} a turn wherever it goes, and its square turns to gas, ${h.roll.value} a turn to whoever stands there.`,
+        Poison: `Tap a monster: its square gets a ${h.roll.value} poison cloud. If it ends the turn there, it's poisoned for ${h.roll.value} a turn.`,
         ThickSkin: `Tap ${h.name} again: shield ${h.roll.value} on himself.`,
         Dodge: `Tap ${h.name} again to dodge this turn.`,
         Shield: `Tap someone to shield them for ${h.roll.value}.`,
@@ -4083,6 +4143,7 @@ function overlayHtml() {
       <button class="btn primary" data-action="notice">Continue</button>
     </div></div>`;
   }
+  if (state.screen === 'title') return ''; // v136: the run-end box never follows you to the title
   if (state.phase === 'victory') {
     return `<div class="overlay"><div class="panel">
       <h2>Run complete</h2>
@@ -4191,6 +4252,7 @@ function render() {
   document.body.classList.toggle('fight-on', state.screen === 'battle' && !['won', 'lost', 'reward', 'choose', 'formation'].includes(state.phase));
   applyFightLook();
   document.body.classList.toggle('arena-vs', arenaVs());
+  if (arenaVs()) setTimeout(arenaWatch, 0); else { const an = document.getElementById('annc'); if (an && !an.classList.contains('is-on')) an.remove(); }
   document.body.classList.toggle('has-pick', state.phase === 'assign' && !!state.selected);
   if (state.screen === 'battle' || state.screen === 'map') {
     $('top').innerHTML = hudHtml();
@@ -4246,7 +4308,7 @@ function foeSideHelp(sd) {
     Crush: `A cracking fist on a 2x2 block of your board: ${v} to every hero in it. It has to start on a square nobody stands in front of.`,
     Smash: `The Stentor fist on a 2x2 block of your board: ${v} to every hero in it. It has to start on a square nobody stands in front of.`,
     Quake: `Ultimate: ${v} damage to every hero on your board.`,
-    Poison: `${sd.heavy ? 'Ultimate. Heavy: aims at the hero with the most HP. ' : ''}Throws poison at a square. Whoever stands there when it lands is poisoned: they lose ${v} every turn for the rest of the fight, wherever they go. The square also deals ${v} each turn to whoever stands on it. Both stack. Move out before it lands to dodge it.`,
+    Poison: `${sd.heavy ? 'Ultimate. Heavy: aims at the hero with the most HP. ' : ''}${sd.zaza ? `Targeted: poisons the hero it hits for ${v} a turn, wherever they go.` : `A 1x1 vial: leaves a ${v} poison cloud on that square. Whoever ends a turn in the cloud is poisoned for ${v} a turn, wherever they go. Move out to dodge it.`}`,
     Gas: `Gasses your whole 3x3 board: every hero is poisoned for ${v} more a turn, and every square deals +${v} a turn, for the rest of the fight.`,
     Suit: `Ultimate. The blue button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (${Object.entries(MONSTER_DICE[STENTOR_SUIT.name].reduce((o, f) => (o[f] = (o[f] || 0) + 1, o), {})).map(([f, n]) => n > 1 ? `${f} ×${n}` : f).join(', ')}), then the suit comes off.`,
     Bolt: `A Heavy crossbow bolt for ${v}: the hero with the most HP, any row. Needs an ally in front of the shooter.`,
@@ -4394,18 +4456,107 @@ const Tip = (() => {
   addEventListener('scroll', hide, true);
   return { hide };
 })();
-function openZoom(src, cap) {
+// v137 (user): the art viewer. Any picture in the Collection (and a card's art) opens here big: pinch, scroll or
+// double-tap to zoom, drag to look around, X or a tap outside the picture to close. layers = extra HTML stacked on
+// the picture (a team photo's masks).
+function openZoom(src, cap, layers) {
   Tip.hide();
-  const o = document.createElement('div'); o.className = 'zoom';
-  o.innerHTML = `<img src="${art(src)}" alt="">${cap ? `<b>${escA(cap)}</b>` : ''}`;
+  if (document.querySelector('.av')) return;
+  const o = document.createElement('div'); o.className = 'zoom av';
+  o.innerHTML = `<div class="av-stage"><div class="av-pan"><div class="av-pic"><img class="av-img" src="${art(src)}" alt="" draggable="false">${layers || ''}</div></div></div>
+    <div class="av-bar"><b class="av-cap">${escA(cap || '')}</b><div class="av-btns"><button class="av-b" data-z="-" aria-label="Zoom out">−</button><button class="av-b" data-z="0" aria-label="Fit">FIT</button><button class="av-b" data-z="+" aria-label="Zoom in">+</button><button class="av-b av-x" data-z="x" aria-label="Close">✕</button></div></div>
+    <div class="av-hint">Pinch, scroll or double-tap to zoom · drag to look around</div>`;
   document.body.appendChild(o);
   requestAnimationFrame(() => o.classList.add('is-on'));
-  const close = () => { o.classList.remove('is-on'); o.addEventListener('transitionend', () => o.remove(), { once: true }); setTimeout(() => o.remove(), 400); removeEventListener('keydown', esc); };
+  const stage = o.querySelector('.av-stage'), pan = o.querySelector('.av-pan'), pic = o.querySelector('.av-pic');
+  let s = 1, x = 0, y = 0;
+  const MAX = 6;
+  const clamp = () => {
+    const W = stage.clientWidth, H = stage.clientHeight, w = pic.offsetWidth * s, h = pic.offsetHeight * s;
+    const mx = Math.max(0, (w - W) / 2), my = Math.max(0, (h - H) / 2);
+    x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y));
+  };
+  const apply = ease => {
+    clamp();
+    pan.classList.toggle('is-ease', !!ease);
+    pan.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+    o.classList.toggle('is-zoomed', s > 1.01);
+  };
+  // zoom to s2 keeping the point (px, py) of the stage (from its centre) still
+  const zoomAt = (s2, px, py, ease) => {
+    s2 = Math.max(1, Math.min(MAX, s2));
+    x = px - (px - x) * (s2 / s); y = py - (py - y) * (s2 / s); s = s2;
+    apply(ease);
+  };
+  const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; };
+  const pts = new Map();
+  let start = null, moved = false, lastTap = 0;
+  stage.addEventListener('pointerdown', e => {
+    stage.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    moved = false;
+    if (pts.size === 1) start = { cx: e.clientX, cy: e.clientY, x, y };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; start = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s, mid: local({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 }), x, y }; }
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !start) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size >= 2 && start.d) {
+      const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      x = start.x; y = start.y; const s0 = s; s = start.s;
+      zoomAt(start.s * d / start.d, start.mid[0], start.mid[1]);
+      if (Math.abs(s - s0) > .01) moved = true;
+    } else if (pts.size === 1 && start.cx != null) {
+      const dx = e.clientX - start.cx, dy = e.clientY - start.cy;
+      if (Math.hypot(dx, dy) > 6) moved = true;
+      if (moved) { x = start.x + dx; y = start.y + dy; apply(); }
+    }
+  });
+  const up = e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (pts.size === 1) { const [a] = [...pts.values()]; start = { cx: a[0], cy: a[1], x, y }; moved = true; return; }
+    if (pts.size) return;
+    start = null;
+    if (moved || e.type === 'pointercancel') return;
+    const now = performance.now(), onPic = e.target.closest('.av-pic');
+    if (now - lastTap < 320) { // double tap: zoom in there, or back out
+      lastTap = 0; clearTimeout(up.t);
+      const [px, py] = local(e);
+      if (s > 1.01) { s = 1; x = 0; y = 0; apply(true); } else zoomAt(2.6, px, py, true);
+      return;
+    }
+    lastTap = now;
+    if (!onPic && s <= 1.01) up.t = setTimeout(close, 330); // a tap beside the picture closes it
+  };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('wheel', e => { e.preventDefault(); const [px, py] = local(e); zoomAt(s * Math.exp(-e.deltaY * .0016), px, py); }, { passive: false });
+  o.querySelector('.av-btns').addEventListener('click', e => {
+    const b = e.target.closest('[data-z]'); if (!b) return; e.stopPropagation();
+    const z = b.dataset.z;
+    if (z === 'x') return close();
+    if (z === '0') { s = 1; x = 0; y = 0; return apply(true); }
+    zoomAt(z === '+' ? s * 1.6 : s / 1.6, 0, 0, true);
+  });
+  o.addEventListener('click', e => e.stopPropagation());
+  const close = () => {
+    if (o.classList.contains('is-closing')) return;
+    o.classList.add('is-closing'); o.classList.remove('is-on');
+    setTimeout(() => o.remove(), 300); removeEventListener('keydown', esc);
+  };
   const esc = e => { if (e.key === 'Escape') close(); };
-  o.addEventListener('click', close); addEventListener('keydown', esc);
+  addEventListener('keydown', esc);
+}
+// v137 (user): Collection tiles. Tall card art, a pixel name plate, one tap opens the card.
+function colTile(k, d, i, o = {}) {
+  const pic = o.pic || d.card || (Array.isArray(d.portrait) ? d.portrait[0] : d.portrait);
+  const act = o.action || `data-action="viewHero" data-id="${k}"`;
+  return `<button class="ct" ${act} style="--pc:${d.color || '#3b4560'};--i:${i || 0}">
+    <span class="ct-art${o.contain || !d.card ? ' is-square' : ''}">${pic ? `<img src="${art(pic)}" alt="">` : `<span class="ct-letter">${(d.name || '?')[0]}</span>`}</span>
+    <span class="ct-plate"><b>${o.name || d.name}</b><small>${o.sub || d.category || ''}</small></span></button>`;
 }
 function sgeGalleryCard() {
-  return `<button class="gallery-card frame-sm" data-action="sge"><img class="group-pic" src="${art('art/cards/sge_palace.jpg')}" alt=""><b>SGE pawns</b><span>Laedina's summons</span></button>`;
+  return colTile('sge', { name: 'SGE pawns', color: '#2a4a8a', card: 'art/cards/sge_palace.jpg' }, 0, { action: 'data-action="sge"', sub: "Laedina's summons" });
 }
 
 // ---------- the journey (act map) ----------
@@ -4701,7 +4852,11 @@ function collectionHtml() {
   if (tab === 'heroes') body = heroShowcase();
   if (tab === 'pawns') {
     const pawns = Object.entries(HEROES).filter(([, d]) => d.category !== 'Hero' && d.levels[1] && !d.group);
-    body = `<div class="gallery">${sgeGalleryCard()}${pawns.map(([k, d]) => `<button class="gallery-card frame-sm" data-action="viewHero" data-id="${k}">${portraitHtml(previewMember(k))}<b>${d.name}</b><span>${d.category}</span></button>`).join('')}</div>`;
+    const sp = pawns.filter(([, d]) => d.category === 'Special pawn'), pl = pawns.filter(([, d]) => d.category !== 'Special pawn');
+    body = `<div class="col-sec">Special pawns</div><p class="muted col-note">Rare recruits with a face and a story. Tap one for its card, then the picture to look closer.</p>
+      <div class="ct-grid">${sp.map(([k, d], i) => colTile(k, d, i)).join('')}</div>
+      <div class="col-sec">Pawns</div><p class="muted col-note">The rank and file. Groups open their own page.</p>
+      <div class="ct-grid">${sgeGalleryCard()}${pl.map(([k, d], i) => colTile(k, d, i + sp.length + 1)).join('')}</div>`;
   }
   if (tab === 'enemies') {
     const sections = [];
@@ -4742,18 +4897,24 @@ function collectionHtml() {
         if (!MONSTER_DICE[m.name]) return `<div class="foe-var"><span class="muted">Die: ${m.die}${m.mods[0] ? (m.mods[0].value > 0 ? '+' : '') + m.mods[0].value : ''}, the number is the damage. No ranks yet.</span></div>`;
         if (m.name === 'Luke Simitar') return `<div class="foe-var"><b>Only rank</b>${dice(foeSides(m.name, 1))}</div>`;
         if (PINK_DICE.has(m.name)) return `<div class="foe-var"><b>Only rank</b> <span class="muted">Seduce: that hero fights for her next turn, then comes back. Summon: a District Worker joins.</span>${dice(foeSides(m.name, 1))}</div>
-          <button class="gallery-card frame-sm district-card" data-action="district"><img class="group-pic" src="${art('art/cards/district_logo.jpg')}" alt=""><b>District Workers</b><span>Her 3 specials and 12 workers</span></button>`;
+          <div class="ct-grid is-one">${colTile('district', { name: 'District Workers', color: '#c23a86', card: 'art/cards/district_logo.jpg' }, 0, { action: 'data-action="district"', sub: 'Her 3 specials and 12 workers' })}</div>`;
         return [1, 2, 3].map(r => { const R = MONSTER_RANKS[r]; const lo = Math.round(m.hpMin * R.hp), hi = Math.round(m.hpMax * R.hp);
           return `<div class="foe-var"><b>${'▲'.repeat(r - 1) || '•'} Rank ${'I'.repeat(r)}</b> <span class="muted">${lo}-${hi} HP${r === 1 ? ', first meeting' : r === 2 ? ', 2nd meeting' : ', 3rd meeting'}</span>${dice(foeSides(m.name, r))}</div>`; }).join('');
       };
-      const card = m => `<li class="foe-card">
-        <div class="foe-pic">${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: (DISTRICT.find(d => d.kind === m.name && d.name === m.name) || {}).img || MONSTER_ART[m.name.toLowerCase()] || null })}</div>
+      const card = m => {
+        const key = foeViewDef(m.name), small = (DISTRICT.find(d => d.kind === m.name && d.name === m.name) || {}).img || MONSTER_ART[m.name.toLowerCase()] || null;
+        const big = MONSTER_CARDS[m.name.toLowerCase()] || DISTRICT_CARDS[m.name] || null, pic = big || small;
+        const open = key ? `data-action="viewHero" data-id="${key}"` : pic ? zoomA(pic, m.name) : '';
+        return `<li class="foe-card" style="--pc:${MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt}">
+        <button class="foe-pic${big ? '' : ' is-square'}" ${open} aria-label="Open ${escA(m.name)}">${pic ? `<img src="${art(pic)}" alt="">` : `<span class="ct-letter">${m.name[0]}</span>`}</button>
         <div class="foe-body"><div class="foe-top"><b>${m.name}</b> <span class="type-tag t-${keyOf(m.type)}">${m.type}</span></div>
-          <div class="muted">${m.role ? m.role + ' · ' : ''}${m.row} row · ${m.hpMin === m.hpMax ? m.hpMin : m.hpMin + '-' + m.hpMax} HP${m.notes ? ' · ' + m.notes : ''}</div>
-          <div class="foe-when"><b>Encounter:</b> ${when(m)}</div>
-          ${ranks(m)}</div></li>`;
+          <div class="foe-stats">${m.role ? m.role + ' · ' : ''}${m.row} row · ${m.hpMin === m.hpMax ? m.hpMin : m.hpMin + '-' + m.hpMax} HP</div>
+          ${m.notes ? `<div class="muted foe-notes">${m.notes}</div>` : ''}
+          ${MONSTER_DICE[m.name] ? dice(foeSides(m.name, 1)) : ''}
+          <details class="foe-more"><summary>When and ranks</summary><div class="foe-when"><b>Encounter:</b> ${when(m)}</div>${ranks(m)}</details></div></li>`;
+      };
       sections.push(`<h3 class="col-h">Act ${ROMAN[act.act]} · ${act.area}: <i>${act.subtitle}</i></h3><p class="muted col-note">Everything below belongs to ${act.subtitle}. Another version of Act ${ROMAN[act.act]} would bring its own enemies.</p>`
-        + blocks.map(([t, sub, list]) => `<div class="bag-label">${t}</div><p class="muted col-note">${sub}</p><ul class="foe-list">${list.map(card).join('')}</ul>`).join(''));
+        + blocks.map(([t, sub, list]) => `<div class="col-sec">${t}</div><p class="muted col-note">${sub}</p><ul class="foe-list">${list.map(card).join('')}</ul>`).join(''));
     }
     const old = MONSTERS.filter(m => m.act === '-');
     if (old.length) sections.push(`<details><summary class="bag-label">Old test monsters</summary><ul class="bag">${old.map(enemyRow).join('')}</ul></details>`);
@@ -4784,7 +4945,7 @@ function aoeCells(m) {
   if (!r || m.confused || m.stunned || willFlee(m)) return null;
   const all = () => new Set(ROWS.flatMap(row => Array.from({ length: ROW_SIZE }, (_, p) => `${row}:${p}`)));
   if (r.action === 'Gas' || (fa.attack && fa.all)) return all();
-  if (r.action === 'Poison') return m.intent.cell ? new Set([m.intent.cell]) : null;
+  if (r.action === 'Poison') return m.intent.cell && !poisonTargeted(r) ? new Set([m.intent.cell]) : null;
   if (!fa.attack) return null;
   const t = hero(m.intent.targetId);
   if (fa.row) { const row = m.intent.row || (t ? t.row : 'front'); return new Set(Array.from({ length: ROW_SIZE }, (_, p) => `${row}:${p}`)); }
@@ -4846,7 +5007,7 @@ function drawAims() {
     }
     if (!(isFoeAttack(m.intent.roll) || foeAct(m.intent.roll).aims)) continue;
     const from = document.querySelector(`[data-die="${m.id}"]`);
-    const ids = foeAct(m.intent.roll).row && hitsOf(m).length ? hitsOf(m).map(x => x.hero.id) : [m.intent.targetId];
+    const ids = hitsOf(m).length ? [...new Set(hitsOf(m).map(x => x.hero.id))] : [m.intent.targetId]; // v137: whoever really takes it (step in front of a Melee hit and it's yours)
     for (const id of ids) {
     const to = document.querySelector(`[data-unit="${id}"] .portrait`);
     if (!from || !to) continue;
@@ -4854,7 +5015,7 @@ function drawAims() {
     const x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top;
     const x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top;
     const bend = (x2 - x1) * 0.25;
-    paths.push(`<path${m.intent.roll.action === 'Seduce' ? ' class="is-seduce"' : ''} d="${aimStep(x1, y1, x2, y2 - 6)}" />`);
+    paths.push(`<path${m.intent.roll.action === 'Seduce' ? ' class="is-seduce"' : m.intent.roll.action === 'Poison' ? ' class="is-tox"' : ''} d="${aimStep(x1, y1, x2, y2 - 6)}" />`);
     }
   }
   for (const h of livingHeroes().filter(x => x.charmed && !x.stunned && x.charmTarget && x.roll && !state.hidden.has(x.id))) {
@@ -4883,7 +5044,7 @@ $app.addEventListener('pointerdown', e => {
 $app.addEventListener('dragstart', e => e.preventDefault());
 $app.addEventListener('contextmenu', e => { if (e.target.closest('[data-drag]')) e.preventDefault(); });
 // a drag the browser cancelled (touch scroll, finger left the page, tab switch) must never leave its card floating
-function dropGhosts() { document.querySelectorAll('.drag-ghost').forEach(g => g.remove()); document.querySelectorAll('.is-over').forEach(c => c.classList.remove('is-over')); }
+function dropGhosts() { document.querySelectorAll('.drag-host').forEach(g => g.remove()); document.querySelectorAll('.drag-ghost').forEach(g => g.remove()); document.querySelectorAll('.is-over').forEach(c => c.classList.remove('is-over')); }
 function cancelDrag() { if (!drag) return; const had = !!drag.ghost; drag = null; dropGhosts(); if (had) render(); }
 window.addEventListener('pointercancel', cancelDrag);
 window.addEventListener('blur', cancelDrag);
@@ -4897,11 +5058,23 @@ window.addEventListener('pointermove', e => {
     drag.ghost.classList.add('drag-ghost');
     Object.assign(drag.ghost.style, { width: r.width + 'px', height: r.height + 'px' });
     drag.dx = drag.x - r.left; drag.dy = drag.y - r.top;
-    document.body.appendChild(drag.ghost);
+    // v137 (user: the slab deformed while dragged): its styles depend on where it sits (".tb .tb-cell", ".board .party
+    // .slot"), so the ghost rides inside invisible copies of its real parents and keeps exactly its look.
+    let host = drag.ghost;
+    for (let a = drag.el.parentElement; a && a !== document.body; a = a.parentElement) {
+      if (!a.className || typeof a.className !== 'string') continue;
+      const w = document.createElement('div'); w.className = a.className; w.style.setProperty('display', 'contents', 'important'); w.appendChild(host); host = w;
+    }
+    host.classList.add('drag-host');
+    document.body.appendChild(host);
+    drag.lx = e.clientX; drag.tilt = 0;
+    if (drag.el.matches('.tb-cell, .slot, .monster, .pf-wrap')) { drag.ghost.classList.add('is-slab'); Sfx.knock && Sfx.knock(.5); }
     drag.el.classList.add('is-dragging');
   }
   e.preventDefault();
-  drag.ghost.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px) rotate(-3deg) scale(1.05)`;
+  // a heavy stone: lifted, and it leans a little the way you swing it (and settles back)
+  drag.tilt = drag.tilt * .8 + Math.max(-7, Math.min(7, (e.clientX - drag.lx) * .6)) * .2; drag.lx = e.clientX;
+  drag.ghost.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy - 6}px) rotate(${(drag.tilt - 1.5).toFixed(2)}deg) scale(1.06)`;
   document.querySelectorAll('.is-over').forEach(c => c.classList.remove('is-over'));
   const under = document.elementFromPoint(e.clientX, e.clientY);
   const cell = under && under.closest('[data-cell]');
@@ -4914,6 +5087,7 @@ window.addEventListener('pointerup', () => {
   drag = null;
   if (!d.ghost) return; // just a tap: the click handler does it
   dropGhosts();
+  if (d.ghost.classList.contains('is-slab') && d.cell) { Sfx.knock && Sfx.knock(1); setTimeout(() => { const el = document.querySelector(`[data-unit="${CSS.escape(String(d.id).replace(/^(tm|slot):/, ''))}"], .tb-cell[data-id="${CSS.escape(String(d.id).replace(/^tm:/, ''))}"]`); if (el) { el.classList.remove('is-thud'); void el.offsetWidth; el.classList.add('is-thud'); } }, 0); } // it lands with a thud
   dragEndAt = performance.now();
   if (d.id.startsWith('it:')) return itemDrop(d.id.slice(3), d.cell); // an item onto a hero or the spare grid
   if (d.id.startsWith('tm:')) { // the Team screen: a square, the platform, or the trash
@@ -4946,11 +5120,15 @@ $app.addEventListener('click', e => {
   switch (el.dataset.action) {
     case 'swap': return swapRow(id);
     case 'fight': return startFight();
-    case 'roll': return rollParty();
+    case 'roll': if (state.arenaIntro) return; return rollParty();
     case 'card': state.ui = { card: id }; return render();
     case 'foeCard': state.ui = { foe: id }; return render();
     case 'closeCard': state.ui = null; return render();
-    case 'artOnly': if (state.ui) state.ui.artOnly = !state.ui.artOnly; return render(); // tap the art: just the picture
+    case 'artOnly': { // v137: tap the art to look closer
+      const h = uiMember(); if (!h) return;
+      const d = HEROES[h.hero] || {}, pic = h.card || d.card || h.portrait || (Array.isArray(d.portrait) ? d.portrait[0] : d.portrait);
+      return pic ? openZoom(pic, h.pawn ? h.name : d.fullName || h.name) : undefined;
+    }
     case 'side': state.ui = { ...state.ui, side: Number(id) }; return render();
     case 'bag': return openBag();
     case 'closeBag': return closeBag();
@@ -4995,6 +5173,12 @@ $app.addEventListener('click', e => {
     case 'rules': state.rules = { at: id || null }; render(); { const t = id && document.querySelector(`#rules-${id}`); if (t) t.scrollIntoView({ block: 'start' }); } return;
     case 'closeRules': state.rules = null; return render();
     case 'zoom': return openZoom(id, el.dataset.cap);
+    case 'teamZoom': { // v137: the team photo big, still masked where nobody's found yet
+      const t = TEAMS.find(x => x.id === id); if (!t) return;
+      const found = new Set(canonLoad().found[t.id] || []);
+      const masks = t.members.filter(m => !found.has(m.hero)).map(m => `<img class="canon-mask" src="${art(m.mask)}" alt="">`).join('');
+      return openZoom(t.pic, t.name, masks);
+    }
     case 'viewPic': state.ui = { def: id, pic: el.dataset.pic, name: el.dataset.name }; return render();
     case 'viewHero': state.ui = { def: id }; return render();
     case 'cardLevel': if (state.ui && state.ui.def) { state.ui = { def: state.ui.def, lvl: +id }; } return render();
@@ -5118,7 +5302,7 @@ function teamsHtml() {
     const found = new Set(c.found[t.id] || []), seen = new Set(c.seen[t.id] || []);
     const lifting = new Set([...found].filter(k => !seen.has(k)));
     const names = t.members.map(m => found.has(m.hero) ? `<b>${heroNick(m.hero)}</b>` : '<span class="muted">???</span>').join(' · ');
-    return `<div class="canon-card"><div class="canon-pic">${teamPicHtml(t, found, lifting)}</div>
+    return `<div class="canon-card"><button class="canon-pic" data-action="teamZoom" data-id="${t.id}" aria-label="Look at ${escA(t.name)}">${teamPicHtml(t, found, lifting)}<i class="canon-look">TAP TO LOOK</i></button>
       <b>${t.name}</b> <span class="muted">${found.size} / ${t.members.length} found</span><div class="canon-names">${names}</div></div>`;
   }).join('');
   canonSeen(); // the lift plays once
@@ -5216,7 +5400,7 @@ function fieldBarHtml() {
   else if (state.phase === 'intent' && !state.rolling) {
     const stars = livingHeroes().filter(h => !h.pawn && !h.charmed), hasPawns = livingHeroes().some(h => h.pawn);
     const label = !stars.length || !hasPawns || arenaVs() ? 'Roll' : state.pawnsRolled ? 'Roll heroes' : 'Roll pawns';
-    main = `<button class="btn fb-roll" data-action="roll">${icon('die')}<span class="sh-l">${label}</span></button>${done(false)}`;
+    main = `<button class="btn fb-roll" data-action="roll"${state.arenaIntro ? " disabled" : ""}>${icon('die')}<span class="sh-l">${label}</span></button>${done(false)}`;
   } else if (state.rolling || state.phase === 'intent') main = `<button class="btn" disabled>${icon('die')}${rr}</button>${done(false)}`;
   else if (state.phase === 'rolling') main = `<button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>${icon('die')}${rr}</button>${done(true)}`;
   else if (state.phase === 'assign') {
@@ -5259,8 +5443,8 @@ function stoneOff(id) { let k = 0; for (const c of String(id)) k = (k * 31 + c.c
 function slabStatus(u, foe) {
   const st = [];
   if (u.burn > 0) st.push(['burn', `🔥-${u.burn}`, `Burning: loses ${u.burn} HP when you end the turn, every turn (the orange hearts)`]);
-  const tox = (u.tox || 0) + (foe ? zoneAt(u) : pzoneAt(u.row, u.pos));
-  if (tox > 0) st.push(['poison', `☠${tox}`, `Poisoned: loses ${tox} at the end of the turn (${u.tox || 0} on them, the rest from the gas under them)`]);
+  const tox = Math.max(u.tox || 0, foe ? zoneAt(u) : pzoneAt(u.row, u.pos)); // v137
+  if (tox > 0) st.push(['poison', `☠${tox}`, `Poisoned: loses ${tox} at the end of the turn${(u.tox || 0) < tox ? ' (the cloud under them poisons them up to that)' : ''}`]);
   if (u.regen > 0) st.push(['regen', `✚${u.regen}`, `Regen: heals ${u.regen} next turn, then drops by 1`]);
   if (u.stunned) st.push(['stun', '✦✦', 'Stunned: loses its turn']);
   if (u.silenced || (!foe && u.silence > 0)) st.push(['stun', 'Mute', 'Silenced']);
