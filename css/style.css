@@ -3511,13 +3511,15 @@ body.look-field .st-chip.c-burn { font-size: 12px; padding: 3px 4px; animation: 
 .die.face.is-x2 { overflow: visible !important; } .die.face.is-x2 > img { border-radius: inherit; } .die.badge .x2-tag { right: -6px; top: -8px; font-size: 12px; }
 
 /* ===== v134 (user): the LadTown street board. Houses on both edges (repeating down), the street in the middle. ===== */
-body.look-field.bg-board { --sw: clamp(34px, 13vw, 150px); }
+/* v134b (user): a wider street, the houses mostly off-screen (only their street edge shows), the slabs stay on the
+   cobbles, and the centre is one seamless (mirrored) tile anchored at the bottom so no seam crosses the middle. */
+body.look-field.bg-board { --sw: clamp(22px, 7.5vw, 110px); --hw: calc(var(--sw) * 2.1); }
 body.look-field.bg-board #app { background:
-    linear-gradient(90deg, #0006, #0000 var(--sw), #0000 calc(100% - var(--sw)), #0006),
-    var(--board-l) left top / var(--sw) auto repeat-y,
-    var(--board-r) right top / var(--sw) auto repeat-y,
-    var(--board-c) center top / calc(100% - 2 * var(--sw) + 4px) auto repeat-y,
-    #a08c78; }
+    linear-gradient(90deg, #0007, #0000 var(--sw), #0000 calc(100% - var(--sw)), #0007),
+    var(--board-l) left calc(var(--sw) - var(--hw)) top / var(--hw) auto repeat-y,
+    var(--board-r) right calc(var(--sw) - var(--hw)) top / var(--hw) auto repeat-y,
+    var(--board-c) center bottom / calc(100% - 2 * var(--sw) + 4px) auto repeat-y, #a08c78; }
+body.look-field.bg-board.fight-on .field > :is(.monsters, .party) { width: auto !important; margin-inline: max(0px, calc(var(--sw) - 8px)) !important; }
 /* v134: the retro wipe between places (no pictures). Six black bars sweep in from alternate sides, then out. */
 .rt-wipe { position: fixed; inset: 0; z-index: 90; pointer-events: auto; display: grid; place-items: center; }
 .rt-wipe > i { position: absolute; left: 0; right: 0; height: calc(100% / 6 + 1px); top: calc(var(--i) * 100% / 6); background: #05040a;

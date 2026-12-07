@@ -83,7 +83,7 @@ const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art
 const FACE_FOCUS = {
   akuma: [.45, .10], balasar: [.44, .3], baltus: [.52, .4], blizhard: [.5, .28], coconia: [.45, .22], dundee: [.4, .19],
   edgar: [.42, .5], gideon: [.45, .22], grey: [.45, .28], kalius: [.4, .22], kichiro: [.4, .15], laedina: [.45, .29],
-  lukesimitar: [.45, .22], noir: [.55, .22], paleturquoise: [.42, .38], rodrik: [.45, .22], stinger: [.5, .16],
+  lukesimitar: [.45, .22], noir: [.55, .22], paleturquoise: [.42, .38], rodrik: [.45, .22], stinger: [.48, .27],
   'art/heroes/stinger/art_l2.jpg': [.64, .38], 'art/heroes/stinger/art_l3.jpg': [.42, .21], 'art/heroes/balasar/art_l2.jpg': [.39, .2], 'art/heroes/balasar/art_l3.jpg': [.4, .22],
   'art/heroes/akuma/art_l2.jpg': [.35, .18], 'art/heroes/akuma/art_l3.jpg': [.47, .36], 'art/heroes/laedina/art_l2.jpg': [.45, .28], 'art/heroes/laedina/art_l3.jpg': [.5, .2],
   'art/heroes/gideon/art_l2.jpg': [.5, .37], 'art/heroes/gideon/art_l3.jpg': [.53, .26],
