@@ -44,8 +44,8 @@ const HERO_ROWS = [
   ['Kalius', 2, 6, 'd6', ['Poison Vial 4', 'Empower 1', 'Firebolt 2', 'Blank', 'Firebolt 2', 'Heal 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
   ['Kalius', 3, 6, 'd6', ['Poison Vial 4', 'Empower 1', 'Firebolt 2', 'Blank', 'Firebolt 2', 'Heal 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
   ['Dundee', 1, 12, 'd6', ['Chomp 6', 'Thick Skin 2', 'Damage 2', 'Blank', 'Damage 2', 'Thick Skin 2'], 'Fighter', 'No', null, 'Ultimate: Dundee Chomp (Heavy 6: a bite on the enemy with the most HP). Thick Skin = shield 2 on himself. HP 12 is a placeholder. Sides placed to match the user\'s die layout.'],
-  ['Dundee', 2, null, null, [], 'Fighter', null, null, 'Design me: better dice than level 1'],
-  ['Dundee', 3, null, null, [], 'Fighter', null, null, null],
+  ['Dundee', 2, 12, 'd6', ['Chomp 6', 'Thick Skin 2', 'Damage 2', 'Blank', 'Damage 2', 'Thick Skin 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v136).'],
+  ['Dundee', 3, 12, 'd6', ['Chomp 6', 'Thick Skin 2', 'Damage 2', 'Blank', 'Damage 2', 'Thick Skin 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v136).'],
 ];
 
 // ===== Pawns tab =====
@@ -888,7 +888,8 @@ const PARTY_MAX = RULES.maxParty;
 const TEAMS = [
   { id: 'maroon', name: 'The Maroon Six', pic: 'art/teams/maroon_six.jpg',
     members: ['stinger', 'balasar', 'gideon', 'akuma', 'laedina'].map(hero => ({ hero, mask: `art/teams/maroon_${hero}.png` })) },
-  { id: 'second', name: '???', note: 'A second party. Its picture is still being painted.' },
+  { id: 'vulcan', name: 'Team Vulcan', pic: 'art/teams/vulcan.jpg', // v136 (user): Euler's new team. Dundee is the statue.
+    members: ['baltus', 'kalius', 'rodrik', 'edgar', 'kichiro', 'dundee'].map(hero => ({ hero, mask: `art/teams/vulcan_${hero}.png` })) },
 ];
 
 // v134 (user): fight boards made of 3 layers (houses left, street, houses right). See fightBoard() in game.js.

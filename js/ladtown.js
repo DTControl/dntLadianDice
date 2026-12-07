@@ -249,7 +249,9 @@ const PLACES = {
   arena:   { name: 'The Arena', sub: 'LadTown', pic: 'art/places/arena.jpg' },
   street:  { name: 'LadTown', sub: 'Out on the streets', pic: 'art/jacha/alley.jpg' },
 };
+let storyEntered = -1; // v136: the step already started (not saved: after a reload the map may start it again)
 function storyEnter(i) {
+  storyEntered = i;
   state.screen = 'map'; state.phase = 'map'; state.monsters = []; render();
   switch (i) {
     case 0: return startBattle('fight');
@@ -304,6 +306,7 @@ const ENC_ICONS = {
 };
 const WHEEL = { reps: 9, tile: 84, gap: 10, ms: 3200 };
 function exploreWheel(id) {
+  if (document.querySelector('.ex-wheel:not(.is-out)')) return; // v136: one wheel at a time
   const pool = encPool; encPool = null;
   if (INSTANT || !pool || pool.length < 2) return runEncounter(id);
   const el = document.createElement('div'); el.className = 'ex-wheel';
@@ -314,6 +317,7 @@ function exploreWheel(id) {
   el.innerHTML = `<div class="ex-in">
     <h2 class="ex-title"><small>Act ${state.act} · heading out</small>Exploring LadTown</h2>
     <div class="ex-reel"><i class="ex-mark"></i><div class="ex-strip">${strip.map((k, i) => `<figure class="ex-tile${ENC_ICONS[k].px ? ' is-px' : ''}" data-i="${i}"><img src="${art(ENC_ICONS[k].pic)}" alt=""></figure>`).join('')}</div></div>
+    <!-- SHIP-PATCH (user, v136): the option names under the wheel are a dev aid; remove before the final product. -->
     <div class="ex-odds">${pool.map(k => `<span>${ENC_ICONS[k].name}</span>`).join('')}</div>
     <p class="ex-got"></p>
   </div>`;

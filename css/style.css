@@ -3765,3 +3765,11 @@ body.look-field.arena-vs .board .vs-side.is-them[data-n="2"] .vs-slot .pf-wrap {
 .hearts .hp-over { flex: none; align-self: center; margin-right: 2px; padding: 1px 3px; font: 700 clamp(9px, calc(var(--hs, 12px) * .95), 15px)/1 'Pixelify Sans', monospace; color: #fff;
   background: #c8261c; border: 1px solid #000; box-shadow: 1px 1px 0 #000; text-shadow: 1px 1px 0 #000; animation: hp-over 1s ease-in-out infinite alternate; }
 @keyframes hp-over { from { filter: brightness(.85); } to { filter: brightness(1.25); } }
+/* v136 (user): an enemy whose support die is already spent (heal, shield, empower) dims like our used heroes */
+body.look-field .monster.is-used { filter: brightness(.78) saturate(.8); }
+.monster.is-used { filter: grayscale(.4) brightness(.85); }
+/* the +N an attacker gets from an Empower/Rally: a clear tag on its die */
+body.look-field .m-die .m-rally { left: auto; right: -4px; top: -6px; bottom: auto; font: 700 clamp(10px, 22%, 15px)/1 'Pixelify Sans', monospace; padding: 2px 3px; background: #e0482a; color: #fff; box-shadow: 1px 1px 0 #000; }
+/* v136 (user: a dragged item flew off the screen): the drag ghost is moved by its inline transform, so no animation may
+   touch it (the selected item's bob animation overrode the transform and parked the ghost in the corner). */
+.drag-ghost, .drag-ghost * { animation: none !important; transition: none !important; }

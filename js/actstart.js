@@ -542,6 +542,9 @@ function itemDrop(ref, cell) {
   Sfx.pop(3); saveRun(); render();
 }
 function stashItem(i) { state.teamSel = { id: 'stash', i: Number(i) }; state.team.tab = 'team'; Sfx.select(); render(); }
+// v136 (user): gear that starts the fight shielded (Tower Shield) shows its grey shield hearts on the Team Setup screen,
+// in front of the red ones, never on top of the empty HP.
+function setupHearts(h) { const g = modFlags({ items: h.items || [] }); return hearts(h.hp, h.maxHp, { shield: g.shield || 0 }); }
 function teamItemGem(key, ref, on) {
   const it = ITEMS[key];
   return `<button class="tm-item rar${on ? ' is-sel' : ''}" style="--rar:${RARITY[it.rarity].color}" data-action="teamItem" data-id="${ref}" data-drag="it:${ref}" title="${escA(it.name + ': ' + it.desc)}">${icon(it.icon)}</button>`;
@@ -566,7 +569,7 @@ function teamHtml() {
       }
       return `<div class="tm-card ${kindClass(h)}" data-cell="slot:${h.id}">
         <button class="tm-pic" data-action="card" data-id="${h.id}">${portraitHtml(h)}</button>
-        <div class="tm-info"><b>${h.nick || h.name}</b><span>${h.pawn ? `${h.role && h.role !== h.category ? h.role + ' · ' : ''}${h.category}` : `${h.role} · L${h.level}`}</span>${hearts(h.hp, h.maxHp)}</div>
+        <div class="tm-info"><b>${h.nick || h.name}</b><span>${h.pawn ? `${h.role && h.role !== h.category ? h.role + ' · ' : ''}${h.category}` : `${h.role} · L${h.level}`}</span>${setupHearts(h)}</div>
         <div class="tm-slots">${slots.join('')}</div>
         <div class="tm-dice">${liveSides(h).map(sd => faceHtml(sd, 'mini', '', dieStyleOf(h))).join('')}</div>
       </div>`;
@@ -600,7 +603,7 @@ function tmFind(id) { return state.heroes.find(h => h.id === id && h.hp > 0) || 
 function tmUnit(h, pick, where) {
   const dock = where === 'dock';
   const slots = dock ? '' : `<span class="tb-slots">${[0, 1].map(i => `<i class="tb-slot" data-cell="slot:${h.id}:${i}">${h.items[i] ? `<img class="px" src="${(() => { const m = /src="([^"]+)"/.exec(icon(ITEMS[h.items[i]].icon)); return m ? m[1] : ''; })()}" alt="" data-drag="it:${h.id}:${i}" style="--rar:${RARITY[ITEMS[h.items[i]].rarity].color}">` : ''}</i>`).join('')}</span>`;
-  return `<button class="tb-cell has-unit tb-stone${pick === h ? ' is-pick' : ''}${pick && pick !== h ? ' is-target' : ''}${dock ? ' tb-new' : ''}" style="${typeof stoneOff === 'function' ? stoneOff(h.id) : ''};--nc:${(HEROES[h.hero] || {}).color || '#e8dcc0'}" data-action="${dock ? 'teamPos' : 'teamOpen'}" data-id="${dock ? where : h.id}" data-drag="tm:${h.id}"${dock ? '' : ` data-cell="tm:${where}"`}><b>${h.nick || h.name}</b>${portraitHtml(h)}${dock ? '' : hearts(h.hp, h.maxHp)}${slots}</button>`;
+  return `<button class="tb-cell has-unit tb-stone${pick === h ? ' is-pick' : ''}${pick && pick !== h ? ' is-target' : ''}${dock ? ' tb-new' : ''}" style="${typeof stoneOff === 'function' ? stoneOff(h.id) : ''};--nc:${(HEROES[h.hero] || {}).color || '#e8dcc0'}" data-action="${dock ? 'teamPos' : 'teamOpen'}" data-id="${dock ? where : h.id}" data-drag="tm:${h.id}"${dock ? '' : ` data-cell="tm:${where}"`}><b>${h.nick || h.name}</b>${portraitHtml(h)}${dock ? '' : setupHearts(h)}${slots}</button>`;
 }
 function teamBoardHtml() {
   const pick = state.teamPick && tmFind(state.teamPick), c = rowCounts(), dock = state.dock || [];

@@ -90,7 +90,7 @@ const FACE_FOCUS = {
   // v135 L2/L3 cards (user); Kalius's old L1 card is his L2 now
   'art/heroes/baltus/art_l2.jpg': [.45, .42], 'art/heroes/baltus/art_l3.jpg': [.62, .22], 'art/heroes/edgar/art_l2.jpg': [.5, .2], 'art/heroes/edgar/art_l3.jpg': [.55, .3],
   'art/heroes/kichiro/art_l2.jpg': [.55, .18], 'art/heroes/kichiro/art_l3.jpg': [.55, .13], 'art/heroes/rodrik/art_l2.jpg': [.4, .38], 'art/heroes/rodrik/art_l3.jpg': [.42, .33],
-  'art/heroes/kalius/art_l2.jpg': [.4, .22], 'art/heroes/kalius/art_l3.jpg': [.5, .22],
+  'art/heroes/kalius/art_l2.jpg': [.4, .22], 'art/heroes/dundee/art_l2.jpg': [.62, .33], 'art/heroes/dundee/art_l3.jpg': [.65, .27], 'art/heroes/kalius/art_l3.jpg': [.5, .22],
   'art/luke/full.jpg': [.45, .22], 'art/snoopo/horse.jpg': [.5, .22],
   'art/zaza/vod_blod_full.jpg': [.45, .17], 'art/zaza/vestia_full.jpg': [.4, .2], 'art/zaza/bianca_full.jpg': [.45, .22],
   'art/monsters/full/geopolitical.jpg': [.4, .1], 'art/monsters/full/stratosphere.jpg': [.6, .18], 'art/monsters/full/stentor_l2.jpg': [.5, .25],
@@ -518,7 +518,12 @@ function rewardDone() {
 
 // Leaving a node: the route moves one step. The mid boss is skipped if the Snoopo Brothers gave you a ride.
 // Beating the final boss ends the act (and the run, while there is only Act 1).
+// v136 (user: fast taps skipped whole steps): a second "leave this node" right after the first (a double tap on Continue,
+// Go out, a closing screen) is ignored, so the route can only move one step per leave.
+let leftNodeAt = -1e9, leftNodeStep = -1;
 function finishNode() {
+  if (!INSTANT && state.step === leftNodeStep + 1 && performance.now() - leftNodeAt < 900) { console.warn('finishNode: double leave ignored'); return; }
+  leftNodeAt = performance.now(); leftNodeStep = state.step;
   noteFallenFoes();
   // the dead leave the board; the living heal between fights
   buryDead();
@@ -1266,14 +1271,16 @@ function aimFor(m, roll) {
 const foeAct = roll => { const fa = FOE_ACTIONS[(roll && roll.action) || 'Hit'] || FOE_ACTIONS.Hit; return roll && roll.heavy && !fa.heavy ? { ...fa, heavy: true } : fa; }; // a side can be Heavy on its own (Vestia's Venom)
 const isFoeAttack = roll => foeAct(roll).attack;
 // Rally: other monsters' attacks this turn get +N (from every rallying monster still standing).
+// v136 (user): Empower/Rally is spent right after the roll like a heal or shield: its buff is on the others already, even
+// if the rallier dies during your turn, and the rallier dims with a check (it has done its part).
 function rallyFor(m) {
-  return livingMonsters().filter(x => x !== m && x.intent && x.intent.roll.action === 'Rally' && !x.confused && !willFlee(x) && !state.hidden.has(x.id))
+  return state.monsters.filter(x => x !== m && x.intent && x.intent.roll.action === 'Rally' && (x.intent.done || (x.hp > 0 && !x.confused && !willFlee(x))) && !state.hidden.has(x.id))
     .reduce((a, x) => a + x.intent.roll.value, 0);
 }
 // What a monster's attack will do: one entry per hero it hits.
 function hitsOf(m) {
   const roll = m.intent && m.intent.roll;
-  if (!roll || !isFoeAttack(roll) || m.confused || m.stunned || willFlee(m) || m.intent.noCover) return [];
+  if (!roll || !isFoeAttack(roll) || m.confused || m.stunned || willFlee(m) || m.intent.noCover || foeNoCover(m, roll)) return []; // v136: live, so killing its cover clears the arrow and the preview
   const t = meleeVictim(m, hero(m.intent.targetId)), fa0 = foeAct(roll);
   if (t && t.untargetable && !(fa0.area || fa0.row || fa0.all)) return []; // untargetable dodges a single hit; an area just skips them
   const dmg = Math.max(0, roll.value + rallyFor(m) - (m.soaked || 0));
@@ -1461,6 +1468,7 @@ function startTurn() {
       if (!INSTANT) flash(to.id, 'is-confused');
       log(`${m.label} ${m.name} heals ${to === m ? 'itself' : to.label + ' ' + to.name} for ${healed}.`);
     }
+    for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Rally' && !x.confused && !x.stunned && !x.silenced)) { m.intent.done = true; log(`${m.label} ${m.name} rallies the others: +${m.intent.roll.value} to their attacks this turn.`); }
     for (const m of livingMonsters().filter(x => x.intent.roll.action === 'Shield')) {
       const to = foeShieldTarget(m); to.shield = (to.shield || 0) + m.intent.roll.value; m.intent.allyId = to.id; m.intent.done = true; // its die is spent (user, v127)
       log(`${m.label} ${m.name} shields ${to === m ? 'itself' : to.label + ' ' + to.name} for ${m.intent.roll.value}.`);
@@ -2615,7 +2623,7 @@ async function endTurn() {
         state.gold -= took;
         log(took ? `${m.label} ${m.name} steals ${took} gold.` : `${m.label} ${m.name} finds your purse empty.`);
         if (!INSTANT && took) { flash(m.id, 'is-attacking'); Sfx.claw(); render(); await pause(550); }
-      } else if (roll.action === 'Rally') log(`${m.label} ${m.name} rallies the others: +${roll.value} to their attacks.`);
+      } else if (roll.action === 'Rally') { if (!m.intent.done) log(`${m.label} ${m.name} rallies the others: +${roll.value} to their attacks.`); }
       else if (roll.action === 'Summon') { if (arenaVs()) log(`${m.label} ${m.name} calls for help. Nobody comes: no summons in the Arena.`); else await foeSummon(m); }
       else if (roll.action === 'Suit') { if (!m.suit) await suitUp(m); }
       else if (roll.action === 'Gas') {
@@ -3219,11 +3227,11 @@ function hpBar(hp, max) {
   return `<div class="hp"><div class="hp-fill" style="width:${pct}%"></div><span class="hp-num">${hp}/${max}</span></div>`;
 }
 
-function aimVisible(m) { const t = m.intent && hero(m.intent.targetId); return m.hp > 0 && m.intent && !state.hidden.has(m.id) && state.phase !== 'formation' && !(t && t.untargetable); }
+function aimVisible(m) { const t = m.intent && hero(m.intent.targetId); return m.hp > 0 && m.intent && !state.hidden.has(m.id) && !(m.intent.roll && isFoeAttack(m.intent.roll) && foeNoCover(m, m.intent.roll)) && state.phase !== 'formation' && !(t && t.untargetable); }
 function cancelled(m) { const t = m.intent && hero(m.intent.targetId); return !!(m.hp > 0 && t && t.untargetable && !state.hidden.has(m.id)); }
 
 function foeIntentText(m, target) {
-  if (m.intent.noCover) return foeAct(m.intent.roll).reach === 'M' ? 'An ally in front: its <b>Melee</b> side is wasted' : 'No ally in front: its <b>Ranged</b> side is wasted';
+  if (m.intent.noCover || foeNoCover(m, m.intent.roll)) return foeAct(m.intent.roll).reach === 'M' ? 'An ally in front: its <b>Melee</b> side is wasted' : 'No ally in front: its <b>Ranged</b> side is wasted';
   return kwChips(foeKw(m.intent.roll), true) + foeIntentText0(m, target);
 }
 function foeIntentText0(m, target) {
@@ -3279,7 +3287,7 @@ function monsterHtml(m) {
       : `<div class="die badge m-die" data-die="${m.id}">${m.intent.roll.value}</div>`)
     : `<div class="die badge ${dead ? 'is-empty' : 'is-pending'}" data-die="${m.id}">${state.phase === 'formation' || dead ? '' : '·'}</div>`;
   return `
-    <button style="--nc:${MONSTER_COLORS[m.type] || '#ffb0a0'};${stoneOff(m.id)}" class="monster ${dead ? '' : slabCls(m, true)} ${dead ? 'is-dead' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
+    <button style="--nc:${MONSTER_COLORS[m.type] || '#ffb0a0'};${stoneOff(m.id)}" class="monster ${dead ? '' : slabCls(m, true)} ${dead ? 'is-dead' : ''} ${!dead && m.intent && m.intent.done && state.phase !== 'enemy' ? 'is-used' : ''} ${canHit ? 'is-target' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="${canHit ? 'hit' : 'foeCard'}" data-id="${m.id}" ${canHit || (!state.rolling && foeViewDef(m.name)) ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
       ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
@@ -4494,7 +4502,9 @@ let walkTimer = 0;
 function walkOn() {
   clearTimeout(walkTimer);
   if (INSTANT || state.choosing || state.actStart || state.screen !== 'map' || state.phase !== 'map' || state.intro || state.cine) return; // choosing: the popup is up, don't re-open it every 250 ms
-  const busy = () => state.lukeTalk || state.arenaPick || state.snoopo || state.tycine || state.jacha || state.notice || document.querySelector('.place-card, .rt-wipe, .ex-wheel, .as-sel'); // a scene of its own is up
+  // v136: the Team screen (e.g. placing the Head of Labor) counts too. It didn't, so the map walked on by itself and
+  // re-entered the step: a second wheel, a second encounter, and the route skipped ahead.
+  const busy = () => state.lukeTalk || state.arenaPick || state.snoopo || state.tycine || state.jacha || state.notice || state.team || state.typhoonAsk || (storyOn() && storyEntered === state.step) || document.querySelector('.place-card, .rt-wipe, .ex-wheel, .as-sel, .evs-white'); // a scene of its own is up
   const opts = nextOptions(), step = state.step;
   const wait = Math.max(0, (state.walkUntil || 0) - performance.now());
   walkTimer = setTimeout(() => {
@@ -5332,3 +5342,34 @@ function dieTipHtml(id) {
   ['pointerup', 'pointercancel'].forEach(k => document.addEventListener(k, e => { clearTimeout(t); t = null; if (e.pointerType !== 'mouse' && shownFor) setTimeout(hide, 1400); }, true));
   document.addEventListener('click', e => { if (performance.now() - longPressAt < 500 && e.target.closest && e.target.closest('.die.badge[data-die]')) { e.stopPropagation(); e.preventDefault(); } }, true);
 })();
+
+// ---------- v136 tap guard (user: "if a character is talking and the player taps, just skip the line. Do not activate
+// any buttons, do not make anything else happen. Valid for all animations.") ----------
+// 1. While a full-screen transition plays (wipe, white flash, the event wheel, a scene fading out, Fight!), a tap only
+//    reaches that overlay (which skips it). Nothing underneath can be pressed.
+// 2. For a moment after the screen changes (a new screen, a scene's button lighting up), taps don't press the new
+//    buttons: the tap that skipped the last line can't land on what replaced it. Tapping the story text still skips.
+const TAP_GUARD_MS = 420;
+const TAP_SKIPS = new Set(['snTap', 'snSkip', 'evsNext', 'lkTap', 'lkSkip', 'jcSkip']);
+const TAP_OVERLAYS = '.rt-wipe:not(.is-out), .evs-white, .ex-wheel:not(.is-out), .snoopo.is-black, .snoopo.is-leaving, .as-sel.is-go, #evs.is-leaving';
+let tapSig = '', tapFreshAt = -1e9;
+function tapSignature() {
+  const a = state.actStart, s = state.snoopo, inFight = state.screen === 'battle' && !['won', 'lost', 'reward'].includes(state.phase);
+  return [state.screen, inFight ? 'fight' : state.phase, !!state.team, a ? a.scene + ':' + (a.button || '') + ':' + (a.waiting || '') : '', s ? s.stage : '', !!state.jacha, !!state.lukeTalk,
+    !!state.arenaPick, !!document.querySelector('.as-sel'), !!state.typhoonAsk, state.reward && state.reward.length, state.rewardTaken || '', !!state.notice].join('|');
+}
+(function tapWatch() {
+  const sig = tapSignature();
+  if (sig !== tapSig) { tapSig = sig; tapFreshAt = performance.now(); }
+  requestAnimationFrame(tapWatch);
+})();
+window.addEventListener('click', e => {
+  if (INSTANT || !e.isTrusted) return;
+  const t = e.target, ov = document.querySelector(TAP_OVERLAYS);
+  if (ov) { if (!ov.contains(t)) { e.stopPropagation(); e.preventDefault(); } return; }
+  if (performance.now() - tapFreshAt > TAP_GUARD_MS) return;
+  const b = t.closest && t.closest('button, [data-action], [data-as], a');
+  if (!b) return;
+  if (b.dataset && TAP_SKIPS.has(b.dataset.action)) return;
+  e.stopPropagation(); e.preventDefault();
+}, true);
