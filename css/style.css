@@ -3686,3 +3686,11 @@ body.look-field .hp-more { font-size: clamp(10px, 11cqw, 14px); }
 .aim-lines path.is-seduce { stroke-dasharray: 4 4 !important; }
 .aim-zones rect { rx: 0; stroke-width: 4 !important; stroke-dasharray: 8 6 !important; stroke-linecap: square; shape-rendering: crispEdges; filter: drop-shadow(2px 2px 0 #000) !important; }
 body.look-field .tk-label { display: none !important; }
+/* ===== v134f (user): "keep it like the horizontal one". The portrait and die fill the width (ring to ring) unless the
+   slab is short, the name and hearts take the height that's left (they scale with it), and everything sits tight. ===== */
+body.look-field :is(.monster, .slot.hero .h-body) { justify-content: center !important; gap: 3px !important; padding: 3px 3px 4px !important; }
+body.look-field :is(.monster, .board .party) .pf-wrap { --pw: min(calc(50cqw - 8px), calc(100cqh - max(34px, 30cqh))); gap: 6px !important; }
+body.look-field :is(.monster, .slot.hero .h-body) > * { --left: max(calc(100cqh - 50cqw - 2px), calc(max(36px, 30cqh) - 10px)); }
+body.look-field :is(.tk-name, .board .party .h-name) { font-size: clamp(9px, min(14cqw, calc(var(--left) * .46)), 24px) !important; line-height: 1 !important; }
+body.look-field :is(.monster, .board .party) .hearts { --hs: clamp(6px, min(calc(80cqw / max(6, var(--hn, 5))), calc(var(--left) * .36)), 20px); margin: 0 !important; flex-wrap: nowrap !important; }
+body.look-field .hp-more { font-size: clamp(10px, calc(var(--left) * .4), 16px); }
