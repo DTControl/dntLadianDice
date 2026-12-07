@@ -82,11 +82,15 @@ const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art
 // to whatever shape the panels have; object-position at the face keeps the face inside the crop for any count.
 const FACE_FOCUS = {
   akuma: [.45, .10], balasar: [.44, .3], baltus: [.52, .4], blizhard: [.5, .28], coconia: [.45, .22], dundee: [.4, .19],
-  edgar: [.42, .5], gideon: [.45, .22], grey: [.45, .28], kalius: [.4, .22], kichiro: [.4, .15], laedina: [.45, .29],
+  edgar: [.42, .5], gideon: [.45, .22], grey: [.45, .28], kalius: [.55, .21], kichiro: [.4, .15], laedina: [.45, .29],
   lukesimitar: [.45, .22], noir: [.55, .22], paleturquoise: [.42, .38], rodrik: [.45, .22], stinger: [.48, .27],
   'art/heroes/stinger/art_l2.jpg': [.64, .38], 'art/heroes/stinger/art_l3.jpg': [.42, .21], 'art/heroes/balasar/art_l2.jpg': [.39, .2], 'art/heroes/balasar/art_l3.jpg': [.4, .22],
   'art/heroes/akuma/art_l2.jpg': [.35, .18], 'art/heroes/akuma/art_l3.jpg': [.47, .36], 'art/heroes/laedina/art_l2.jpg': [.45, .28], 'art/heroes/laedina/art_l3.jpg': [.5, .2],
   'art/heroes/gideon/art_l2.jpg': [.5, .37], 'art/heroes/gideon/art_l3.jpg': [.53, .26],
+  // v135 L2/L3 cards (user); Kalius's old L1 card is his L2 now
+  'art/heroes/baltus/art_l2.jpg': [.45, .42], 'art/heroes/baltus/art_l3.jpg': [.62, .22], 'art/heroes/edgar/art_l2.jpg': [.5, .2], 'art/heroes/edgar/art_l3.jpg': [.55, .3],
+  'art/heroes/kichiro/art_l2.jpg': [.55, .18], 'art/heroes/kichiro/art_l3.jpg': [.55, .13], 'art/heroes/rodrik/art_l2.jpg': [.4, .38], 'art/heroes/rodrik/art_l3.jpg': [.42, .33],
+  'art/heroes/kalius/art_l2.jpg': [.4, .22], 'art/heroes/kalius/art_l3.jpg': [.5, .22],
   'art/luke/full.jpg': [.45, .22], 'art/snoopo/horse.jpg': [.5, .22],
   'art/zaza/vod_blod_full.jpg': [.45, .17], 'art/zaza/vestia_full.jpg': [.4, .2], 'art/zaza/bianca_full.jpg': [.45, .22],
   'art/monsters/full/geopolitical.jpg': [.4, .1], 'art/monsters/full/stratosphere.jpg': [.6, .18], 'art/monsters/full/stentor_l2.jpg': [.5, .25],
@@ -1811,6 +1815,8 @@ function selectedAction() {
 
 // In the assign phase a tap on a hero either picks their die, or (with a Shield/Heal die picked) targets them.
 // Any unit with an unspent die can skip it and move instead: swap with a unit or step into an empty cell.
+// v135: in the Arena nobody moves, but a tap still picks the die (it used to open the card and stall the fight).
+function canTapNow(h) { return arenaVs() ? state.phase === 'assign' && !!h && !h.dead && !h.used && !!h.roll : canMoveNow(h); }
 function canMoveNow(h) { return !arenaVs() && state.phase === 'assign' && h && !h.dead && !h.used && !h.moved && !h.rooted && !!h.roll; } // Rooted: can't move (keyword, no source yet)
 function moveTargetsOn() { return state.phase === 'assign' && !!state.moving && !state.anim; }
 const ROW_IDX = { front: 0, mid: 1, back: 2 };
@@ -1861,7 +1867,7 @@ function tapHero(id) {
   const a = selectedAction();
   if (a && a.target === 'hero' && usable(hero(state.selected))) return useOnHero(id);
   const h = hero(id);
-  if (!canMoveNow(h)) return;
+  if (!canTapNow(h)) return;
   if (!usable(h)) { // nothing to use (Blank, or melee out of reach): pick them only to move
     state.moving = null;
     state.selected = state.selected === id ? null : id;
@@ -3155,7 +3161,7 @@ function hearts(hp, max, o = {}) {
     const hidden = Math.max(0, pts.length - C);
     const hidThreat = [...Array(hidden)].some((_, q) => half(q + 1) !== 'f');
     const tip2 = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
-    return `<div class="hearts is-capped${n > 0 && n <= Math.max(2, Math.ceil(max / 4)) ? ' is-low' : ''}" style="--hn:${C + 2}" title="${tip2}" aria-label="${tip2}">${hidden ? `<b class="hp-more${hidThreat ? ' is-threat' : ''}">(+${hidden})</b>` : ''}${pts.slice(hidden).join('')}</div>`;
+    return `<div class="hearts is-capped${n > 0 && n <= Math.max(2, Math.ceil(max / 4)) ? ' is-low' : ''}" style="--hn:${C + 2}" title="${tip2}" aria-label="${tip2}">${overKill(o.over)}${hidden ? `<b class="hp-more${hidThreat ? ' is-threat' : ''}">(+${hidden})</b>` : ''}${pts.slice(hidden).join('')}</div>`;
   }
   // one heart = one HP (user, v120; it was 2 HP per heart with halves)
   if (o.board) { // v127 (user): shields sit on top of the row right after the current HP, covering the empty hearts first; past the max they keep adding hearts
@@ -3169,8 +3175,10 @@ function hearts(hp, max, o = {}) {
   const low = n > 0 && n <= Math.max(2, Math.ceil(max / 4));
   const tip = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.burn ? `, ${o.burn} will burn away` : ''}${o.poison ? `, ${o.poison} to the gas` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
   const all = o.board ? Math.max(max, n + sh) : max + sh, width = all <= 10 ? all + (sh ? 0.3 : 0) : Math.ceil(all / Math.ceil(all / 10)); // rows of 10 at most, evenly split // in hearts, so the row can size its hearts to fit the token
-  return `<div class="hearts${low ? ' is-low' : ''}${n === 0 ? ' is-zero' : ''}${o.threat ? ' is-threat' : ''}" style="--hn:${Math.max(3, width).toFixed(1)}" title="${tip}" aria-label="${tip}">${out}</div>`;
+  return `<div class="hearts${low ? ' is-low' : ''}${n === 0 ? ' is-zero' : ''}${o.threat ? ' is-threat' : ''}" style="--hn:${Math.max(3, width).toFixed(1)}" title="${tip}${o.over ? `, dies with ${o.over} to spare` : ''}" aria-label="${tip}">${overKill(o.over)}${out}</div>`;
 }
+// v135 (user): a hit that kills shows the damage past the last heart, as a red "-N" on the left of the row.
+function overKill(n) { return n > 0 ? `<b class="hp-over" title="${n} more damage than HP left">-${n}</b>` : ''; }
 
 // What the visible enemy intents will do to this hero: HP lost after shields, and shield used up.
 // The poison this hero will lose at the end of this turn: what's on them, the gas under them, and the visible
@@ -3203,7 +3211,7 @@ function incoming(h) {
   for (const c of livingHeroes().filter(x => x.charmed && !x.stunned && x.charmTarget === h.id && x.roll && !state.hidden.has(x.id))) { // a seduced ally about to hit
     const b = Math.min(sh, c.roll.value || 0); sh -= b; hp += (c.roll.value || 0) - b;
   }
-  return { hp: Math.min(hp, h.hp), shield: (h.shield || 0) - sh };
+  return { hp: Math.min(hp, h.hp), shield: (h.shield || 0) - sh, raw: hp };
 }
 
 function hpBar(hp, max) {
@@ -3420,7 +3428,7 @@ function heroHtml(h) {
   else if (canMove) { action = 'swap'; enabled = true; }
   else if (usingItem) { action = 'use'; enabled = true; }
   else if (rolling) { action = 'lock'; enabled = !!r && (!h.pawn || RULES.pawnsCanReroll); }
-  else if (assign) { action = 'tap'; enabled = targeting || canMoveNow(h); }
+  else if (assign) { action = 'tap'; enabled = targeting || canTapNow(h); }
   if (!enabled && !busy) { action = 'card'; enabled = true; } // nothing to do with this one: a tap opens their card
   return `
     <div class="${cls}" ${drag} data-unit="${h.id}" style="--nc:${(HEROES[h.hero] || {}).color || '#f3e7c8'};${stoneOff(h.id)}">
@@ -3428,7 +3436,7 @@ function heroHtml(h) {
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
         <div class="h-name">${h.nick || h.name}</div>
         ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}${h.undead ? undeadMark(h) : ''}${laeBuffed(h) ? '<i class="tk-lae" title="Next to Laedina: +2 to her skills">+2</i>' : ''}${h.tox ? `<i class="tk-tox" title="Poisoned: loses ${h.tox} every turn, plus the gas on their square">☠${h.tox}</i>` : ''}</div>`; })()}
-        ${(() => { const inc = incoming(h), px = toxNext(h); return hearts(h.hp, h.maxHp, { board: true, threat: inc.hp, poison: Math.min(Math.max(0, h.hp - inc.hp), px), shield: h.shield, shieldThreat: inc.shield, warded: (h.wards || []).length > 0 }); })()}
+        ${(() => { const inc = incoming(h), px = toxNext(h); return hearts(h.hp, h.maxHp, { board: true, threat: inc.hp, poison: Math.min(Math.max(0, h.hp - inc.hp), px), shield: h.shield, shieldThreat: inc.shield, warded: (h.wards || []).length > 0, over: Math.max(0, inc.raw + px - h.hp) }); })()}
         ${slabChips(h, false)}
         ${h.charmed ? '<div class="h-charm" title="Seduced: this turn the die works for the enemy. Back next turn.">♥ Seduced</div>' : ''}
         ${h.untargetable || h.stunned || h.rage || h.reflect || h.regen || (h.wards || []).length ? `<div class="h-foot">
@@ -3681,9 +3689,30 @@ function gearStripHtml(h) {
 // The party stands on a 3x3 grid: Frontline, Midline, Backline, 3 cells each. Every cell is always shown,
 // so you can see where a unit could move. Portrait size follows the party's width (cqw).
 // v134 Arena: no grid. Each side is a column of big slabs facing the other, with a VS between them.
+// v135: the slide-in plays once per fight. A re-render (every tap) used to restart it, so the fighters left and came back;
+// now later renders carry on from where the animation is (negative delay) and stop animating once it's done.
+let vsIn = { of: null, t0: 0 };
 function arenaSideHtml(foe) {
   const units = foe ? state.monsters.filter(m => m.hp > 0 || phasing(m)) : state.heroes.filter(h => !h.charmed && (!h.dead || phasing(h)));
-  return `<div class="vs-side ${foe ? 'is-them' : 'is-us'}" data-n="${units.length}">${units.map((u, i) => `<div class="vs-slot" style="--i:${i}">${foe ? monsterHtml(u) : heroHtml(u)}</div>`).join('')}</div>`;
+  if (vsIn.of !== state.arena) vsIn = { of: state.arena, t0: performance.now() };
+  const gone = (performance.now() - vsIn.t0) / 1000;
+  const anim = i => { const d = i * .12 - gone; return d < -.75 ? ' is-still' : `" style="--i:${i};animation-delay:${d.toFixed(3)}s`; };
+  return `<div class="vs-side ${foe ? 'is-them' : 'is-us'}" data-n="${units.length}">${units.map((u, i) => `<div class="vs-slot${anim(i)}">${arenaCard(foe ? monsterHtml(u) : heroHtml(u), u, foe)}</div>`).join('')}</div>`;
+}
+// v135 (user: "enjoy the portraits more, like a fighter game"): in the Arena the slab shows the full-body card art in a
+// tall panel (face kept in frame), not the little square portrait. Monsters without a card keep their pixel portrait.
+function arenaPicOf(u, foe) {
+  if (!foe) return u.card || (HEROES[u.hero] || {}).card || null;
+  const def = MONSTERS.find(x => x.name === u.kind || x.name === u.name);
+  if (def && def.fromHero) { const d = HEROES[def.fromHero]; return (d.cards && d.cards[1]) || d.card || null; }
+  return foeCardArt(u);
+}
+function arenaCard(html, u, foe) {
+  const pic = arenaPicOf(u, foe);
+  if (!pic) return html.replace('class="portrait ', 'class="portrait is-pixel ');
+  const m = pic.match(/^art\/heroes\/([^/]+)\/art\./), f = FACE_FOCUS[pic] || (m && FACE_FOCUS[m[1]]) || [.5, .25];
+  const y = Math.max(0, Math.min(1, (f[1] - .2) / .4)); // the panel shows ~60% of the card: the face sits a fifth of the way down
+  return html.replace(/<div class="portrait ([^"]*)"([^>]*)><img src="[^"]*" alt="">/, `<div class="portrait is-card $1"$2><img src="${art(pic)}" alt="" style="object-position:${Math.round(f[0] * 100)}% ${Math.round(y * 100)}%">`);
 }
 function partyHtml() {
   if (arenaVs()) return arenaSideHtml(false);
@@ -4769,7 +4798,28 @@ function drawAims() {
   svg.setAttribute('height', $app.scrollHeight);
   if (state.phase === 'formation' || state.phase === 'won' || state.phase === 'lost') { svg.innerHTML = ''; return; }
   const paths = [], zones = [];
-  for (const m of state.monsters) {
+  // v135 Arena: the sides face each other, so arrows leave the die sideways, step through the gap and come in at the face.
+  let lane = 0;
+  const sideStep = (a, b, foe) => {
+    const g = v => Math.round(v / 4) * 4;
+    const x1 = g((foe ? a.left : a.right) - box.left), y1 = g(a.top + a.height / 2 - box.top);
+    const x2 = g((foe ? b.right + 6 : b.left - 6) - box.left), y2 = g(b.top + Math.min(b.height * .14, 28) - box.top);
+    const xm = g((x1 + x2) / 2 + (lane++ % 3 - 1) * 6); // two arrows never share the same lane
+    return `M${x1},${y1} H${xm} V${y2} H${x2}`;
+  };
+  if (arenaVs()) {
+    for (const m of state.monsters) {
+      if (!aimVisible(m) || !(isFoeAttack(m.intent.roll) || foeAct(m.intent.roll).aims)) continue;
+      const from = document.querySelector(`[data-die="${m.id}"]`), area = !!aoeCells(m), tox = ['Poison', 'Gas'].includes(m.intent.roll.action);
+      const ids = hitsOf(m).length ? [...new Set(hitsOf(m).map(x => x.hero.id))] : [m.intent.targetId];
+      for (const id of ids) {
+        const to = document.querySelector(`[data-unit="${id}"] .portrait`); if (!from || !to) continue;
+        const cls = tox ? 'is-tox' : area ? 'is-aoe' : m.intent.roll.action === 'Seduce' ? 'is-seduce' : '';
+        paths.push(`<path${cls ? ` class="${cls}"` : ''} d="${sideStep(from.getBoundingClientRect(), to.getBoundingClientRect(), true)}" />`);
+      }
+    }
+  }
+  for (const m of arenaVs() ? [] : state.monsters) {
     if (!aimVisible(m)) continue;
     // Area attacks (user, v98): a yellow arrow and a yellow box over every square they hit
     const cells = aoeCells(m);
@@ -5161,10 +5211,10 @@ function fieldBarHtml() {
   else if (state.phase === 'rolling') main = `<button class="btn" data-action="reroll" ${state.rerolls ? '' : 'disabled'}>${icon('die')}${rr}</button>${done(true)}`;
   else if (state.phase === 'assign') {
     const h = hero(state.selected), left = livingHeroes().filter(usable).length;
-    main = `<button class="btn ${state.moving ? 'is-on' : ''}" data-action="move" ${h && canMoveNow(h) ? '' : 'disabled'}>${icon('boot')}Move</button>
+    main = `${arenaVs() ? '' : `<button class="btn ${state.moving ? 'is-on' : ''}" data-action="move" ${h && canMoveNow(h) ? '' : 'disabled'}>${icon('boot')}Move</button>`}
       <button class="btn" data-action="undo" ${h || state.undo.length ? '' : 'disabled'}>↶ Undo</button>
       <button class="btn primary ${left ? '' : 'is-pulse'}" data-action="end">${icon('swords')}End turn</button>`;
-  } else main = `<button class="btn" disabled>${icon('boot')}Move</button><button class="btn" disabled>↶ Undo</button><button class="btn primary" disabled>${icon('swords')}End turn</button>`;
+  } else main = `${arenaVs() ? '' : `<button class="btn" disabled>${icon('boot')}Move</button>`}<button class="btn" disabled>↶ Undo</button><button class="btn primary" disabled>${icon('swords')}End turn</button>`;
   return `${corner}<div class="btns fbar">${main}</div>`;
 }
 

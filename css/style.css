@@ -1,3 +1,8 @@
+/* v135 (user: "the 2s and 5s look like 8s or a reversed S"): Pixelify Sans keeps every glyph except 2 and 5, which are
+   redrawn as classic 5x7 pixel digits (made by fontTools from the font's own metrics, all three weights). */
+@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-weight: 400; font-display: swap; unicode-range: U+0032, U+0035; src: url(data:font/woff2;base64,d09GMgABAAAAAAKQAA8AAAAABagAAAI4AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQuADwRCAqBDIEUATYCJAMKCwgABCAFhEYHIAwHG6AEIB4Hznkr4LzmhMjg/wiVnIf6/V7P7n35EyKVlFiVFYKwyJJcHZFkoQDIg1ComvGt7b1vvzZ77unexnMHTyK633Q+UrtGQqWTEn1xJRfr70/1bEsw53kYpYjsBRqg1aFrAFXwg/V8LLCxLVYsaG0npI0xRPlO7SnN6qwCncYpImvWbR1BQAO1AgKdZihxQdBiR3aiBgXgadDk9LiqjXyb53HRRInv5vsnbEjpHH8h/JivX679H6PciMlAQHzOt5jELYR2gWEE47hO7BeQQCrIiLhKvgWJgmFugWEes4CWRkgyr5XRnPqtfhGAELXqAwW0kJgLLASgAYQYN6yQnuiOLmV3MqfTqh6dOm3uye6IxHqyTOl0Att17c6WrVe/WzD468vrb82RSSY5ULuC6a6j6S1PLG0fxX8aCAR57vaD7X1L/rWXMga/JzYX8GfJTy2pf7MnTwAtCYLnjfMdgDFfIoiTyb/Zk5vMzBAU4xAQZF2nk9yi6cBTXAgj3iH1+grFMn/QmBMj0GYk1kDLrNgm9Focp0VBd7z1omyzV9MZ3lhEPAGiOlo62qgjAobaI3rFKEScN9ShexobtceikzCPELXCgQQ6C+KV+BzIYJtoauKJkMDxoOGRTtXEyqMz6FWzKV1ftHygYw4wPIfinqWtoaV+PbVj144N0wLmmlGnga/dC7z1BGOxiXQaqvVI2vV+pPvZHllEBmRrsIkUDToLr2nXpi2n2MdlbiJVn5mv+DLqqYfNJQA=) format('woff2'); }
+@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-weight: 600; font-display: swap; unicode-range: U+0032, U+0035; src: url(data:font/woff2;base64,d09GMgABAAAAAAKoAA8AAAAABdAAAAJRAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQqADwRCAqBDIEUATYCJAMKCwgABCAFhHQHIAwHG8oEAB4FbssDJzNXM8QKIpPOI7YeIYJoDZ29+yAoIFQEKha4QEohK8XGVqhWNcLE9q/2++198+TIRdTsme0teAqESBRvDKUSOtMh/vF2b5tghhFHeaJxxANdAUX8D27J9VsCdVRCkSb0vPY9YM8P+O4FmmBAA5nNAp3OBjbREdE0T4oOdwtJORrvsNgvUKtLBbbvz61BRAFlCdDwjKji25Y675ANeeVzULT5tCVImukFXrW3xG/BP2KCx3+OE/gGfF57v/9/TX6iHwiIlSb6+IVQLdCOoYvveqQSgyQgejoBSMho5xdoFzAGVCqEZEF7leBt6qslACGq1AQyqETCHLAEQAEIsbXfiqlLg1pmG1IfdVZtyc8bUn1oHA19SLYj333fu76v7Ud/3do/3Kur9b3fi7bI+vJ+s74DszUaOSUX69mclF+i6tVAIDi4T9tvpVdvIv58DX8rsQnwr+/p1VrdpHy6AyolENytk17Q+m9gyE6j2f12iO9gyLowEPCo3hdZjBp8JYYw5RWSRn8g2/R3XOigQkcaoNJEpqDRShBpJh64Fpn8CIL6/PYjj/2rdzhc15BGoSJciyYtmnFrVBJuieaKxKSRXeNWHbMJ3BLk0ElOEW7YOaJyIIGroiLEJfRo1EihIapzJxqcclgaSTQyCbnSuCpVf331juxVINaeEQ7TmRUSxTnTMdSsQRPnvRYsuj0ejc1pmng9stFHgsZRHXGsNM/4jfyGwimkcRGhgaAxNXAgRaNFE+bOPW7IpvGevh9Jld9gwfBnysePxWs=) format('woff2'); }
+@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-weight: 700; font-display: swap; unicode-range: U+0032, U+0035; src: url(data:font/woff2;base64,d09GMgABAAAAAAKUAA8AAAAABYwAAAI6AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQqADwRCAqBDIEUATYCJAMKCwgABCAFhC4HIAwHG4QECB4FbssDD+EULqMytIo54bsZz1NjtPd391SSCRJFp1OaNzzTaKKhkJluGrJ40sSFcpX1+/b73f2Ot39ITxpinkT0mc0OoqHRiYRqVjKdUskvieafP5fONpvA9nBKE4kKjrvDAio7oAl+oAtO4Ght0IP/bqWJ5hSTJE/yJdnLefcqGLVEIY5PTS+joEHvgGDUbjVSDK3y8gGHqMazoZWj5UeWbqDcAfccJT+1+RfICPjT8Y/hQZvOev9/G+qDrINAvpQfsCYtYlgwT2BJ6qplswCKQFp5ByiomJcWzMvYCwY1UZRl79jT9A99AhDp3RSoYBAF+8AhAA0QWZpXirFMGG2oiYxnTButnRMVqfGwjomM1bEetNP9tYXtaDv9eXbnYGd/e2Hnb6eTOdtZ+PTuYQPnqFgZn7gJVsz0kwQfDUAQrpy8uVM1sDOcrtvAX5VagH8Djy8G+05Ryi2EQQWE93rlByIMNhCCXkBxXLbsPwSqJQKErRp1TVraCJ7BCGLBCxTD3kN1zC80W6mEAQtpg0EbmaYnHUnICON5aLbdPzEuErtAHBYb07Rp0aaVZpnNoJnnOGfwOUwXNEsOhCTNPBJxGY4wzagTzBYhkqaG74PFpD7NmlkczHbiUJMjkUAzQ4FuYOeaxXjjtLVHLR8T8R1r1aSl6fSbNefNk/rXleI0pvHvVejGVQYiOSIhjXJCzfCHnE86QhwxJjWRHL4mEWJpNmfKtDXGJ4Vpga0/16b3Vfr1R+0+AAAA) format('woff2'); }
 /* LadianDice — look. Dark fantasy pixel-art style: a dungeon wall with torches behind the monsters,
    a wooden table for the party, a painted arena as the dice tray, gold-framed panels with corner studs.
    Scenes, sprites and textures are drawn in code (js/look.js); portraits come from art/. */
@@ -3700,3 +3705,63 @@ body.look-field.fight-on.tray-low:not(.arena-vs) .field > .party { position: rel
 body.look-field.fight-on.tray-low:not(.arena-vs) .side-hero { top: calc(-1 * var(--rise, min(300px, 36dvh))) !important; overflow: visible;
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 92%, transparent 100%) !important;
           mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 92%, transparent 100%) !important; }
+/* v135: arena fighters slide in once; later renders don't replay it */
+body.arena-vs .vs-slot.is-still { animation: none; }
+/* ===== v135 Arena fight, fighter-game style (user): the fighters take the screen, tall card art, the dice roll on the floor
+   (no framed box left behind once they fly to the fighters). 2v2: art and die side by side; 1v1: die under the art. ===== */
+body.look-field.fight-on.arena-vs .board, body.look-field.fight-on.tray-low.arena-vs .board { grid-template-rows: minmax(0, 1fr) clamp(120px, 19dvh, 190px) auto !important; row-gap: 4px; }
+body.arena-vs .tray-box { border: 0 !important; background: radial-gradient(ellipse at 50% 60%, #0008, #0000 70%) !important; box-shadow: none !important; }
+body.arena-vs .vs-side { padding-top: 30px; gap: 8px; justify-content: stretch; }
+body.look-field.arena-vs .vs-side .vs-slot, body.look-field.arena-vs .board .vs-side[data-n="2"] .vs-slot { height: auto !important; max-height: none !important; flex: 1 1 0; min-height: 0; }
+body.look-field.arena-vs .vs-side .vs-slot :is(.h-body, .monster) { display: flex !important; flex-direction: column; align-items: stretch !important; justify-content: flex-start !important; gap: 4px !important; padding: 4px 5px 6px !important; }
+body.look-field.arena-vs .vs-side .vs-slot .monster { width: 100%; height: 100%; }
+body.look-field.arena-vs .vs-side .vs-slot :is(.h-name, .tk-name) { flex: 0 0 auto; font-size: clamp(13px, 4.6vw, 22px) !important; text-align: center; }
+body.look-field.arena-vs .vs-side .vs-slot .pf-wrap { flex: 1 1 0; min-height: 0; width: 100% !important; height: auto !important; display: flex !important; flex-direction: row; align-items: center; gap: 5px !important;
+  position: relative !important; transform: none !important; margin: 0 !important; }
+body.look-field.arena-vs .vs-side .vs-slot .pf-wrap .portrait { flex: 1 1 0; align-self: stretch; width: auto !important; height: auto !important; min-width: 0; aspect-ratio: auto !important; position: relative !important; inset: auto !important;
+  transform: none !important; margin: 0 !important; border-radius: 4px; overflow: hidden; }
+body.look-field.arena-vs .vs-side .vs-slot .pf-wrap .portrait img { width: 100% !important; height: 100% !important; object-fit: cover; position: absolute; inset: 0; }
+body.look-field.arena-vs .vs-side .vs-slot .pf-wrap .portrait.is-pixel img { image-rendering: pixelated; object-position: 50% 30%; }
+body.look-field.arena-vs .vs-side .vs-slot .pf-wrap .die.badge { flex: 0 0 auto; width: clamp(40px, 36%, 72px) !important; height: auto !important; aspect-ratio: 1; position: relative !important; inset: auto !important; transform: none !important; margin: 0 !important; }
+body.look-field.arena-vs .board .vs-side[data-n="1"] .vs-slot .pf-wrap { flex-direction: column; }
+body.look-field.arena-vs .board .vs-side[data-n="1"] .vs-slot .pf-wrap .portrait { align-self: stretch; }
+body.look-field.arena-vs .board .vs-side[data-n="1"] .vs-slot .pf-wrap .die.badge { width: clamp(48px, 46%, 86px) !important; }
+body.look-field.arena-vs .vs-side .vs-slot .hearts { flex: 0 0 auto; justify-content: center; --hs: clamp(8px, calc(88cqw / max(6, var(--hn, 5))), 18px) !important; }
+body.look-field.arena-vs .board .vs-side.is-them[data-n="2"] .vs-slot .pf-wrap { flex-direction: row-reverse; } /* dice face the middle */
+/* ===== v135 Arena select, fighter-game style (user): picks stand tall on the stage (2v2 = two panels a side), the strip
+   under shows the browsed fighter's dice, then Characters and Items. ===== */
+.as-in { gap: 6px; }
+.as-title { font-size: clamp(26px, 8.4vw, 44px); }
+.as-stage { height: clamp(220px, 44dvh, 440px); grid-template-columns: 1fr 1fr; gap: 14px; }
+.as-side { display: flex; gap: 5px; min-width: 0; }
+.as-side .as-big { flex: 1 1 0; min-width: 0; padding: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; border-color: #4a8ad8; }
+.as-side.is-cpu .as-big { border-color: #c8443a; }
+.as-big.is-empty { display: grid; place-items: center; border-style: dashed; border-color: #3b4560 !important; background: #0d1018aa; }
+.as-big.is-empty span { font: 400 54px/1 'Jacquard 24', monospace; color: #3b4560; }
+.as-big.is-preview { border-style: dashed; }
+.as-big.is-preview .as-pic img { filter: brightness(.75) saturate(.8); }
+.as-big.is-preview .as-cap small { animation: as-blink 1s ease-in-out infinite alternate; }
+@keyframes as-blink { from { opacity: .45; } to { opacity: 1; } }
+.as-side.is-cpu .as-pic img { transform: scaleX(-1); }
+.as-big.is-swap .as-pic { animation: as-swap-l .45s cubic-bezier(.2, .9, .3, 1); } .as-side.is-cpu .as-big.is-swap .as-pic { animation-name: as-swap-r; }
+.as-big.is-swap .as-cap { animation: as-cap .45s ease-out; }
+.as-side[data-n="2"] .as-cap { padding: 22px 5px 5px; } .as-side[data-n="2"] .as-cap b { font-size: clamp(12px, 3.6vw, 18px); }
+.as-side[data-n="3"] .as-cap b { font-size: clamp(10px, 3vw, 15px); }
+.as-vs { top: 50%; }
+.as-info { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 8px; border: 2px solid #2a3044; border-radius: 6px; background: #0d1018d8; }
+.as-info .as-face .portrait { --pf: 42px; width: 42px; height: 42px; }
+.as-who { min-width: 0; } .as-who b { font: 700 15px/1.1 'Pixelify Sans', monospace; color: #fff; } .as-who span { margin-left: 6px; font: 500 11px/1 'Pixelify Sans', monospace; color: #c9b98f; }
+.as-who .as-dice { margin-top: 3px; }
+.as-lab { font: 400 20px/1 'Jacquard 24', 'Pixelify Sans', monospace; color: #ffd36a; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 2px 0 #6b3d08; }
+.as-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+.as-items { display: flex; flex-wrap: wrap; gap: 6px; min-height: 34px; align-items: center; padding: 4px 6px; border: 2px solid #2a3044; border-radius: 6px; background: #0d1018d0; }
+.as-item { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px 3px 4px; border: 2px solid var(--rar); border-radius: 4px; background: #05040a; font: 600 11px/1 'Pixelify Sans', monospace; color: #eee4c8; }
+.as-item svg, .as-item .ic { width: 18px; height: 18px; color: var(--rar); }
+.as-noitem { font: 500 11px/1 'Pixelify Sans', monospace; color: #8d8470; }
+.as-title { white-space: nowrap; font-size: clamp(22px, 7.6vw, 44px); }
+.as-big.is-pixel .as-pic, body.look-field.arena-vs .vs-side .vs-slot .pf-wrap .portrait.is-pixel { background: radial-gradient(circle at 50% 40%, #3a3326, #14110c 75%); }
+.as-big.is-pixel .as-pic img, body.look-field.arena-vs .vs-side .vs-slot .pf-wrap .portrait.is-pixel img { object-fit: contain !important; object-position: 50% 30% !important; image-rendering: pixelated; }
+/* v135 overkill: the damage past the last heart */
+.hearts .hp-over { flex: none; align-self: center; margin-right: 2px; padding: 1px 3px; font: 700 clamp(9px, calc(var(--hs, 12px) * .95), 15px)/1 'Pixelify Sans', monospace; color: #fff;
+  background: #c8261c; border: 1px solid #000; box-shadow: 1px 1px 0 #000; text-shadow: 1px 1px 0 #000; animation: hp-over 1s ease-in-out infinite alternate; }
+@keyframes hp-over { from { filter: brightness(.85); } to { filter: brightness(1.25); } }
