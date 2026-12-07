@@ -73,16 +73,16 @@ function heroSym(sd) {
       if (f === 'tentacle') return 'tentacle';
       if (f.startsWith('spear')) return 'spear';
       if (f.startsWith('charge')) return 'charge';
-      if (f.startsWith('evil')) return 'evil';
+      if (f.startsWith('evil') || t.includes('evil')) return t.includes('ranged') ? 'evilorb' : 'evil'; // v133: ranged evil = pentagram, melee evil = palm
       if (f.startsWith('water')) return 'water';
       if (f.startsWith('fire')) return 'fire';          // Fire N and Firebolt N: the fire spell
       if (f.startsWith('grab')) return 'grab';
       if (sd.heavy) return 'hammer';
-      if (t.includes('fire') && !t.includes('ranged')) return 'firefist'; // melee fire: no standard yet
-      if (t.includes('evil') && t.includes('ranged')) return 'evilorb';   // ranged evil: no standard yet
+      if (t.includes('fire') && !t.includes('ranged')) return 'firefist'; // v133 standard melee fire: sword + flame
       return t.includes('ranged') ? 'bow' : 'sword';
     case 'Colossus': return 'hammer';
-    case 'Shield': return t.includes('fire') ? 'fireshield' : 'shield';
+    case 'Shield': return t.includes('fire') ? 'fireshield' : t.includes('water') ? 'watershield' : 'shield';
+    case 'Aegis': return 'aegis';
     case 'ThickSkin': return 'thickskin';
     case 'Heal': return 'heal';
     case 'DivineHeal': return 'divineheal';

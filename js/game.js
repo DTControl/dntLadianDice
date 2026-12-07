@@ -988,7 +988,7 @@ function setupFight() {
   // Dead stay dead and leave the board. The living heal to full between fights.
   buryDead();
   state.hidden = new Set();
-  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.rage = false; h.reflect = 0; h.regen = 0; h.seduce = 0; h.charmed = false; h.stun = 0; h.stunned = false; h.silence = 0; }
+  for (const h of state.heroes) { h.roll = null; h.shield = 0; h.used = false; h.locked = false; h.untargetable = false; h.wards = []; h.counters = []; h.aegis = 0; h.double = null; h.rage = false; h.reflect = 0; h.regen = 0; h.seduce = 0; h.charmed = false; h.stun = 0; h.stunned = false; h.silence = 0; }
 
   const type = { fight: 'Fight', mid: 'Mid boss', boss: 'Boss' }[state.fightKind];
   const shown = type && state.previews && state.previews[type] && state.previews.key === `${state.act}:${state.step}` ? state.previews[type] : null;
@@ -1112,6 +1112,30 @@ function miniBoard(rows, cells, cap, foe) {
   return `<figure class="rb${foe ? ' is-foe' : ''}"><div class="rb-grid">${rows.map(r => `<div class="rb-row"><i class="rb-lab">${r}</i>${[0, 1, 2].map(c => { const x = cells[`${r}:${c}`] || {};
     return `<span class="rb-cell ${x.cls || ''}">${face(x.who)}${x.hp ? `<b class="rb-hp">${x.hp}♥</b>` : ''}${x.mark ? `<em class="rb-mark">${x.mark}</em>` : ''}</span>`; }).join('')}</div>`).join('')}</div>${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
 }
+// v133 (user): what Boost, Empower, Heal, Shield, Aegis do, the element shields and x2, each with its standard face.
+function ruSupportHtml() {
+  const row = (side, name, text) => { const sd = parseSide(side); return `<div class="ru-sup">${faceHtml(sd, 'mini', '', 'base')}<div><b>${name}</b><span>${text}</span></div></div>`; };
+  return `<p>Support sides don't hit. They make someone else's turn better. All of them last until your next turn, unless it says otherwise.</p>
+    ${row('Heal 2', 'Heal N', 'Give back N lost HP to anyone. It can\'t go over their max, and it can\'t bring back the dead.')}
+    ${row('Shield 2', 'Shield N', 'Like N extra HP for one turn. Hits eat the shield first (the grey hearts). Whatever is left falls off when your next turn starts.')}
+    ${row('Aegis 1', 'Aegis N', 'Blocks the next N <b>whole attacks</b> on that unit this turn, no matter how big. Not a dodge: effects like Burn, poison or stun still land, only the damage is stopped.')}
+    ${row('Fire Shield 2', 'Fire Shield N', 'A shield of N, plus: immune to Fire attacks this turn, and <b>whoever attacks them starts burning</b> (+1 Burn per hit). A double attack burns them twice.')}
+    ${row('Water Shield 2', 'Water Shield N', 'A shield of N, plus: immune to Water attacks this turn, and whoever attacks them is <b>Soaked</b>: their next attack deals 1 less.')}
+    ${row('Empower 1', 'Empower +N', '+N damage on an ally\'s unused <b>attack</b> die.')}
+    ${row('Assist 4', 'Assist +N', 'Empower for <b>another</b> ally only (Baltus).')}
+    ${row('Boost 2', 'Boost +N', '+N on an ally\'s unused attack, <b>shield or heal</b> die. Wider than Empower.')}
+    <div class="ru-sup"><div class="die mini face ru-x2"><img src="${art(faceArt(parseSide('Damage 2 +Fire'), 'akuma'))}" alt=""><i class="x2-tag">x2</i></div><div><b>x2 on a die</b><span>When a red <b>x2</b> sits on top of a die, that die <b>activates twice in a row</b> instead of once: two hits, two heals, two shields. Akuma's Rage puts it on his next die.</span></div></div>`;
+}
+function ruOverlayHtml() {
+  const demo = (fx, chip, name, text) => `<div class="ru-sup"><div class="ru-ovdemo">${portraitHtml({ hero: 'akuma' })}${fx}${chip ? `<i class="st-chip ${chip[0]}">${chip[1]}</i>` : ''}</div><div><b>${name}</b><span>${text}</span></div></div>`;
+  return `<p>When an effect is on a unit, its stone shows it. Hold any unit for its full card.</p>
+    ${demo('<i class="st-fx fx-aegis"></i>', ['c-aegis', '◎1'], 'Aegis bubble', 'A pale blue bubble around the stone. The number is how many whole attacks it still blocks this turn.')}
+    ${demo('<i class="st-fx fx-fshield"><b></b><b></b><b></b><b></b></i>', ['c-fireshield', 'F.Shield'], 'Fire Shield', 'An orange rim with flames licking up the sides. Fire can\'t hurt them, and attackers catch fire.')}
+    ${demo('<i class="st-fx fx-wshield"><b></b><b></b></i>', ['c-watershield', 'W.Shield'], 'Water Shield', 'A blue rim with ripples washing outward. Water can\'t hurt them, and attackers get soaked.')}
+    ${demo('<i class="st-fx fx-burn"><b></b><b></b><b></b></i>', ['c-burn', '🔥-2'], 'Burning', 'Embers rise off the stone. The chip says how much HP it loses when you end the turn, and those hearts glow orange.')}
+    ${demo('<i class="st-fx fx-poison"><b></b><b></b><b></b></i>', ['c-poison', '☠2'], 'Poisoned', 'A green haze and bubbles. It loses that much at the end of the turn, the green hearts.')}
+    ${demo('', ['c-x2', 'x2 next'], 'x2 coming', 'Rage was used: next turn this unit\'s die gets the x2 and works twice.')}`;
+}
 function rulesHtml() {
   if (!state.rules) return '';
   const P = ['front', 'mid', 'back'];
@@ -1138,6 +1162,8 @@ function rulesHtml() {
       ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'front:2': { who: 'gideon', cls: 'is-tox', mark: '☠3' } }, 'Poison 3 lands on Gideon: 3 a turn on him, and the square deals 3 to whoever stands on it.')}`)}
     ${sec('X', 'Moving', kwChips(['X']), `<p>Anyone can move, unless they're <b>Rooted</b>. In a fight a unit moves <b>one square</b>: up, down, left or right (swapping with whoever is there), once a turn. Do it before the roll by dragging, or after the roll by skipping its die. Before a fight, place your team freely on the Team screen. Just remember: whoever has nobody in front can get hit by Melee.</p>`)}
     ${sec('dice', 'Dice standard', '', ruDiceHtml())}
+    ${sec('support', 'Support dice', '', ruSupportHtml())}
+    ${sec('overlays', 'Overlays on the tokens', '', ruOverlayHtml())}
     <button class="btn primary ru-done" data-action="closeRules">Got it</button>
   </div></div>`;
 }
@@ -1239,7 +1265,7 @@ function hitsOf(m) {
   if (!roll || !isFoeAttack(roll) || m.confused || m.stunned || willFlee(m) || m.intent.noCover) return [];
   const t = meleeVictim(m, hero(m.intent.targetId)), fa0 = foeAct(roll);
   if (t && t.untargetable && !(fa0.area || fa0.row || fa0.all)) return []; // untargetable dodges a single hit; an area just skips them
-  const dmg = roll.value + rallyFor(m);
+  const dmg = Math.max(0, roll.value + rallyFor(m) - (m.soaked || 0));
   const el = foeAct(roll).element || m.element;
   const fa = foeAct(roll), open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
   const who = fa.row ? open.filter(h => h.row === (m.intent.row || (t ? t.row : 'front')))
@@ -1389,14 +1415,14 @@ function startTurn() {
   state.rerolls = REROLLS_PER_TURN;
   state.pawnsRolled = false;
   state.selected = null; state.moving = null;
-  for (const h of state.heroes) { h.locked = false; h.used = false; h.moved = false; h.roll = null; h.shield = 0; h.untargetable = false; h.wards = []; }
+  for (const h of state.heroes) { h.locked = false; h.used = false; h.moved = false; h.roll = null; h.shield = 0; h.untargetable = false; h.wards = []; h.counters = []; h.aegis = 0; h.double = h.double === 'armed' ? 'ready' : null; } // x2: armed by Rage this turn, ready next turn, gone after
   for (const h of livingHeroes().filter(x => x.regen > 0)) { // Regen: heal, then it drops by 1
     const healed = Math.min(h.regen, h.maxHp - h.hp);
     h.hp += healed; state.heals[h.id] = healed;
     if (healed) log(`${h.name} regenerates ${healed}.`);
     h.regen--;
   }
-  for (const m of state.monsters) { m.shield = 0; m.stunned = false; m.silenced = false; } // last turn's monster shields fall off, stuns wear off
+  for (const m of state.monsters) { m.shield = 0; m.stunned = false; m.silenced = false; if (m.soakUsed) { m.soaked = 0; m.soakUsed = false; } } // last turn's monster shields fall off, stuns wear off
   for (const h of state.heroes) { h.stunned = !!h.stun || h.silence > 0; h.stun = 0; if (h.silence > 0) h.silence--; } // stunned last turn (or silenced): no roll this turn
   returnAway(); state.charmSpots = {};
   for (const h of state.heroes) { h.charmed = !!h.seduce && !h.dead; h.seduce = 0; } // seduced last turn: on their side this turn
@@ -1833,9 +1859,9 @@ function tapHero(id) {
 function enrage(h) {
   if (state.anim) return;
   snapshot();
-  h.used = true; h.rage = true;
+  h.used = true; h.double = 'armed'; // v133 (user): Rage = his next die is used twice (x2)
   state.selected = null;
-  log(`${h.name} is enraged! Next attack: triple damage to a whole column.`);
+  log(`${h.name} is enraged! Next turn his die works twice (x2).`);
   if (!INSTANT) { Sfx.reveal && Sfx.reveal(true); }
   afterUse();
   if (!INSTANT) flash(h.id, 'is-raging');
@@ -1893,6 +1919,12 @@ function willFlee(m) {
 }
 
 // Burn: each turn the monster takes its Burn as damage, before it attacks.
+// Fire Shield / Water Shield hit back: Fire = 1 Burn, Water = Soaked (their next attack deals 1 less). Claude's Water choice.
+function foeCounter(m, el) {
+  if (!m || m.hp <= 0) return;
+  if (el === 'Fire') { m.burn = (m.burn || 0) + 1; log(`${m.label} ${m.name} touched a Fire Shield and starts burning (${m.burn}).`); if (!INSTANT) flash(m.id, 'is-burning'); }
+  if (el === 'Water') { m.soaked = (m.soaked || 0) + 1; log(`${m.label} ${m.name} is soaked by a Water Shield: -${m.soaked} on its next attack.`); }
+}
 function burnOne(m) {
   m.hp = Math.max(0, m.hp - m.burn);
   state.hits = { [m.id]: m.burn };
@@ -2073,7 +2105,8 @@ function hitMonster(mid, viaLane) {
   if (h.roll.action === 'Move') return pickFoeToMove(h, m);
   if (h.roll.action !== 'Damage' && h.roll.action !== 'Colossus' && h.roll.action !== 'Stun') return;
   snapshot();
-  const rage = h.rage;
+  const rage = h.rage, times = h.double === 'ready' ? 2 : 1; // v133: x2 = the die activates twice in a row
+  if (times > 1) h.double = null;
   const dmg = h.roll.value * (rage ? 3 : 1);
   const el = elementOf(h.roll);
   const column = sideTags(h.roll).includes('column');
@@ -2082,11 +2115,12 @@ function hitMonster(mid, viaLane) {
   h.used = true; h.rage = false;
   const land = () => {
     state.hits = {};
-    for (const t of targets) {
+    for (let k = 0; k < times; k++) for (const t of targets) {
+      if (k && t.hp <= 0) continue;
       const blocked = Math.min(t.shield || 0, dmg);
       t.shield = (t.shield || 0) - blocked;
       t.hp = Math.max(0, t.hp - (dmg - blocked));
-      state.hits[t.id] = dmg - blocked;
+      state.hits[t.id] = (k ? state.hits[t.id] || 0 : 0) + dmg - blocked;
       if (blocked) log(`${t.label} ${t.name}'s shield blocks ${blocked}.`);
       if (el === 'Fire' && t.hp > 0) t.burn = (t.burn || 0) + 1;
       if (h.roll.action === 'Stun' && t.hp > 0) { t.stunned = true; log(`${t.label} ${t.name} is stunned and loses its turn.`); }
@@ -2323,7 +2357,8 @@ function useOnHero(targetId) {
   const t = hero(targetId);
   if (state.anim || !usable(h) || !t || t.dead) return;
   if (h.roll.action === 'Untargetable' && t !== h) { state.warn = `${h.name}'s shroud only covers ${h.name}.`; return render(); }
-  if (h.roll.action === 'Empower' && !empowerable(t, h)) { state.warn = 'Empower needs an ally with an unused attack die.'; return render(); }
+  if (h.roll.action === 'Empower' && h.roll.assist && t === h) { state.warn = 'Assist goes to another ally.'; return render(); }
+  if (h.roll.action === 'Empower' && !empowerable(t, h)) { state.warn = `${h.roll.assist ? 'Assist' : 'Empower'} needs an ally with an unused attack die.`; return render(); }
   if (h.roll.action === 'Boost' && !boostable(t, h)) { state.warn = 'Boost needs an ally with an unused attack, shield or heal die.'; return render(); }
   if (h.roll.action === 'Move') {
     if (t.charmed) { state.warn = `${t.name} is on their side this turn.`; return render(); }
@@ -2355,17 +2390,31 @@ function useOnHero(targetId) {
   applyOnHero(h, t);
 }
 function applyOnHero(h, t) {
-  const v = h.roll.value;
+  const v = h.roll.value, times = h.double === 'ready' ? 2 : 1; // v133: x2 = twice in a row
+  if (times > 1) { h.double = null; log(`x2: ${h.name}'s ${sideName(h.roll)} works twice.`); }
+  for (let k = 0; k < times; k++) applyOnce(h, t, v);
+  if (h.roll.action === 'Untargetable' || sideTags(h.roll).includes('untargetable')) {
+    t.untargetable = true;
+    log(`${t.name} can't be targeted this turn. Attacks on them are cancelled.`);
+  }
+  h.used = true;
+  afterUse();
+}
+function applyOnce(h, t, v) {
   if (h.roll.action === 'Shield') {
     t.shield += v;
     const el = elementOf(h.roll);
     if (el && !t.wards.includes(el)) t.wards = [...(t.wards || []), el];
-    log(`${h.name} shields ${t === h ? 'themself' : t.name} for ${v}${el ? ` and blocks all ${el} damage` : ''}.`);
+    if (el === 'Fire' || el === 'Water') t.counters = [...new Set([...(t.counters || []), el])];
+    log(`${h.name} gives ${t === h ? 'themself' : t.name} ${el ? `a ${el} Shield` : 'a shield'} of ${v}${el ? `: immune to ${el} this turn, and attackers get ${el === 'Fire' ? 'burned' : el === 'Water' ? 'soaked' : 'hit back'}` : ''}.`);
   } else if (h.roll.action === 'DivineHeal') {
     const healed = Math.min(v, t.maxHp - t.hp);
     t.hp += healed; t.regen = (t.regen || 0) + (h.roll.regen || 3);
     state.heals = { [t.id]: healed };
     log(`${h.name} calls down a Divine Heal on ${t === h ? 'himself' : t.name}: +${healed} and Regen ${t.regen}.`);
+  } else if (h.roll.action === 'Aegis') {
+    t.aegis = (t.aegis || 0) + v;
+    log(`${h.name} gives ${t === h ? 'themself' : t.name} Aegis ${t.aegis}: the next ${t.aegis > 1 ? t.aegis + ' attacks are' : 'attack is'} blocked completely this turn.`);
   } else if (h.roll.action === 'Empower') {
     t.roll = { ...t.roll, value: t.roll.value + v, text: `${t.roll.text || t.roll.value}+${v}` };
     log(`${h.name} empowers ${t.name}: their attack is now ${t.roll.value}.`);
@@ -2378,12 +2427,6 @@ function applyOnHero(h, t) {
     state.heals = { [t.id]: healed };
     log(`${h.name} heals ${t === h ? 'themself' : t.name} for ${healed}.`);
   }
-  if (h.roll.action === 'Untargetable' || sideTags(h.roll).includes('untargetable')) {
-    t.untargetable = true;
-    log(`${t.name} can't be targeted this turn. Attacks on them are cancelled.`);
-  }
-  h.used = true;
-  afterUse();
 }
 
 function cancelSelect() { state.selected = null; render(); }
@@ -2435,8 +2478,8 @@ function pickSide(n) {
     state.rewriteBy = null;
     snapshot();
     h.forced = n; h.roll = rollHero(h);
-    by.used = true;
-    log(`${by.name} rewrites fate: ${h.name}'s die is now ${sideName(h.roll)}.`);
+    by.used = true; by.untargetable = true; // v133 (user): Kichiro also vanishes from sight this turn
+    log(`${by.name} rewrites fate: ${h.name}'s die is now ${sideName(h.roll)}. ${by.name} can't be targeted this turn.`);
     if (!INSTANT) { flash(h.id, 'is-raging'); Sfx.reveal && Sfx.reveal(true); }
     return afterUse();
   }
@@ -2611,6 +2654,7 @@ async function endTurn() {
       (roll.action === 'Hammer' ? Sfx.hit : Sfx.claw)();
       for (const x of hits) mark(portraitOf(x.hero.id), CLAW);
     }
+    if (m.soaked) m.soakUsed = true; // the soak spends on this attack
     state.hits = {};
     for (let { hero: t, dmg: raw, pierce, el } of hits) {
       const cover = coverFor(t);
@@ -2619,9 +2663,18 @@ async function endTurn() {
         if (!INSTANT) { flash(t.id, 'is-covered'); flash(cover.id, 'is-cover'); fly(portraitOf(t.id), portraitOf(cover.id), art('art/dice/laedina/untargetable.png'), { size: 40 }); Sfx.block(); await pause(420); }
         t = cover;
       }
-      if (el && (t.wards || []).includes(el)) { // an element shield blocks it all
-        log(`${t.name}'s ${el} shield blocks ${m.label} ${m.name}'s ${el} attack.`);
+      const counter = (t.counters || []).filter(c => c !== el); // v133: Fire/Water Shield: whoever hits the holder gets that element back
+      for (const c of counter) foeCounter(m, c);
+      if (wardedVs(t, el)) { // an element shield (or Fireproof) blocks it all
+        log(`${t.name} is immune to ${el}: ${m.label} ${m.name}'s attack does nothing.`);
         if (!INSTANT) Sfx.block();
+        continue;
+      }
+      if ((t.aegis || 0) > 0 && raw > 0) { // v133 Aegis: the whole hit is blocked, effects still land
+        t.aegis--;
+        log(`${t.name}'s Aegis blocks ${m.label} ${m.name}'s attack completely.`);
+        if (!INSTANT) { Sfx.block(); flash(t.id, 'is-aegis-hit'); }
+        if (act.stun) { t.stun = 1; log(`${t.name} is stunned anyway: no roll next turn.`); }
         continue;
       }
       const blocked = pierce ? 0 : Math.min(t.shield, raw);
@@ -2630,10 +2683,10 @@ async function endTurn() {
       t.hp = Math.max(0, t.hp - dmg);
       state.hits[t.id] = dmg;
       log(`${m.label} ${m.name} ${act.verb.toLowerCase()} ${t.name} for ${dmg}${blocked ? ` (${blocked} blocked)` : pierce && t.shield ? ' (straight through the shield)' : ''}.`);
-      if (t.reflect > 0 && raw > 0) { // Retribution: the attacker takes the hit back
-        m.hp = Math.max(0, m.hp - raw);
-        state.hits[m.id] = raw;
-        log(`${t.name} reflects ${raw} back at ${m.label} ${m.name}.`);
+      if (t.reflect > 0 && raw > 0) { // Retribution (v133): the attacker takes DOUBLE the hit back
+        m.hp = Math.max(0, m.hp - raw * 2);
+        state.hits[m.id] = raw * 2;
+        log(`${t.name} reflects double, ${raw * 2}, back at ${m.label} ${m.name}.`);
         if (m.hp === 0) log(`${m.label} ${m.name} is down.`);
       }
       if (t.hp === 0) {
@@ -3108,13 +3161,16 @@ function toxNext(h) {
   }
   return tox + gas;
 }
+// v133: element immunity = an element shield this turn (Fire Shield, Water Shield) or Akuma's Fireproof passive.
+function wardedVs(h, el) { return !!el && (((h.wards || []).includes(el)) || (el === 'Fire' && ((HEROES[h.hero] || {}).passive || {}).id === 'fireproof')); }
 function incoming(h) {
   if (h.untargetable || h.dead || state.phase === 'enemy') return { hp: 0, shield: 0 }; // once you end the turn, the real hits play out
-  let sh = h.shield || 0, hp = 0;
+  let sh = h.shield || 0, hp = 0, ae = h.aegis || 0;
   for (const m of state.monsters) {
     if (!aimVisible(m)) continue;
     for (const x of hitsOf(m)) {
-      if (x.hero !== h || (x.el && (h.wards || []).includes(x.el))) continue;
+      if (x.hero !== h || wardedVs(h, x.el)) continue;
+      if (ae > 0 && x.dmg > 0) { ae--; continue; } // Aegis eats the whole hit
       const b = x.pierce ? 0 : Math.min(sh, x.dmg);
       sh -= b; hp += x.dmg - b;
     }
@@ -3270,7 +3326,8 @@ function dieBadge(h) {
   const pic = faceArt(r, dieStyleOf(h));
   const shown = pic && pic.match(/_(\d+)\.png$/), real = shown && Number(shown[1]) !== r.value ? `<b class="db-val">${r.value}</b>` : ''; // the face art tops out: the real number on top
   const buff = r.lae ? ' is-lae' : r.passive ? ' is-passive' : '';
-  if (pic) return `<div class="die badge face${reach}${bonus}${buff}" title="${tip}" data-die="${h.id}"><img src="${art(pic)}" alt="">${real}</div>`;
+  const x2 = h.double === 'ready' && !h.used ? '<i class="x2-tag">x2</i>' : ''; // v133 standard: x2 = this die activates twice
+  if (pic) return `<div class="die badge face${reach}${bonus}${buff}${x2 ? ' is-x2' : ''}" title="${tip}" data-die="${h.id}"><img src="${art(pic)}" alt="">${real}${x2}</div>`;
   return `<div class="die badge${reach}${bonus}" title="${tip}" data-die="${h.id}" style="background:${bonus ? '#d6a23f' : act.color};color:${act.ink}">${r.action === 'Blank' ? '–' : NO_NUMBER[r.action] || r.value}</div>`;
 }
 
@@ -3370,7 +3427,7 @@ function heroHtml(h) {
 const SIDE_HELP = {
   Untargetable: 'Self only: they can\'t be attacked this turn.',
   Recruit: 'A pawn from this pool joins (sometimes a special one).',
-  Rage: 'Tap twice: the next attack deals triple damage and hits the whole column, so the back row gets hit too.',
+  Rage: 'Tap twice: his NEXT die (next turn) gets x2 and is used twice in a row: two hits, two heals, two shields.',
   Damage: '',
 };
 
@@ -3404,6 +3461,7 @@ function sideName(sd) {
   if (sd.action === 'Colossus') return `Colossus ${sd.value}`;
   if (sd.action === 'Taunt') return 'Taunt';
   if (sd.action === 'Empower') return `Empower +${sd.value}`;
+  if (sd.action === 'Aegis') return `Aegis ${sd.value}`;
   const el = elementOf(sd);
   return `${(sd.tags || []).includes('ranged') ? 'Ranged ' : ''}${el ? el + ' ' : ''}${sd.action === 'Damage' && el === 'Fire' ? 'Punch' : sd.action} ${sd.value}`;
 }
@@ -3413,10 +3471,11 @@ function sideHelp(sd) {
   const tg = sd.tags || [];
   if (tg.includes('pull')) return `Hit any monster, even in the back row, for ${sd.value}. Then drag it into the front row: whoever stood there is shoved back.`;
   if (sd.recoil) return `Charge down a column: ${sd.value} damage to every enemy in it, and ${sd.recoil} to itself.`;
+  if (sd.face === 'chomp') return `Crocodile bite for ${sd.value}. Melee and Heavy: it must take the enemy with the most HP among those first in their column.`;
   if (sd.heavy) return `A heavy hammer blow for ${sd.value}. Melee and Heavy: it must take the enemy with the most HP among those first in their column.`;
   if (sd.face === 'tentacle') return `Pick a column: a tentacle slams down the whole lane, ${sd.value} damage to every monster in it.`;
   if (sd.action === 'Damage' && tg.includes('column')) return `Pick a column: a spear thrust through the whole lane, ${sd.value} damage to every monster in it.`;
-  if (sd.face === 'chomp') return `Crocodile bite: ${sd.value} damage to the first monster in any column.`;
+
   if (sd.action === 'Poison') return `Throw a poison vial at any monster. It's poisoned for ${sd.value} a turn wherever it goes, and that square deals ${sd.value} damage every turn to whoever stands on it, for the rest of the fight. Vials on the same square stack. Monsters may step out of the gas instead of attacking.`;
   if (sd.action === 'ThickSkin') return `Tap twice: he hardens up, shield ${sd.value} on himself.`;
   if (sd.action === 'Stun') return `Hit the first monster in any column for ${sd.value} and stun it: it loses its turn.`;
@@ -3431,19 +3490,22 @@ function sideHelp(sd) {
   if (sd.action === 'Operate') return 'Surgery, for good. Tap an ally whose die is rolled: that face is cut out of their die (it becomes a Blank). Then tap another ally with a rolled die: their rolled face is replaced by the cut one, for the rest of the run, and they can use it right now.';
   if (sd.action === 'Dodge') return 'Tap twice: he dodges. Attacks on him this turn are cancelled.';
   if (sd.action === 'Boost') return `Tap an ally with an unused attack, shield or heal die: +${sd.value} to it.`;
-  if (sd.action === 'Rewrite') return 'Tap an ally with an unused die, then pick any side of their die. Their die becomes that side.';
+  if (sd.action === 'Rewrite') return 'Tap an ally with an unused die, then pick any side of their die. Their die becomes that side. He also can\'t be targeted this turn.';
   if (sd.action === 'Untargetable') return SIDE_HELP.Untargetable;
   if (sd.action === 'Recruit') return SIDE_HELP.Recruit;
   if (sd.action === 'Damage') return `Hit a monster for ${sd.value}.${(sd.tags || []).includes('ranged') ? ' Any monster, back row included, but an ally has to stand in front of the attacker.' : ' Only the first monster in a column.'}`;
   if (sd.action === 'Rage') return SIDE_HELP.Rage;
   if (sd.action === 'DivineHeal') return `Heal someone for ${sd.value} and give them Regen ${sd.regen || 3}: they heal ${sd.regen || 3}, then ${(sd.regen || 3) - 1}, then ... at the start of the next turns.`;
   if (sd.action === 'Colossus') return `A hammer blow for ${sd.value}. Melee and Heavy: it must take the enemy with the most HP among those first in their column.`;
-  if (sd.action === 'Retribution') return 'Tap twice: for 2 turns, any damage he takes is dealt back to the attacker.';
+  if (sd.action === 'Retribution') return 'Tap twice: for 2 turns, any attacker takes DOUBLE the damage it deals him.';
   if (sd.action === 'Taunt') return 'Tap a monster in any row: it must attack him this turn.';
   if (sd.action === 'Confuse') return 'Tap a monster in any row: its next attack hits itself instead.';
+  if (sd.action === 'Empower' && sd.assist) return `Assist: tap ANOTHER ally with an unused attack die: +${sd.value} damage to it.`;
+  if (sd.action === 'Aegis') return `Give someone Aegis ${sd.value}: the next ${sd.value > 1 ? sd.value + ' attacks' : 'attack'} on them this turn ${sd.value > 1 ? 'are' : 'is'} blocked completely, however big. Effects like Burn, poison or stun still land.`;
   if (sd.action === 'Empower') return `Tap an ally with an unused attack die: +${sd.value} damage to it.`;
   if (sd.action === 'Damage' && elementOf(sd) && (sd.tags || []).includes('ranged')) return `A ${elementOf(sd)} magic attack: hit a monster for ${sd.value}. Ranged: works from any row and reaches the back row.`;
   if (sd.action === 'Damage' && elementOf(sd) === 'Fire') return `Hit a monster for ${sd.value}, and it Burns: +1 Burn per hit. Burn deals its number as damage every turn and stacks. Front row only, and only from the frontline.`;
+  if (sd.action === 'Shield' && (elementOf(sd) === 'Fire' || elementOf(sd) === 'Water')) return `${elementOf(sd)} Shield: give someone (or yourself) ${sd.value} shield. This turn they are immune to ${elementOf(sd)} attacks, and whoever attacks them gets ${elementOf(sd) === 'Fire' ? '1 Burn' : 'Soaked (-1 on its next attack)'}. A double attack triggers it twice.`;
   if (sd.action === 'Shield' && elementOf(sd)) return `Give someone ${sd.value} shield until your next turn. It also blocks all ${elementOf(sd)} damage.`;
   if (sd.action === 'Shield') return `Give someone ${sd.value} shield until your next turn.`;
   if (sd.action === 'Heal') return `Heal someone for ${sd.value}.`;
@@ -3707,12 +3769,13 @@ function controlsFor() {
         Heal: `Tap someone to heal them for ${h.roll.value}.`,
         Untargetable: `Tap ${h.name} again: monsters can't attack ${h.name} this turn.`,
         Recruit: `Tap ${h.name} again to recruit from ${h.roll.pool}.`,
-        Rage: `Tap ${h.name} again to Rage: next attack x3 on a whole column.`,
-        Empower: `Tap an ally with an attack die to give it +${h.roll.value}.`,
+        Rage: `Tap ${h.name} again to Rage: his next die is used twice (x2).`,
+        Aegis: `Tap someone: Aegis ${h.roll.value}, their next attack taken this turn is blocked completely.`,
+        Empower: `Tap ${h.roll.assist ? 'another' : 'an'} ally with an attack die to give it +${h.roll.value}.`,
         Confuse: 'Tap a monster: its next attack hits itself.',
         DivineHeal: `Tap someone: heal ${h.roll.value} and Regen ${h.roll.regen || 3}.`,
         Colossus: `${kwChips(heroKw(h.roll))} Tap the monster with the most HP among the first in each column: ${h.roll.value} damage.`,
-        Retribution: `Tap ${h.name} again: he reflects damage for 2 turns.`,
+        Retribution: `Tap ${h.name} again: for 2 turns attackers take double back.`,
         Taunt: `Tap a monster: it must attack ${h.name}.`,
         Blank: 'Blank die: nothing to use, but they can Move.',
       };
@@ -5079,7 +5142,7 @@ function stoneOff(id) { let k = 0; for (const c of String(id)) k = (k * 31 + c.c
 // left edge give the numbers.
 function slabStatus(u, foe) {
   const st = [];
-  if (u.burn > 0) st.push(['burn', `🔥${u.burn}`, `Burning: takes ${u.burn} damage every turn`]);
+  if (u.burn > 0) st.push(['burn', `🔥-${u.burn}`, `Burning: loses ${u.burn} HP when you end the turn, every turn (the orange hearts)`]);
   const tox = (u.tox || 0) + (foe ? zoneAt(u) : pzoneAt(u.row, u.pos));
   if (tox > 0) st.push(['poison', `☠${tox}`, `Poisoned: loses ${tox} at the end of the turn (${u.tox || 0} on them, the rest from the gas under them)`]);
   if (u.regen > 0) st.push(['regen', `✚${u.regen}`, `Regen: heals ${u.regen} next turn, then drops by 1`]);
@@ -5089,22 +5152,29 @@ function slabStatus(u, foe) {
   if (foe && foeHiding(u) && state.phase !== 'formation') st.push(['hide', 'Hidden', 'Hidden: cannot be picked this turn']);
   if (foe && willFlee(u) && state.phase !== 'formation') st.push(['poison', 'Flee', 'Steps out of the gas instead of attacking']);
   if (foe && cancelled(u)) st.push(['hide', 'X', 'Its attack is cancelled']);
-  if (!foe && u.rage) st.push(['rage', 'RAGE', 'Rage: next attack x3, hits the whole column']);
+  if (!foe && u.double === 'armed') st.push(['x2', 'x2 next', 'Rage: next turn his die is used twice']);
+  if (!foe && u.double === 'ready') st.push(['x2', 'x2', 'x2: this die is used twice in a row']);
+  if (!foe && u.aegis > 0) st.push(['aegis', `◎${u.aegis}`, `Aegis: the next ${u.aegis > 1 ? u.aegis + ' attacks are' : 'attack is'} blocked completely this turn`]);
+  if (!foe && (u.counters || []).includes('Fire')) st.push(['fireshield', 'F.Shield', 'Fire Shield: immune to Fire this turn, and attackers start burning']);
+  if (!foe && (u.counters || []).includes('Water')) st.push(['watershield', 'W.Shield', 'Water Shield: immune to Water this turn, and attackers get soaked (-1 on their next attack)']);
+  if (foe && u.soaked > 0) st.push(['watershield', `💧-${u.soaked}`, `Soaked: its next attack deals ${u.soaked} less`]);
   if (!foe && u.reflect) st.push(['shield', `⟲${u.reflect}`, `Retribution: reflects damage for ${u.reflect} more turn(s)`]);
-  if (!foe && (u.wards || []).length) st.push(['shield', u.wards.join(' '), `Blocks all ${u.wards.join(' and ')} damage`]);
+  const plainWards = (u.wards || []).filter(w => !(u.counters || []).includes(w));
+  if (!foe && plainWards.length) st.push(['shield', plainWards.join(' '), `Blocks all ${plainWards.join(' and ')} damage`]);
   if (!foe && u.untargetable) st.push(['hide', '⊘', "Can't be attacked this turn"]);
   return st;
 }
 function slabCls(u, foe) {
   if (fightLook() !== 'field' || state.screen !== 'battle') return '';
   const k = new Set(slabStatus(u, foe).map(x => x[0]));
-  return ['burn', 'poison', 'stun', 'regen'].filter(x => k.has(x)).map(x => 'st-' + x).join(' ');
+  return ['burn', 'poison', 'stun', 'regen', 'aegis', 'fireshield', 'watershield'].filter(x => k.has(x)).map(x => 'st-' + x).join(' ');
 }
 function slabChips(u, foe) {
   if (fightLook() !== 'field' || state.screen !== 'battle') return '';
   const st = slabStatus(u, foe);
   const fx = (st.some(x => x[0] === 'burn') ? '<i class="st-fx fx-burn"><b></b><b></b><b></b></i>' : '') + (st.some(x => x[0] === 'poison') ? '<i class="st-fx fx-poison"><b></b><b></b><b></b></i>' : '') + (st.some(x => x[0] === 'stun') ? '<i class="st-fx fx-stun"><b>✦</b><b>✦</b></i>' : '');
-  return fx + (st.length ? `<div class="st-chips">${st.map(([k, t, tip]) => `<i class="st-chip c-${k}" title="${escA(tip)}">${t}</i>`).join('')}</div>` : '');
+  const ov = (st.some(x => x[0] === 'aegis') ? '<i class="st-fx fx-aegis"></i>' : '') + (st.some(x => x[0] === 'fireshield') ? '<i class="st-fx fx-fshield"><b></b><b></b><b></b><b></b></i>' : '') + (st.some(x => x[0] === 'watershield') && !foe ? '<i class="st-fx fx-wshield"><b></b><b></b></i>' : '');
+  return fx + ov + (st.length ? `<div class="st-chips">${st.map(([k, t, tip]) => `<i class="st-chip c-${k}" title="${escA(tip)}">${t}</i>`).join('')}</div>` : '');
 }
 window.addEventListener('resize', () => { document.documentElement._rows = null; if (typeof fieldRows === 'function') fieldRows(); });
 

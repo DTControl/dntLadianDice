@@ -3462,3 +3462,50 @@ body.look-field.fight-on .eb-row:not(:has(.monster)) .eb-cell, body.look-field.f
 /* v132 (user): both grids stay a fixed 3x3; empty rows keep the full height */
 body.look-field.fight-on .eb-row:not(:has(.monster)) .eb-cell, body.look-field.fight-on .board .party .row-wrap:not(:has(.h-body)) .row > * { height: var(--cell-h, clamp(52px, calc((100dvh - 330px) / 6), 140px)); }
 body.look-field.fight-on :is(.eb-cell, .board .party .row > *) { transition: none; }
+
+/* ===== v133 (user): standard overlays on the tokens ===== */
+/* x2 on a die: it activates twice in a row */
+.die.badge { position: relative; }
+.x2-tag { position: absolute; right: -7px; top: -9px; z-index: 6; padding: 1px 4px 2px; font: 700 13px/1 'Pixelify Sans', monospace; font-style: normal; color: #fff36a;
+  background: #b0140c; border: 2px solid #000; box-shadow: 0 0 0 1px #fff36a, 0 2px 0 #000; text-shadow: 1px 1px 0 #000; transform: rotate(8deg); animation: x2-pulse .9s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes x2-pulse { from { transform: rotate(8deg) scale(1); } to { transform: rotate(8deg) scale(1.18); } }
+.die.badge.is-x2 { box-shadow: 0 0 0 2px #fff36a, 0 0 12px 3px #ff5a1acc !important; }
+body.look-field .st-chip.c-x2 { background: #b0140c; color: #fff36a; }
+body.look-field .st-chip.c-aegis { background: #3a6ad0; } body.look-field .st-chip.c-fireshield { background: #d0601a; } body.look-field .st-chip.c-watershield { background: #1a7ad0; }
+body.look-field .st-chip.c-burn { font-size: 12px; padding: 3px 4px; animation: burn-chip 1s ease-in-out infinite alternate; }
+@keyframes burn-chip { from { box-shadow: 0 0 0 1px #000, 0 2px 0 #000; } to { box-shadow: 0 0 0 1px #000, 0 2px 0 #000, 0 0 8px 2px #ff8a2a; } }
+/* Aegis: a bubble around the whole token */
+.st-fx.fx-aegis { inset: -6px; overflow: visible; border-radius: 14px; z-index: 5;
+  background: radial-gradient(120% 90% at 30% 20%, #ffffff40 0, #ffffff00 30%), radial-gradient(closest-side, #0000 70%, #8ac8ff44 92%, #d8f0ff99 100%);
+  box-shadow: 0 0 0 2px #cfe8ffcc, 0 0 12px 3px #6ab0ffaa, inset 0 0 14px #9ad0ff88; animation: aegis-hum 2.4s ease-in-out infinite; }
+@keyframes aegis-hum { 50% { box-shadow: 0 0 0 2px #ffffffee, 0 0 18px 5px #6ab0ffcc, inset 0 0 20px #9ad0ffaa; } }
+.is-aegis-hit .st-fx.fx-aegis, .is-aegis-hit { animation: aegis-hit .5s ease-out; }
+@keyframes aegis-hit { 0% { filter: brightness(2.2); } 100% { filter: none; } }
+/* Fire Shield: an orange rim and flame tongues licking up the sides */
+.st-fx.fx-fshield { inset: -3px; overflow: visible; box-shadow: 0 0 0 2px #ffb03a, 0 0 14px 4px #ff5a1acc; animation: fx-flick .5s ease-in-out infinite alternate; z-index: 2; }
+.st-fx.fx-fshield b { bottom: 0; width: 8px; height: 14px; border-radius: 50% 50% 20% 20%; background: linear-gradient(0deg, #ff4a0a, #ffd24a); opacity: .9; animation: fs-lick .7s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.st-fx.fx-fshield b:nth-child(1) { left: -4px; } .st-fx.fx-fshield b:nth-child(2) { left: 30%; bottom: -6px; } .st-fx.fx-fshield b:nth-child(3) { left: 62%; bottom: -6px; } .st-fx.fx-fshield b:nth-child(4) { left: auto; right: -4px; }
+@keyframes fs-lick { from { transform: scaleY(.7) skewX(-6deg); } to { transform: scaleY(1.25) skewX(6deg); } }
+/* Water Shield: a blue rim and ripples washing outward */
+.st-fx.fx-wshield { inset: -3px; overflow: visible; box-shadow: 0 0 0 2px #6ad0ff, 0 0 12px 3px #1a8aff99; z-index: 2; }
+.st-fx.fx-wshield b { inset: 0; left: 0; bottom: 0; width: auto; height: auto; border: 2px solid #9ae0ff; border-radius: 6px; background: none; opacity: 0; animation: ws-ripple 1.8s ease-out infinite; }
+.st-fx.fx-wshield b:nth-child(2) { animation-delay: -.9s !important; }
+@keyframes ws-ripple { 0% { transform: scale(.92); opacity: .9; } 100% { transform: scale(1.14); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .x2-tag, .st-fx.fx-aegis, .st-fx.fx-fshield, .st-fx.fx-fshield b, .st-fx.fx-wshield b { animation: none !important; } }
+/* v133 Rules: support dice and overlay examples */
+.ru-sup { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.ru-sup > div:last-child { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.35; }
+.ru-sup > div:last-child b { font-family: 'Pixelify Sans', var(--font-display); color: var(--gold-hi, #f2c25a); }
+.ru-sup .die.mini { width: 42px; height: 42px; flex: none; position: relative; }
+.ru-sup .die.mini img { width: 100%; height: 100%; display: block; }
+.ru-ovdemo { position: relative; flex: none; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 3px; background: var(--stone) 0 0 / 96px 96px, #514c46; image-rendering: pixelated;
+  box-shadow: inset 2px 2px 0 #a49c8e, inset -2px -2px 0 #2a2622, 0 0 0 2px #0b0907, 0 4px 0 #3a3530; }
+.ru-ovdemo .portrait { width: 44px; height: 44px; --pf: 44px; }
+.ru-ovdemo .st-fx { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; border-radius: 3px; }
+.ru-ovdemo .st-fx.fx-aegis { inset: -6px; overflow: visible; border-radius: 14px; }
+.ru-ovdemo .st-fx.fx-fshield, .ru-ovdemo .st-fx.fx-wshield { inset: -3px; overflow: visible; }
+.ru-ovdemo .st-chip { position: absolute; left: -6px; top: -6px; z-index: 6; font: 700 10px/1 'Pixelify Sans', monospace; font-style: normal; color: #fff; padding: 2px 3px; background: #333; box-shadow: 0 0 0 1px #000, 0 2px 0 #000; }
+.ru-ovdemo .st-chip.c-burn { background: #c4471c; } .ru-ovdemo .st-chip.c-poison { background: #3f8d24; } .ru-ovdemo .st-chip.c-aegis { background: #3a6ad0; }
+.ru-ovdemo .st-chip.c-fireshield { background: #d0601a; } .ru-ovdemo .st-chip.c-watershield { background: #1a7ad0; } .ru-ovdemo .st-chip.c-x2 { background: #b0140c; color: #fff36a; }
+.ru-x2 .x2-tag { right: -8px; top: -8px; }
+.die.face.is-x2 { overflow: visible !important; } .die.face.is-x2 > img { border-radius: inherit; } .die.badge .x2-tag { right: -6px; top: -8px; font-size: 12px; }

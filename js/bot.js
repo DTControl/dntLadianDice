@@ -93,7 +93,7 @@ const Bot = (() => {
     // Empower / Boost the biggest attack (before it's spent)
     for (const a of ['Empower', 'Boost']) {
       const h = A(a)[0]; if (!h) continue;
-      const t = livingHeroes().filter(x => (a === 'Empower' ? empowerable : boostable)(x, h)).sort((x, y) => (y.roll.action === 'Damage') - (x.roll.action === 'Damage') || y.roll.value - x.roll.value)[0];
+      const t = livingHeroes().filter(x => (a === 'Empower' ? empowerable : boostable)(x, h) && !(h.roll.assist && x === h)).sort((x, y) => (y.roll.action === 'Damage') - (x.roll.action === 'Damage') || y.roll.value - x.roll.value)[0];
       if (t) { tapHero(h.id); tapHero(t.id); return true; }
     }
     // kills
@@ -108,6 +108,7 @@ const Bot = (() => {
       if (c && hitter) { tapHero(c.id); hitMonster(hitter.id); return true; }
       const tn = A('Taunt').find(h => h !== d && h.hp > (hitter ? hitter.intent.roll.value : 0));
       if (tn && hitter && canReach(tn, hitter)) { tapHero(tn.id); hitMonster(hitter.id); return true; }
+      const ag = A('Aegis')[0]; if (ag) { tapHero(ag.id); tapHero(d.id); return true; }
       const sh = A('Shield').sort((a, b) => b.roll.value - a.roll.value)[0]; if (sh) { tapHero(sh.id); tapHero(d.id); return true; }
       const hl = [...A('DivineHeal'), ...A('Heal')].sort((a, b) => b.roll.value - a.roll.value)[0]; if (hl) { tapHero(hl.id); tapHero(d.id); return true; }
       if (potion(true)) return true;
@@ -123,6 +124,7 @@ const Bot = (() => {
     const hurt = () => livingHeroes().filter(h => h.hp < h.maxHp).sort((a, b) => (b.maxHp - b.hp) - (a.maxHp - a.hp))[0];
     const hitHard = () => livingHeroes().filter(h => danger(h) > 0).sort((a, b) => danger(b) - danger(a))[0];
     for (const h of A('Shield')) { const t = hitHard() || hurt() || h; tapHero(h.id); tapHero(t.id); return true; }
+    for (const h of A('Aegis')) { const t = hitHard() || h; tapHero(h.id); tapHero(t.id); return true; }
     for (const h of [...A('DivineHeal'), ...A('Heal')]) { const t = hurt(); if (t) { tapHero(h.id); tapHero(t.id); return true; } }
     for (const h of A('Untargetable')) { const t = hitHard(); if (t === h) { tapHero(h.id); tapHero(t.id); return true; } }
     for (const h of A('Dodge')) if (danger(h) > 0) { tapHero(h.id); tapHero(h.id); return true; }

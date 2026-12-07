@@ -16,34 +16,34 @@ const HERO_ROWS = [
   ['Laedina', 1, 8, 'd6', ['Recruit SGE member', 'Ranged 3 Damage', 'Dodge', 'Blank', 'Ranged 2 damage', 'Dodge'], 'Ranger / Commander', 'Yes', null, 'Full name Laedina Lolar. Ultimate: Recruit SGE member.'],
   ['Laedina', 2, 8, 'd6', ['Recruit SGE member', 'Ranged 3 Damage', 'Dodge', 'Blank', 'Ranged 2 damage', 'Dodge'], 'Ranger / Commander', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
   ['Laedina', 3, 8, 'd6', ['Recruit SGE member', 'Ranged 3 Damage', 'Dodge', 'Blank', 'Ranged 2 damage', 'Dodge'], 'Ranger / Commander', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Akuma', 1, 12, 'd6', ['Rage', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire'], 'Fighter / Fire Elemental', 'No', null, 'Fire punches leave 1 Burn per hit (stacks). Fire shield also blocks all Fire damage. Ultimate: Rage.'],
-  ['Akuma', 2, 12, 'd6', ['Rage', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire'], 'Fighter / Fire Elemental', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Akuma', 3, 12, 'd6', ['Rage', 'Damage 4 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire', 'Damage 4 +Fire', 'Shield 2 +Fire'], 'Fighter / Fire Elemental', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Akuma', 1, 12, 'd6', ['Rage', 'Damage 2 +Fire', 'Damage 2 +Fire', 'Fire Shield 2', 'Damage 2 +Fire', 'Fire Shield 2'], 'Fighter', 'No', null, 'Passive: immune to Fire (ranged, melee and area). Fire punches leave 1 Burn per hit (stacks). Fire Shield: shield + immune to Fire this turn, and whoever hits the holder starts burning. Ultimate: Rage (his next die is used twice, x2).'],
+  ['Akuma', 2, 12, 'd6', ['Rage', 'Damage 2 +Fire', 'Damage 2 +Fire', 'Fire Shield 2', 'Damage 2 +Fire', 'Fire Shield 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Akuma', 3, 12, 'd6', ['Rage', 'Damage 2 +Fire', 'Damage 2 +Fire', 'Fire Shield 2', 'Damage 2 +Fire', 'Fire Shield 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
   ['Gideon', 1, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Evil', 'Blank', 'Ranged 2 damage +Evil', 'Empower 1'], 'Caster', 'No', null, 'Full name Gideon Starlight. Ultimate: Confuse. Evil orb = ranged magic attack. Empower = +1 to an ally\'s attack die. HP 7 is a placeholder.'],
   ['Gideon', 2, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Evil', 'Blank', 'Ranged 2 damage +Evil', 'Empower 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
   ['Gideon', 3, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Evil', 'Blank', 'Ranged 2 damage +Evil', 'Empower 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Stinger', 1, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 2', 'Damage 2'], 'Barbarian / Knight', 'No', null, 'Ultimate: Retribution (reflects the damage he takes back at the attacker for 2 turns). Taunt: a monster must attack him. Sides placed to match the user\'s die layout.'],
-  ['Stinger', 2, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 2', 'Damage 2'], 'Barbarian / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Stinger', 3, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 2', 'Damage 2'], 'Barbarian / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Balasar', 1, 10, 'd6', ['Divine Heal 6', 'Heal 2', 'Colossus 5', 'Blank', 'Heal 2', 'Blank'], 'Healer / Knight', 'No', null, 'Ultimate: Divine Heal (heal 6 + Regen 3: heals 3, 2, 1 at the start of the next turns). Colossus 5 = hammer attack that can only hit the enemy with the most HP. HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
-  ['Balasar', 2, 10, 'd6', ['Divine Heal 6', 'Heal 2', 'Colossus 5', 'Blank', 'Heal 2', 'Blank'], 'Healer / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Balasar', 3, 10, 'd6', ['Divine Heal 6', 'Heal 2', 'Colossus 5', 'Blank', 'Heal 2', 'Blank'], 'Healer / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Baltus', 1, 10, 'd6', ['Backline Access 3', 'Damage 2', 'Dodge', 'Blank', 'Damage 2', 'Dodge'], 'Knight / Rogue', 'No', null, 'Full name Baltus Silvermoon. Ultimate: Backline Access (3 damage to any monster, then pulls it to the front row, swapping if needed). Hood = Dodge (he can\'t be attacked this turn). HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
+  ['Stinger', 1, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 3', 'Damage 3'], 'Barbarian / Knight', 'No', null, 'Ultimate: Retribution (for 2 turns, the attacker takes double the damage Stinger takes). Taunt: a monster must attack him. Sides placed to match the user\'s die layout.'],
+  ['Stinger', 2, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 3', 'Damage 3'], 'Barbarian / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Stinger', 3, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 3', 'Damage 3'], 'Barbarian / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Balasar', 1, 10, 'd6', ['Divine Heal 4', 'Aegis 1', 'Heavy 3', 'Blank', 'Heal 2', 'Heal 2'], 'Healer / Knight', 'No', null, 'Ultimate: Divine Heal (heal 4 + Regen 4: heals 4, 3, 2, 1 at the start of the next turns). Heavy 3 = hammer attack that can only hit the enemy with the most HP. Aegis 1: the next attack on that ally is blocked completely this turn. HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
+  ['Balasar', 2, 10, 'd6', ['Divine Heal 4', 'Aegis 1', 'Heavy 3', 'Blank', 'Heal 2', 'Heal 2'], 'Healer / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Balasar', 3, 10, 'd6', ['Divine Heal 4', 'Aegis 1', 'Heavy 3', 'Blank', 'Heal 2', 'Heal 2'], 'Healer / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Baltus', 1, 10, 'd6', ['Assist 4', 'Damage 2', 'Dodge', 'Blank', 'Damage 2', 'Dodge'], 'Knight / Rogue', 'No', null, 'Full name Baltus Silvermoon. Ultimate: Assist (+4 to another ally\'s unused attack die). Hood = Dodge (he can\'t be attacked this turn). HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
   ['Baltus', 2, null, null, [], 'Knight / Rogue', null, null, 'Design me: better dice than level 1'],
   ['Baltus', 3, null, null, [], 'Knight / Rogue', null, null, null],
-  ['Edgar', 1, 7, 'd6', ['Necromancy', 'Heal 2', 'Heal 2', 'Dodge', 'Heavy 2', 'Heal 2'], 'Cleric / Commander', 'No', null, 'Full name Edgar Poe. Ultimate: Necromancy (summons an undead from pool Undead). Dodge: he can\'t be attacked this turn. HP 7 is a placeholder.'],
+  ['Edgar', 1, 7, 'd6', ['Necromancy', 'Heal 2', 'Heal 2', 'Blank', 'Heavy 2', 'Heal 2'], 'Cleric / Commander', 'No', null, 'Full name Edgar Poe. Ultimate: Necromancy (summons an undead from pool Undead). HP 7 is a placeholder.'],
   ['Edgar', 2, null, null, [], 'Cleric / Commander', null, null, 'Design me: better dice than level 1'],
   ['Edgar', 3, null, null, [], 'Cleric / Commander', null, null, null],
-  ['Rodrik', 1, 11, 'd6', ['Tentacle Slam 3', 'Spear 1', 'Firebolt 1', 'Blank', 'Spear 1', 'Firebolt 1'], 'Fighter', 'No', null, 'Full name Rodrik Redwall. Ultimate: Tentacle Slam (3 damage to a whole column). Spear 1 hits a whole column. Firebolt 1 = ranged Fire (Burns). HP 11 is a placeholder.'],
+  ['Rodrik', 1, 11, 'd6', ['Tentacle Slam 3', 'Spear 2', 'Firebolt 2', 'Blank', 'Spear 2', 'Firebolt 2'], 'Fighter', 'No', null, 'Full name Rodrik Redwall. Ultimate: Tentacle Slam (3 damage to a whole column). Spear 2 hits a whole column. Firebolt 2 = ranged Fire (Burns). HP 11 is a placeholder.'],
   ['Rodrik', 2, null, null, [], 'Fighter', null, null, 'Design me: better dice than level 1'],
   ['Rodrik', 3, null, null, [], 'Fighter', null, null, null],
-  ['Kichiro', 1, 6, 'd6', ['Rewrite Fate', 'Ranged 1 damage', 'Ranged 1 damage', 'Blank', 'Boost 1', 'Boost 1'], 'Caster', 'No', null, 'Full name Ezume Kichiro. Ultimate: Rewrite Fate (pick an ally\'s unused die and set it to any of its sides). Thrown card = Ranged 1. Boost 1 = +1 to an ally\'s unused attack, shield or heal die. HP 6 is a placeholder.'],
+  ['Kichiro', 1, 6, 'd6', ['Rewrite Fate', 'Ranged 1 damage', 'Ranged 1 damage', 'Blank', 'Boost 2', 'Boost 2'], 'Caster', 'No', null, 'Full name Ezume Kichiro. Ultimate: Rewrite Fate (pick an ally\'s unused die and set it to any of its sides; Kichiro also can\'t be targeted this turn). Thrown card = Ranged 1. Boost 2 = +2 to an ally\'s unused attack, shield or heal die. HP 6 is a placeholder.'],
   ['Kichiro', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
   ['Kichiro', 3, null, null, [], 'Caster', null, null, null],
-  ['Kalius', 1, 6, 'd6', ['Poison Vial 4', 'Empower 1', 'Firebolt 1', 'Blank', 'Firebolt 1', 'Heal 1'], 'Caster', 'No', null, 'Full name Kalius Rainiac. Ultimate: Poison Vial (that square deals 4 poison every turn for the rest of the fight; stacks). Firebolt 1 = ranged Fire. Empower = +1 to an ally\'s attack. HP 6 is a placeholder.'],
+  ['Kalius', 1, 6, 'd6', ['Poison Vial 4', 'Empower 1', 'Firebolt 2', 'Blank', 'Firebolt 2', 'Heal 1'], 'Caster', 'No', null, 'Full name Kalius Rainiac. Ultimate: Poison Vial (that square deals 4 poison every turn for the rest of the fight; stacks). Firebolt 2 = ranged Fire. Empower = +1 to an ally\'s attack. HP 6 is a placeholder.'],
   ['Kalius', 2, null, null, [], 'Caster', null, null, 'Design me: better dice than level 1'],
   ['Kalius', 3, null, null, [], 'Caster', null, null, null],
-  ['Dundee', 1, 12, 'd6', ['Chomp 7', 'Thick Skin 2', 'Damage 2', 'Blank', 'Damage 2', 'Thick Skin 2'], 'Fighter', 'No', null, 'Ultimate: Dundee Chomp (7 damage bite). Thick Skin = shield 2 on himself. HP 12 is a placeholder. Sides placed to match the user\'s die layout.'],
+  ['Dundee', 1, 12, 'd6', ['Chomp 6', 'Thick Skin 2', 'Damage 2', 'Blank', 'Damage 2', 'Thick Skin 2'], 'Fighter', 'No', null, 'Ultimate: Dundee Chomp (Heavy 6: a bite on the enemy with the most HP). Thick Skin = shield 2 on himself. HP 12 is a placeholder. Sides placed to match the user\'s die layout.'],
   ['Dundee', 2, null, null, [], 'Fighter', null, null, 'Design me: better dice than level 1'],
   ['Dundee', 3, null, null, [], 'Fighter', null, null, null],
 ];
@@ -581,6 +581,7 @@ const ACTIONS = {
   Encore:       { target: 'hero',    color: '#f2e8c8', ink: '#2a3a7a' }, // an ally who already acted uses their die again
   Remedy:       { target: null,      color: '#d3ecd5', ink: '#1f4a6a' }, // instant: everyone gets Regen N
   Operate:      { target: 'hero',    color: '#e8dcf2', ink: '#4a1a5a' }, // move a side from one ally's die to another's (this fight)
+  Aegis:        { target: 'hero',    color: '#e8eef8', ink: '#2a4a8a' }, // v133: blocks N whole attacks this turn (statuses still land)
   Rewrite:      { target: 'hero',    color: '#f2e8c8', ink: '#6a4a10' }, // set an ally's unused die to any of its sides
   Blank:        { target: null,      color: '#8f979c', ink: '#5a6166' },
 };
@@ -680,10 +681,10 @@ const HERO_LOOKS = {
   // fullName: shown on the card. ultimate: the side shown in the emblem next to the name (her signature move).
   'Laedina': { color: '#1f5a32', fullName: 'Laedina Lolar', portrait: 'art/laedina.png', dieStyle: 'laedina', ultimate: 'Recruit SGE member',
     passive: { id: 'herGirls', name: 'Her Girls', text: 'When she is hit, a random SGE member takes the hit instead. SGE members standing right next to her (left, right, in front or behind) get +2 on their rolled side.' } },
-  'Akuma':   { color: '#8a2412', fullName: 'Akuma', portrait: 'art/akuma.png', dieStyle: 'akuma', ultimate: 'Rage' },
+  'Akuma':   { color: '#8a2412', fullName: 'Akuma', portrait: 'art/akuma.png', dieStyle: 'akuma', ultimate: 'Rage', passive: { id: 'fireproof', name: 'Fireproof', text: 'Immune to Fire damage of every kind: ranged, melee and area.' } },
   'Gideon':  { color: '#5b2a86', fullName: 'Gideon Starlight', portrait: 'art/gideon.png', dieStyle: 'gideon', ultimate: 'Confuse' },
   'Stinger': { color: '#5f5c57', fullName: 'Stinger', portrait: 'art/stinger.png', dieStyle: 'stinger', ultimate: 'Retribution' },
-  'Baltus':  { color: '#2f6a22', fullName: 'Baltus Silvermoon', portrait: 'art/baltus.png', dieStyle: 'baltus', ultimate: 'Backline Access 3' },
+  'Baltus':  { color: '#2f6a22', fullName: 'Baltus Silvermoon', portrait: 'art/baltus.png', dieStyle: 'baltus', ultimate: 'Assist 4' },
   'Edgar':   { color: '#4e2a72', fullName: 'Edgar Poe', portrait: 'art/edgar.png', dieStyle: 'edgar', ultimate: 'Necromancy',
     passive: { id: 'undeadBoost', name: 'Lord of the Dead', text: 'His sides get +1 for every undead on the field, his and the enemy\'s (up to +14).' } },
   'Rodrik':  { color: '#1d5f8e', fullName: 'Rodrik Redwall', portrait: 'art/rodrik.png', dieStyle: 'rodrik', ultimate: 'Tentacle Slam 3' },
@@ -691,12 +692,12 @@ const HERO_LOOKS = {
   'Head of Labor': { color: '#5a3a8a', dieStyle: 'snoopo', portrait: 'art/snoopo/horse_face.jpg', card: 'art/snoopo/horse.jpg', role: 'Escort' },
   'Luke Simitar': { color: '#8a4a1e', portrait: 'art/lukesimitar.png', card: 'art/luke/full.jpg', dieStyle: 'luke' },
   'Kalius':  { color: '#b8501a', fullName: 'Kalius Rainiac', portrait: 'art/kalius.png', dieStyle: 'kalius', ultimate: 'Poison Vial 4' },
-  'Dundee':  { color: '#3a6a22', fullName: 'Dundee', portrait: 'art/dundee.png', dieStyle: 'dundee', ultimate: 'Chomp 7' },
+  'Dundee':  { color: '#3a6a22', fullName: 'Dundee', portrait: 'art/dundee.png', dieStyle: 'dundee', ultimate: 'Chomp 6' },
   'Undead Rogue':  { color: '#2f3a2a', portrait: 'art/heroes/undead_rogue/face.jpg', dieStyle: 'undead', role: 'Rogue' },
   'Undead Knight': { color: '#2a3050', portrait: 'art/heroes/undead_knight/face.jpg', dieStyle: 'undead', role: 'Knight' },
   'Undead Horse':  { color: '#3a3430', portrait: 'art/heroes/undead_horse/face.jpg', dieStyle: 'undead', role: 'Mount' },
   'Undead Caster': { color: '#3a1a4a', portrait: 'art/heroes/undead_caster/face.jpg', dieStyle: 'undead', role: 'Caster' },
-  'Balasar': { color: '#23346b', fullName: 'Balasar', portrait: 'art/balasar.png', dieStyle: 'balasar', ultimate: 'Divine Heal 6' },
+  'Balasar': { color: '#23346b', fullName: 'Balasar', portrait: 'art/balasar.png', dieStyle: 'balasar', ultimate: 'Divine Heal 4' },
   // Ladian guards: the user's crown portraits (art/heroes/<key>/face.jpg) and the green Ladian dice.
   'Bartosz Krol': { color: '#1f5a32', portrait: 'art/heroes/bartoszkrol/face.jpg', dieStyle: 'ladian', role: 'Captain', group: 'Ladian' },
   'Rui Salgado': { color: '#1f5a32', portrait: 'art/heroes/ruisalgado/face.jpg', dieStyle: 'ladian', role: 'Marine', group: 'Ladian' },
@@ -742,14 +743,18 @@ function parseSide(text) {
   const body = words.filter(p => !p.startsWith('+')).join(' ');
   let m;
   if ((m = body.match(/^ranged\s+(\d+)\s*damage$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])] };
-  if ((m = body.match(/^divine\s+heal\s+(\d+)$/i))) return { action: 'DivineHeal', value: Number(m[1]), regen: 3, tags };
+  if ((m = body.match(/^divine\s+heal\s+(\d+)$/i))) return { action: 'DivineHeal', value: Number(m[1]), regen: Number(m[1]), tags }; // v133: regen = the heal (Balasar: 4 + Regen 4)
+  // v133 standards: Aegis N (blocks N whole attacks this turn), Fire/Water Shield N, Assist N (Empower on another ally)
+  if ((m = body.match(/^aegis\s+(\d+)$/i))) return { action: 'Aegis', value: Number(m[1]), tags, label: `Aegis ${m[1]}` };
+  if ((m = body.match(/^(fire|water)\s+shield\s+(\d+)$/i))) return { action: 'Shield', value: Number(m[2]), tags: [...new Set([m[1].toLowerCase(), ...tags])], label: `${m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()} Shield ${m[2]}` };
+  if ((m = body.match(/^assist\s+(\d+)$/i))) return { action: 'Empower', value: Number(m[1]), tags, assist: true, label: `Assist ${m[1]}` };
   if ((m = body.match(/^recruit\s+(.+?)(\s+members?)?$/i))) return { action: 'Recruit', value: 0, tags, pool: poolName(m[1]) };
   // named sides: an action with its own face and name
   if (/^necromancy$/i.test(body)) return { action: 'Recruit', value: 0, tags, pool: poolName('Undead'), label: 'Necromancy' };
   if ((m = body.match(/^poison\s+vial\s+(\d+)$/i))) return { action: 'Poison', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])], label: `Poison Vial ${m[1]}` };
   if ((m = body.match(/^stun\s+(\d+)$/i))) return { action: 'Stun', value: Number(m[1]), tags, label: `Stun ${m[1]}` };
   if ((m = body.match(/^thick\s+skin\s+(\d+)$/i))) return { action: 'ThickSkin', value: Number(m[1]), tags, label: `Thick Skin ${m[1]}` };
-  if ((m = body.match(/^chomp\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags, face: 'chomp', label: `Chomp ${m[1]}` };
+  if ((m = body.match(/^chomp\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags, face: 'chomp', heavy: true, label: `Chomp ${m[1]}` }; // v133: Heavy
   // SGE specials
   if (/^stealth$/i.test(body)) return { action: 'Dodge', value: 0, tags, face: 'stealth', label: 'Stealth' };
   if ((m = body.match(/^stab\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])], face: `stab_${m[1]}`, label: `Stab ${m[1]}` };
