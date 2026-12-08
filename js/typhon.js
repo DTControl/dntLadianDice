@@ -7,6 +7,8 @@ const TYPHON = {
     a: { name: 'Aelita Braum', color: '#b0306a' },
     t: { name: 'TOPS', color: '#2f9a58' },
     i: { name: 'Infinite', color: '#151018' },
+    g: { name: 'Geopolitical', color: '#c0392b' },
+    s: { name: 'Stratosphere', color: '#3a6ad0' },
   },
   bg: 'art/cards/district_bar.jpg',
   intro: [
@@ -20,16 +22,23 @@ const TYPHON = {
     ['t', '...', { fx: 'tops' }],
     ['i', 'Give me that.', { fx: 'dark' }],
   ],
+  // v139 (user): the Stentor meet you on the street, in full portraits, after Euler sends you out (their lines are the user's)
+  stentor: [
+    ['g', 'You want Tops too, huh?', { art: 'art/monsters/full/geopolitical.jpg' }],
+    ['s', 'Calm down.', { art: 'art/monsters/full/stratosphere.jpg' }],
+    ['g', 'GEOPOLITICALLL!', { art: 'art/monsters/full/geopolitical.jpg', fx: 'flash' }],
+  ],
+  place: { stentor: ['LadTown', 'The Stentor'] },
 };
 function openTyphon(stage) {
   state.tycine = { stage, lines: TYPHON[stage], i: -1 };
   const el = $('snoopo');
   el.innerHTML = `<div class="sn-col ty-col" data-action="tyTap">
-    <div class="sn-art"><img src="${art(TYPHON.bg)}" alt="The Typhoon"></div>
+    <div class="sn-art"><img src="${art(stage === 'stentor' ? (PANOS[state.act] || TYPHON.bg) : TYPHON.bg)}" alt=""></div>
     <div class="ty-char"></div>
     <i class="ty-tops"></i><i class="ty-eyes"><b></b><b></b></i>
     <i class="sn-vig"></i><i class="ty-flash"></i>
-    <div class="ty-place"><small>Secs District</small>The Typhoon</div>
+    <div class="ty-place"><small>${(TYPHON.place[stage] || ['Secs District'])[0]}</small>${(TYPHON.place[stage] || [0, 'The Typhoon'])[1]}</div>
     <div class="sn-box"><b class="sn-name"></b><p class="sn-say"></p><i class="sn-next">▸</i></div>
     <button class="sn-skip" data-action="tySkip">Skip ▸▸</button>
   </div>`;
@@ -85,6 +94,7 @@ function tyLeave() {
     state.tycine = null;
     el.className = 'snoopo'; el.innerHTML = ''; delete el.dataset.who; document.body.classList.remove('snoopo-on');
     if (s.stage === 'handover') { state.tops = true; log('Aelita hands TOPS over. Then Infinite walks in.'); return startBattle('boss'); }
+    if (s.stage === 'stentor') return startBattle('mid');
     return startBattle('typhon');
   };
   if (INSTANT) return go();

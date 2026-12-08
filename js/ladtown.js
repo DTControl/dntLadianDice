@@ -47,7 +47,7 @@ function townFit() {
 
 // ---------- the bounty hunt ----------
 function bountyCrew() {
-  const crooks = MONSTERS.filter(m => /^Criminal|^Thief$/.test(m.name));
+  const crooks = MONSTERS.filter(m => /^Criminal|^Thief$/.test(m.name) && m.name !== 'Criminal (Assassin)');
   const n = BOUNTY.min + Math.floor(Math.random() * (BOUNTY.max - BOUNTY.min + 1));
   state.bountyGold = BOUNTY.gold[n] || 10; // user v115: 10 gold for 3 criminals, 20 for 4
   const out = [MONSTERS.find(m => m.name === 'Criminal (Knight)')]; // someone always holds the front
@@ -55,7 +55,7 @@ function bountyCrew() {
   return out.filter(Boolean);
 }
 function lukeCrew() {
-  const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name));
+  const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name) && m.name !== 'Criminal (Assassin)');
   return [MONSTERS.find(m => m.name === 'Luke Simitar'), ...Array.from({ length: state.lukeGoons || 4 }, () => pick(crooks))];
 }
 
@@ -360,8 +360,8 @@ function runEncounter(id, wheeled) {
   const street = then => wheeled ? then() : place('street', then); // the wheel already set the scene
   switch (id) {
     case 'criminals': return street(() => startBattle('fight'));
-    case 'ogres':     return place('arena', () => openArena({ foes: ['Batuta', 'Matuta'], n: 2 }));
-    case 'vampire':   return place('arena', () => openArena({ foes: ['Vampire Man 1'], n: 1 }));
+    case 'ogres':     return place('arena', () => openArena({ foes: pick(ARENA_PAIRS()), n: 2 })); // v139 (user): two of Team Zaza, or the two orcs
+    case 'vampire':   return place('arena', () => openArena({ foes: [pick(ARENA_SOLO)], n: 1 })); // v139 (user): the 1v1 pool
     case 'snoopo':    return openSnoopo();
     case 'jacha':     e.jacha = true; return openJacha();
     case 'luke':      return openLuke();
@@ -402,7 +402,7 @@ function typhoonPick(id) {
 function sceneThen(then) {
   switch (then) {
     case 'step': return finishNode(); // route v2: the hub's Go out = on to the next step
-    case 'geo': return openScene('geo') || startBattle('mid');
+    case 'geo': return openTyphon('stentor'); // v139 (user): a full-portrait card, not the hub page
     case 'typhoonDo': { const k = state.tyChoice || 'heal'; state.tyChoice = null; state.screen = 'map'; state.phase = 'map'; return typhoonPick(k); }
     case 'typhoonAsk': state.typhoonAsk = true; state.screen = 'map'; state.phase = 'event'; state.event = null; return render();
     case 'actOver': return actOver();
@@ -434,7 +434,7 @@ function openStoryEvent() {
 const WAYBACK_CREW = ['Criminal (Knight)', 'Corrupted Guard', 'Thief', 'Criminal (Ranger)', 'Criminal (Ranger)', 'Criminal (Caster)'];
 function waybackCrew() { return WAYBACK_CREW.map(n => MONSTERS.find(m => m.name === n)).filter(Boolean); }
 function ambushCrew() {
-  const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name));
+  const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name) && m.name !== 'Criminal (Assassin)');
   return [MONSTERS.find(m => m.name === 'Criminal (Knight)'), MONSTERS.find(m => m.name === 'Criminal (Knight)'), ...Array.from({ length: AMBUSH.count - 2 }, () => pick(crooks))];
 }
 // A location card: the place's painting fills the screen, its name slides in, then it fades into what happens there.

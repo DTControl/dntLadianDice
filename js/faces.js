@@ -52,6 +52,8 @@ const FACE_STYLES = {
   pinkboss:{ border: '#ffd1ea', bg: '#d9508f', ink: '#ffffff', thick: true }, // Aelita and her specials
   neon:    { border: '#19d9ff', bg: '#02090e', ink: '#5ff4ff', thick: true }, // the Stentor
   zaza:    { border: '#3aa14a', bg: '#f3fdef', ink: '#2e8a3c', thick: true }, // Team Zaza
+  orc:     { border: '#4f9a2a', bg: '#3c4038', ink: '#d6e8c6', thick: true }, // v139 the orcs: green and grey
+  vamp:    { border: '#8a8a92', bg: '#0c0c10', ink: '#d0d0d8', thick: true }, // v139 Transmogar: black and grey
   base:    { border: '#9a9a9a', bg: '#3a3a3a', ink: '#ffffff', thick: true },  // grey base (asset export)
   basethin:{ bg: '#3a3a3a', ink: '#ffffff' },
 };
@@ -73,12 +75,15 @@ function heroSym(sd) {
       if (f === 'tentacle') return 'tentacle';
       if (f.startsWith('spear')) return 'spear';
       if (f.startsWith('charge')) return 'charge';
-      if (f.startsWith('evil') || t.includes('evil')) return t.includes('ranged') ? 'evilorb' : 'evil'; // v133: ranged evil = pentagram, melee evil = palm
+      if (f.startsWith('evil') || t.includes('evil') || t.includes('curse')) return t.includes('ranged') ? 'evilorb' : 'evil'; // v133: ranged evil = pentagram, melee evil = palm
       if (f.startsWith('water')) return 'water';
       if (f.startsWith('fire')) return 'fire';          // Fire N and Firebolt N: the fire spell
       if (f.startsWith('grab')) return 'grab';
       if (sd.heavy) return 'hammer';
       if (t.includes('fire') && !t.includes('ranged')) return 'firefist'; // v133 standard melee fire: sword + flame
+      if (t.includes('water') && !t.includes('ranged')) return 'watersword'; // v139 standard melee water: sword + waves
+      if (t.includes('curse')) return t.includes('ranged') ? 'evilorb' : 'evil'; // v139: curse = the evil symbols
+      if (t.includes('lifesteal')) return 'drain';
       return t.includes('ranged') ? 'bow' : 'sword';
     case 'Colossus': return 'hammer';
     case 'Shield': return t.includes('fire') ? 'fireshield' : t.includes('water') ? 'watershield' : 'shield';
@@ -100,7 +105,8 @@ function heroSym(sd) {
 const FOE_SYM = { Sword: 'sword', Hit: 'sword', Hammer: 'hammer', Bow: 'bow', Fire: 'fire', Wave: 'water', Backstab: 'stab', Stun: 'stun',
   Heal: 'heal', Shield: 'shield', Rally: 'empower', Steal: 'steal', Hide: 'hide', Silence: 'silence', Summon: 'summon', Katana: 'bow',
   Bash: 'fist', Crush: 'fist', Smash: 'fist', Quake: 'quake', Poison: 'poison', Gas: 'poison', Suit: 'suit', Bolt: 'bolt',
-  Cleave: 'cleave', Regenerate: 'regenerate', Blank: 'blank' };
+  Cleave: 'cleave', Regenerate: 'regenerate', Blank: 'blank',
+  Curse: 'evilorb', Hex: 'evil', Drain: 'drain', Mend: 'cleanse', Bless: 'bless', Regrow: 'regenerate' }; // v139
 function foeSym(sd) {
   if (sd.zaza && sd.action === 'Poison' && sd.heavy) return 'venom'; // Vestia's ult
   return FOE_SYM[sd.action] || 'blank';
@@ -116,6 +122,7 @@ function areaLabel(sd, foe) {
     return '';
   }
   if (sd.action === 'Poison') return '1x1';
+  if ((sd.tags || []).includes('column')) return '1x3'; // v139: Rodrik's spear / slam
   return '';
 }
 function numText(sd) {
@@ -123,11 +130,15 @@ function numText(sd) {
   const v = sd.value;
   return v < 0 ? `-${-v}` : SIGNED.has(sd.action) ? `+${v}` : String(v);
 }
+// v139 STANDARD (user): a symbol inside a circle means SELF only. Self heal, self shield, self regen, self bless...
+const SELF_HERO = new Set(['ThickSkin', 'Dodge', 'Rage', 'Retribution']);
+const SELF_FOE = new Set(['Mend', 'Bless', 'Regrow', 'Hide']);
+const isSelfSide = (sd, foe) => !!sd && (sd.self || (foe ? SELF_FOE.has(sd.action) : SELF_HERO.has(sd.action)));
 // The key art() understands. ult = the side sits in the Ult position of a hero's die.
 function stdFaceKey(sd, style, foe) {
   if (!sd) return null;
   const sym = foe ? foeSym(sd) : heroSym(sd);
-  return ['std', styleKey(style), sym, foe ? areaLabel(sd, true) : areaLabel(sd, false), numText(sd), sd.ult ? 'u' : ''].join('|');
+  return ['std', styleKey(style), sym, foe ? areaLabel(sd, true) : areaLabel(sd, false), numText(sd), sd.ult ? 'u' : '', isSelfSide(sd, foe) ? 's' : ''].join('|');
 }
 
 // ---------- painting ----------
@@ -184,7 +195,7 @@ function loadSymbols() {
 const FACE_CACHE = new Map();
 let faceCanvas = null, tintCanvas = null, lineCanvas = null;
 function paintFace(key) {
-  const [, st, sym, area, num, ult] = key.split('|');
+  const [, st, sym, area, num, ult, self] = key.split('|');
   const S = FACE_STYLES[st] || FACE_STYLES.plain;
   const c = faceCanvas || (faceCanvas = document.createElement('canvas'));
   c.width = c.height = FACE_PX;
@@ -230,10 +241,11 @@ function paintFace(key) {
   const im = SYM_IMG[sym];
   if (im && im.complete && im.naturalWidth) {
     const big = ult === 'u' || sym === 'chomp';
-    const room = big ? (num ? 78 : 84) : 74, top = area ? 10 : 0;
+    let room = big ? (num ? 78 : 84) : 74; const top = area ? 10 : 0;
+    if (self === 's') room = Math.round(room * .66); // room for the self ring
     const iw = im.naturalWidth, ih = im.naturalHeight, m = Math.max(iw, ih);
-    let k = m > room ? room / m : m < 50 ? 64 / m : 1;
-    if (num && !big) k = Math.min(k, 68 / m);
+    let k = m > room ? room / m : m < 50 ? Math.min(64, room) / m : 1;
+    if (num && !big) k = Math.min(k, (self === 's' ? 46 : 68) / m);
     const w = Math.round(iw * k), h = Math.round(ih * k);
     const tint = (c, col) => { c.width = iw; c.height = ih; const x = c.getContext('2d'); x.clearRect(0, 0, iw, ih); x.globalCompositeOperation = 'source-over'; x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, iw, ih); return c; };
     const t = tint(tintCanvas || (tintCanvas = document.createElement('canvas')), sym === 'blank' ? BLANK_RED : S.ink);
@@ -244,6 +256,11 @@ function paintFace(key) {
     // (a near-black ink is its own outline: stamping black round it would fill its inner lines)
     if (!darkInk(S.ink) || sym === 'blank') for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if ((dx || dy) && dx * dx + dy * dy <= 5) g.drawImage(o, x0 + dx, y0 + dy, w, h);
     g.drawImage(t, x0, y0, w, h);
+    if (self === 's') { // the self ring, outlined in black like the symbols
+      const r = Math.max(w, h) / 2 + 9;
+      g.lineWidth = 9; g.strokeStyle = '#000'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 5; g.strokeStyle = S.ink; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+    }
   }
   return c.toDataURL('image/png');
 }

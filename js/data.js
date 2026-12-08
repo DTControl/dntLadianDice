@@ -19,9 +19,9 @@ const HERO_ROWS = [
   ['Akuma', 1, 12, 'd6', ['Rage', 'Damage 2 +Fire', 'Damage 2 +Fire', 'Fire Shield 2', 'Damage 2 +Fire', 'Fire Shield 2'], 'Fighter', 'No', null, 'Passive: immune to Fire (ranged, melee and area). Fire punches leave 1 Burn per hit (stacks). Fire Shield: shield + immune to Fire this turn, and whoever hits the holder starts burning. Ultimate: Rage (his next die is used twice, x2).'],
   ['Akuma', 2, 12, 'd6', ['Rage', 'Damage 2 +Fire', 'Damage 2 +Fire', 'Fire Shield 2', 'Damage 2 +Fire', 'Fire Shield 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
   ['Akuma', 3, 12, 'd6', ['Rage', 'Damage 2 +Fire', 'Damage 2 +Fire', 'Fire Shield 2', 'Damage 2 +Fire', 'Fire Shield 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Gideon', 1, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Evil', 'Blank', 'Ranged 2 damage +Evil', 'Empower 1'], 'Caster', 'No', null, 'Full name Gideon Starlight. Ultimate: Confuse. Evil orb = ranged magic attack. Empower = +1 to an ally\'s attack die. HP 7 is a placeholder.'],
-  ['Gideon', 2, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Evil', 'Blank', 'Ranged 2 damage +Evil', 'Empower 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Gideon', 3, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Evil', 'Blank', 'Ranged 2 damage +Evil', 'Empower 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Gideon', 1, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Curse', 'Blank', 'Ranged 2 damage +Curse', 'Empower 1'], 'Caster', 'No', null, 'Full name Gideon Starlight. Ultimate: Confuse. Evil orb = ranged magic attack. Empower = +1 to an ally\'s attack die. HP 7 is a placeholder.'],
+  ['Gideon', 2, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Curse', 'Blank', 'Ranged 2 damage +Curse', 'Empower 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Gideon', 3, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Curse', 'Blank', 'Ranged 2 damage +Curse', 'Empower 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
   ['Stinger', 1, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 3', 'Damage 3'], 'Barbarian / Knight', 'No', null, 'Ultimate: Retribution (for 2 turns, the attacker takes double the damage Stinger takes). Taunt: a monster must attack him. Sides placed to match the user\'s die layout.'],
   ['Stinger', 2, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 3', 'Damage 3'], 'Barbarian / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
   ['Stinger', 3, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 3', 'Damage 3'], 'Barbarian / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
@@ -34,9 +34,9 @@ const HERO_ROWS = [
   ['Edgar', 1, 7, 'd6', ['Necromancy', 'Heal 2', 'Heal 2', 'Blank', 'Heavy 2', 'Heal 2'], 'Cleric / Commander', 'No', null, 'Full name Edgar Poe. Ultimate: Necromancy (summons an undead from pool Undead). HP 7 is a placeholder.'],
   ['Edgar', 2, 7, 'd6', ['Necromancy', 'Heal 2', 'Heal 2', 'Blank', 'Heavy 2', 'Heal 2'], 'Cleric / Commander', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
   ['Edgar', 3, 7, 'd6', ['Necromancy', 'Heal 2', 'Heal 2', 'Blank', 'Heavy 2', 'Heal 2'], 'Cleric / Commander', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
-  ['Rodrik', 1, 11, 'd6', ['Tentacle Slam 3', 'Spear 2', 'Firebolt 2', 'Blank', 'Spear 2', 'Firebolt 2'], 'Fighter', 'No', null, 'Full name Rodrik Redwall. Ultimate: Tentacle Slam (3 damage to a whole column). Spear 2 hits a whole column. Firebolt 2 = ranged Fire (Burns). HP 11 is a placeholder.'],
-  ['Rodrik', 2, 11, 'd6', ['Tentacle Slam 3', 'Spear 2', 'Firebolt 2', 'Blank', 'Spear 2', 'Firebolt 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
-  ['Rodrik', 3, 11, 'd6', ['Tentacle Slam 3', 'Spear 2', 'Firebolt 2', 'Blank', 'Spear 2', 'Firebolt 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
+  ['Rodrik', 1, 11, 'd6', ['Tentacle Slam 3', 'Spear 2', 'Water Sword 2', 'Blank', 'Spear 2', 'Water Sword 2'], 'Fighter', 'No', null, 'Full name Rodrik Redwall. Ultimate: Tentacle Slam (3 to a whole column, Dampens all it hits). Spear 2 = a 1x3 area down a column, from any row. Water Sword 2 = melee Water (1 Dampen). HP 11 is a placeholder.'],
+  ['Rodrik', 2, 11, 'd6', ['Tentacle Slam 3', 'Spear 2', 'Water Sword 2', 'Blank', 'Spear 2', 'Water Sword 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
+  ['Rodrik', 3, 11, 'd6', ['Tentacle Slam 3', 'Spear 2', 'Water Sword 2', 'Blank', 'Spear 2', 'Water Sword 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
   ['Kichiro', 1, 6, 'd6', ['Rewrite Fate', 'Ranged 1 damage', 'Ranged 1 damage', 'Blank', 'Boost 2', 'Boost 2'], 'Caster', 'No', null, 'Full name Ezume Kichiro. Ultimate: Rewrite Fate (pick an ally\'s unused die and set it to any of its sides; Kichiro also can\'t be targeted this turn). Thrown card = Ranged 1. Boost 2 = +2 to an ally\'s unused attack, shield or heal die. HP 6 is a placeholder.'],
   ['Kichiro', 2, 6, 'd6', ['Rewrite Fate', 'Ranged 1 damage', 'Ranged 1 damage', 'Blank', 'Boost 2', 'Boost 2'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
   ['Kichiro', 3, 6, 'd6', ['Rewrite Fate', 'Ranged 1 damage', 'Ranged 1 damage', 'Blank', 'Boost 2', 'Boost 2'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
@@ -149,9 +149,12 @@ const MONSTER_ROWS = [
   ['Regicide',            'Elite', 'Front', 12, 14, 'd6',  0, '-', 'Blade',   null, 'Arena challenger (was in the Act 1 boss fight).'],
   ['Stentor Dog',         'Elite', 'Front', 10, 12, 'd6', -1, '-', 'Fighter', null, 'Arena challenger (was in the Act 1 boss fight).'],
   // Arena special pawns (user, Dec 6): art and dice to come, everything here is a placeholder.
-  ['Batuta',              'Elite', 'Front', 10, 11, 'd6',  0, '-', 'Fighter', null, 'Orc with a log for a club. Arena 2v2, with Matuta. Placeholder.'],
-  ['Matuta',              'Elite', 'Back',  9, 10, 'd6',  0, '-', 'Ranger', null, 'Orc archer. Arena 2v2, with Batuta. Placeholder.'],
-  ['Vampire Man 1',       'Elite', 'Front', 15, 16, 'd6',  0, '-', 'Rogue',   null, 'Arena 1v1 after the mid boss. Placeholder.'],
+  // Arena special pawns (user, Dec 8): the orcs heal 1 at the start of every turn (red aura). Transmogar is immune to Curse.
+  ['Rogart',              'Elite', 'Front', 11, 11, 'd6',  0, '-', 'Fighter', null, 'The big orc with the log. Passive: heals 1 at the start of every turn.'],
+  ['Riegar',              'Elite', 'Back',   8,  8, 'd6',  0, '-', 'Ranger',  null, 'The orc archer. Passive: heals 1 at the start of every turn.'],
+  ['Transmogar',          'Elite', 'Front',  8,  8, 'd6',  0, '-', 'Rogue',   null, 'Vampire. Passive: immune to Curse. Drinks what he hits.'],
+  ['Ricardo Eduardo',     'Elite', 'Front',  9,  9, 'd6',  0, '-', 'Rogue',   null, 'Elf duelist with a cursed arm. Dice and HP are Claude\'s placeholders.'],
+  ['Criminal (Assassin)', 'Grunt', 'Back',   5,  6, 'd6',  0, '-', 'Assassin', null, 'Poison specialist. Hired for the Snoopo escort: he goes for the horse.'],
   // --- Event fight (Blue Skirt Sena) ---
   // Team Zaza (user, 2026-12-04): the Snoopo Brothers' special pawns. They stand in one column: Vod Blod in front, Vestia behind
   // him, Bianca at the back healing and buffing (she loves casting Regenerate: Regen 3 on her whole team, user v107). HP is Claude's placeholder.
@@ -199,15 +202,21 @@ const MONSTER_DICE = {
   // Team Zaza (light green and white dice, art/dice/zaza, drawn by tools/zaza/make_faces.py). Ultimates per the user;
   // the other sides and every number except Venom 5 and Cleave 2 are Claude's placeholders. "Heavy" after a side makes it Heavy.
   // Route v2 placeholders (Claude's, until the user designs them)
-  'Batuta':            ['Hammer 5', 'Sword 3', 'Hammer 3', 'Blank', 'Sword 2', 'Shield 2'],
-  'Matuta':            ['Bolt 4', 'Bow 3', 'Bow 3', 'Blank', 'Bow 2', 'Shield 2'],
-  'Vampire Man 1':     ['Backstab 5', 'Sword 3', 'Heal 3', 'Blank', 'Sword 3', 'Heal 2'],
+  // v139 (user): [Ult, Left, Middle, Right, Top, Bottom]
+  'Rogart':            ['Crush 3', 'Sword 2', 'Sword 2', 'Blank', 'Regrow 2', 'Blank'],
+  'Riegar':            ['Poison 2', 'Bow 2', 'Curse 1', 'Heal 1', 'Curse 1', 'Heal 1'],
+  'Transmogar':        ['Drain 3', 'Mend 2', 'Drain 1', 'Blank', 'Bless 2', 'Hex 1'],
+  'Ricardo Eduardo':   ['Hex 3', 'Sword 2', 'Drain 2', 'Blank', 'Sword 2', 'Shield 2'],
+  'Criminal (Assassin)': ['Poison 2', 'Shield 2', 'Poison 2', 'Blank', 'Heal 2', 'Shield 2'],
   'Catastrophe':       ['Hammer 6', 'Sword 3', 'Sword 4', 'Blank', 'Sword 3', 'Stun 2'],
   'Vod Blod':          ['Cleave 2', 'Sword 3', 'Sword 4', 'Blank', 'Sword 3', 'Shield 2'],
   'Vestia':            ['Poison 5 Heavy', 'Bolt 2', 'Bolt 3', 'Blank', 'Bolt 3', 'Bolt 2'],
   'Bianca':            ['Regenerate 3', 'Fire 2', 'Regenerate 3', 'Rally 1', 'Heal 3', 'Shield 2'],
 };
 const ZAZA = new Set(['Vod Blod', 'Vestia', 'Bianca']);
+const FOE_ULT_FIRST = new Set(['Rogart', 'Riegar', 'Transmogar', 'Ricardo Eduardo']);
+// v139 (user) passives: the orcs heal 1 at the start of every turn; Transmogar shrugs off curses.
+const FOE_PASSIVE = { Rogart: 'orcHeal', Riegar: 'orcHeal', Transmogar: 'noCurse' };
 const ZAZA_ULT = { 'Vod Blod': 'Cleave', 'Vestia': 'Poison', 'Bianca': 'Regenerate' };
 const ZAZA_FACE = { Sword: 'sword', Bolt: 'bolt', Cleave: 'cleave', Poison: 'venom', Regenerate: 'regenerate', Heal: 'heal', Shield: 'shield', Rally: 'rally', Fire: 'fire' };
 const STENTOR = new Set(['Geopolitical', 'Stratosphere', 'Stentor L2']);
@@ -239,14 +248,14 @@ const FOE_ACTIONS = {
   Hammer:   { attack: true,  verb: 'Smashes', reach: 'M', heavy: true },  // the hammer means Heavy, everywhere
   Bow:      { attack: true,  verb: 'Shoots',  reach: 'R', ranged: true },
   Fire:     { attack: true,  verb: 'Burns',   reach: 'R', ranged: true, element: 'Fire' },
-  Wave:     { attack: true,  verb: 'Floods',  reach: 'R', row: true },
+  Wave:     { attack: true,  verb: 'Floods',  reach: 'R', row: true, element: 'Water' }, // v139: water applies Dampen
   Backstab: { attack: true,  verb: 'Backstabs', reach: 'R' },              // goes for the weakest hero
   Stun:     { attack: true,  verb: 'Stuns', reach: 'M', stun: true },     // that hero doesn't roll next turn
   Hit:      { attack: true,  verb: 'Hits', reach: 'M' },                  // old plain-number monsters
   Heal:     { attack: false, verb: 'Heals' },
   Shield:   { attack: false, verb: 'Shields' },
   Rally:    { attack: false, verb: 'Rallies' },
-  Steal:    { attack: false, verb: 'Steals' },
+  Steal:    { attack: true,  verb: 'Steals', reach: 'M', steal: true },   // v139 (user): takes the side it hit for the rest of the fight
   Seduce:   { attack: false, verb: 'Seduces', aims: true, reach: 'R' },
   Hide:     { attack: false, verb: 'Hides' },                             // Luke: can't be targeted while it shows
   Silence:  { attack: false, verb: 'Silences', aims: true },              // Luke's ult: a hero's die is dead for N turns   // that hero fights for them next turn, then comes back
@@ -262,6 +271,13 @@ const FOE_ACTIONS = {
   Bolt:     { attack: true,  verb: 'Bolts',   reach: 'R', ranged: true, heavy: true }, // Vestia's crossbow: Heavy Ranged
   Cleave:   { attack: true,  verb: 'Cleaves', reach: 'M', area: [2, 2] }, // Vod Blod's sweep: a 2x2 block
   Regenerate: { attack: false, verb: 'Regenerates' },                     // Bianca: Regen N on her whole team
+  // v139 (user): curses, lifesteal and the self sides (a circle on the face = self only)
+  Curse:    { attack: true,  verb: 'Curses',  reach: 'R', ranged: true, curse: true },   // damage + Weaken equal to it
+  Hex:      { attack: true,  verb: 'Hexes',   reach: 'M', curse: true },                 // melee curse
+  Drain:    { attack: true,  verb: 'Drains',  reach: 'R', any: true, lifesteal: true },  // targeted: anyone, heals the user
+  Mend:     { attack: false, verb: 'Mends', self: true },                                // self heal + cleanse
+  Bless:    { attack: false, verb: 'Blesses', self: true },                              // self Strengthen
+  Regrow:   { attack: false, verb: 'Regrows', self: true },                              // self Regen
   Blank:    { attack: false, verb: 'Does nothing' },
 };
 function parseFoeSide(str) {
@@ -285,6 +301,7 @@ function foeSides(name, rank = 1, look = null) {
     if (pink) sd.pink = true;
     if (STENTOR.has(name)) sd.neon = true;
     if (ZAZA.has(name)) { sd.zaza = true; if (ZAZA_ULT[name] === sd.action && (sd.action !== 'Poison' || sd.heavy)) sd.ult = true; }
+    if (FOE_ULT_FIRST.has(name) && base.indexOf(str) === 0) sd.ult = true; // v139: the user's units put the ult first
     if (sd.action === 'Seduce' && look) sd.face = look.seduce; // Seduce shows that unit's own face
     sd.fstyle = foeStyle(name);
     return sd;
@@ -295,6 +312,8 @@ function foeStyle(name) {
   if (STENTOR.has(name)) return 'neon';
   if (ZAZA.has(name)) return 'zaza';
   if (name === 'Luke Simitar') return 'luke';
+  if (name === 'Rogart' || name === 'Riegar') return 'orc';           // v139 (user): green and grey, special pawn rim
+  if (name === 'Transmogar') return 'vamp';                           // black and grey
   if (PINK_DICE.has(name)) return name === 'Aelita Braum' || DISTRICT_SPECIALS.includes(name) ? 'pinkboss' : 'pink';
   const row = typeof MONSTER_ROWS !== 'undefined' && MONSTER_ROWS.find(r => r[0] === name);
   return row && row[1] !== 'Grunt' ? 'luke' : 'foe';
@@ -445,10 +464,9 @@ const ACT_SCENES = {
       },
       // ---- route v2 (user, Dec 6): the Euler Hub sends you to the mid boss, then to the Typhoon ----
       toMid: {
-        kicker: 'Euler Hub', title: 'The Stentor', then: 'geo',
+        kicker: 'Euler Hub', title: 'TOPS', then: 'geo',
         beats: [
-          { mood: 'calm',  text: 'Welcome back! The Stentor are in town, and they want TOPS too.', hold: 1600 },
-          { mood: 'stern', text: 'Get to her before they do.', wait: 'button', button: 'Go out' },
+          { mood: 'stern', text: 'I found her. TOPS![pause] Go get me this girl, she is very important!', wait: 'button', button: 'Go out' }, // v139 (user)
         ],
       },
       toTyphon: { // "Euler tells you Tops is in the Typhoon... a ladies establishment" (user), then heal / super rare item / super rare pawn
@@ -638,6 +656,10 @@ const TAGS = {
   column:       { label: 'Column',       short: 'C', desc: 'Hits the whole column: the monster and the one lined up behind it.' },
   pull:         { label: 'Pull',         short: 'P', desc: 'Pulls a back-row monster into the front row.' },
   ranged:       { label: 'Ranged',       short: 'R', desc: 'Works from the backline and can hit monsters in the back row.' },
+  curse:        { label: 'Curse',        short: 'C', desc: 'Curse: also puts Weaken on the target, one stack per damage dealt.' },
+  lifesteal:    { label: 'Lifesteal',    short: 'L', desc: 'Lifesteal: the user heals 1 for every 1 of direct damage it deals.' },
+  direct:       { label: 'Direct',       short: 'D', desc: 'Direct: goes straight through shields.' },
+  area:         { label: 'Area',         short: 'A', desc: 'An area: hits every unit in its squares.' },
 };
 // ===== Elements (Key tab) =====
 // An attack can carry one element, written as a tag: "Damage 4 +Fire". A Shield with an element
@@ -766,8 +788,8 @@ function parseSide(text) {
   if (/^operate$/i.test(body)) return { action: 'Operate', value: 0, tags, face: 'operate', label: 'Operate' };
   if (/^rewrite\s+fate$/i.test(body)) return { action: 'Rewrite', value: 0, tags, label: 'Rewrite Fate' };
   if ((m = body.match(/^backline\s+access\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'pull', ...tags])], face: 'backline', label: `Backline Access ${m[1]}` };
-  if ((m = body.match(/^tentacle\s+slam\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', ...tags])], face: 'tentacle', label: `Tentacle Slam ${m[1]}` };
-  if ((m = body.match(/^spear\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', ...tags])], face: `spear_${m[1]}`, label: `Spear ${m[1]}` };
+  if ((m = body.match(/^tentacle\s+slam\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', 'water', ...tags])], face: 'tentacle', label: `Tentacle Slam ${m[1]}` }; // v139: dampens all it hits
+  if ((m = body.match(/^spear\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', 'area', ...tags])], face: `spear_${m[1]}`, label: `Spear ${m[1]}` }; // v139: a 1x3 area, from any row
   // Edgar and his undead
   if ((m = body.match(/^heavy\s+(\d+)$/i))) return { action: 'Colossus', value: Number(m[1]), tags, heavy: true, label: `Heavy ${m[1]}` };
   if ((m = body.match(/^charge\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', ...tags])], face: `charge_${m[1]}`, recoil: Number(m[1]), label: `Charge ${m[1]}` };
@@ -776,6 +798,7 @@ function parseSide(text) {
   if ((m = body.match(/^water\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'water', ...tags])], face: `water_${m[1]}`, label: `Water ${m[1]}` };
   if ((m = body.match(/^fire\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'fire', ...tags])], face: `fire_${m[1]}`, label: `Fire ${m[1]}` };
   if ((m = body.match(/^grab\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'pull', ...tags])], face: `grab_${m[1]}`, label: `Grab ${m[1]}` };
+  if ((m = body.match(/^water\s+sword\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['water', ...tags])], label: `Water Sword ${m[1]}` }; // v139: melee water
   if ((m = body.match(/^sword\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags };
   if ((m = body.match(/^bow\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])] };
   if ((m = body.match(/^firebolt\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'fire', ...tags])], face: `firebolt_${m[1]}`, label: `Firebolt ${m[1]}` };

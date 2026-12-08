@@ -518,7 +518,7 @@ const Tray = (() => {
 
   // Every die in the tray becomes a flat chip that flies to its owner's die slot.
   // targets: key -> element (or null to just drop it). The tray shrinks back at the same time.
-  async function flyOut(targets, keepOpen) {
+  async function flyOut(targets, keepOpen, only) { // only: just those dice leave, the rest stay in the tray (v139 Arena)
     const flights = [];
     let i = 0;
     for (const [key, d] of dice) {
@@ -528,8 +528,8 @@ const Tray = (() => {
       const size = ready ? Math.abs(toScreen(d.mesh.position.clone().add(new THREE.Vector3(0.5, 0, 0))).x - toScreen(d.mesh.position.clone().add(new THREE.Vector3(-0.5, 0, 0))).x) : 30;
       flights.push({ key, from, size, target, face: d.face, delay: i++ * 70 });
     }
-    clearDice();
-    if (!keepOpen) close();
+    if (only) { for (const fl of flights) removeDie(fl.key); draw(); } else clearDice();
+    if (!keepOpen && !only) close();
     if (reduceMotion()) return;
     await Promise.all(flights.map(fl => {
       const to = fl.target.getBoundingClientRect();

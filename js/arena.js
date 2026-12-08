@@ -1,7 +1,11 @@
 // v134 (user): the Arena, a fighting-game experience. A character select screen (the big portrait changes as you
 // browse), 1v1 or 2v2, then a VS fight with no board (see arenaVs() in game.js for the rules).
 // Used by the Arena encounters on the route, Luke's Arena favour, and Test Mode (pick both sides).
-const ARENA_REGULARS = ['Batuta', 'Matuta', 'Vampire Man 1', 'Vod Blod', 'Kaho Byuabu', 'Stentor Dog', 'Regicide', 'Luke Simitar'];
+// v139 (user): the arena pools. 1v1: either orc, the vampires, Ricardo Eduardo, Team Zaza minus Bianca, Kaho Byuabu.
+// 2v2: any two of Team Zaza, or the two orcs.
+const ARENA_SOLO = ['Rogart', 'Riegar', 'Transmogar', 'Ricardo Eduardo', 'Vod Blod', 'Vestia', 'Kaho Byuabu'];
+const ARENA_PAIRS = () => [['Rogart', 'Riegar'], ['Vod Blod', 'Vestia'], ['Vod Blod', 'Bianca'], ['Vestia', 'Bianca']];
+const ARENA_REGULARS = ['Rogart', 'Riegar', 'Transmogar', 'Ricardo Eduardo', 'Vod Blod', 'Kaho Byuabu', 'Stentor Dog', 'Regicide', 'Luke Simitar'];
 let AS = null; // the select screen: { test, n, side, you: [], them: [], cur: { you, them }, roster, foes, done }
 
 // A unit as the select screen shows it.
@@ -49,7 +53,7 @@ function openArenaSelect(opts) {
       <div class="as-grid"></div>
       <div class="as-lab">Items <small class="as-hint"></small></div>
       <div class="as-items"></div>
-      <div class="as-bar">${test ? '<button class="btn" data-as="back">Back</button>' : ''}<button class="btn primary as-go" data-as="go">Fight!</button></div>
+      <div class="as-bar">${test ? '<button class="btn" data-as="back">Back</button>' : ''}<button class="btn as-undo" data-as="undo">↶ Undo</button><button class="btn primary as-go" data-as="go">Fight!</button></div>
     </div>`;
   document.body.appendChild(el);
   el.addEventListener('click', asClick, true);
@@ -92,7 +96,7 @@ function asDraw() {
     return Array.from({ length: count }, (_, i) => {
       const u = list[i] && find(side, list[i]);
       let html;
-      if (u) html = asPanel(u, side === 'you' ? `P1 · ${i + 1}` : `CPU · ${i + 1}`, side, i, false);
+      if (u) html = asPanel(u, side === 'you' ? `P${i + 1} · Locked in` : `CPU · ${i + 1}`, side, i, false).replace('class="as-big', 'class="as-big is-locked');
       else if (browsing && !shown && (AS.test ? AS.side === side : true)) { shown = true; html = asPanel(cur, '', side, i, true); }
       else html = asPanel(null, '', side, i, false);
       return `<div class="as-colm">${html}${side === 'you' || AS.test ? asGearRow(side === 'you' ? u : null) : asGearRow(null)}</div>`; // v138: both sides keep the slot row, so the panels match
@@ -105,11 +109,12 @@ function asDraw() {
   el.querySelectorAll('.as-tabs button').forEach(b => b.classList.toggle('is-on', b.dataset.as === 'side:' + AS.side));
   const list = AS.side === 'you' ? AS.youList : AS.themList, picked = AS.side === 'you' ? AS.you : AS.them;
   const cur = AS.cur[AS.side];
-  el.querySelector('.as-grid').innerHTML = (AS.side === 'them' && !AS.test) ? '' : list.map((u, i) => `<button class="as-tile${picked.includes(u.id) ? ' is-picked' : ''}${cur && cur.id === u.id ? ' is-cur' : ''}" data-as="pick:${i}" style="--i:${i}">${u.face}<b>${u.name}</b>${picked.includes(u.id) ? `<i>${AS.side === 'you' ? 'P1' : 'CPU'}</i>` : ''}</button>`).join('');
+  el.querySelector('.as-grid').innerHTML = (AS.side === 'them' && !AS.test) ? '' : list.map((u, i) => `<button class="as-tile is-loud${picked.includes(u.id) ? ' is-picked' : ''}${cur && cur.id === u.id ? ' is-cur' : ''}" data-as="pick:${i}" style="--i:${i};--uc:${u.color || '#4a8ad8'}"><span class="as-tpic"><img src="${art(u.pic)}" alt=""${asFocus(u.pic)}></span><b>${u.name}</b>${picked.includes(u.id) ? `<i>${AS.side === 'you' ? 'P1' : 'CPU'}</i>` : ''}</button>`).join('');
   el.querySelector('.as-items').innerHTML = AS.pool.length ? AS.pool.map((k, i) => ITEMS[k] ? `<button class="as-item${AS.held && AS.held.from === 'pool' && AS.held.i === i ? ' is-held' : ''}" data-as="gitem:${i}" style="--rar:${RARITY[ITEMS[k].rarity].color}" title="${ITEMS[k].name}: ${ITEMS[k].desc}">${icon(ITEMS[k].icon)}<b>${ITEMS[k].name}</b></button>` : '').join('')
     : `<span class="as-noitem">No spare gear. Tap an item under a fighter to take it off.</span>`;
   const h = AS.held, hk = h && (h.from === 'pool' ? AS.pool[h.i] : (AS.gear[h.id] || [])[h.i]);
   el.querySelector('.as-hint').textContent = hk ? `${ITEMS[hk].name}: ${ITEMS[hk].desc} Tap a fighter's slot.` : 'Tap an item, then a slot under a fighter.';
+  el.querySelector('.as-undo').disabled = !(AS.side === 'them' && AS.test ? AS.them : AS.you).length;
   el.querySelector('.as-go').disabled = AS.you.length !== AS.n || AS.them.length < 1 || (AS.test && AS.them.length !== AS.n);
 }
 function asGearRow(u) {
@@ -134,6 +139,10 @@ function asGear(cmd, a, c) {
 function asSwap(el) { if (!el) return; el.classList.remove('is-swap'); void el.offsetWidth; el.classList.add('is-swap'); }
 function asPop(side, id) { // the panel that just changed punches in
   const el = document.querySelector(`#asSel .as-side.${side === 'you' ? 'is-p1' : 'is-cpu'} .as-big[data-key="${CSS.escape(String(id))}"]`); asSwap(el);
+}
+function asLock(side, id) { // v139 (user): the socket lights up and the portrait locks in
+  const el = document.querySelector(`#asSel .as-side.${side === 'you' ? 'is-p1' : 'is-cpu'} .as-big[data-key="${CSS.escape(String(id))}"]`); if (!el) return;
+  el.classList.remove('is-lockfx'); void el.offsetWidth; el.classList.add('is-lockfx'); Sfx.shock && Sfx.shock();
 }
 function asCard(b) {
   if (!AS) return;
@@ -170,7 +179,13 @@ function asClick(e) {
     else { picked.push(u.id); if (picked.length > AS.n) picked.shift(); }
     Sfx.pop ? Sfx.pop(2) : Sfx.select && Sfx.select();
     if (AS.test && side === 'you' && picked.length === AS.n && AS.them.length < AS.n) { asDraw(); asPop(side, u.id); AS.side = 'them'; setTimeout(() => asDraw(), 380); return; }
-    asDraw(); asPop(side, u.id);
+    asDraw(); asPop(side, u.id); if (picked.includes(u.id)) asLock(side, u.id);
+  }
+  if (cmd === 'undo') { // v139 (user): take the last pick back, P2 first, then P1
+    const side = AS.test && AS.side === 'them' ? 'them' : 'you', picked = side === 'you' ? AS.you : AS.them;
+    if (!picked.length) return; const id = picked.pop();
+    AS.cur[side] = (side === 'you' ? AS.youList : AS.themList).find(u => u.id === id) || AS.cur[side];
+    Sfx.cancel ? Sfx.cancel() : Sfx.select && Sfx.select(); return asDraw();
   }
   if (cmd === 'back') { closeArenaSelect(); AS = null; return; }
   if (cmd === 'go') {
