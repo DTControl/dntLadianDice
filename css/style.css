@@ -3528,7 +3528,7 @@ body.look-field .st-chip.c-burn { font-size: 12px; padding: 3px 4px; animation: 
 /* v134b (user): a wider street, the houses mostly off-screen (only their street edge shows), the slabs stay on the
    cobbles, and the centre is one seamless (mirrored) tile anchored at the bottom so no seam crosses the middle. */
 body.look-field.bg-board { --sw: clamp(20px, 7vw, 80px); --hw: calc(var(--sw) * 1.45); } /* v134d (user): a bit more house, room taken from the slabs' grey edges */
-body.look-field.bg-board #app { background:
+body.look-field.bg-board[data-screen="battle"] #app { background:
     linear-gradient(90deg, #0007, #0000 var(--sw), #0000 calc(100% - var(--sw)), #0007),
     var(--board-l) left calc(var(--sw) - var(--hw)) top / var(--hw) auto repeat-y,
     var(--board-r) right calc(var(--sw) - var(--hw)) top / var(--hw) auto repeat-y,
@@ -4086,3 +4086,9 @@ body.arena-vs .vs-slot:has(.is-aura-one), body.arena-vs .vs-slot:has(.is-aura-al
 body.arena-vs .pf-wrap { position: relative; }
 body.arena-vs .vs-side.is-hidden .vs-passive { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .vs-passive.is-regen { animation: none; } }
+
+/* v140b (user: "I can see a screen behind the menu, not acceptable"): the street board is only ever painted in a fight.
+   Every other screen (title, menus, collection, test, map) sits on plain dark, edge to edge, on phone and PC. */
+body:not([data-screen="battle"]) #app { background: #06070d !important; }
+body:not([data-screen="battle"]) { background: #06070d !important; }
+@media (min-width: 700px) { body:not([data-screen="battle"])::before { background: #06070d !important; filter: none !important; } }
