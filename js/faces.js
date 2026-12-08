@@ -98,7 +98,7 @@ function heroSym(sd) {
   return sd.action.toLowerCase(); // rage, confuse, retribution, taunt, stun, encore, remedy, operate, rewrite
 }
 const FOE_SYM = { Sword: 'sword', Hit: 'sword', Hammer: 'hammer', Bow: 'bow', Fire: 'fire', Wave: 'water', Backstab: 'stab', Stun: 'stun',
-  Heal: 'heal', Shield: 'shield', Rally: 'empower', Steal: 'steal', Hide: 'hide', Silence: 'silence', Summon: 'summon', Katana: 'sword',
+  Heal: 'heal', Shield: 'shield', Rally: 'empower', Steal: 'steal', Hide: 'hide', Silence: 'silence', Summon: 'summon', Katana: 'bow',
   Bash: 'fist', Crush: 'fist', Smash: 'fist', Quake: 'quake', Poison: 'poison', Gas: 'poison', Suit: 'suit', Bolt: 'bolt',
   Cleave: 'cleave', Regenerate: 'regenerate', Blank: 'blank' };
 function foeSym(sd) {

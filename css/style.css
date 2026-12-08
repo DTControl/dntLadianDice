@@ -3928,3 +3928,91 @@ button.canon-pic:hover { box-shadow: 0 0 0 2px var(--rp-gold), 0 4px 14px #000a;
   font: 500 11px/1 'Pixelify Sans', monospace; color: #c8d0e6; background: #070910c8; padding: 5px 8px; border-radius: 3px; transition: opacity .3s; }
 .av.is-zoomed .av-hint { opacity: 0; }
 .hcard .hc-bg { cursor: zoom-in; }
+/* v138 (user): fighter select. Both sides keep the slot row so the panels match, the dice strip is gone, the stage is
+   taller, and holding a character opens its card on top. */
+.as-stage { height: clamp(260px, 54dvh, 600px); }
+.as-gear { height: 46px; align-items: center; }
+.as-gs { width: 42px; height: 42px; }
+.as-gs .px { width: 28px; height: 28px; }
+.as-gear.is-off i { width: 42px; height: 42px; }
+.as-hint2 { font: 500 11px/1 'Pixelify Sans', monospace; color: #9aa6c4; letter-spacing: .5px; margin-left: 6px; text-transform: none; }
+.as-sel.is-under { z-index: 30; }
+.as-sel .as-tile { -webkit-touch-callout: none; user-select: none; }
+/* ===== v138 (user): Team Setup rebuilt. Navy screen, the board on the street, big stone slabs with 2 real gear sockets,
+   an info bar for what you hold, and a chunky armory. Things you place click in (is-snap). ===== */
+#app > #teamScr.team-scr { background: radial-gradient(120% 70% at 50% 0%, #1c2440 0%, #0d1120 55%, #06070d 100%); }
+#teamScr .tm-col { max-width: 520px; gap: 10px; padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); }
+#teamScr .tm-head h2 { font: 400 clamp(30px, 9vw, 40px)/1 'Jacquard 24', serif; color: var(--rp-gold-text); text-shadow: 0 3px 0 #000, 0 0 16px #ffb84a44; }
+#teamScr .tm-x { width: 42px; height: 42px; background: linear-gradient(180deg, var(--rp-top), var(--rp-bot)); border: 3px solid var(--rp-gold); border-radius: 5px; color: var(--rp-gold-text); box-shadow: inset 0 0 0 2px var(--rp-ink), 0 3px 0 #04050a; font-family: 'Pixelify Sans', monospace; }
+.ts-board.tb { gap: 8px; padding: 10px 10px 12px; border: 3px solid var(--rp-rim); border-radius: 6px;
+  background: linear-gradient(#0b0d14b0, #0b0d14d0), var(--street-c) 50% 0 / 100% auto repeat-y, #2a2620;
+  box-shadow: inset 0 0 0 2px var(--rp-ink), inset 0 0 30px #000c, 0 4px 0 #04050a, 0 14px 30px #000c; }
+.ts-board .tb-foe { font: 600 11px/1 'Pixelify Sans', monospace; letter-spacing: 2px; color: #ff8a7a; text-shadow: 0 2px 0 #000; background: #2a0d0dcc; border: 2px solid #6a2a2a; border-radius: 3px; padding: 5px; text-align: center; }
+.ts-board .tb-cells { gap: 8px; }
+.ts-board .tb-cell:not(.has-unit) { aspect-ratio: 1 / 1.02; border: 2px dashed #ffffff26; background: #00000040; border-radius: 4px; }
+.ts-board .tb-cell.is-target:not(.has-unit) { border-color: #ffd76e99; background: #ffd76e14; }
+.ts-board .tb-cell.is-over:not(.has-unit) { border-color: #fff3c4; background: #ffd76e33; }
+/* the slab */
+.tb .tb-cell.ts-slab { aspect-ratio: 1 / 1.02; padding: 5px 5px 6px; gap: 4px; justify-content: space-between; margin-bottom: 4px; transition: transform .22s cubic-bezier(.2, 1.4, .4, 1), box-shadow .2s; }
+.tb .tb-cell.ts-slab > .ts-name { width: 100%; font: 700 clamp(11px, 3.3vw, 14px)/1 'Pixelify Sans', monospace; text-align: center; color: var(--nc);
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 2px 0 #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-mid { flex: 1 1 auto; min-height: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: stretch; }
+.ts-face { min-width: 0; display: grid; place-items: center; }
+.tb .tb-cell.ts-slab .ts-face .portrait { width: 100%; height: auto; max-height: 100%; aspect-ratio: 1; --pf: 60px; box-shadow: 0 0 0 2px #0b0907, 0 2px 0 3px #00000066; border-radius: 3px; }
+.ts-socks { display: grid; grid-template-rows: 1fr 1fr; gap: 4px; height: 100%; aspect-ratio: .5; max-width: 46%; }
+.ts-sock { position: relative; display: grid; place-items: center; aspect-ratio: 1; height: 100%; max-width: 100%; border-radius: 4px; font-style: normal;
+  background: radial-gradient(circle at 50% 40%, #1a1610, #0a0806); box-shadow: inset 0 2px 4px #000, inset 0 0 0 2px #5a4a32, 0 0 0 1px #000, 0 1px 0 2px #ffffff14; transition: box-shadow .2s, transform .2s; }
+.ts-sock > small { position: absolute; left: 3px; top: 2px; font: 700 9px/1 'Pixelify Sans', monospace; color: #8a7652; }
+.ts-sock.is-full { background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--rar) 35%, #14110c), #0a0806); box-shadow: inset 0 0 0 2px var(--rar), 0 0 0 1px #000, 0 0 10px color-mix(in srgb, var(--rar) 50%, #0000); }
+.ts-sock.is-full > small { color: #fff3; }
+.ts-sock-ic { display: grid; place-items: center; width: 82%; height: 82%; cursor: grab; touch-action: none; }
+.ts-sock-ic .px { width: 100%; height: 100%; image-rendering: pixelated; filter: drop-shadow(0 2px 0 #000); }
+.ts-sock.is-open { box-shadow: inset 0 0 0 2px #ffd76e, 0 0 0 1px #000, 0 0 12px #ffd76e88; animation: lane-breathe .8s ease-in-out infinite alternate; cursor: pointer; }
+.ts-sock.is-over { box-shadow: inset 0 0 0 3px #fff3c4, 0 0 0 1px #000, 0 0 16px #ffd76e; transform: scale(1.1); }
+.ts-sock.is-sel { box-shadow: inset 0 0 0 3px #fff3c4, 0 0 0 1px #000, 0 0 16px #ffd76e; transform: translateY(-2px) scale(1.06); }
+body.drag-item .ts-sock:not(.is-full) { box-shadow: inset 0 0 0 2px #ffd76eaa, 0 0 0 1px #000, 0 0 8px #ffd76e55; }
+.ts-hp { width: 100%; display: flex; justify-content: center; min-height: 0; }
+.tb .tb-cell.ts-slab .ts-hp .hearts { transform: none; margin: 0; --hs: clamp(8px, 2.4vw, 11px); }
+.tb .tb-cell.ts-slab.tb-new { aspect-ratio: auto; width: 84px; }
+.tb .tb-cell.ts-slab.tb-new .ts-mid { grid-template-columns: 1fr; }
+/* things you place click in */
+@keyframes ts-snap { 0% { transform: scale(1.35); filter: brightness(2.2); } 55% { transform: scale(.94); filter: brightness(1.2); } 100% { transform: none; filter: none; } }
+@keyframes ts-thud { 0% { transform: translateY(-8px) scale(1.06); } 45% { transform: translateY(1px) scale(.98, 1.02); } 100% { transform: none; } }
+.ts-sock.is-snap { animation: ts-snap .42s cubic-bezier(.2, .9, .3, 1.2); }
+.ts-sock.is-snap::after { content: ''; position: absolute; inset: -6px; border-radius: 6px; border: 2px solid #fff3c4; animation: ts-ring .5s ease-out forwards; pointer-events: none; }
+@keyframes ts-ring { from { opacity: 1; transform: scale(.7); } to { opacity: 0; transform: scale(1.4); } }
+.tb .tb-cell.ts-slab.is-snap { animation: ts-thud .36s cubic-bezier(.2, .9, .3, 1.1); }
+/* platform + trash on navy */
+.ts-board .tb-dock { grid-template-columns: minmax(0, 1fr) 76px; }
+.ts-board .tb-plat { min-height: 74px; border: 3px solid var(--rp-rim); background: linear-gradient(180deg, #161b28e6, #0b0d14f0); box-shadow: inset 0 0 0 2px var(--rp-ink); }
+.ts-board .tb-plat-label { font-family: 'Pixelify Sans', monospace; color: #9aa6c4; }
+.ts-board .tb-plat-empty { font-family: 'Pixelify Sans', monospace; color: #9aa6c4aa; }
+.ts-board .tb-plat-units { min-height: 48px; }
+.ts-board .tb-trash { background: linear-gradient(180deg, #2a1414, #140a0a); border: 3px solid #5a2a2a; box-shadow: inset 0 0 0 2px var(--rp-ink); }
+.ts-board .tb-trash .tc-svg { width: 34px; height: 40px; }
+.ts-board .tm-hint { margin: 0; font: 500 12px/1.3 'Pixelify Sans', monospace; color: #c8d0e6; text-align: center; }
+/* the info bar */
+.ts-info { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 10px; border: 3px solid var(--rp-rim); border-radius: 6px;
+  background: linear-gradient(180deg, #161b28, #0b0d14); box-shadow: inset 0 0 0 2px var(--rp-ink), 0 3px 0 #04050a; }
+.ts-info b { display: block; font: 600 15px/1.1 'Pixelify Sans', monospace; color: var(--rp-gold-text); text-shadow: 0 2px 0 #000; }
+.ts-info small { display: block; margin-top: 3px; font: 500 12px/1.3 'Pixelify Sans', monospace; color: #c8d0e6; }
+.ts-info.is-item { border-color: var(--rar); animation: rv-pop .3s cubic-bezier(.2, .9, .3, 1.3) both; --i: 0; }
+.ts-info-ic { flex: none; width: 42px; height: 42px; display: grid; place-items: center; background: #0a0806; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--rar), 0 0 12px color-mix(in srgb, var(--rar) 50%, #0000); }
+.ts-info-ic .px { width: 32px; height: 32px; image-rendering: pixelated; }
+/* the armory */
+.ts-armory { padding: 8px 10px 10px; border: 3px solid var(--rp-rim); border-radius: 6px; background: linear-gradient(180deg, #121827, #0a0d16); box-shadow: inset 0 0 0 2px var(--rp-ink), 0 3px 0 #04050a; }
+.ts-armory.is-over { border-color: #fff3c4; }
+.ts-lab { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 600 13px/1 'Pixelify Sans', monospace; letter-spacing: 1.5px; text-transform: uppercase; color: var(--rp-gold-text); text-shadow: 0 2px 0 #000; }
+.ts-lab::after { content: ''; flex: 1; height: 3px; background: linear-gradient(90deg, var(--rp-gold), #0000); }
+.ts-lab small { order: 2; font-size: 10px; color: #9aa6c4; letter-spacing: 1px; }
+.ts-gems { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; }
+.ts-gem { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px 5px; cursor: grab; touch-action: none;
+  background: linear-gradient(180deg, #1a2030, #0d1018); border: 3px solid var(--rar); border-radius: 5px; box-shadow: inset 0 0 0 2px var(--rp-ink), 0 3px 0 #04050a;
+  transition: transform .2s cubic-bezier(.2, 1.4, .4, 1); }
+.ts-gem-ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 4px; background: radial-gradient(circle, color-mix(in srgb, var(--rar) 30%, #0a0806), #0a0806); }
+.ts-gem-ic .px { width: 34px; height: 34px; image-rendering: pixelated; filter: drop-shadow(0 2px 0 #000); }
+.ts-gem b { font: 600 10px/1.05 'Pixelify Sans', monospace; color: #eee4c8; text-align: center; max-width: 100%; overflow-wrap: anywhere; }
+.ts-gem.is-sel { transform: translateY(-4px); box-shadow: inset 0 0 0 2px var(--rp-ink), 0 0 0 2px #fff3c4, 0 0 16px var(--rar); }
+.ts-gem.drag-ghost { animation: none; }
+.ts-empty { margin: 0; font: 500 12px/1.3 'Pixelify Sans', monospace; color: #9aa6c4; }
+#teamScr .tm-done { min-height: 54px; }

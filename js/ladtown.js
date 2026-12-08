@@ -360,7 +360,7 @@ function runEncounter(id, wheeled) {
   const street = then => wheeled ? then() : place('street', then); // the wheel already set the scene
   switch (id) {
     case 'criminals': return street(() => startBattle('fight'));
-    case 'ogres':     return place('arena', () => openArena({ foes: ['Ogre 1', 'Ogre 2'], n: 2 }));
+    case 'ogres':     return place('arena', () => openArena({ foes: ['Batuta', 'Matuta'], n: 2 }));
     case 'vampire':   return place('arena', () => openArena({ foes: ['Vampire Man 1'], n: 1 }));
     case 'snoopo':    return openSnoopo();
     case 'jacha':     e.jacha = true; return openJacha();

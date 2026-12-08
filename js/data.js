@@ -149,8 +149,8 @@ const MONSTER_ROWS = [
   ['Regicide',            'Elite', 'Front', 12, 14, 'd6',  0, '-', 'Blade',   null, 'Arena challenger (was in the Act 1 boss fight).'],
   ['Stentor Dog',         'Elite', 'Front', 10, 12, 'd6', -1, '-', 'Fighter', null, 'Arena challenger (was in the Act 1 boss fight).'],
   // Arena special pawns (user, Dec 6): art and dice to come, everything here is a placeholder.
-  ['Ogre 1',              'Elite', 'Front', 10, 11, 'd6',  0, '-', 'Fighter', null, 'Arena 2v2, with Ogre 2. Placeholder.'],
-  ['Ogre 2',              'Elite', 'Front', 10, 11, 'd6',  0, '-', 'Fighter', null, 'Arena 2v2, with Ogre 1. Placeholder.'],
+  ['Batuta',              'Elite', 'Front', 10, 11, 'd6',  0, '-', 'Fighter', null, 'Orc with a log for a club. Arena 2v2, with Matuta. Placeholder.'],
+  ['Matuta',              'Elite', 'Back',  9, 10, 'd6',  0, '-', 'Ranger', null, 'Orc archer. Arena 2v2, with Batuta. Placeholder.'],
   ['Vampire Man 1',       'Elite', 'Front', 15, 16, 'd6',  0, '-', 'Rogue',   null, 'Arena 1v1 after the mid boss. Placeholder.'],
   // --- Event fight (Blue Skirt Sena) ---
   // Team Zaza (user, 2026-12-04): the Snoopo Brothers' special pawns. They stand in one column: Vod Blod in front, Vestia behind
@@ -199,8 +199,8 @@ const MONSTER_DICE = {
   // Team Zaza (light green and white dice, art/dice/zaza, drawn by tools/zaza/make_faces.py). Ultimates per the user;
   // the other sides and every number except Venom 5 and Cleave 2 are Claude's placeholders. "Heavy" after a side makes it Heavy.
   // Route v2 placeholders (Claude's, until the user designs them)
-  'Ogre 1':            ['Hammer 5', 'Sword 3', 'Hammer 3', 'Blank', 'Sword 2', 'Shield 2'],
-  'Ogre 2':            ['Stun 2', 'Sword 3', 'Hammer 3', 'Blank', 'Sword 2', 'Shield 3'],
+  'Batuta':            ['Hammer 5', 'Sword 3', 'Hammer 3', 'Blank', 'Sword 2', 'Shield 2'],
+  'Matuta':            ['Bolt 4', 'Bow 3', 'Bow 3', 'Blank', 'Bow 2', 'Shield 2'],
   'Vampire Man 1':     ['Backstab 5', 'Sword 3', 'Heal 3', 'Blank', 'Sword 3', 'Heal 2'],
   'Catastrophe':       ['Hammer 6', 'Sword 3', 'Sword 4', 'Blank', 'Sword 3', 'Stun 2'],
   'Vod Blod':          ['Cleave 2', 'Sword 3', 'Sword 4', 'Blank', 'Sword 3', 'Shield 2'],
@@ -299,7 +299,7 @@ function foeStyle(name) {
   const row = typeof MONSTER_ROWS !== 'undefined' && MONSTER_ROWS.find(r => r[0] === name);
   return row && row[1] !== 'Grunt' ? 'luke' : 'foe';
 }
-const NEON_FACE = { Sword: 'sword', Katana: 'sword', Stun: 'stun', Wave: 'wave', Bash: 'bash', Crush: 'crush', Smash: 'smash', Quake: 'quake', Poison: 'poison', Gas: 'gas' };
+const NEON_FACE = { Sword: 'sword', Katana: 'bow', Stun: 'stun', Wave: 'wave', Bash: 'bash', Crush: 'crush', Smash: 'smash', Quake: 'quake', Poison: 'poison', Gas: 'gas' };
 function foeFaceArt(sd) {
   if (sd && sd.face) return sd.face; // Seduce (the unit's own portrait) and Test Mode heroes keep their own face
   if (typeof stdFaceKey === 'function') return stdFaceKey(sd || { action: 'Blank', value: 0 }, sd && sd.fstyle || (sd && sd.zaza ? 'zaza' : sd && sd.neon ? 'neon' : sd && sd.pink ? 'pink' : 'foe'), true);

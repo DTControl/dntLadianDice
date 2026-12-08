@@ -1,7 +1,7 @@
 // v134 (user): the Arena, a fighting-game experience. A character select screen (the big portrait changes as you
 // browse), 1v1 or 2v2, then a VS fight with no board (see arenaVs() in game.js for the rules).
 // Used by the Arena encounters on the route, Luke's Arena favour, and Test Mode (pick both sides).
-const ARENA_REGULARS = ['Ogre 1', 'Ogre 2', 'Vampire Man 1', 'Vod Blod', 'Kaho Byuabu', 'Stentor Dog', 'Regicide', 'Luke Simitar'];
+const ARENA_REGULARS = ['Batuta', 'Matuta', 'Vampire Man 1', 'Vod Blod', 'Kaho Byuabu', 'Stentor Dog', 'Regicide', 'Luke Simitar'];
 let AS = null; // the select screen: { test, n, side, you: [], them: [], cur: { you, them }, roster, foes, done }
 
 // A unit as the select screen shows it.
@@ -44,16 +44,24 @@ function openArenaSelect(opts) {
       <h2 class="as-title"><small>${test ? 'Test Mode · The Arena' : 'LadTown · The Arena'}</small>Choose your fighter${n > 1 ? 's' : ''}</h2>
       ${test ? `<div class="as-mode">${[1, 2].map(k => `<button data-as="mode:${k}" class="${n === k ? 'is-on' : ''}">${k} VS ${k}</button>`).join('')}</div>` : ''}
       <div class="as-stage"><div class="as-side is-p1"></div><i class="as-vs">VS</i><div class="as-side is-cpu"></div></div>
-      <div class="as-info"></div>
       ${test ? `<div class="as-tabs"><button data-as="side:you">Your side</button><button data-as="side:them">Opponents</button></div>` : `<p class="as-note">${opts.luke ? 'Luke\'s favour: win and the crowd pays.' : `${n} vs ${themList.length}. Win: ${opts.purse ?? ARENA.encounterPurse} gold. Lose: your champion${n > 1 ? 's' : ''} die${n > 1 ? '' : 's'} and your gold is gone.`}</p>`}
-      <div class="as-lab">Characters</div>
+      <div class="as-lab">Characters <small class="as-hint2">Hold one to see its card</small></div>
       <div class="as-grid"></div>
       <div class="as-lab">Items <small class="as-hint"></small></div>
       <div class="as-items"></div>
       <div class="as-bar">${test ? '<button class="btn" data-as="back">Back</button>' : ''}<button class="btn primary as-go" data-as="go">Fight!</button></div>
     </div>`;
   document.body.appendChild(el);
-  el.addEventListener('click', asClick);
+  el.addEventListener('click', asClick, true);
+  // v138 (user): hold a character (tile or panel) to open its card
+  let hold = null;
+  el.addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-as^="pick:"], .as-big[data-key]'); if (!b || b.classList.contains('is-mystery')) return;
+    clearTimeout(hold); hold = setTimeout(() => { AS && (AS.longAt = performance.now()); asCard(b); }, 450);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => el.addEventListener(t, () => clearTimeout(hold)));
+  el.addEventListener('pointermove', e => { if (e.movementX * e.movementX + e.movementY * e.movementY > 36) clearTimeout(hold); });
+  el.addEventListener('contextmenu', e => e.preventDefault());
   asDraw();
   Sfx.reveal && Sfx.reveal(true);
 }
@@ -87,14 +95,13 @@ function asDraw() {
       if (u) html = asPanel(u, side === 'you' ? `P1 · ${i + 1}` : `CPU · ${i + 1}`, side, i, false);
       else if (browsing && !shown && (AS.test ? AS.side === side : true)) { shown = true; html = asPanel(cur, '', side, i, true); }
       else html = asPanel(null, '', side, i, false);
-      return side === 'you' ? `<div class="as-colm">${html}${asGearRow(u)}</div>` : `<div class="as-colm">${html}</div>`;
+      return `<div class="as-colm">${html}${side === 'you' || AS.test ? asGearRow(side === 'you' ? u : null) : asGearRow(null)}</div>`; // v138: both sides keep the slot row, so the panels match
     }).join('');
   };
   const pIn = el.querySelector('.as-side.is-p1'), cIn = el.querySelector('.as-side.is-cpu');
   pIn.innerHTML = stage('you'); cIn.innerHTML = stage('them');
   pIn.dataset.n = AS.test ? AS.n : AS.n; cIn.dataset.n = AS.test ? AS.n : Math.max(1, AS.them.length);
   const info = AS.cur[AS.side] || AS.cur.you;
-  el.querySelector('.as-info').innerHTML = info ? `<div class="as-face">${info.face}</div><div class="as-who"><b>${info.name}</b><span>${info.sub} · ${info.hp}</span><div class="as-dice">${info.dice}</div></div>` : '';
   el.querySelectorAll('.as-tabs button').forEach(b => b.classList.toggle('is-on', b.dataset.as === 'side:' + AS.side));
   const list = AS.side === 'you' ? AS.youList : AS.themList, picked = AS.side === 'you' ? AS.you : AS.them;
   const cur = AS.cur[AS.side];
@@ -128,8 +135,23 @@ function asSwap(el) { if (!el) return; el.classList.remove('is-swap'); void el.o
 function asPop(side, id) { // the panel that just changed punches in
   const el = document.querySelector(`#asSel .as-side.${side === 'you' ? 'is-p1' : 'is-cpu'} .as-big[data-key="${CSS.escape(String(id))}"]`); asSwap(el);
 }
+function asCard(b) {
+  if (!AS) return;
+  let side = AS.side, u;
+  if (b.dataset.as.startsWith('pick:')) u = (side === 'you' ? AS.youList : AS.themList)[Number(b.dataset.as.split(':')[1])];
+  else { side = b.closest('.is-cpu') ? 'them' : 'you'; u = (side === 'you' ? AS.youList : AS.themList).find(x => String(x.id) === b.dataset.key); }
+  if (!u) return;
+  if (side === 'you' && !AS.test) { const h = state.heroes.find(x => String(x.id) === String(u.id)); if (!h) return; state.ui = { card: h.id }; }
+  else if (side === 'you' || HEROES[u.id]) state.ui = { def: u.id };
+  else { const k = foeViewDef(u.id); if (!k) return; state.ui = { def: k }; }
+  Sfx.select && Sfx.select(); render();
+  const el = document.getElementById('asSel'); if (!el) return;
+  el.classList.add('is-under'); // the select steps under the card until it closes
+  const t = setInterval(() => { if (!state.ui || !document.getElementById('asSel')) { clearInterval(t); el.classList.remove('is-under'); } }, 150);
+}
 function asClick(e) {
   const b = e.target.closest('[data-as]'); if (!b || !AS) return;
+  if (AS.longAt && performance.now() - AS.longAt < 700) { e.stopPropagation(); e.preventDefault(); AS.longAt = 0; return; } // the hold opened a card
   const [cmd, a, c] = b.dataset.as.split(':');
   if (cmd === 'gitem' || cmd === 'gslot') return asGear(cmd, a, c);
   if (cmd === 'mode') { AS.n = Number(a); AS.you = AS.you.slice(0, AS.n); AS.them = AS.them.slice(0, AS.n); Sfx.select && Sfx.select(); return asDraw(); }
