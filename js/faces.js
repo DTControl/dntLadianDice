@@ -54,6 +54,7 @@ const FACE_STYLES = {
   zaza:    { border: '#3aa14a', bg: '#f3fdef', ink: '#2e8a3c', thick: true }, // Team Zaza
   orc:     { border: '#4f9a2a', bg: '#3c4038', ink: '#d6e8c6', thick: true }, // v139 the orcs: green and grey
   vamp:    { border: '#8a8a92', bg: '#0c0c10', ink: '#d0d0d8', thick: true }, // v139 Transmogar: black and grey
+  ricardo: { border: '#e0b030', bg: '#1d3f96', ink: '#ffffff', thick: true }, // v140 (user): blue and gold, white symbols
   base:    { border: '#9a9a9a', bg: '#3a3a3a', ink: '#ffffff', thick: true },  // grey base (asset export)
   basethin:{ bg: '#3a3a3a', ink: '#ffffff' },
 };
@@ -102,7 +103,7 @@ function heroSym(sd) {
   }
   return sd.action.toLowerCase(); // rage, confuse, retribution, taunt, stun, encore, remedy, operate, rewrite
 }
-const FOE_SYM = { Sword: 'sword', Hit: 'sword', Hammer: 'hammer', Bow: 'bow', Fire: 'fire', Wave: 'water', Backstab: 'stab', Stun: 'stun',
+const FOE_SYM = { Sword: 'sword', Hit: 'sword', Hammer: 'hammer', Bow: 'bow', Fire: 'fire', Wave: 'water', Backstab: 'knife', Jinx: 'evilorb', Blast: 'explosion', Stun: 'stun',
   Heal: 'heal', Shield: 'shield', Rally: 'empower', Steal: 'steal', Hide: 'hide', Silence: 'silence', Summon: 'summon', Katana: 'bow',
   Bash: 'fist', Crush: 'fist', Smash: 'fist', Quake: 'quake', Poison: 'poison', Gas: 'poison', Suit: 'suit', Bolt: 'bolt',
   Cleave: 'cleave', Regenerate: 'regenerate', Blank: 'blank',

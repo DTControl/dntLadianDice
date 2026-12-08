@@ -3842,12 +3842,12 @@ body.arena-vs .vs-slot.is-still .vs-ko, body.arena-vs .vs-slot.is-still .ko-stam
 .vs-ko .ko-stamp { z-index: 8; }
 .vs-ko { overflow: visible !important; }
 /* ---- v137 (user): Collection rehaul. One navy backdrop over the town wall, navy plates, tall art tiles, art viewer ---- */
-.col-screen, .sub-screen.pg { position: relative; isolation: isolate; }
-.col-screen::before, .sub-screen.pg::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+.col-screen, .sub-screen.pg, .sub-screen { position: relative; isolation: isolate; } /* v140: every menu screen sits on navy, never on the fight board */
+.col-screen::before, .sub-screen.pg::before, .sub-screen::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(120% 70% at 50% 0%, #1c2440 0%, #0d1120 55%, #06070d 100%); }
-.col-screen::after, .sub-screen.pg::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+.col-screen::after, .sub-screen.pg::after, .sub-screen::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
   background: repeating-linear-gradient(0deg, #ffffff05 0 1px, #0000 1px 4px), repeating-linear-gradient(90deg, #ffffff04 0 1px, #0000 1px 4px); }
-.col-screen > .sub-title, .sub-screen.pg > .sub-title { color: var(--rp-gold-text); text-shadow: 0 3px 0 #000, 0 0 18px #ffb84a55; }
+.col-screen > .sub-title, .sub-screen.pg > .sub-title, .test-screen > .sub-title { color: var(--rp-gold-text); text-shadow: 0 3px 0 #000, 0 0 18px #ffb84a55; }
 .drawers .col-tab { background: linear-gradient(180deg, #1e2538, #0f131e); border: 3px solid var(--rp-rim); border-bottom: 0; border-radius: 6px 6px 0 0;
   box-shadow: inset 0 0 0 2px var(--rp-ink); color: #8f9bba; font-family: 'Pixelify Sans', monospace; letter-spacing: .5px; }
 .drawers .col-tab.is-on { background: linear-gradient(180deg, #2a3350, #161b28); border-color: var(--rp-gold); color: var(--rp-gold-text); box-shadow: inset 0 0 0 2px var(--rp-ink), 0 -4px 14px #ffd76e33; }
@@ -4075,3 +4075,14 @@ body.arena-vs .vs-slot:has(.is-aura-one), body.arena-vs .vs-slot:has(.is-aura-al
 .ru-status .c-burn { background: #c4471c; } .ru-status .c-poison { background: #3f8d24; } .ru-status .c-regen { background: #2d8a6a; } .ru-status .c-dampen { background: #2a62c4; }
 .ru-status .c-weaken { background: #6a2fb0; } .ru-status .c-strength { background: #b07a10; } .ru-status .c-shield { background: #5a6478; } .ru-status .c-hide { background: #444a5a; } .ru-status .c-stun { background: #8a7a2a; }
 .ru-status b { font-size: 13px; } .ru-status span { font-size: 12px; opacity: .9; }
+/* v140 (user): a passive reads as a plaque on the arena art */
+.vs-passive { position: absolute; left: 4px; bottom: 4px; z-index: 6; display: flex; align-items: center; gap: 5px; padding: 3px 7px 3px 3px; border-radius: 5px; border: 2px solid #000; box-shadow: 0 2px 0 #000; pointer-events: none; }
+.vs-passive img { width: 24px; height: 24px; image-rendering: pixelated; }
+.vs-passive span { display: flex; flex-direction: column; line-height: 1.05; }
+.vs-passive b { font: 700 12px/1.1 'Pixelify Sans', monospace; color: #fff; text-shadow: 0 1px 0 #000; } .vs-passive small { font: 500 9px/1.1 'Pixelify Sans', monospace; color: #e8ffe0; opacity: .85; }
+.vs-passive.is-regen { background: linear-gradient(#2d8a4a, #1b5a2e); animation: vs-regen 2.4s ease-in-out infinite; }
+.vs-passive.is-vamp { background: linear-gradient(#5a1220, #2a0810); } .vs-passive.is-vamp i { font-style: normal; font: 700 18px/1 monospace; color: #ff7a8a; padding: 0 3px; }
+@keyframes vs-regen { 50% { box-shadow: 0 2px 0 #000, 0 0 10px 2px #5aff8a99; } }
+body.arena-vs .pf-wrap { position: relative; }
+body.arena-vs .vs-side.is-hidden .vs-passive { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .vs-passive.is-regen { animation: none; } }

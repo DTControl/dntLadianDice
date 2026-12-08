@@ -11,6 +11,7 @@ ARTS = {
   'rogart':          ('art/arena/rogart_full.jpg', 'art/arena/rogart.jpg', .45, .355, .15),
   'riegar':          ('art/arena/riegar_full.jpg', 'art/arena/riegar.jpg', .49, .36, .15),
   'ricardo_eduardo': ('art/arena/ricardo_eduardo_full.jpg', 'art/arena/ricardo_eduardo.jpg', .53, .31, .15),
+  'transmogar':      ('art/arena/transmogar_full.jpg', 'art/arena/transmogar.jpg', .48, .375, .2),
 }
 TAG = '--untag' not in sys.argv
 GL = {'L': ['1000','1000','1000','1000','1111'], 'a': ['0000','0110','1010','1010','0111'], 'd': ['0010','0010','0110','1010','0110'],

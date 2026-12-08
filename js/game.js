@@ -74,11 +74,11 @@ Object.assign(MONSTER_ART, {
   'thief': 'art/monsters/thief.jpg', 'criminal (knight)': 'art/monsters/criminal_knight.jpg', 'criminal (ranger)': 'art/monsters/criminal_ranger.jpg',
   'criminal (caster)': 'art/monsters/criminal_caster.jpg', 'corrupted guard': 'art/monsters/corrupted_guard.jpg', 'luke simitar': 'art/monsters/luke_simitar.jpg',
   'vod blod': 'art/zaza/vod_blod.jpg', 'vestia': 'art/zaza/vestia.jpg', 'bianca': 'art/zaza/bianca.jpg',
-  'rogart': 'art/arena/rogart.jpg', 'riegar': 'art/arena/riegar.jpg', 'ricardo eduardo': 'art/arena/ricardo_eduardo.jpg', 'criminal (assassin)': 'art/monsters/criminal_assassin.jpg',
+  'rogart': 'art/arena/rogart.jpg', 'riegar': 'art/arena/riegar.jpg', 'ricardo eduardo': 'art/arena/ricardo_eduardo.jpg', 'transmogar': 'art/arena/transmogar.jpg', 'criminal (assassin)': 'art/monsters/criminal_assassin.jpg',
   'geopolitical': 'art/monsters/geopolitical.jpg', 'stratosphere': 'art/monsters/stratosphere.jpg', 'stentor l2': 'art/monsters/stentor_l2.jpg',
 });
 // Full-body portraits (like a hero's card art): the monster's card and its panel in the tray when it rolls (user, v98).
-const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art/zaza/vestia_full.jpg', 'bianca': 'art/zaza/bianca_full.jpg', 'geopolitical': 'art/monsters/full/geopolitical.jpg', 'stratosphere': 'art/monsters/full/stratosphere.jpg', 'stentor l2': 'art/monsters/full/stentor_l2.jpg', 'luke simitar': 'art/luke/full.jpg', 'rogart': 'art/arena/rogart_full.jpg', 'riegar': 'art/arena/riegar_full.jpg', 'ricardo eduardo': 'art/arena/ricardo_eduardo_full.jpg' };
+const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art/zaza/vestia_full.jpg', 'bianca': 'art/zaza/bianca_full.jpg', 'geopolitical': 'art/monsters/full/geopolitical.jpg', 'stratosphere': 'art/monsters/full/stratosphere.jpg', 'stentor l2': 'art/monsters/full/stentor_l2.jpg', 'luke simitar': 'art/luke/full.jpg', 'rogart': 'art/arena/rogart_full.jpg', 'riegar': 'art/arena/riegar_full.jpg', 'ricardo eduardo': 'art/arena/ricardo_eduardo_full.jpg', 'transmogar': 'art/arena/transmogar_full.jpg' };
 // Where the face is in each full-body card, as [x, y] fractions (Claude's eye, v126). The roll area crops these
 // to whatever shape the panels have; object-position at the face keeps the face inside the crop for any count.
 const FACE_FOCUS = {
@@ -94,7 +94,7 @@ const FACE_FOCUS = {
   'art/heroes/kalius/art_l2.jpg': [.4, .22], 'art/heroes/dundee/art_l2.jpg': [.62, .33], 'art/heroes/dundee/art_l3.jpg': [.65, .27], 'art/heroes/kalius/art_l3.jpg': [.5, .22],
   'art/luke/full.jpg': [.45, .22], 'art/snoopo/horse.jpg': [.5, .22],
   'art/zaza/vod_blod_full.jpg': [.45, .17], 'art/zaza/vestia_full.jpg': [.4, .2], 'art/zaza/bianca_full.jpg': [.45, .22],
-  'art/monsters/full/geopolitical.jpg': [.4, .1], 'art/monsters/full/stratosphere.jpg': [.6, .18], 'art/monsters/full/stentor_l2.jpg': [.5, .25], 'art/arena/rogart_full.jpg': [.45, .36], 'art/arena/riegar_full.jpg': [.49, .36], 'art/arena/ricardo_eduardo_full.jpg': [.53, .31],
+  'art/monsters/full/geopolitical.jpg': [.4, .1], 'art/monsters/full/stratosphere.jpg': [.6, .18], 'art/monsters/full/stentor_l2.jpg': [.5, .25], 'art/arena/rogart_full.jpg': [.45, .36], 'art/arena/riegar_full.jpg': [.49, .36], 'art/arena/ricardo_eduardo_full.jpg': [.53, .31], 'art/arena/transmogar_full.jpg': [.48, .37],
 };
 function faceFocus(path) {
   const m = path && path.match(/^art\/heroes\/([^/]+)\/art\./);
@@ -687,7 +687,7 @@ function testDefaults() {
 }
 function openTest() {
   state.test = state.test || testDefaults();
-  if (state.testMode) { state.heroes = []; state.monsters = []; state.phase = 'map'; state.arena = null; state.fightKind = null; Tray.clear(); }
+  if (state.testMode || ['lost', 'won', 'victory'].includes(state.phase)) { state.heroes = []; state.monsters = []; state.phase = 'map'; state.arena = null; state.fightKind = null; Tray.clear(); }
   state.screen = 'test'; state.ui = null;
   render();
 }
@@ -1155,7 +1155,7 @@ const KW = {
   C: { name: 'Curse', tip: 'Curse damage: adds Weaken equal to the damage. Weaken = +1 damage taken per stack, gone at the end of the turn. It eats Strengthen first.' },
   V: { name: 'Lifesteal', tip: 'Heals the attacker 1 for every 1 of direct damage dealt (not shielded damage, not burn or poison).' },
   D: { name: 'Direct', tip: 'Goes straight through shields.' },
-  T: { name: 'Targeted', tip: 'Can pick any unit, front or back, unless it is Untargetable.' },
+  T: { name: 'Targeted', tip: 'An attack type like Melee and Ranged: total freedom. Picks any unit, front or back, no cover needed. Only Untargetable stops it. Light targeted = the knife.' },
   S: { name: 'Self', tip: 'Only works on the user. A symbol inside a circle always means self.' },
 };
 const statusKw = tags => (tags || []).map(t => ({ fire: 'F', water: 'W', curse: 'C', lifesteal: 'V', direct: 'D' })[t]).filter(Boolean);
@@ -1210,6 +1210,7 @@ function rulesHtml() {
       <p>If someone steps in front of a Melee target before the hit lands, <b>they</b> take it instead.</p>`)}
     ${sec('R', 'Ranged <small class="ru-na">(not applicable in arena)</small>', kwChips(['R']), `<p>A Ranged hit can land on <b>anyone</b>, front or back. But whoever uses it needs an <b>ally standing in front of them</b> in the same column. With nobody in front, the die can't be used (monsters too).</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma', cls: 'is-safe', mark: '✗' }, 'mid:1': { who: 'gideon', cls: 'is-hit', mark: '✓' }, 'back:1': { who: 'laedina', cls: 'is-hit', mark: '✓' } }, 'Gideon and Laedina can shoot: someone stands in front of them. Akuma can\'t: nobody covers him.')}`)}
+    ${sec('T', 'Targeted', kwChips(['T']), `<p>Targeted is an attack type, like Melee, Ranged and Area: <b>total freedom</b>. It can pick <b>any unit</b>, front or back, covered or not, and it needs no ally in front. Only <b>Untargetable</b> stops it (an area still hits an Untargetable unit). A light Targeted attack wears the <b>knife</b> (the Thief's Backstab).</p>`)}
     ${sec('L', 'Light and Heavy', kwChips(['L', 'H']), `<p><b class="kw-t-L">Light</b>: pick any target you can reach, whatever its HP. <b class="kw-t-H">Heavy</b>: you <b>must</b> hit the target with the <b>most HP</b> among the ones you can reach.</p>
       ${miniBoard(['back', 'front'], { 'back:1': { who: 'm:Stratosphere', hp: 13, cls: 'is-safe' }, 'front:0': { who: 'm:Rogues', hp: 7, cls: 'is-light' }, 'front:1': { who: 'm:Geopolitical', hp: 16, cls: 'is-heavy' } }, 'A Melee Heavy blow must take Geopolitical (16). A Melee Light one can pick him or the Rogue. Stratosphere is covered either way.', true)}`)}
     ${sec('A', 'Area attacks <small class="ru-na">(not applicable in arena)</small>', kwChips(['A']), `<p>An Area attack covers a block of squares: <b>1x2</b>, <b>2x2</b>, a whole row or the whole <b>3x3</b>. The block is drawn on your board (yellow) as soon as the enemy rolls, and it <b>never moves</b>. Step out of it before the turn ends to dodge.</p>
@@ -1250,12 +1251,12 @@ const RU_SYMBOLS = [
   ['sword', 'Light melee', 'Damage 2'], ['hammer', 'Heavy melee', 'Heavy 2'], ['bow', 'Light ranged', 'Bow 2'], ['bolt', 'Heavy ranged', null],
   ['heal', 'Heal', 'Heal 2'], ['shield', 'Shield', 'Shield 2'], ['steal', 'Steal gold', null], ['fire', 'Fire spell', 'Fire 2'],
   ['water', 'Water spell', 'Water 2'], ['empower', 'Empower (+N to an ally)', 'Empower 1'], ['fist', 'Area melee (size on top)', null], ['cleave', 'Area sweep (size on top)', null],
-  ['poison', 'Poison area (size on top)', null], ['dodge', 'Dodge', 'Dodge'], ['spear', 'Column melee', 'Spear 2'], ['move', 'Move', 'Move 2'], ['blank', 'Blank: nothing', 'Blank'],
+  ['poison', 'Poison area (size on top)', null], ['dodge', 'Dodge', 'Dodge'], ['spear', 'Column melee', 'Spear 2'], ['move', 'Move', 'Move 2'], ['knife', 'Targeted light (knife)', null], ['evilorb', 'Ranged curse', null], ['explosion', 'Fire explosion (size on top)', null], ['blank', 'Blank: nothing', 'Blank'],
 ];
 function ruDiceHtml() {
   const dd = HEROES.dundee.levels[1].sides;
   const net = NET6.map(([n, r, c]) => `<div class="ru-pos" style="grid-row:${r};grid-column:${c}">${faceHtml(dd[n - 1], 'net', '', 'dundee')}<b>${FACE_POS_NAME[FACE_POS[n - 1]]}</b></div>`).join('');
-  const foe = { 'bolt': 'std|zaza|bolt||3|', 'steal': 'std|foe|steal||3|', 'fist': 'std|neon|fist|2x2|2|', 'cleave': 'std|zaza|cleave|2x2|2|', 'poison': 'std|neon|poison|1x1|3|' };
+  const foe = { 'bolt': 'std|zaza|bolt||3|', 'steal': 'std|foe|steal||3|', 'fist': 'std|neon|fist|2x2|2|', 'cleave': 'std|zaza|cleave|2x2|2|', 'poison': 'std|neon|poison|1x1|3|', 'knife': 'std|foe|knife||2|', 'evilorb': 'std|orc|evilorb||1|', 'explosion': 'std|ricardo|explosion|3x3|2|' };
   const syms = RU_SYMBOLS.map(([k, label, side]) => `<li><img src="${art(foe[k] || faceArt(parseSide(side), 'plain'))}" alt=""><span>${label}</span></li>`).join('');
   const frame = (key, t) => `<figure><img src="${art(key)}" alt=""><figcaption>${t}</figcaption></figure>`;
   return `<p>Every die is a <b>d6</b>, and its six sides always sit in the same places. The <b>Ult</b> side (the back of the die) holds the ultimate, and for pawns and enemies their best side. The <b>worst</b> side always sits on the <b>Right</b>, the second worst on the <b>Bottom</b>.</p>
@@ -1397,22 +1398,22 @@ async function pzoneTick() {
   for (const h of livingHeroes().filter(x => !x.charmed && pzoneAt(x.row, x.pos) > 0)) { h.tox = (h.tox || 0) + pzoneAt(h.row, h.pos); log(`${h.name} ends the turn in the cloud: poison grows to ${h.tox} a turn.`); } // v138: every turn in a cloud adds it
   for (const h of livingHeroes().filter(x => !x.charmed && x.tox > 0)) {
     const d = h.tox || 0;
-    h.hp = Math.max(0, h.hp - d); state.hits = { [h.id]: d };
-    log(`${h.name} chokes on the poison: ${d} damage.`);
+    const dd = tickHit(h, d); state.hits = { [h.id]: dd };
+    log(`${h.name} chokes on the poison: ${dd} damage${dd < d ? ` (shield took ${d - dd})` : ''}.`);
     if (!pzoneAt(h.row, h.pos)) h.tox = Math.max(0, d - 1); // v139: out of the clouds, poison fades by 1 a turn
     if (h.hp === 0) { h.dead = true; h.killedBy = h.killedBy || { who: 'Poison', how: 'gas' }; log(`${h.name} died. Dead stays dead.`); }
     if (!INSTANT) { flash(h.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); render(); await pause(500); }
   }
   for (const h of livingHeroes().filter(x => !x.charmed && x.burn > 0)) { // v139: Fire damage burns heroes too
-    h.hp = Math.max(0, h.hp - h.burn); state.hits = { [h.id]: h.burn };
-    log(`${h.name} burns for ${h.burn}.`);
+    const bd = tickHit(h, h.burn); state.hits = { [h.id]: bd };
+    log(`${h.name} burns for ${bd}.`);
     if (h.hp === 0) { h.dead = true; h.killedBy = h.killedBy || { who: 'Burn', how: 'fire' }; log(`${h.name} died. Dead stays dead.`); }
     if (!INSTANT) { flash(h.id, 'is-burning'); render(); await pause(450); }
   }
   sweepCommanders();
 }
 // Poison rule (user, v101, everywhere): poison that lands on someone stays on them (tox) for the fight,
-// and every turn they lose their tox plus the gas on the square they stand on. Poison goes past shields.
+// and every turn they lose their tox plus the gas on the square they stand on. v140: shields soak it first.
 async function poisonLands(list, v) {
   for (const h of list.filter(x => x && !x.dead && x.hp > 0)) {
     h.tox = (h.tox || 0) + v;
@@ -2124,10 +2125,12 @@ function stealSide(m, t) {
   t.sides = t.sides.map((x, k) => k === i ? { action: 'Blank', value: 0, tags: [] } : x);
   log(`${m.label} ${m.name} steals ${t.name}'s ${sideName(sd)}: it's on the Thief's die now, for the rest of the fight.`);
 }
+// v140 (user): burn and poison ticks hit shields first, like any damage
+function tickHit(u, d) { const s = Math.min(u.shield || 0, d); u.shield = (u.shield || 0) - s; u.hp = Math.max(0, u.hp - (d - s)); return d - s; }
 function burnOne(m) {
-  m.hp = Math.max(0, m.hp - m.burn);
-  state.hits = { [m.id]: m.burn };
-  log(`${m.label} ${m.name} burns for ${m.burn}.`);
+  const bd = tickHit(m, m.burn);
+  state.hits = { [m.id]: bd };
+  log(`${m.label} ${m.name} burns for ${bd}.`);
   if (m.hp === 0) log(`${m.label} ${m.name} burns down.`);
 }
 async function burnTick() {
@@ -2141,8 +2144,7 @@ function cloudMonsters() { for (const m of livingMonsters().filter(x => zoneAt(x
 function poisonOne(m, gasOnly) {
   if (gasOnly) return; // v137: walking into a cloud doesn't hurt by itself; ending the turn there poisons
   const z = m.tox || 0;
-  m.hp = Math.max(0, m.hp - z);
-  state.hits = { [m.id]: z };
+  state.hits = { [m.id]: tickHit(m, z) };
   log(`${m.label} ${m.name} chokes on the poison for ${z}.`);
   if (m.hp === 0) log(`${m.label} ${m.name} drops in the gas.`);
   if (!zoneAt(m)) m.tox = Math.max(0, z - 1); // v139: out of the clouds, poison fades by 1 a turn
@@ -2289,7 +2291,7 @@ function afterUse() {
     state.wonGold = state.testMode ? 0 : fightGold();
     if (state.wonGold) addGold(state.wonGold);
     state.goldPending = INSTANT ? 0 : state.wonGold; // the HUD counts up as the coins land
-    state.vicPick = winHasPick();
+    state.vicPick = winHasPick(); state.vicDone = !!INSTANT;
     render();
     if (!INSTANT) { vicCoins(); vicSequence(); }
     return;
@@ -2318,15 +2320,15 @@ function hitMonster(mid, viaLane) {
   const pull = sideTags(h.roll).includes('pull');
   const targets = rage || column ? (arenaVs() ? livingMonsters() : columnOf(m)) : [m]; // Arena: an area hits them all
   h.used = true; h.rage = false;
-  const land = () => {
+  const hitOnce = k => { // v140 (user): x2 really hits twice, each with its own flight and flash
     state.hits = {};
-    for (let k = 0; k < times; k++) for (const t of targets) {
-      if (k && t.hp <= 0) continue;
+    for (const t of targets) {
+      if (t.hp <= 0) continue;
       const raw = dmg + (h.strength || 0) + (t.weaken || 0); // v139: Strengthen and Weaken
       const blocked = sideTags(h.roll).includes('direct') ? 0 : Math.min(t.shield || 0, raw);
       t.shield = (t.shield || 0) - blocked;
       t.hp = Math.max(0, t.hp - (raw - blocked));
-      state.hits[t.id] = (k ? state.hits[t.id] || 0 : 0) + raw - blocked;
+      state.hits[t.id] = raw - blocked;
       if (blocked) log(`${t.label} ${t.name}'s shield blocks ${blocked}.`);
       if (el === 'Fire' && t.hp > 0) t.burn = (t.burn || 0) + 1;
       if (el === 'Water' && t.hp > 0) addDampen(t, 1);
@@ -2336,6 +2338,9 @@ function hitMonster(mid, viaLane) {
       log(`${h.name} ${rage ? 'RAGES into' : 'hits'} ${t.label} ${t.name} for ${dmg}${el === 'Fire' && t.hp > 0 ? ` and sets it burning (${t.burn})` : ''}.`);
       if (t.hp === 0) log(`${t.label} ${t.name} is down.`);
     }
+  };
+  const land = () => {
+    if (INSTANT || times < 2) for (let k = 0; k < times; k++) hitOnce(k);
     if (pull) pullForward(m);
     if (h.roll.recoil) { // Charge: the horse takes it too
       h.hp = Math.max(0, h.hp - h.roll.recoil); state.hits[h.id] = h.roll.recoil;
@@ -2347,8 +2352,16 @@ function hitMonster(mid, viaLane) {
   };
   if (INSTANT) return land();
   state.anim = true;
-  fly(portraitOf(h.id), portraitOf(m.id), (ACTION_FX[h.roll.action] || ACTION_FX.Damage)(h.roll), { size: 52, aim: !isRanged(h.roll), spin: isRanged(h.roll) ? 0 : 0 })
-    .then(() => { state.anim = false; if ((rage || column) && !arenaVs()) colSweep(m.col); land(); });
+  const shot = () => fly(portraitOf(h.id), portraitOf(m.id), (ACTION_FX[h.roll.action] || ACTION_FX.Damage)(h.roll), { size: 52, aim: !isRanged(h.roll), spin: 0 })
+    .then(() => { if ((rage || column) && !arenaVs()) colSweep(m.col); });
+  (async () => {
+    for (let k = 0; k < times; k++) {
+      if (k && !targets.some(t => t.hp > 0)) break;
+      await shot();
+      if (times > 1) { hitOnce(k); (h.roll.face === 'chomp' ? Sfx.chomp : Sfx.hit)(); render(); if (k === 0) { const tg = document.querySelector(`[data-unit="${h.id}"]`); if (tg) flash(h.id, 'is-x2'); await pause(380); } }
+    }
+    state.anim = false; land();
+  })();
 }
 // A gold slash down the whole lane, so a column hit reads as a column hit.
 function colSweep(col) {
@@ -2428,9 +2441,11 @@ function dodge(h) {
 function thickSkin(h) {
   if (state.anim) return;
   snapshot();
-  h.used = true; h.shield += h.roll.value;
+  h.used = true;
+  cleanseUnit(h, `${h.row}:${h.pos}`, state.pzones || {}); // v140 (user): Thick Skin also cleanses, that's what sets it apart from a plain self shield
+  h.shield += h.roll.value;
   state.selected = null;
-  log(`${h.name}'s thick skin hardens: shield ${h.roll.value}.`);
+  log(`${h.name}'s thick skin hardens: shield ${h.roll.value}, statuses shed.`);
   if (!INSTANT) Sfx.block && Sfx.block();
   afterUse();
   if (!INSTANT) flash(h.id, 'is-raging');
@@ -2593,8 +2608,12 @@ function useOnHero(targetId) {
   if (!INSTANT && ACTION_FX[h.roll.action]) {
     state.anim = true;
     h.used = true; // looks spent while the effect flies
-    return fly(portraitOf(h.id), portraitOf(t.id), ACTION_FX[h.roll.action](h.roll), { size: 46, spin: 360 })
-      .then(() => { state.anim = false; h.used = false; applyOnHero(h, t); });
+    const go = () => fly(portraitOf(h.id), portraitOf(t.id), ACTION_FX[h.roll.action](h.roll), { size: 46, spin: 360 });
+    const twice = h.double === 'ready'; // v140 (user): x2 plays twice, one effect per flight
+    return go().then(async () => {
+      if (twice) { h.double = null; log(`x2: ${h.name}'s ${sideName(h.roll)} works twice.`); applyOnce(h, t, h.roll.value); render(); await pause(300); await go(); }
+      state.anim = false; h.used = false; applyOnHero(h, t);
+    });
   }
   applyOnHero(h, t);
 }
@@ -3427,6 +3446,7 @@ function foeIntentText0(m, target) {
   if (a === 'Bless') return `Blesses itself: <b>+${r.value}</b> on every attack, for the fight`;
   if (a === 'Regrow') return `Regrows: Regen <b>${r.value}</b> on itself`;
   if (a === 'Curse' && target) return `Curses <b>${target.name}</b> for <b>${v}</b> + Weaken ${v}`;
+  if (a === 'Jinx' && target) return `Curses <b>${target.name}</b> (targeted) for <b>${v}</b> + Weaken ${v}`;
   if (a === 'Hex' && target) return `Hexes <b>${target.name}</b> for <b>${v}</b> + Weaken ${v}`;
   if (a === 'Drain' && target) return `Drains <b>${target.name}</b> for <b>${v}</b> and heals that much`;
   if (a === 'Steal') return `Hits <b>${target ? target.name : 'a hero'}</b> for <b>${r.value}</b> and <b>steals the side</b> they rolled, for the fight`;
@@ -3703,7 +3723,7 @@ function sideHelp(sd) {
   if (sd.action === 'Damage' && tg.includes('column')) return `Pick a column: a spear thrust through the whole lane, ${sd.value} damage to every monster in it.`;
 
   if (sd.action === 'Poison') return `A 1x1 area: throw a poison vial at any monster's square. It leaves a ${sd.value} poison cloud there for the fight (vials stack). Every turn a monster ends in the cloud adds ${sd.value} to its poison. Monsters may step out of the cloud instead of attacking.`;
-  if (sd.action === 'ThickSkin') return `Tap twice: he hardens up, shield ${sd.value} on himself.`;
+  if (sd.action === 'ThickSkin') return `Tap twice: he hardens up, shield ${sd.value} on himself, and cleanses himself and his square.`;
   if (sd.action === 'Stun') return `Hit the first monster in any column for ${sd.value} and stun it: it loses its turn.`;
   if (sd.action === 'Damage' && tg.includes('ranged') && elementOf(sd) === 'Fire') return `Throw a firebolt at any monster: ${sd.value} damage and +1 Burn. Needs an ally standing in front of the thrower.`;
   if (sd.label === 'Necromancy') return 'Tap twice: something rises from the grave and joins the party: an Undead Rogue, Knight, Caster or the rare Horse, or one of the fallen. It falls if Edgar falls.';
@@ -3888,7 +3908,7 @@ let vsIn = { of: null, t0: 0 };
 // v137 (user): the fighters keep their places all fight. Whoever falls stays as a grey "K.O." panel (it fades over,
 // nothing grows or jumps). The enemies stand hidden (black, "?") until the announcer calls their names.
 function arenaSideHtml(foe) {
-  if (vsIn.of !== state.arena) { vsIn = { of: state.arena, t0: performance.now(), roster: null, said: {}, shown: false }; arenaIntro(); }
+  if (state.arena && vsIn.of !== state.arena) { vsIn = { of: state.arena, t0: performance.now(), roster: null, said: {}, shown: false }; arenaIntro(); }
   if (!vsIn.roster) vsIn.roster = { us: state.heroes.filter(h => !h.charmed).map(h => ({ id: h.id, name: h.nick || h.name, pic: arenaPicOf(h, false), portrait: h.portrait, color: (HEROES[h.hero] || {}).color })),
     them: state.monsters.map(m => ({ id: m.id, name: m.name, pic: arenaPicOf(m, true), portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })) };
   const list = vsIn.roster[foe ? 'them' : 'us'];
@@ -3950,7 +3970,15 @@ function arenaPicOf(u, foe) {
   if (def && def.fromHero) { const d = HEROES[def.fromHero]; return (d.cards && d.cards[1]) || d.card || null; }
   return foeCardArt(u);
 }
+// v140 (user): passives read big in the Arena, a plaque on the fighter's art (1v1 and 2v2 alike).
+function arenaPassiveHtml(u, foe) {
+  const p = foe && passiveOf(u);
+  if (p === 'orcHeal') return `<div class="vs-passive is-regen" title="Orc blood: Regen 1 that never runs out"><img src="${art('std|orc|regenerate||1||s')}" alt=""><span><b>Regen 1 ∞</b><small>Orc blood · passive</small></span></div>`;
+  if (p === 'noCurse') return `<div class="vs-passive is-vamp" title="Vampire: immune to Curse"><i>⊘</i><span><b>Curse immune</b><small>Vampire · passive</small></span></div>`;
+  return '';
+}
 function arenaCard(html, u, foe) {
+  html = html.replace(/(<div class="pf-wrap[^>]*>)/, `$1${arenaPassiveHtml(u, foe)}`);
   const pic = arenaPicOf(u, foe);
   if (!pic) return foe ? html.replace('class="portrait ', 'class="portrait is-pixel ') : html.replace('class="portrait ', 'class="portrait is-card ').replace(/<img src="([^"]*)" alt="">/, '<img src="$1" alt="" style="object-position:50% 20%">');
   const m = pic.match(/^art\/heroes\/([^/]+)\/art\./), f = FACE_FOCUS[pic] || (m && FACE_FOCUS[m[1]]) || [.5, .25];
@@ -4087,7 +4115,7 @@ function controlsFor() {
         Damage: colAttack(h) ? `Pick a column: ${h.roll.value * (h.rage ? 3 : 1)} damage to every monster in it.` : `${kwChips(heroKw(h.roll))} Tap a monster to hit it for ${h.roll.value}${isRanged(h.roll) ? ': anyone.' : ': only the first in a column.'}`,
         Stun: `${kwChips(heroKw(h.roll))} Tap the first monster in a column: ${h.roll.value} damage and it loses its turn.`,
         Poison: `Tap a monster: its square gets a ${h.roll.value} poison cloud. If it ends the turn there, it's poisoned for ${h.roll.value} a turn.`,
-        ThickSkin: `Tap ${h.name} again: shield ${h.roll.value} on himself.`,
+        ThickSkin: `Tap ${h.name} again: shield ${h.roll.value} on himself, and cleanse.`,
         Dodge: `Tap ${h.name} again to dodge this turn.`,
         Shield: `Tap someone to shield them for ${h.roll.value}.`,
         Heal: `Tap someone to heal them for ${h.roll.value}.`,
@@ -4202,13 +4230,13 @@ function victoryHtml() {
     : `<button class="btn" data-action="rewardGraves">${icon('skull')}<span class="sh-l">Cemetery<small>${graves}</small></span></button>
        <button class="btn" data-action="rewardTeam" ${rewarding && taken || !rewarding ? '' : 'disabled'}>${icon('swords')}<span class="sh-l">Team Setup</span></button>
        ${!rewarding && state.vicPick ? '' : `<button class="btn primary" data-action="${rewarding ? 'rewardDone' : 'next'}" ${rewarding && !taken ? 'disabled' : ''}>${icon('die')}<span class="sh-l">Continue</span></button>`}`;
-  return `<div class="overlay vic-ov rv-ov${rewarding ? ' is-settled' : ''}"><div class="rv"${!rewarding && state.vicPick && !state.testMode ? ' data-action="next"' : ''}>
+  return `<div class="overlay vic-ov rv-ov${rewarding ? ' is-settled' : ''}"><div class="rv"${!rewarding && state.vicDone && !state.testMode ? ' data-action="next"' : ''}>
     <h2 class="rv-title"><small>${gift ? 'Euler Hub' : 'Stage clear'}</small>${title}</h2>
     ${!gift && state.wonGold ? `<div class="vic-gold rv-gold">${icon('coin')}<b>+${state.wonGold}</b> gold</div>` : ''}
     ${gift ? '' : `<div class="rv-box"><div class="rv-label">Team</div><div class="rv-team">${team}</div>${dead ? `<div class="rv-label rv-fallen-l">Fallen</div><div class="rv-team is-fallen">${dead}</div>` : ''}</div>`}
     ${gift || state.testMode ? '' : vicRouteHtml(rewarding)}
     ${items}
-    <p class="rv-note">${state.testMode ? 'Test fight won.' : rewarding ? (taken ? 'Equip it in Team Setup, then Continue.' : 'Wounds stay. Choose well.') : state.vicPick ? 'Tap to skip ahead.' : 'Wounds stay until you rest.'}</p>
+    <p class="rv-note">${state.testMode ? 'Test fight won.' : rewarding ? (taken ? 'Equip it in Team Setup, then Continue.' : 'Wounds stay. Choose well.') : state.vicDone ? 'Tap anywhere to continue.' : 'Wounds stay until you rest.'}</p>
     <div class="rv-bar">${btns}</div>
     ${state.snoopoWin && typeof snoopoPopHtml === 'function' ? snoopoPopHtml() : ''}
   </div></div>`;
@@ -4229,6 +4257,7 @@ function vicRouteHtml(settled) {
 let vicTimer = 0;
 function vicSequence() {
   // v139 (user): the gold counts up and the route scrolls at the same time, then the rewards open by themselves.
+  // v140 (user): every animation plays; with no items to show it waits for a tap anywhere.
   clearTimeout(vicTimer);
   const coins = state.wonGold ? 900 + Math.min(16, 3 + state.wonGold) * 90 + 1000 : 0, walk = 900 + 1900;
   vicTimer = setTimeout(() => {
@@ -4237,7 +4266,9 @@ function vicSequence() {
     if (img) { img.style.setProperty('--p', vicProgress(true)); r.classList.add('is-walking'); Sfx.whoosh ? Sfx.whoosh() : Sfx.select && Sfx.select(); }
     vicTimer = setTimeout(() => {
       if (r) r.classList.remove('is-walking');
-      if (state.phase === 'won' && !state.team && !state.testMode) { state.goldPending = 0; afterWin(); }
+      if (state.phase !== 'won') return;
+      state.vicDone = true; state.goldPending = 0;
+      if (state.vicPick && !state.team && !state.testMode) afterWin(); else render(); // v140 (user): items show by themselves; otherwise wait for a tap anywhere
     }, Math.max(walk, coins) - 900 + 250);
   }, 900);
 }
@@ -4340,7 +4371,7 @@ function overlayHtml() {
       <button class="btn primary" data-action="notice">Continue</button>
     </div></div>`;
   }
-  if (state.screen === 'title') return ''; // v136: the run-end box never follows you to the title
+  if (!['battle', 'map'].includes(state.screen)) return ''; // v136/v140: the run-end box never follows you to the title, test setup or menus
   if (state.phase === 'victory') {
     return `<div class="overlay"><div class="panel">
       <h2>Run complete</h2>
@@ -4492,7 +4523,7 @@ function foeSideHelp(sd) {
     Bow: `Shoots any hero for ${v}, back row first. Needs an ally in front of the archer.`,
     Fire: `Fire magic: ${v} damage to any hero. Needs an ally in front of the caster.`,
     Wave: `Floods a whole row of your party: ${v} damage to every hero in it. The row is locked when the intent shows, so Move someone out to dodge it.`,
-    Backstab: `Sneaks round and hits a back-row hero for ${v}.`,
+    Backstab: `Targeted (the knife): stabs the weakest hero, anywhere, for ${v}.`,
     Stun: `Hits the first hero in a column for ${v}. They don't roll next turn.`,
     Heal: `Heals a hurt ally for ${v}.`,
     Shield: `Shields an ally: blocks ${v} damage this turn.`,
@@ -4500,6 +4531,8 @@ function foeSideHelp(sd) {
     Steal: `Melee: hits for ${v} and steals the side the hero rolled. The hero gets a Blank there and the Thief gets that side, for the rest of the fight.`,
     Curse: `Ranged Curse: ${v} damage, and the hero gets Weaken equal to the damage (+1 taken per stack this turn).`,
     Hex: `Melee Curse: ${v} damage and that much Weaken.`,
+    Jinx: `Targeted Curse: ${v} damage on anyone, and that much Weaken.`,
+    Blast: `Fire explosion, 3x3: ${v} damage to everyone in it, and each gets 1 Burn.`,
     Drain: `Targeted Lifesteal: ${v} damage to any hero, and it heals what it dealt.`,
     Mend: `Self: heals ${v} and cleanses itself and its square.`,
     Bless: `Self: Strengthen ${v} (+${v} on every attack for the fight).`,
@@ -5083,6 +5116,9 @@ function collectionHtml() {
         ['Mid boss fight', 'Always there, right after the first five stops.', monstersInGroup(act.midBoss)],
         ['Final boss fight', 'Always the last fight of the act.', monstersInGroup(act.boss)],
         ['Event fight: Team Zaza', 'Blue Skirt Sena\'s event, or the Snoopo Brothers\' revenge after the mid boss (if their horse died on your escort).', monstersInGroup('Team Zaza')],
+        // v140 (user: "new characters don't have cards"): the arena fighters and the Snoopo escort's assassin
+        ...(act.act === 1 ? [['The Arena', 'LadTown\'s arena: 1v1 and 2v2 matches.', MONSTERS.filter(m => m.act === '-' && typeof ARENA_SOLO !== 'undefined' && ARENA_SOLO.includes(m.name))],
+          ['Event fight: the Snoopo escort', 'The company that hunts the Snoopo Brothers\' horse.', MONSTERS.filter(m => m.name === 'Criminal (Assassin)')]] : []),
       ].filter(b => b[2].length);
       // When each kind turns up, in words.
       const when = m => {
@@ -5096,6 +5132,8 @@ function collectionHtml() {
         if (m.group === act.midBoss) return 'Always, as the mid boss fight. The Snoopo Brothers\' ride can skip it.';
         if (m.group === act.boss) return 'Always, as the final boss fight.';
         if (m.group === 'Team Zaza') return 'Through Blue Skirt Sena\'s event, or after the mid boss if the Snoopo Brothers\' horse died on your watch.';
+        if (typeof ARENA_SOLO !== 'undefined' && ARENA_SOLO.includes(m.name)) return `In the Arena: one of the 1v1 opponents${ARENA_PAIRS().some(p => p.includes(m.name)) ? ', and part of a 2v2 pair' : ''}.`;
+        if (m.name === 'Criminal (Assassin)') return 'Only in the Snoopo escort, behind two criminals. He throws his vials at the horse.';
         if (m.group) return `With the whole ${m.group} group. Instead of a crew: ${encs.filter(e => e.group).map(e => `fight ${e.fight} ${pct(e.group)}`).join(', ')}.`;
         return '';
       };
@@ -5657,6 +5695,8 @@ function slabStatus(u, foe) {
   if (u.weaken > 0) st.push(['weaken', `⬇${u.weaken}`, `Weakened: takes +${u.weaken} damage from every hit this turn`]);
   if (u.dampen > 0) st.push(['dampen', `💧${u.dampen}`, `Dampened: heals and shields on it are ${u.dampen} lower, burn is put out`]);
   if (u.strength > 0) st.push(['strength', `💪${u.strength}`, `Strengthened: +${u.strength} on every attack this fight`]);
+  if (foe && !arenaVs() && passiveOf(u) === 'orcHeal' && u.hp > 0) st.push(['regen', '✚1 ∞', 'Orc blood (passive): Regen 1 that never runs out. Heals 1 at the start of every turn']); // v140 (user)
+  if (foe && !arenaVs() && passiveOf(u) === 'noCurse' && u.hp > 0) st.push(['hide', '⊘C', 'Vampire (passive): immune to Curse']);
   if (u.regen > 0) st.push(['regen', `✚${u.regen}`, `Regen: heals ${u.regen} next turn, then drops by 1`]);
   if (u.stunned) st.push(['stun', '✦✦', 'Stunned: loses its turn']);
   if (u.silenced || (!foe && u.silence > 0)) st.push(['stun', 'Mute', 'Silenced']);

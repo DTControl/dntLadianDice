@@ -153,7 +153,7 @@ const MONSTER_ROWS = [
   ['Rogart',              'Elite', 'Front', 11, 11, 'd6',  0, '-', 'Fighter', null, 'The big orc with the log. Passive: heals 1 at the start of every turn.'],
   ['Riegar',              'Elite', 'Back',   8,  8, 'd6',  0, '-', 'Ranger',  null, 'The orc archer. Passive: heals 1 at the start of every turn.'],
   ['Transmogar',          'Elite', 'Front',  8,  8, 'd6',  0, '-', 'Rogue',   null, 'Vampire. Passive: immune to Curse. Drinks what he hits.'],
-  ['Ricardo Eduardo',     'Elite', 'Front',  9,  9, 'd6',  0, '-', 'Rogue',   null, 'Elf duelist with a cursed arm. Dice and HP are Claude\'s placeholders.'],
+  ['Ricardo Eduardo',     'Elite', 'Front',  9,  9, 'd6',  0, '-', 'Rogue',   null, 'Elf duelist with a cursed arm. Explodes in fire, curses anyone. HP is Claude\'s placeholder.'],
   ['Criminal (Assassin)', 'Grunt', 'Back',   5,  6, 'd6',  0, '-', 'Assassin', null, 'Poison specialist. Hired for the Snoopo escort: he goes for the horse.'],
   // --- Event fight (Blue Skirt Sena) ---
   // Team Zaza (user, 2026-12-04): the Snoopo Brothers' special pawns. They stand in one column: Vod Blod in front, Vestia behind
@@ -206,7 +206,7 @@ const MONSTER_DICE = {
   'Rogart':            ['Crush 3', 'Sword 2', 'Sword 2', 'Blank', 'Regrow 2', 'Blank'],
   'Riegar':            ['Poison 2', 'Bow 2', 'Curse 1', 'Heal 1', 'Curse 1', 'Heal 1'],
   'Transmogar':        ['Drain 3', 'Mend 2', 'Drain 1', 'Blank', 'Bless 2', 'Hex 1'],
-  'Ricardo Eduardo':   ['Hex 3', 'Sword 2', 'Drain 2', 'Blank', 'Sword 2', 'Shield 2'],
+  'Ricardo Eduardo':   ['Blast 2', 'Jinx 2', 'Sword 1', 'Blank', 'Jinx 2', 'Sword 1'], // v140 (user): U 3x3 fire 2, L/T targeted curse 2, M/B melee 1, R empty
   'Criminal (Assassin)': ['Poison 2', 'Shield 2', 'Poison 2', 'Blank', 'Heal 2', 'Shield 2'],
   'Catastrophe':       ['Hammer 6', 'Sword 3', 'Sword 4', 'Blank', 'Sword 3', 'Stun 2'],
   'Vod Blod':          ['Cleave 2', 'Sword 3', 'Sword 4', 'Blank', 'Sword 3', 'Shield 2'],
@@ -249,7 +249,7 @@ const FOE_ACTIONS = {
   Bow:      { attack: true,  verb: 'Shoots',  reach: 'R', ranged: true },
   Fire:     { attack: true,  verb: 'Burns',   reach: 'R', ranged: true, element: 'Fire' },
   Wave:     { attack: true,  verb: 'Floods',  reach: 'R', row: true, element: 'Water' }, // v139: water applies Dampen
-  Backstab: { attack: true,  verb: 'Backstabs', reach: 'R' },              // goes for the weakest hero
+  Backstab: { attack: true,  verb: 'Backstabs', reach: 'R', any: true }, // Targeted light: goes for the weakest hero (v140: the knife)
   Stun:     { attack: true,  verb: 'Stuns', reach: 'M', stun: true },     // that hero doesn't roll next turn
   Hit:      { attack: true,  verb: 'Hits', reach: 'M' },                  // old plain-number monsters
   Heal:     { attack: false, verb: 'Heals' },
@@ -272,6 +272,8 @@ const FOE_ACTIONS = {
   Cleave:   { attack: true,  verb: 'Cleaves', reach: 'M', area: [2, 2] }, // Vod Blod's sweep: a 2x2 block
   Regenerate: { attack: false, verb: 'Regenerates' },                     // Bianca: Regen N on her whole team
   // v139 (user): curses, lifesteal and the self sides (a circle on the face = self only)
+  Jinx:     { attack: true,  verb: 'Curses',  reach: 'R', any: true, curse: true },     // v140 targeted curse (Ricardo Eduardo)
+  Blast:    { attack: true,  verb: 'Blasts',  reach: 'R', ranged: true, area: [3, 3], element: 'Fire' }, // v140 Ricardo's ult: a 3x3 fire explosion
   Curse:    { attack: true,  verb: 'Curses',  reach: 'R', ranged: true, curse: true },   // damage + Weaken equal to it
   Hex:      { attack: true,  verb: 'Hexes',   reach: 'M', curse: true },                 // melee curse
   Drain:    { attack: true,  verb: 'Drains',  reach: 'R', any: true, lifesteal: true },  // targeted: anyone, heals the user
@@ -314,6 +316,7 @@ function foeStyle(name) {
   if (name === 'Luke Simitar') return 'luke';
   if (name === 'Rogart' || name === 'Riegar') return 'orc';           // v139 (user): green and grey, special pawn rim
   if (name === 'Transmogar') return 'vamp';                           // black and grey
+  if (name === 'Ricardo Eduardo') return 'ricardo';                  // v140 (user): blue and gold
   if (PINK_DICE.has(name)) return name === 'Aelita Braum' || DISTRICT_SPECIALS.includes(name) ? 'pinkboss' : 'pink';
   const row = typeof MONSTER_ROWS !== 'undefined' && MONSTER_ROWS.find(r => r[0] === name);
   return row && row[1] !== 'Grunt' ? 'luke' : 'foe';
