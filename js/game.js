@@ -2143,9 +2143,9 @@ async function burnTick() {
 function cloudMonsters() { for (const m of livingMonsters().filter(x => zoneAt(x) > 0)) { m.tox = (m.tox || 0) + zoneAt(m); log(`${m.label} ${m.name} ends the turn in the cloud: poison grows to ${m.tox} a turn.`); } } // v138
 function poisonOne(m, gasOnly) {
   if (gasOnly) return; // v137: walking into a cloud doesn't hurt by itself; ending the turn there poisons
-  const z = m.tox || 0;
-  state.hits = { [m.id]: tickHit(m, z) };
-  log(`${m.label} ${m.name} chokes on the poison for ${z}.`);
+  const z = m.tox || 0, d = tickHit(m, z);
+  state.hits = { [m.id]: d };
+  log(`${m.label} ${m.name} chokes on the poison for ${d}${d < z ? ` (${z - d} on the shield)` : ''}.`);
   if (m.hp === 0) log(`${m.label} ${m.name} drops in the gas.`);
   if (!zoneAt(m)) m.tox = Math.max(0, z - 1); // v139: out of the clouds, poison fades by 1 a turn
 }
@@ -2283,6 +2283,7 @@ function afterUse() {
   sweepCommanders();
   const gaveUp = livingHeroes().length && surrenderCheck();
   if (!livingMonsters().length && returnAway(true)) { state.selected = null; return render(); } // the ones who stepped aside are still in it
+  if (!livingMonsters().length && wiped() && state.phase !== 'lost') return lose(); // v140c: a trade that leaves nobody standing is a loss
   if (!livingMonsters().length) {
     state.phase = 'won';
     state.selected = null;
@@ -2912,7 +2913,7 @@ async function endTurn() {
       const dmg = raw - blocked;
       t.hp = Math.max(0, t.hp - dmg);
       state.hits[t.id] = dmg;
-      log(`${m.label} ${m.name} ${act.verb.toLowerCase()} ${t.name} for ${dmg}${blocked ? ` (${blocked} blocked)` : pierce && t.shield ? ' (straight through the shield)' : ''}.`);
+      log(`${m.label} ${m.name} ${act.steal ? 'hits' : act.verb.toLowerCase()} ${t.name} for ${dmg}${blocked ? ` (${blocked} blocked)` : pierce && t.shield ? ' (straight through the shield)' : ''}.`);
       if (t.hp > 0 && el === 'Fire') { t.burn = (t.burn || 0) + 1; log(`${t.name} catches fire (Burn ${t.burn}).`); } // v139 statuses
       if (t.hp > 0 && el === 'Water') addDampen(t, 1);
       if (act.curse && dmg > 0) addWeaken(t, dmg);
@@ -2935,8 +2936,8 @@ async function endTurn() {
   }
   if (livingHeroes().some(h => h.tox > 0 || h.burn > 0) || (livingHeroes().length && state.pzones && Object.keys(state.pzones).length)) await pzoneTick();
   state.hits = {};
+  if (wiped()) return lose(); // v140c: everyone down on both sides is a loss, never a win with an empty party
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); } // they beat themselves
-  if (wiped()) return lose();
   for (const h of state.heroes) if (h.reflect > 0) h.reflect--;
   statusTurnEnd('heroes'); // v139: their turn is over: your Weaken goes, old Dampen dries
   state.turn++;
