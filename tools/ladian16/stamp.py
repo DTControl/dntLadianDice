@@ -36,3 +36,18 @@ for name, (full, face, fx, fy, r) in ARTS.items():
     R = int(src.width * r); cx, cy = int(src.width * fx), int(src.height * fy)
     src.crop((cx - R, cy - R, cx + R, cy + R)).resize((320, 320), Image.LANCZOS).save(os.path.join(ROOT, face), quality=88)
 print('tagged' if TAG else 'untagged', len(ARTS))
+
+# Ladian 16 Codex (user, Dec 9): every hero's L1/L2/L3 card art + their portraits. Cards are tagged, portraits never.
+# The old cards and faces stay as art/heroes/<key>/pre_*.{jpg,png}: Settings > Hero art > Pre-Ladian 16 shows them.
+CODEX = os.path.join(HERE, 'src', 'codex')
+if os.path.isdir(CODEX):
+    n = 0
+    for f in sorted(os.listdir(CODEX)):
+        if not f.endswith('.png'): continue
+        name, lv = f[:-4].rsplit(' L', 1); key = name.lower()
+        src = Image.open(os.path.join(CODEX, f)).convert('RGB').resize((720, 1280), Image.LANCZOS)
+        (stamp(src) if TAG else src).save(os.path.join(ROOT, 'art/heroes', key, 'art.jpg' if lv == '1' else f'art_l{lv}.jpg'), quality=86)
+        por = Image.open(os.path.join(CODEX, 'portraits', f)).convert('RGBA')
+        por.save(os.path.join(ROOT, 'art', key + '.png') if lv == '1' else os.path.join(ROOT, 'art/heroes', key, f'face_l{lv}.png'))
+        n += 1
+    print('codex', n)

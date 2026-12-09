@@ -35,6 +35,6 @@ for d in ['dice', 'icons', 'cards', 'sge', 'heroes', 'intro', 'battle', 'pano', 
         mime = 'image/png' if f.endswith('.png') else 'image/jpeg'
         key = 'art/' + (d + '/' if d else '') + f
         lines.append(f"  '{key}': 'data:{mime};base64,{base64.b64encode(open(fp,'rb').read()).decode()}',")
-lines += ['};', "function art(path) { return (path && ART_DATA[path]) || path; }", '']
+lines += ['};', "function art(path) { if (typeof artSwap === 'function') path = artSwap(path); return (path && ART_DATA[path]) || path; }", '']
 open(os.path.join(R, 'js/artdata.js'), 'w').write('\n'.join(lines))
 print('artdata entries', len(lines) - 5)

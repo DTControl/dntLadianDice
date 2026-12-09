@@ -82,21 +82,34 @@ const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art
 // Where the face is in each full-body card, as [x, y] fractions (Claude's eye, v126). The roll area crops these
 // to whatever shape the panels have; object-position at the face keeps the face inside the crop for any count.
 const FACE_FOCUS = {
-  akuma: [.45, .10], balasar: [.44, .3], baltus: [.52, .4], blizhard: [.5, .28], coconia: [.45, .22], dundee: [.4, .19],
-  edgar: [.42, .5], gideon: [.45, .22], grey: [.45, .28], kalius: [.55, .21], kichiro: [.4, .15], laedina: [.45, .29],
-  lukesimitar: [.45, .22], noir: [.55, .22], paleturquoise: [.42, .38], rodrik: [.45, .22], stinger: [.48, .27],
-  'art/heroes/stinger/art_l2.jpg': [.64, .38], 'art/heroes/stinger/art_l3.jpg': [.42, .21], 'art/heroes/balasar/art_l2.jpg': [.39, .2], 'art/heroes/balasar/art_l3.jpg': [.4, .22],
-  'art/heroes/akuma/art_l2.jpg': [.35, .18], 'art/heroes/akuma/art_l3.jpg': [.47, .36], 'art/heroes/laedina/art_l2.jpg': [.45, .28], 'art/heroes/laedina/art_l3.jpg': [.5, .2],
-  'art/heroes/gideon/art_l2.jpg': [.5, .37], 'art/heroes/gideon/art_l3.jpg': [.53, .26],
+  'art/heroes/akuma/pre_art.jpg': [.45, .10], 'art/heroes/balasar/pre_art.jpg': [.44, .3], 'art/heroes/baltus/pre_art.jpg': [.52, .4], blizhard: [.5, .28], coconia: [.45, .22], 'art/heroes/dundee/pre_art.jpg': [.4, .19],
+  'art/heroes/edgar/pre_art.jpg': [.42, .5], 'art/heroes/gideon/pre_art.jpg': [.45, .22], grey: [.45, .28], 'art/heroes/kalius/pre_art.jpg': [.55, .21], 'art/heroes/kichiro/pre_art.jpg': [.4, .15], 'art/heroes/laedina/pre_art.jpg': [.45, .29],
+  lukesimitar: [.45, .22], noir: [.55, .22], paleturquoise: [.42, .38], 'art/heroes/rodrik/pre_art.jpg': [.45, .22], 'art/heroes/stinger/pre_art.jpg': [.48, .27],
+  'art/heroes/stinger/pre_art_l2.jpg': [.64, .38], 'art/heroes/stinger/pre_art_l3.jpg': [.42, .21], 'art/heroes/balasar/pre_art_l2.jpg': [.39, .2], 'art/heroes/balasar/pre_art_l3.jpg': [.4, .22],
+  'art/heroes/akuma/pre_art_l2.jpg': [.35, .18], 'art/heroes/akuma/pre_art_l3.jpg': [.47, .36], 'art/heroes/laedina/pre_art_l2.jpg': [.45, .28], 'art/heroes/laedina/pre_art_l3.jpg': [.5, .2],
+  'art/heroes/gideon/pre_art_l2.jpg': [.5, .37], 'art/heroes/gideon/pre_art_l3.jpg': [.53, .26],
   // v135 L2/L3 cards (user); Kalius's old L1 card is his L2 now
-  'art/heroes/baltus/art_l2.jpg': [.45, .42], 'art/heroes/baltus/art_l3.jpg': [.62, .22], 'art/heroes/edgar/art_l2.jpg': [.5, .2], 'art/heroes/edgar/art_l3.jpg': [.55, .3],
-  'art/heroes/kichiro/art_l2.jpg': [.55, .18], 'art/heroes/kichiro/art_l3.jpg': [.55, .13], 'art/heroes/rodrik/art_l2.jpg': [.4, .38], 'art/heroes/rodrik/art_l3.jpg': [.42, .33],
-  'art/heroes/kalius/art_l2.jpg': [.4, .22], 'art/heroes/dundee/art_l2.jpg': [.62, .33], 'art/heroes/dundee/art_l3.jpg': [.65, .27], 'art/heroes/kalius/art_l3.jpg': [.5, .22],
+  'art/heroes/baltus/pre_art_l2.jpg': [.45, .42], 'art/heroes/baltus/pre_art_l3.jpg': [.62, .22], 'art/heroes/edgar/pre_art_l2.jpg': [.5, .2], 'art/heroes/edgar/pre_art_l3.jpg': [.55, .3],
+  'art/heroes/kichiro/pre_art_l2.jpg': [.55, .18], 'art/heroes/kichiro/pre_art_l3.jpg': [.55, .13], 'art/heroes/rodrik/pre_art_l2.jpg': [.4, .38], 'art/heroes/rodrik/pre_art_l3.jpg': [.42, .33],
+  'art/heroes/kalius/pre_art_l2.jpg': [.4, .22], 'art/heroes/dundee/pre_art_l2.jpg': [.62, .33], 'art/heroes/dundee/pre_art_l3.jpg': [.65, .27], 'art/heroes/kalius/pre_art_l3.jpg': [.5, .22],
   'art/luke/full.jpg': [.45, .22], 'art/snoopo/horse.jpg': [.5, .22],
   'art/zaza/vod_blod_full.jpg': [.45, .17], 'art/zaza/vestia_full.jpg': [.4, .2], 'art/zaza/bianca_full.jpg': [.45, .22],
   'art/monsters/full/geopolitical.jpg': [.4, .1], 'art/monsters/full/stratosphere.jpg': [.6, .18], 'art/monsters/full/stentor_l2.jpg': [.5, .25], 'art/arena/rogart_full.jpg': [.45, .36], 'art/arena/riegar_full.jpg': [.49, .36], 'art/arena/ricardo_eduardo_full.jpg': [.53, .31], 'art/arena/transmogar_full.jpg': [.48, .37],
+  // Ladian 16 Codex cards (user, Dec 9): L1 by key, L2/L3 by path. The pre-Ladian 16 cards keep their old focus under pre_*.
+  akuma: [0.55, 0.09], 'art/heroes/akuma/art_l2.jpg': [0.45, 0.12], 'art/heroes/akuma/art_l3.jpg': [0.5, 0.33],
+  balasar: [0.45, 0.2], 'art/heroes/balasar/art_l2.jpg': [0.5, 0.15], 'art/heroes/balasar/art_l3.jpg': [0.55, 0.25],
+  baltus: [0.42, 0.43], 'art/heroes/baltus/art_l2.jpg': [0.55, 0.45], 'art/heroes/baltus/art_l3.jpg': [0.45, 0.33],
+  dundee: [0.55, 0.3], 'art/heroes/dundee/art_l2.jpg': [0.55, 0.2], 'art/heroes/dundee/art_l3.jpg': [0.5, 0.25],
+  edgar: [0.45, 0.48], 'art/heroes/edgar/art_l2.jpg': [0.4, 0.25], 'art/heroes/edgar/art_l3.jpg': [0.5, 0.25],
+  gideon: [0.55, 0.22], 'art/heroes/gideon/art_l2.jpg': [0.55, 0.25], 'art/heroes/gideon/art_l3.jpg': [0.5, 0.25],
+  kalius: [0.5, 0.27], 'art/heroes/kalius/art_l2.jpg': [0.4, 0.27], 'art/heroes/kalius/art_l3.jpg': [0.45, 0.18],
+  kichiro: [0.4, 0.24], 'art/heroes/kichiro/art_l2.jpg': [0.45, 0.2], 'art/heroes/kichiro/art_l3.jpg': [0.6, 0.2],
+  laedina: [0.58, 0.28], 'art/heroes/laedina/art_l2.jpg': [0.45, 0.3], 'art/heroes/laedina/art_l3.jpg': [0.45, 0.3],
+  rodrik: [0.52, 0.3], 'art/heroes/rodrik/art_l2.jpg': [0.5, 0.32], 'art/heroes/rodrik/art_l3.jpg': [0.45, 0.37],
+  stinger: [0.55, 0.21], 'art/heroes/stinger/art_l2.jpg': [0.55, 0.4], 'art/heroes/stinger/art_l3.jpg': [0.5, 0.12],
 };
 function faceFocus(path) {
+  path = artSwap(path);
   const m = path && path.match(/^art\/heroes\/([^/]+)\/art\./);
   const f = FACE_FOCUS[path] || (m && FACE_FOCUS[m[1]]);
   if (!f) return '';
@@ -122,7 +135,7 @@ function makeMember(heroKey, level, row, items = [], pos = null) {
     die: lv.die, sides: lv.sides, mods: lv.mods, maxHp: lv.hp, hp: lv.hp, row, items,
     card: def.cards && def.cards[level] || def.card || null,
     pos: pos ?? freePos(row) ?? 0,
-    portrait: look ? look.img : Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
+    portrait: look ? look.img : !pawn && level > 1 && ART_DATA[`art/heroes/${heroKey}/face_l${level}.png`] ? `art/heroes/${heroKey}/face_l${level}.png` : Array.isArray(def.portrait) ? def.portrait[(Math.max(n, 1) - 1) % def.portrait.length] : def.portrait,
     dead: false, roll: null, locked: false, used: false, shield: 0, untargetable: false, wards: [], rage: false, reflect: 0, regen: 0,
     undead: def.pool === 'Undead' || undefined, // anything from Edgar's grave counts as undead (skull + aura)
   };
@@ -3551,7 +3564,8 @@ function charmedHtml(h) {
 // Accepts a party member ({hero}) or a plain look ({name, color, portrait, kind}).
 function portraitHtml(u, big) {
   const def = u.hero ? HEROES[u.hero] : u;
-  const pic = u.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
+  let pic = u.portrait || (Array.isArray(def.portrait) ? def.portrait[0] : def.portrait);
+  if (u.hero && (u.level || 1) > 1 && !u.portrait && ART_DATA[`art/heroes/${u.hero}/face_l${u.level}.png`]) pic = `art/heroes/${u.hero}/face_l${u.level}.png`; // Ladian 16: a face per level
   const inner = pic
     ? `<img src="${art(pic)}" alt="">`
     : `<span>${def.name.startsWith('Hero ') ? def.name.slice(5) : def.name[0]}</span>`;
@@ -3982,7 +3996,7 @@ function arenaCard(html, u, foe) {
   html = html.replace(/(<div class="pf-wrap[^>]*>)/, `$1${arenaPassiveHtml(u, foe)}`);
   const pic = arenaPicOf(u, foe);
   if (!pic) return foe ? html.replace('class="portrait ', 'class="portrait is-pixel ') : html.replace('class="portrait ', 'class="portrait is-card ').replace(/<img src="([^"]*)" alt="">/, '<img src="$1" alt="" style="object-position:50% 20%">');
-  const m = pic.match(/^art\/heroes\/([^/]+)\/art\./), f = FACE_FOCUS[pic] || (m && FACE_FOCUS[m[1]]) || [.5, .25];
+  pic = artSwap(pic); const m = pic.match(/^art\/heroes\/([^/]+)\/art\./), f = FACE_FOCUS[pic] || (m && FACE_FOCUS[m[1]]) || [.5, .25];
   const y = Math.max(0, Math.min(1, (f[1] - .2) / .4)); // the panel shows ~60% of the card: the face sits a fifth of the way down
   return html.replace(/<div class="portrait ([^"]*)"([^>]*)><img src="[^"]*" alt="">/, `<div class="portrait is-card $1"$2><img src="${art(pic)}" alt="" style="object-position:${Math.round(f[0] * 100)}% ${Math.round(y * 100)}%">`);
 }
@@ -5004,6 +5018,7 @@ function screenHtml() {
       <div class="setting frame-sm"><span>Sound</span><button class="btn small" data-action="sound">${Sfx.on ? 'On' : 'Off'}</button></div>
       <div class="setting frame-sm"><span>Fullscreen</span><button class="btn small" data-action="fullscreen">${fsEl() ? 'On' : 'Off'}</button></div>
       <div class="setting frame-sm"><span>Fight look</span><button class="btn small" data-action="fightLook">${fightLook() === 'field' ? 'Open field' : 'Old table'}</button></div>
+      <div class="setting frame-sm"><span>Hero art</span><button class="btn small" data-action="heroArtSet">${preL16() ? 'Pre-Ladian 16' : 'Ladian 16'}</button></div>
       <div class="setting frame-sm"><span>Saved run</span><button class="btn small" data-action="erase" ${hasSave() ? '' : 'disabled'}>Erase</button></div>
       <button class="btn" data-action="back">Back</button></div>`;
   }
@@ -5397,6 +5412,7 @@ $app.addEventListener('click', e => {
     case 'hire': return hire();
     case 'sound': Sfx.toggle(); return render();
     case 'fullscreen': return toggleFullscreen();
+    case 'heroArtSet': try { localStorage.setItem('ld-prel16', preL16() ? '0' : '1'); } catch (e) {} PRE_L16 = null; return render();
     case 'fightLook': try { localStorage.setItem('ld-fightlook', fightLook() === 'field' ? 'table' : 'field'); } catch (e) {} return render();
     case 'hit': return hitMonster(id);
     case 'hitCharm': return hitCharmed(id);
@@ -5565,6 +5581,17 @@ function canonSeen() {
 // ---------- fight look (user, v117) ----------
 // "Open field": no wooden table, no framed grids or tray. One continuous picture for the fight or the act
 // sits behind everything and the dice roll straight on it. The old table stays one tap away in Settings.
+// Hero art (user, Dec 9): the Ladian 16 Codex cards and portraits by default; Settings can bring back the pre-Ladian 16 ones.
+let PRE_L16 = null;
+function preL16() { if (PRE_L16 == null) { try { PRE_L16 = localStorage.getItem('ld-prel16') === '1'; } catch (e) { PRE_L16 = false; } } return PRE_L16; }
+function artSwap(path) {
+  if (!path || typeof path !== 'string' || !preL16()) return path;
+  let m = path.match(/^art\/heroes\/([a-z]+)\/(art(?:_l[23])?)\.jpg$/), alt = null;
+  if (m) alt = `art/heroes/${m[1]}/pre_${m[2]}.jpg`;
+  else if ((m = path.match(/^art\/([a-z]+)\.png$/))) alt = `art/heroes/${m[1]}/pre_face.png`;
+  else if ((m = path.match(/^art\/heroes\/([a-z]+)\/face_l[23]\.png$/))) alt = `art/heroes/${m[1]}/pre_face.png`;
+  return alt && ART_DATA[alt] ? alt : path;
+}
 function fightLook() { try { return localStorage.getItem('ld-fightlook') || 'field'; } catch (e) { return 'field'; } }
 // v134 (user): most fights happen on a LadTown street. A board is 3 layers: houses left, the street, houses right.
 // The houses hug the screen edges and repeat down; the street fills the middle, so it works at any resolution.
