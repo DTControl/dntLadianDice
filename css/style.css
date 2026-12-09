@@ -4152,3 +4152,42 @@ body.look-field .st-guard { box-shadow: 0 -4px 0 0 #c8d4e0, 0 0 10px 2px #c8d4e0
 .hearts .ht.sh.l-p { filter: drop-shadow(0 0 2px rgba(120, 230, 70, 0.85)); }
 /* v143: input lock while a screen changes */
 body.ui-lock #app { pointer-events: none; }
+
+/* ===== v144 (user, Dec 9) ===== */
+/* After a win the board goes black and stays black until the next fight is set up. Menus and the victory screen sit above. */
+#app > #blackout { position: fixed; inset: 0; z-index: 45; background: #06070d; pointer-events: none; opacity: 0; visibility: hidden; }
+body.ld-black #app > #blackout { opacity: 1; visibility: visible; }
+body.ld-black #app > .aims, body.ld-black #app > .hint-bar { visibility: hidden; }
+/* Infinite's passive: a neon blue P on his token, a red aura flash when it fires */
+.tk-passive { position: absolute; left: -6%; top: -8%; z-index: 4; width: 26%; height: 26%; display: grid; place-items: center; pointer-events: none;
+  font: 700 clamp(8px, 12cqw, 13px)/1 var(--font-display); color: #b8f6ff; background: #02090e; border: 1px solid #19d9ff; border-radius: 3px;
+  text-shadow: 0 0 4px #19d9ff, 0 0 8px #19d9ff; box-shadow: 0 0 6px #19d9ffaa, inset 0 0 4px #19d9ff66; animation: tk-passive 2.2s ease-in-out infinite alternate; }
+@keyframes tk-passive { from { box-shadow: 0 0 4px #19d9ff88, inset 0 0 3px #19d9ff44; } to { box-shadow: 0 0 10px #19d9ffdd, inset 0 0 5px #19d9ff88; } }
+.is-thorngrow { animation: thornGrow 1s ease-out; }
+@keyframes thornGrow { 0% { box-shadow: 0 0 0 0 rgba(255,30,30,0); } 25% { box-shadow: 0 0 22px 8px rgba(255,30,30,.9); } 100% { box-shadow: 0 0 0 0 rgba(255,30,30,0); } }
+.kw-B { background: #8a0f1a; color: #ffe0e0; }
+/* The final boss handover: Tops' card, then the trio comes out of the dark */
+.snoopo.is-handover .ty-tops { display: none; }
+.snoopo.is-handover.is-tops:not(.is-dark) .ty-char img { filter: none; }
+.snoopo.is-handover.is-dark .ty-char img:last-child { filter: brightness(.95) contrast(1.08); transition: filter 1.4s ease .9s; }
+/* Clyde's library and the Aquitar beach have no art yet: placeholder gradients */
+.snoopo.is-clyde .sn-art img, .snoopo.is-aquitar .sn-art img { visibility: hidden; }
+.snoopo.is-handover .ty-eyes { display: none; }
+.snoopo.is-clyde .sn-art { background: radial-gradient(ellipse 40% 70% at 50% 100%, #2a1a5a, transparent 70%), linear-gradient(#0a0618, #1a1040 60%, #06040c); }
+.snoopo.is-aquitar .sn-art { background: linear-gradient(#0a1a3a, #2a5a8a 45%, #d8c890 46%, #b89a60 70%, #5a4020); }
+.snoopo.is-aquitar .ty-char img { image-rendering: pixelated; object-fit: contain; height: auto; width: 44%; aspect-ratio: 1; bottom: 34%; border: 3px solid #a04a8a; border-radius: 6px; background: #1a1030; box-shadow: 0 8px 26px #000b; }
+.snoopo.is-clyde .ty-char img { height: auto; width: 100%; bottom: 22%; }
+/* Recruit offers: a portrait instead of an item icon */
+.reward[data-recruit] .rc-face { width: 64px; height: 64px; object-fit: cover; border: 2px solid var(--rar); border-radius: 4px; image-rendering: pixelated; }
+.reward[data-recruit] .pick-sides { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; }
+.jc-rc { width: 80%; height: 80%; object-fit: cover; border-radius: 3px; image-rendering: pixelated; }
+/* A small speech popup (Regicide's line, Clyde's goodbye) */
+.v144-say { position: fixed; left: 50%; bottom: 14%; z-index: 120; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; max-width: min(92vw, 420px);
+  padding: 10px 14px 10px 10px; background: #0b0f1ef2; border: 2px solid #19d9ff; border-radius: 6px; box-shadow: 0 6px 24px #000c; pointer-events: none;
+  animation: v144-say-in .35s cubic-bezier(.2, 1.2, .4, 1) both; }
+.v144-say img { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; flex: none; image-rendering: pixelated; }
+.v144-say p { margin: 0; font: 13px/1.35 var(--font-body, sans-serif); color: #e8f4ff; }
+.v144-say p b { display: block; color: #5ff4ff; font-family: var(--font-display); margin-bottom: 2px; }
+.v144-say.is-out { opacity: 0; transform: translate(-50%, 10px); transition: opacity .4s ease, transform .4s ease; }
+@keyframes v144-say-in { from { opacity: 0; transform: translate(-50%, 16px) scale(.96); } to { opacity: 1; transform: translateX(-50%); } }
+body.look-field .monster .tk-passive { left: 1px; top: auto; bottom: 1px; width: 16px; height: 16px; font: 400 12px/1 'Pixelify Sans', var(--font-display); border-radius: 0; z-index: 6; }

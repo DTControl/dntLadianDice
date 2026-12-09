@@ -124,7 +124,7 @@ const Bot = (() => {
     for (const h of A('Mark')) { const t = tough(); if (t) { tapHero(h.id); hitMonster(t.id); return true; } }
     for (const h of A('Doom')) { const t = livingMonsters().filter(m => !foeHiding(m) && !(m.doom > 0)).sort((a, b) => ehp(b) - ehp(a))[0]; if (t) { tapHero(h.id); hitMonster(t.id); return true; } }
     for (const h of A('Undertow')) { const t = livingMonsters().filter(m => !foeHiding(m)).sort((a, b) => (b.row === 'back') - (a.row === 'back') || threat(b) - threat(a))[0]; if (t) { tapHero(h.id); hitMonster(t.id); return true; } }
-    for (const h of [...A('Guard'), ...A('Prayer')]) { tapHero(h.id); tapHero(h.id); return true; }
+    for (const h of [...A('Guard'), ...A('Prayer'), ...A('Suit'), ...A('Bloodsuck')]) { tapHero(h.id); tapHero(h.id); return true; } // v144: the recruits' instants
     for (const h of A('Antidote')) { const t = livingHeroes().find(x => x.burn > 0 || x.tox > 0 || x.weaken > 0) || h; tapHero(h.id); tapHero(t.id); return true; }
     // chip damage
     if (plan) { tapHero(plan.h.id); hitMonster(plan.m.id); return true; }

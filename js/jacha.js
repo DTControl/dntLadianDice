@@ -15,13 +15,21 @@ const JACHA = {
   // where the 6 compartments sit on art/jacha/case.png, in % of the case image: [left, top, width, height]
   slots: [[9.5, 45.5, 26.6, 13], [39, 45.5, 22.4, 13], [64.4, 45.5, 26.6, 13], [9.3, 60.6, 26.8, 14], [39, 60.6, 22.6, 14], [64.4, 60.6, 26.6, 14]],
 };
-const jcPrice = it => RARITY[(it.kind === 'gear' ? ITEMS : CONSUMABLES)[it.key].rarity].price;
-const jcDef = it => (it.kind === 'ty' ? TY_OFFERS : it.kind === 'gear' ? ITEMS : CONSUMABLES)[it.key];
+// v144 (user): recruits sell here too: Rare 40g, Super Rare 40g or 80g (RECRUITS in v144.js)
+const jcPrice = it => it.kind === 'hero' ? RECRUITS[it.key].price : RARITY[(it.kind === 'gear' ? ITEMS : CONSUMABLES)[it.key].rarity].price;
+const jcDef = it => it.kind === 'hero' ? { name: HEROES[it.key].name, rarity: RECRUITS[it.key].rarity, desc: `${HEROES[it.key].role} · ${HEROES[it.key].levels[1].hp} HP. ${HEROES[it.key].notes[1]} Joins the party.`, pic: HEROES[it.key].portrait }
+  : (it.kind === 'ty' ? TY_OFFERS : it.kind === 'gear' ? ITEMS : CONSUMABLES)[it.key];
 function jcStock() {
   const gear = drawGear(6, () => true, itemDropWeight).map(key => ({ kind: 'gear', key })); // v141: tiered like the rewards
   // bag items fill the rest, so all 6 compartments always hold something
   const bag = drawItems(6 - gear.length, () => true, { Common: 1, Uncommon: 3, Rare: 3, 'Super Rare': 1.2 }).map(key => ({ kind: 'bag', key }));
-  return shuffle([...bag, ...gear]).map(x => ({ ...x, sold: false }));
+  const out = [...bag, ...gear];
+  if (typeof RECRUITS !== 'undefined' && Math.random() < 0.35) { // v144: sometimes a recruit sits in one compartment (Claude's rate)
+    const owned = new Set([...(state.heroes || []), ...(state.dock || []), ...(state.fallen || [])].map(h => h.hero));
+    const pool = Object.keys(RECRUITS).filter(k => !owned.has(k));
+    if (pool.length) out[out.length - 1] = { kind: 'hero', key: pick(pool) };
+  }
+  return shuffle(out).map(x => ({ ...x, sold: false }));
 }
 // opts.preview (the Animations tab): nothing is bought for real and the run isn't touched; opts.done runs when he's gone.
 function openJacha(opts = {}) {
@@ -42,7 +50,7 @@ function jcBuild() {
   const slots = j.items.map((it, i) => {
     const d = jcDef(it), [l, t, w, h] = JACHA.slots[i];
     return `<button class="jc-slot rar" data-action="jcSel" data-id="${i}" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%;--rar:${RARITY[d.rarity].color};--i:${i}" title="${escA(d.name)}">
-      <span class="jc-ico">${icon(d.icon)}</span>${it.kind === 'gear' ? '<i class="jc-tag">Gear</i>' : ''}<b class="jc-price">${icon('coin')}${jcPrice(it)}</b></button>`;
+      <span class="jc-ico">${d.pic ? `<img class="jc-rc" src="${art(d.pic)}" alt="">` : icon(d.icon)}</span>${it.kind === 'gear' ? '<i class="jc-tag">Gear</i>' : it.kind === 'hero' ? '<i class="jc-tag">Recruit</i>' : ''}<b class="jc-price">${icon('coin')}${jcPrice(it)}</b></button>`;
   }).join('');
   el.innerHTML = `<div class="jc-col">
     <div class="jc-bg" style="background-image:url(${art('art/jacha/alley.jpg')})"></div>
@@ -91,6 +99,7 @@ function jcShop() {
   j.stage = 'shop';
   const el = $('jacha'); el.classList.remove('is-walk'); el.classList.add('is-shop');
   if (!INSTANT) { Sfx.knock && Sfx.knock(.5); setTimeout(() => Sfx.reveal && Sfx.reveal(false), 700); j.items.forEach((_, i) => setTimeout(() => Sfx.pop(i + 1), 1100 + i * 110)); }
+  if (j.items.some(it => it.kind === 'hero' && it.key === 'regicide') && typeof regicideSays === 'function') regicideSays(); // v144
   setTimeout(() => jcType('.jc-sign .jc-say', JACHA.hello, 36, () => setTimeout(() => state.jacha && state.jacha.sel == null && jcType('.jc-sign .jc-say', JACHA.deal, 38), INSTANT ? 0 : 1600)), INSTANT ? 0 : 900);
 }
 function jcSel(i) {
@@ -114,7 +123,8 @@ function jcDeal() {
   it.sold = true;
   if (!j.preview) {
     state.gold -= price;
-    if (it.kind === 'gear') (state.stash = state.stash || []).push(it.key); else state.bag[it.key] = (state.bag[it.key] || 0) + 1;
+    if (it.kind === 'hero') (j.joined = j.joined || []).push(it.key); // v144: they join when you leave the shop
+    else if (it.kind === 'gear') (state.stash = state.stash || []).push(it.key); else state.bag[it.key] = (state.bag[it.key] || 0) + 1;
     log(`Bought ${jcDef(it).name} from N. Jacha for ${price} gold.`);
   }
   const slot = document.querySelectorAll('#jacha .jc-slot')[j.sel];
@@ -132,7 +142,7 @@ function jcBack() {
   jcMood('laugh', 9999); jcType('.jc-sign .jc-say', JACHA.bye, 26);
   setTimeout(() => {
     $('jacha').classList.add('is-leaving');
-    setTimeout(() => { const pv = j.preview, done = j.done; closeJacha(); if (pv) { if (done) done(); } else eventDone(); }, INSTANT ? 0 : 650);
+    setTimeout(() => { const pv = j.preview, done = j.done, joined = j.joined || []; closeJacha(); if (pv) { if (done) done(); } else if (joined.length && !INSTANT) { state.screen = 'map'; state.phase = 'map'; joined.forEach(k => recruitJoin(k, 'step')); } else eventDone(); }, INSTANT ? 0 : 650);
   }, INSTANT ? 0 : 1400);
 }
 function closeJacha() {

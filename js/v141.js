@@ -283,7 +283,7 @@ const STATUS_INFO = {
   regen: { name: 'Regen', rule: 'Heals its stacks at the start of the turn, then drops by 1.' },
   stun: { name: 'Stun', rule: 'Skips its next die or action.' },
   mark: { name: 'Mark', rule: 'The next hit on it deals +N, then the Mark is gone.' },
-  bleed: { name: 'Bleed', rule: 'Loses N every time it acts or moves. Permanent.' },
+  bleed: { name: 'Bleeding', rule: 'From Slice. Loses 1 HP every time it acts (straight through shields). Does not stack. Lasts the fight.' },
   freeze: { name: 'Freeze', rule: "Can't move; its next hit is halved. Fire shatters it for +3." },
   shock: { name: 'Shock', rule: 'When hit, 1 damage jumps to N neighbours.' },
   thorns: { name: 'Thorns', rule: 'Melee attackers take N back.' },
@@ -382,7 +382,7 @@ function sideHelp141(sd) {
   if (sd.face === 'card') return `Ranged: ${v} damage and Mark ${sd.mark} (the next hit on it +${sd.mark}).`;
   if (sd.action === 'Rewrite' && sd.times > 1) return 'Pick two allies with unused dice, one after the other, and set each die to any of its sides. He can\'t be targeted this turn.';
   if (sd.action === 'Poison' && sd.area) return `A 2x2 area: a ${v} poison cloud on four squares.`;
-  if (sd.face === 'bite') return `Melee: bite for ${v} and Bleed ${sd.bleed} (it loses ${sd.bleed} every time it acts).`;
+  if (sd.face === 'bite') return `Melee: bite for ${v} and Bleeding (it loses 1 HP every time it acts).`;
   if (sd.label && sd.label.startsWith('Death Roll')) return `Heavy bite for ${v} with Lifesteal, and the enemy is stunned.`;
   if (sd.label === "Lolar's Call") return 'Tap twice: two SGE girls join, each with Shield 1.';
   return '';
