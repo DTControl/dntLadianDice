@@ -40,7 +40,7 @@ function openArenaSelect(opts) {
   AS = { test, n, side: 'you', you: [], them: test ? [] : themList.map(u => u.id), cur: { you: youList[0], them: themList[0] }, youList, themList, opts,
     // v137 (user): 2 item slots under each of your fighters, filled from the items bar
     gear: Object.fromEntries(youList.map(u => [u.id, [...(u.items || [])].filter(k => ITEMS[k]).slice(0, 2)])),
-    pool: test ? Object.keys(ITEMS) : [...(state.stash || [])], held: null };
+    pool: test ? Object.keys(ITEMS).filter(k => { const f = ITEMS[k].family && FAMILY_OF[ITEMS[k].family]; return !f || f.keys.length <= 5 || f.keys.indexOf(k) % 6 === 0; }) : [...(state.stash || [])], held: null };
   const el = document.createElement('div');
   el.className = 'as-sel'; el.id = 'asSel';
   el.innerHTML = `<div class="as-bg"><img src="${art('art/places/arena.jpg')}" alt=""></div>

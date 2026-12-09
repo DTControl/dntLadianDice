@@ -35,8 +35,9 @@ const partyGear = type => livingHeroes().some(h => gearHas(h, type) && !h.charme
 const gearSum = (u, type) => typeof allMods === 'function' ? allMods(u).filter(m => m.type === type).reduce((a, m) => a + (m.value || 0), 0) : 0;
 
 // ---------- item tiers (user, Dec 9): L1 basic, L2 build-changers, L3 game-breaking ----------
-const TIER_OF = { Garbage: 1, Decent: 1, Good: 2, Legendary: 3 };
-const itemTier = it => (it && (it.tier || TIER_OF[it.rarity])) || 1;
+// v142: four tiers, 0..3 = Common, Uncommon, Rare, Super Rare (tierWeights is replaced in v142.js with the arc drop rates).
+const TIER_OF = { Common: 0, Uncommon: 1, Rare: 2, 'Super Rare': 3 };
+const itemTier = it => (it && TIER_OF[it.rarity]) ?? 0;
 // Where each tier drops: L1 from fight 1; L2 rare from the first encounter, common from the mid boss; L3 only after the mid boss.
 function tierWeights() {
   const step = state.step || 0, afterMid = step > 4 || (step === 4 && state.fightKind !== 'mid');

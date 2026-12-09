@@ -457,7 +457,7 @@ function afterWin() {
   if (state.zazaRevenge) { // Team Zaza beaten: their purse (fightGold) and a rare item, 1 of 3 Legendaries
     state.zazaRevenge = false; state.zazaAt = null;
     log('Team Zaza is beaten. They drop their purse and something rare.');
-    state.reward = shuffle([...drawGear(2, i => i.rarity === 'Legendary'), ...drawItems(1, i => i.rarity === 'Legendary')]); state.rewardTaken = null; state.phase = 'reward'; return render();
+    state.reward = shuffle([...drawGear(2, i => i.rarity === 'Super Rare'), ...drawItems(1, i => i.rarity === 'Super Rare')]); state.rewardTaken = null; state.phase = 'reward'; return render();
   }
   if (state.luke && state.monsters.some(m => m.name === 'Luke Simitar')) { state.luke.beaten = true; log('Luke Simitar is beaten. He might turn up in a shop later, looking for work.'); }
   const key = `${state.act}:${state.fightInAct}`;
@@ -479,8 +479,8 @@ function afterWin() {
   offerReward();
 }
 
-// Draw n consumables, weighted by rarity (Garbage rarely shows up as a reward; Legendary is rare).
-const RARITY_WEIGHT = { Garbage: 0.5, Decent: 4, Good: 3, Legendary: 0.4 };
+// Draw n consumables, weighted by tier (v142: Common/Uncommon/Rare/Super Rare at 50/35/10/5).
+const RARITY_WEIGHT = { Common: 50, Uncommon: 35, Rare: 10, 'Super Rare': 5 }; // v142: split per tier in v142.js
 function drawItems(n, filter = () => true, weight = RARITY_WEIGHT) {
   const keys = Object.keys(CONSUMABLES).filter(k => filter(CONSUMABLES[k]));
   const out = [];
@@ -501,14 +501,15 @@ function drawGear(n, filter = () => true, weight = RARITY_WEIGHT) {
   while (out.length < n && keys.length) {
     let r = Math.random() * keys.reduce((a, k) => a + w(k), 0);
     let i = keys.findIndex(k => (r -= w(k)) < 0); if (i < 0) i = keys.length - 1;
-    out.push(keys.splice(i, 1)[0]);
+    const got = keys.splice(i, 1)[0]; out.push(got);
+    const fam = ITEMS[got].family; if (fam) for (let j = keys.length - 1; j >= 0; j--) if (ITEMS[keys[j]].family === fam) keys.splice(j, 1); // v142: one version per family
   }
   return out;
 }
 function offerReward() {
-  const rare = state.fightKind === 'mid' ? (i => i.rarity === 'Good' || i.rarity === 'Legendary') : undefined; // route v2: the mid boss drops 3 rare items
+  const rare = state.fightKind === 'mid' ? (i => i.rarity === 'Rare' || i.rarity === 'Super Rare') : undefined; // route v2: the mid boss drops 3 rare items
   // v141 (user): gear drops by tier: L1 from the start, L2 rare early, L3 only after the mid boss.
-  const tw = tierWeights(), gearW = it => (tw[itemTier(it)] || 0) * (RARITY_WEIGHT[it.rarity] || 1);
+  const gearW = itemDropWeight; // v142: 50/35/10/5 in Arc 1, families count once
   state.reward = shuffle([...drawGear(2, rare, gearW), ...drawItems(1, rare)]); // v110: mostly gear
   state.rewardTaken = null;
   state.phase = 'reward';
@@ -573,7 +574,7 @@ function actOver() {
 // ---------- shop ----------
 // 4 random items (any rarity). Price = the rarity's price (Items tab).
 function openShop() {
-  state.shop = drawItems(4, () => true, { Garbage: 1.5, Decent: 4, Good: 3, Legendary: 1 }).map(key => ({ key, sold: false }));
+  state.shop = drawItems(4, () => true, { Common: 1.5, Uncommon: 4, Rare: 3, 'Super Rare': 1 }).map(key => ({ key, sold: false }));
   // Once you've beaten Luke Simitar, a shop may have him drinking in the back: hire him.
   const luke = state.luke && state.luke.beaten && !state.heroes.some(h => h.hero === 'lukesimitar') && Math.random() < HIRE.chance;
   state.hire = luke ? { key: 'lukesimitar', price: HIRE.price, sold: false } : null;
@@ -665,10 +666,10 @@ function eventChoice(c) {
       state.skipMid = true;
       return eventDone('Hop in', 'The Snoopo Brothers will drive you past the mid boss.', 'boot');
     case 'euler':
-      state.event = { ...state.event, stage: 'pick', items: drawItems(3, i => i.rarity === 'Decent' || i.rarity === 'Good', { Decent: 1, Good: 1 }) };
+      state.event = { ...state.event, stage: 'pick', items: drawItems(3, i => i.rarity === 'Uncommon' || i.rarity === 'Rare', { Uncommon: 1, Rare: 1 }) };
       return render();
     case 'lucia':
-      state.event = { ...state.event, stage: 'pick', items: drawItems(3, i => i.rarity === 'Garbage', { Garbage: 1 }) };
+      state.event = { ...state.event, stage: 'pick', items: drawItems(3, i => i.rarity === 'Common', { Common: 1 }) };
       return render();
     case 'wuscas':
       if (livingHeroes().length < 2) return eventDone('No deal', 'You can\'t sell your last party member.', 'people');
@@ -1917,7 +1918,7 @@ function outOfReach(h) {
 const foeHiding = m => !!(m && m.hp > 0 && m.intent && m.intent.roll && m.intent.roll.action === 'Hide' && !m.stunned && !m.confused);
 function heroTargets(h) {
   let pool = (isRanged(h.roll) || arenaVs() || sideTags(h.roll).includes('targeted') ? livingMonsters() : livingMonsters().filter(foeIsFront)).filter(m => !foeHiding(m));
-  if (h.roll.heavy || h.roll.action === 'Colossus') { const top = Math.max(...pool.map(m => m.hp)); pool = pool.filter(m => m.hp === top); }
+  if ((h.roll.heavy || h.roll.action === 'Colossus') && !h.roll.light) { const top = Math.max(...pool.map(m => m.hp)); pool = pool.filter(m => m.hp === top); }
   return pool;
 }
 
@@ -2724,6 +2725,7 @@ function applyOnce(h, t, v) { // v is let-like: Dampen may cut it
     t.hp += healed;
     state.heals = { [t.id]: healed };
     log(`${h.name} heals ${t === h ? 'themself' : t.name} for ${healed}.`);
+    if (sideTags(h.roll).includes('cleanse')) cleanseUnit(t, `${t.row}:${t.pos}`, state.pzones || {}); // v142 Holy Censer
   }
 }
 
@@ -5251,7 +5253,9 @@ function collectionHtml() {
   if (tab === 'teams') body = teamsHtml();
   if (tab === 'anims') body = animsHtml();
   if (tab === 'items') {
-    const all = [...Object.values(ITEMS).map(i => ({ ...i, kind: 'Equip' })), ...Object.values(CONSUMABLES).map(c => ({ ...c, kind: 'Consumable' }))];
+    // v142: an item that comes in several versions (one per side) shows once, as its family
+    const fams = typeof FAMILY_OF !== 'undefined' ? Object.values(FAMILY_OF).filter(f => f.keys.some(k => !NO_DROP.has(k))).map(f => f.keys.length > 1 ? { name: f.name, rarity: f.rarity, icon: f.icon, desc: f.text, kind: 'Equip' } : { ...ITEMS[f.keys[0]], kind: 'Equip' }) : Object.values(ITEMS).map(i => ({ ...i, kind: 'Equip' }));
+    const all = [...fams, ...Object.values(CONSUMABLES).map(c => ({ ...c, kind: 'Consumable' }))];
     body = Object.keys(RARITY).map(r => `<div class="bag-label" style="color:${RARITY[r].color}">${r} · ${RARITY[r].price} gold</div><ul class="bag">${all.filter(i => i.rarity === r).map(i => `<li class="bag-item rar" style="--rar:${RARITY[r].color}"><div class="bag-icon">${icon(i.icon)}</div><div class="bag-text"><b>${i.name}</b> <span class="muted">${i.kind}</span><br><span class="muted">${i.desc}</span></div></li>`).join('')}</ul>`).join('');
   }
   return `<div class="sub-screen col-screen"><h2 class="sub-title">Collection</h2><nav class="col-tabs drawers">${tabs}</nav><div class="drawer" data-tab="${tab}">${body}</div><button class="btn" data-action="back">Back</button></div>`;

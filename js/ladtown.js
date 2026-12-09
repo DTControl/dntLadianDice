@@ -373,9 +373,9 @@ const ENC_NAMES = { criminals: 'criminals', ogres: 'the Arena, 2 vs 2', vampire:
 // v131 (user): the Typhoon choice is a standard Euler Hub pick: 3 discs on the table where the heroes and items sit.
 const TY_KEYS = ['heal', 'item', 'pawn'];
 const TY_OFFERS = {
-  heal: { name: 'Full rest', desc: 'Everyone heals to 100% HP.', icon: 'heart', rarity: 'Good', tag: 'Heal' },
-  item: { name: 'Super rare item', desc: 'Pick 1 of 3 Legendaries.', icon: 'star', rarity: 'Legendary', tag: 'Legendary' },
-  pawn: { name: 'Super rare pawn', desc: 'A special pawn joins the team.', icon: 'recruit', rarity: 'Legendary', tag: 'Recruit' },
+  heal: { name: 'Full rest', desc: 'Everyone heals to 100% HP.', icon: 'heart', rarity: 'Rare', tag: 'Heal' },
+  item: { name: 'Super rare item', desc: 'Pick 1 of 3 Super Rares.', icon: 'star', rarity: 'Super Rare', tag: 'Super Rare' },
+  pawn: { name: 'Super rare pawn', desc: 'A special pawn joins the team.', icon: 'recruit', rarity: 'Super Rare', tag: 'Recruit' },
 };
 // "Tops is in the Typhoon": heal everyone to full, a super rare item (1 of 3 Legendaries) or a super rare pawn.
 function typhoonAskHtml() {
@@ -388,7 +388,7 @@ function typhoonAskHtml() {
 function typhoonPick(id) {
   state.typhoonAsk = false;
   if (id === 'heal') { for (const h of livingHeroes()) h.hp = h.maxHp; log('Everyone rests up to full HP.'); Sfx.heal && Sfx.heal(); return finishNode(); }
-  if (id === 'item') { state.reward = shuffle([...drawGear(2, i => i.rarity === 'Legendary'), ...drawItems(1, i => i.rarity === 'Legendary')]); state.rewardFrom = 'gift'; state.phase = 'reward'; return render(); }
+  if (id === 'item') { state.reward = shuffle([...drawGear(2, i => i.rarity === 'Super Rare'), ...drawItems(1, i => i.rarity === 'Super Rare')]); state.rewardFrom = 'gift'; state.phase = 'reward'; return render(); }
   // a super rare pawn: the best special pawn you don't have yet
   const have = new Set(state.heroes.map(h => h.hero));
   const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Special pawn' && HEROES[k].levels[1] && !have.has(k) && !HEROES[k].escort && k !== 'lukesimitar' && HEROES[k].pool !== 'Undead');
