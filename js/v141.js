@@ -18,10 +18,10 @@ const LEVEL_PASSIVES = {
   balasar: [[1, 'holyReflex', 'Holy Reflex', 'After a heavy attack he gets a free Aegis, ready to use at once.']],
   baltus: [],
   edgar: [[1, 'undeadBoost'], [3, 'raven', 'The Raven', 'Every death on either side gives 1 charge. At 3 he raises the last fallen on your side. His heals on undead count double.']],
-  rodrik: [[1, 'tideRising', 'Rising Tide', 'His Ult deals +1 for every Dampen stack put on anyone this fight.'], [3, 'drowning', 'Drowning', 'Dampened foes take +1 from his hits.']],
+  rodrik: [[1, 'tideRising', 'Rising Tide', 'His Ult deals +1 for every Dampen stack on the field (anyone, either side). A blue aura shows when it is on.'], [3, 'drowning', 'Drowning', 'Dampened foes take +1 from his hits.']],
   kichiro: [[1, 'foresight', 'Foresight', 'Whenever an ally empowers or boosts, 1 damage hits a random enemy.'], [3, 'fateReroll', 'Second Look', '+1 party reroll on the first turn of every fight.']],
   kalius: [[1, 'alchemy', 'Alchemy', 'An enemy that is burning and poisoned at once gets Doom 2.'], [3, 'volatile', 'Volatile', 'Poison landing on a burning foe explodes: 2 damage to the 3x3 around it.']],
-  dundee: [[1, 'bloodScent', 'Blood Scent', 'Every enemy that dies gives +4 to his next Ult.'], [3, 'scales', 'Scales', 'Thorns 1, +1 for every 4 HP he is missing.']],
+  dundee: [[1, 'bloodScent', 'Blood Scent', 'Every enemy that dies gives +4 to his next Ult. A green aura shows while it is stored, and the Ult\'s number includes it.'], [3, 'scales', 'Scales', 'Thorns 1, +1 for every 4 HP he is missing.']],
 };
 // Every passive a hero has at their level (L1 ones come from HERO_LOOKS when only the id is listed).
 function passivesOf(key, level) {
@@ -92,7 +92,7 @@ function heroAttackBonus(h, t, roll) {
   if (t.mark > 0) { b += t.mark; log(`The mark on ${unitName(t)} pays off: +${t.mark}.`); t.mark = 0; }
   if (hasPassive(h, 'burnFeast') && elementOf(roll) === 'Fire') b += Math.min(4, t.burn || 0);
   if (hasPassive(h, 'drowning') && t.dampen > 0) b += 1;
-  if (roll.ult && hasPassive(h, 'tideRising')) b += state.fightDamp || 0;
+  // v143 (user): Rising Tide is on the die itself now (roll.tide, v143.js): +1 per Dampen stack on the field when he rolls
   if (t.frozen && elementOf(roll) === 'Fire') { b += 3; t.frozen = false; log(`${unitName(t)}'s ice shatters: +3.`); }
   if (partyGear('banner')) b += 1;
   b += furyBonus(h);

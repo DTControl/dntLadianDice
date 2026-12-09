@@ -4139,3 +4139,16 @@ body.look-field .st-guard { box-shadow: 0 -4px 0 0 #c8d4e0, 0 0 10px 2px #c8d4e0
 .stc-toast.is-out { opacity: 0; transform: translate(-50%, -8px); }
 .hc-passive + .hc-passive { margin-top: 4px; }
 .hc-passive .hc-lv { display: inline-block; margin-right: 4px; padding: 0 4px; border-radius: 3px; background: #3a4a8a; color: #fff; font-size: 10px; }
+
+/* v143 passive auras (same glow layer as Laedina's: only opacity animates) */
+.slot.hero.is-tide-aura .pf-wrap::before, .slot.hero.is-scent-aura .pf-wrap::before, .slot.hero.is-feast-aura .pf-wrap::before { content: ''; position: absolute; inset: -5px; border-radius: 7px; z-index: 0; pointer-events: none; animation: lae-aura 2.4s ease-in-out infinite; will-change: opacity; }
+.slot.hero.is-tide-aura .pf-wrap::before { box-shadow: 0 0 0 2px #8ad0ff, 0 0 14px 4px #2f8fe0; }
+.slot.hero.is-scent-aura .pf-wrap::before { box-shadow: 0 0 0 2px #7ad9a0, 0 0 14px 4px #4fd08a; }
+.slot.hero.is-feast-aura .pf-wrap::before { box-shadow: 0 0 0 2px #ffb070, 0 0 14px 4px #ff6a1a; }
+.slot.hero.is-tide-aura .portrait, .slot.hero.is-scent-aura .portrait, .slot.hero.is-feast-aura .portrait { position: relative; z-index: 1; }
+/* v143: poison a shield will soak = green shield */
+.ht.sh { --shield-tox: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'><path d='M0 0h9v5h-1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h-1z' fill='%23123010'/><path d='M1 1h7v4h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1z' fill='%23a8f07a'/><path d='M4 1h1v6h-1z' fill='%233aa02a'/><path d='M1 3h7v1h-7z' fill='%233aa02a'/></svg>"); }
+.ht.sh.l-p::before, .ht.sh.r-p::after { background-image: var(--shield-tox); animation: threat-glow 1.3s ease-in-out infinite alternate; }
+.hearts .ht.sh.l-p { filter: drop-shadow(0 0 2px rgba(120, 230, 70, 0.85)); }
+/* v143: input lock while a screen changes */
+body.ui-lock #app { pointer-events: none; }

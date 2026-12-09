@@ -155,7 +155,8 @@ const isSelfSide = (sd, foe) => !!sd && (sd.self || (foe ? SELF_FOE.has(sd.actio
 function stdFaceKey(sd, style, foe) {
   if (!sd) return null;
   const sym = foe ? foeSym(sd) : heroSym(sd);
-  return ['std', styleKey(style), sym, foe ? areaLabel(sd, true) : areaLabel(sd, false), numText(sd), sd.ult ? 'u' : '', isSelfSide(sd, foe) ? 's' : ''].join('|');
+  const fx = (sd.tags || []).includes('lifesteal') || sd.lifesteal ? 'l' : ''; // v143 (user): a lifesteal side shows it (red edge, blood on the teeth)
+  return ['std', styleKey(style), sym, foe ? areaLabel(sd, true) : areaLabel(sd, false), numText(sd), sd.ult ? 'u' : '', isSelfSide(sd, foe) ? 's' : '', fx].join('|');
 }
 
 // ---------- painting ----------
@@ -212,7 +213,7 @@ function loadSymbols() {
 const FACE_CACHE = new Map();
 let faceCanvas = null, tintCanvas = null, lineCanvas = null;
 function paintFace(key) {
-  const [, st, sym, area, num, ult, self] = key.split('|');
+  const [, st, sym, area, num, ult, self, fx] = key.split('|');
   const S = FACE_STYLES[st] || FACE_STYLES.plain;
   const c = faceCanvas || (faceCanvas = document.createElement('canvas'));
   c.width = c.height = FACE_PX;
@@ -234,6 +235,10 @@ function paintFace(key) {
   }
   g.fillStyle = S.bg; g.fillRect(inset, inset, 128 - 2 * inset, 128 - 2 * inset);
   g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(inset, inset, 128 - 2 * inset, 2); g.fillRect(inset, inset, 2, 128 - 2 * inset); // the well's lip
+  if (fx === 'l') { // v143 lifesteal: the well's edge bleeds red, darker toward the rim
+    const w = 128 - 2 * inset;
+    for (let k = 0; k < 6; k++) { g.strokeStyle = `rgba(200,16,32,${(0.75 - k * 0.12).toFixed(2)})`; g.lineWidth = 2; g.strokeRect(inset + 5 + k * 2, inset + 5 + k * 2, w - 10 - k * 4, w - 10 - k * 4); } // inside the Ult's gold ring
+  }
   if (ult === 'u') { // the Ult side: a thin gold ring inside the rim
     g.strokeStyle = '#ffd76a'; g.lineWidth = 2; g.strokeRect(inset + 2, inset + 2, 128 - 2 * inset - 4, 128 - 2 * inset - 4);
   }
@@ -273,6 +278,10 @@ function paintFace(key) {
     // (a near-black ink is its own outline: stamping black round it would fill its inner lines)
     if (!darkInk(S.ink) || sym === 'blank') for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if ((dx || dy) && dx * dx + dy * dy <= 5) g.drawImage(o, x0 + dx, y0 + dy, w, h);
     g.drawImage(t, x0, y0, w, h);
+    if (fx === 'l' && sym === 'chomp') { // v143 (user): blood between Dundee's teeth
+      const drip = (x, y, n) => { g.fillStyle = '#000'; g.fillRect(x - 1, y - 1, 6, n + 4); g.fillStyle = '#d0102a'; g.fillRect(x, y, 4, n); g.fillStyle = '#ff5a6a'; g.fillRect(x, y, 2, 2); };
+      drip(x0 + Math.round(w * .30), y0 + Math.round(h * .48), 9); drip(x0 + Math.round(w * .52), y0 + Math.round(h * .50), 13); drip(x0 + Math.round(w * .70), y0 + Math.round(h * .47), 7);
+    }
     if (self === 's') { // the self ring, outlined in black like the symbols
       const r = Math.max(w, h) / 2 + 9;
       g.lineWidth = 9; g.strokeStyle = '#000'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();

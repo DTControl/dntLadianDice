@@ -388,7 +388,7 @@ function typhoonAskHtml() {
 function typhoonPick(id) {
   state.typhoonAsk = false;
   if (id === 'heal') { for (const h of livingHeroes()) h.hp = h.maxHp; log('Everyone rests up to full HP.'); Sfx.heal && Sfx.heal(); return finishNode(); }
-  if (id === 'item') { state.reward = shuffle([...drawGear(2, i => i.rarity === 'Super Rare'), ...drawItems(1, i => i.rarity === 'Super Rare')]); state.rewardFrom = 'gift'; state.phase = 'reward'; return render(); }
+  if (id === 'item') { state.reward = shuffle(drawGear(3, i => i.rarity === 'Super Rare')); state.rewardFrom = 'gift'; state.phase = 'reward'; return render(); }
   // a super rare pawn: the best special pawn you don't have yet
   const have = new Set(state.heroes.map(h => h.hero));
   const pool = Object.keys(HEROES).filter(k => HEROES[k].category === 'Special pawn' && HEROES[k].levels[1] && !have.has(k) && !HEROES[k].escort && k !== 'lukesimitar' && HEROES[k].pool !== 'Undead');

@@ -457,7 +457,7 @@ function afterWin() {
   if (state.zazaRevenge) { // Team Zaza beaten: their purse (fightGold) and a rare item, 1 of 3 Legendaries
     state.zazaRevenge = false; state.zazaAt = null;
     log('Team Zaza is beaten. They drop their purse and something rare.');
-    state.reward = shuffle([...drawGear(2, i => i.rarity === 'Super Rare'), ...drawItems(1, i => i.rarity === 'Super Rare')]); state.rewardTaken = null; state.phase = 'reward'; return render();
+    state.reward = shuffle(drawGear(3, i => i.rarity === 'Super Rare')); state.rewardTaken = null; state.phase = 'reward'; return render();
   }
   if (state.luke && state.monsters.some(m => m.name === 'Luke Simitar')) { state.luke.beaten = true; log('Luke Simitar is beaten. He might turn up in a shop later, looking for work.'); }
   const key = `${state.act}:${state.fightInAct}`;
@@ -510,7 +510,7 @@ function offerReward() {
   const rare = state.fightKind === 'mid' ? (i => i.rarity === 'Rare' || i.rarity === 'Super Rare') : undefined; // route v2: the mid boss drops 3 rare items
   // v141 (user): gear drops by tier: L1 from the start, L2 rare early, L3 only after the mid boss.
   const gearW = itemDropWeight; // v142: 50/35/10/5 in Arc 1, families count once
-  state.reward = shuffle([...drawGear(2, rare, gearW), ...drawItems(1, rare)]); // v110: mostly gear
+  state.reward = shuffle(drawGear(3, rare, gearW)); // v143 (user): gear only, no one-time items
   state.rewardTaken = null;
   state.phase = 'reward';
   render();
@@ -2372,7 +2372,7 @@ function hitMonster(mid, viaLane) {
   const targets = areaFoes(m, h.roll) || (rage || column ? (arenaVs() ? livingMonsters() : columnOf(m)) : [m]); // Arena: an area hits them all (v141: 2x2, 3x3, Kraken)
   let dealtTotal = 0, overkill = 0; const roll0 = h.roll;
   if (roll0.ult && h.ultBonus) { log(`${h.name}'s Ult gets +${h.ultBonus} (Blood Scent).`); }
-  const ultPlus = roll0.ult && h.ultBonus ? h.ultBonus : 0; if (ultPlus) h.ultBonus = 0;
+  const ultPlus = roll0.ult && h.ultBonus && !roll0.scent ? h.ultBonus : 0; if (ultPlus || (roll0.ult && roll0.scent)) h.ultBonus = 0; // v143: the Blood Scent bonus is already on the die (roll.scent)
   h.used = true; h.rage = false;
   const hitOnce = k => { // v140 (user): x2 really hits twice, each with its own flight and flash
     state.hits = {};
@@ -2393,7 +2393,7 @@ function hitMonster(mid, viaLane) {
       if (sideTags(h.roll).includes('lifesteal') || (gearHas(h, 'meleeLifesteal') && !isRanged(h.roll))) lifeSteal(h, raw - blocked);
       heroHitEffects(h, t, roll0, raw - blocked);
       if (h.roll.action === 'Stun' && t.hp > 0) { t.stunned = true; log(`${t.label} ${t.name} is stunned and loses its turn.`); }
-      log(`${h.name} ${rage ? 'RAGES into' : 'hits'} ${t.label} ${t.name} for ${dmg}${el === 'Fire' && t.hp > 0 ? ` and sets it burning (${t.burn})` : ''}.`);
+      log(`${h.name} ${rage ? 'RAGES into' : 'hits'} ${t.label} ${t.name} for ${raw}${el === 'Fire' && t.hp > 0 ? ` and sets it burning (${t.burn})` : ''}.`);
       if (t.hp === 0) log(`${t.label} ${t.name} is down.`);
     }
   };
@@ -3432,8 +3432,8 @@ function hearts(hp, max, o = {}) {
   const half = p => p > n ? 'e' : p > aBurn ? 'b' : p > aPois ? 'p' : p > after ? 't' : 'f'; // HP point p: empty, burning, poisoned, threatened, full
   // Shields: small shield icons after the hearts (user, v139; grey hearts on the left before). Hits take them first.
   let out = '';
-  const sh = Math.max(0, o.shield || 0), used = Math.min(sh, o.shieldThreat || 0);
-  const sHalf = p => p <= used ? 't' : 'f';
+  const sh = Math.max(0, o.shield || 0), used = Math.min(sh, o.shieldThreat || 0), sTox = Math.min(sh - used, o.shieldTox || 0);
+  const sHalf = p => p <= used ? 't' : p <= used + sTox ? 'p' : 'f'; // v143 (user): poison that a shield will soak shows as green shields
   // big pools on the board (more than 10 with shields): one heart icon, a segmented bar (1 segment per HP,
   // a tick every 5, the same colours as the hearts) and the number (user, v123)
   // big pools on the board (user, v125): "(+N)" on the left in heart red, then the top of the HP, then the
@@ -3504,8 +3504,10 @@ function hpBar(hp, max) {
   return `<div class="hp"><div class="hp-fill" style="width:${pct}%"></div><span class="hp-num">${hp}/${max}</span></div>`;
 }
 
-function aimVisible(m) { const t = m.intent && hero(m.intent.targetId); return m.hp > 0 && m.intent && !state.hidden.has(m.id) && !(m.intent.roll && isFoeAttack(m.intent.roll) && foeNoCover(m, m.intent.roll)) && state.phase !== 'formation' && !(t && t.untargetable); }
-function cancelled(m) { const t = m.intent && hero(m.intent.targetId); return !!(m.hp > 0 && t && t.untargetable && !state.hidden.has(m.id)); }
+// v143 (user): an area keeps its box when the hero it aimed at dodges: the area still hits the squares, it only skips the dodger
+const foeArea = m => { const fa = m.intent && m.intent.roll ? foeAct(m.intent.roll) : {}; return !!(fa.area || fa.row || fa.all || (m.intent && m.intent.roll && (m.intent.roll.action === 'Gas' || (m.intent.roll.action === 'Poison' && m.intent.cell)))); };
+function aimVisible(m) { const t = m.intent && hero(m.intent.targetId); return m.hp > 0 && m.intent && !state.hidden.has(m.id) && !(m.intent.roll && isFoeAttack(m.intent.roll) && foeNoCover(m, m.intent.roll)) && state.phase !== 'formation' && !(t && t.untargetable && !foeArea(m)); }
+function cancelled(m) { const t = m.intent && hero(m.intent.targetId); return !!(m.hp > 0 && t && t.untargetable && !state.hidden.has(m.id) && !foeArea(m)); }
 
 function foeIntentText(m, target) {
   if (m.intent.noCover || foeNoCover(m, m.intent.roll)) return foeAct(m.intent.roll).reach === 'M' ? 'An ally in front: its <b>Melee</b> side is wasted' : 'No ally in front: its <b>Ranged</b> side is wasted';
@@ -3575,7 +3577,7 @@ function monsterHtml(m) {
             data-action="${canHit ? 'hit' : 'foeCard'}" data-id="${m.id}" ${canHit || (!state.rolling && foeViewDef(m.name)) ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
       ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
-      ${hearts(m.hp, m.maxHp, { board: true, shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m) + (m.tox || 0)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 })}
+      ${(() => { const msh = dead ? 0 : m.shield || 0, bSh = Math.min(msh, m.burn || 0), pSh = Math.min(msh - bSh, zoneAt(m) + (m.tox || 0)); return hearts(m.hp, m.maxHp, { board: true, shield: msh, shieldThreat: bSh, shieldTox: pSh, burn: dead ? 0 : Math.min(m.hp, (m.burn || 0) - bSh), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0) + bSh), zoneAt(m) + (m.tox || 0) - pSh), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 }); })()}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
       ${foeHiding(m) && !dead && state.phase !== 'formation' ? '<div class="tk-tag is-hide">Hidden</div>' : m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
       ${dead ? '' : slabChips(m, true)}
@@ -3709,6 +3711,7 @@ function heroHtml(h) {
     laeBuffed(h) ? 'is-lae-buff' : '',
     h.hero === 'laedina' && state.screen === 'battle' && !h.dead && livingHeroes().some(x => isSGE(x) && !x.charmed && nextTo(x, h)) ? 'is-lae-aura' : '', // only while one of her girls stands next to her (user, v100)
     h.roll && h.roll.heavy && h.roll.passive > 0 && !h.dead ? 'is-edgar-aura' : '',
+    typeof v143Aura === 'function' ? v143Aura(h) : '', // v143: Rodrik's blue tide, Dundee's blood scent, Akuma's burn feast
     opPick(h),
     aimers.length ? 'is-aimed' : '',
     state.spot && state.spot.has(h.id) ? 'is-rolling-now' : '',
@@ -3729,7 +3732,7 @@ function heroHtml(h) {
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
         <div class="h-name">${h.nick || h.name}</div>
         ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}${h.undead ? undeadMark(h) : ''}${laeBuffed(h) ? '<i class="tk-lae" title="Next to Laedina: +2 to her skills">+2</i>' : ''}${h.tox ? `<i class="tk-tox" title="Poisoned: loses ${h.tox} every turn, plus the gas on their square">☠${h.tox}</i>` : ''}</div>`; })()}
-        ${(() => { const inc = incoming(h), px = toxNext(h); return hearts(h.hp, h.maxHp, { board: true, threat: inc.hp, poison: Math.min(Math.max(0, h.hp - inc.hp), px), shield: h.shield, shieldThreat: inc.shield, warded: (h.wards || []).length > 0, over: Math.max(0, inc.raw + px - h.hp) }); })()}
+        ${(() => { const inc = incoming(h), px = toxNext(h); const sTox = Math.min(Math.max(0, (h.shield || 0) - inc.shield), px); return hearts(h.hp, h.maxHp, { board: true, threat: inc.hp, poison: Math.min(Math.max(0, h.hp - inc.hp), px - sTox), shield: h.shield, shieldThreat: inc.shield, shieldTox: sTox, warded: (h.wards || []).length > 0, over: Math.max(0, inc.raw + px - sTox - h.hp) }); })()}
         ${slabChips(h, false)}
         ${h.charmed ? '<div class="h-charm" title="Seduced: this turn the die works for the enemy. Back next turn.">♥ Seduced</div>' : ''}
         ${h.untargetable || h.stunned || h.rage || h.reflect || h.regen || (h.wards || []).length ? `<div class="h-foot">
