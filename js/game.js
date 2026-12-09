@@ -495,17 +495,21 @@ function drawItems(n, filter = () => true, weight = RARITY_WEIGHT) {
 
 // Gear, weighted by rarity like the bag items.
 function drawGear(n, filter = () => true, weight = RARITY_WEIGHT) {
-  const keys = Object.keys(ITEMS).filter(k => filter(ITEMS[k])), out = [];
+  // v141: Twin Fang and the other retired items never drop; weight can be a function of the item (tier weights).
+  const w = k => typeof weight === 'function' ? weight(ITEMS[k]) : (weight[ITEMS[k].rarity] || 1);
+  const keys = Object.keys(ITEMS).filter(k => !NO_DROP.has(k) && filter(ITEMS[k]) && w(k) > 0), out = [];
   while (out.length < n && keys.length) {
-    let r = Math.random() * keys.reduce((a, k) => a + (weight[ITEMS[k].rarity] || 1), 0);
-    let i = keys.findIndex(k => (r -= (weight[ITEMS[k].rarity] || 1)) < 0); if (i < 0) i = keys.length - 1;
+    let r = Math.random() * keys.reduce((a, k) => a + w(k), 0);
+    let i = keys.findIndex(k => (r -= w(k)) < 0); if (i < 0) i = keys.length - 1;
     out.push(keys.splice(i, 1)[0]);
   }
   return out;
 }
 function offerReward() {
   const rare = state.fightKind === 'mid' ? (i => i.rarity === 'Good' || i.rarity === 'Legendary') : undefined; // route v2: the mid boss drops 3 rare items
-  state.reward = shuffle([...drawGear(2, rare), ...drawItems(1, rare)]); // v110: mostly gear
+  // v141 (user): gear drops by tier: L1 from the start, L2 rare early, L3 only after the mid boss.
+  const tw = tierWeights(), gearW = it => (tw[itemTier(it)] || 0) * (RARITY_WEIGHT[it.rarity] || 1);
+  state.reward = shuffle([...drawGear(2, rare, gearW), ...drawItems(1, rare)]); // v110: mostly gear
   state.rewardTaken = null;
   state.phase = 'reward';
   render();
@@ -900,6 +904,7 @@ function startTest() {
     state.monsters.push(x);
   });
   zazaColumn();
+  v141FightStart(); // v141: the new statuses start clean every fight
   state.log = [`Test fight: ${state.monsters.map(m => m.label + ' ' + m.name).join(', ')}.`];
   render();
 }
@@ -1076,7 +1081,7 @@ function moveTo(id, row, pos) {
     const o = memberAt(row, pos);
     if (h.rooted || (o && o.rooted)) { state.warn = `${h.rooted ? h.name : o.name} is Rooted and can't move.`; Sfx.cancel(); return render(); }
     if (h.moved) { state.warn = `${h.name} already moved this turn.`; Sfx.cancel(); return render(); }
-    if (!stepOk(h, row, pos)) { state.warn = `${h.name} can only step one square: up, down, left or right.`; Sfx.cancel(); return render(); }
+    if (!stepOk(h, row, pos)) { state.warn = `${h.name} can only step ${stepRange(h) > 1 ? 'two squares' : 'one square'}: up, down, left or right.`; Sfx.cancel(); return render(); }
     h.moved = true;
   }
   if (pos === 'any') { if (h.row === row) return render(); pos = freePos(row); if (pos == null) return render(); }
@@ -1253,6 +1258,19 @@ const RU_STATUS = [
   ['shield', '➚', 'Direct', 'Ignores shields: the damage goes straight to HP.'],
   ['hide', '◎', 'Targeted', 'Can pick any unit, front or back. Only Untargetable stops it.'],
   ['hide', '⊘', 'Untargetable', 'Can\'t be picked by a single attack. An area still hits it.'],
+  // v141 (user, Dec 9): the new statuses
+  ['stun', '✦✦', 'Stun', 'Skips its next die or action.'],
+  ['mark', '◎+', 'Mark', 'The next hit on it deals +N, then the Mark is gone. Laedina, Baltus.'],
+  ['bleed', '🩸', 'Bleed', 'Loses N every time it acts or moves. Permanent for the fight. Dundee\'s Bite.'],
+  ['freeze', '❄', 'Freeze', 'Can\'t move, and its next hit is halved. <b>Fire shatters it</b> for +3. Rodrik\'s Kraken. Thaws after its turn.'],
+  ['shock', '⚡', 'Shock', 'When it\'s hit, 1 damage jumps to N neighbours.'],
+  ['thorns', '🌵', 'Thorns', 'Melee attackers take N back. Stinger L3, Dundee L3, Spiked Pauldron, Thorn Mail.'],
+  ['haste', 'x2', 'Haste / x2', 'This die fires twice (Rage x2, Inferno x4, Shadow Partner).'],
+  ['echo', '♪', 'Echo', 'A side that becomes the last die your team used this turn.'],
+  ['fury', 'Fury', 'Fury', '+1 damage for every missing heart (max +3).'],
+  ['doom', '⏳', 'Doom', 'Counts down when your turn ends. At 0: <b>10 damage</b>, straight through shields. Gideon, Kalius\'s Alchemy.'],
+  ['silence', 'Mute', 'Silence', 'No die next turn.'],
+  ['guard', 'Guard', 'Guard', 'Takes the hits meant for the ally standing right behind him this turn. Stinger L3.'],
   ['stun', '🏳', 'Surrender', 'When your team\'s HP is more than 10 times theirs, the enemies give up and you win (not bosses).'],
 ];
 function ruStatusHtml() {
@@ -1264,7 +1282,13 @@ const RU_SYMBOLS = [
   ['sword', 'Light melee', 'Damage 2'], ['hammer', 'Heavy melee', 'Heavy 2'], ['bow', 'Light ranged', 'Bow 2'], ['bolt', 'Heavy ranged', null],
   ['heal', 'Heal', 'Heal 2'], ['shield', 'Shield', 'Shield 2'], ['steal', 'Steal gold', null], ['fire', 'Fire spell', 'Fire 2'],
   ['water', 'Water spell', 'Water 2'], ['empower', 'Empower (+N to an ally)', 'Empower 1'], ['fist', 'Area melee (size on top)', null], ['cleave', 'Area sweep (size on top)', null],
-  ['poison', 'Poison area (size on top)', null], ['dodge', 'Dodge', 'Dodge'], ['spear', 'Column melee', 'Spear 2'], ['move', 'Move', 'Move 2'], ['knife', 'Targeted light (knife)', null], ['evilorb', 'Ranged curse', null], ['explosion', 'Fire explosion (size on top)', null], ['blank', 'Blank: nothing', 'Blank'],
+  ['poison', 'Poison area (size on top)', null], ['dodge', 'Dodge', 'Dodge'], ['spear', 'Column melee', 'Spear 2'], ['move', 'Move', 'Move 2'], ['knife', 'Targeted light (knife)', null], ['evilorb', 'Ranged curse', null], ['explosion', 'Fire explosion (size on top)', null],
+  // v141 (user, Dec 9): the L2/L3 symbols
+  ['volley', 'Arrow volley (area)', 'Volley 2'], ['shieldbash', 'Shield Bash: hit + shield yourself', 'Shield Bash 3'], ['card', 'Card Trick: ranged hit', 'Card Trick 1'], ['bite', 'Bite: melee + Bleed', 'Bite 2'],
+  ['smite', 'Smite: hit + heal the ally with least HP', 'Smite 3'], ['mark', 'Mark: next hit on it +N', 'Mark 2'], ['doom', 'Doom: 10 damage in N turns', 'Doom 6'], ['undertow', 'Undertow: pull a backliner forward', 'Undertow 1'],
+  ['guard', 'Guard: shield + take hits for the ally behind', 'Guard 3'], ['prayer', 'Prayer: heal everyone', 'Prayer 1'], ['echo', 'Echo: copies your last used die', 'Echo'], ['antidote', 'Antidote: cleanse an ally', 'Antidote'],
+  ['riposte', 'Riposte: dodge + strike back', 'Riposte 2'], ['lastrites', 'Last Rites: nobody drops below 1', 'Last Rites 4'], ['shadow', 'Shadow Partner: an ally fires twice', 'Shadow Partner 4'],
+  ['blank', 'Blank: nothing', 'Blank'],
 ];
 function ruDiceHtml() {
   const dd = HEROES.dundee.levels[1].sides;
@@ -1550,6 +1574,7 @@ function startTurn() {
   }
   for (const m of state.monsters) { m.shield = 0; m.stunned = false; m.silenced = false; if (m.soakUsed) { m.soaked = 0; m.soakUsed = false; } } // last turn's monster shields fall off, stuns wear off
   for (const h of state.heroes) { h.stunned = !!h.stun || h.silence > 0; h.stun = 0; if (h.silence > 0) h.silence--; } // stunned last turn (or silenced): no roll this turn
+  v141TurnStart(); state.usedIds = {};
   returnAway(); state.charmSpots = {};
   for (const h of state.heroes) { h.charmed = !!h.seduce && !h.dead; h.seduce = 0; } // seduced last turn: on their side this turn
   for (const h of livingHeroes().filter(x => x.charmed)) placeCharmed(h); // they walk over to the enemy board
@@ -1883,6 +1908,7 @@ const heroAttack = r => !!r && ['Damage', 'Colossus', 'Stun'].includes(r.action)
 function outOfReach(h) {
   if (!h.roll || !heroAttack(h.roll) || arenaVs()) return false;
   if (sideTags(h.roll).includes('area')) return false; // v139: Rodrik's spear is a 1x3 area, from any row
+  if (sideTags(h.roll).includes('targeted') || sideTags(h.roll).includes('all')) return false; // v141: Targeted = total freedom
   if (isRanged(h.roll)) return !colAttack(h) && !heroCovered(h);
   return heroCovered(h); // melee: someone stands in front of them
 }
@@ -1890,19 +1916,19 @@ function outOfReach(h) {
 // Hide (Luke): a monster showing Hide can't be picked by your heroes this turn.
 const foeHiding = m => !!(m && m.hp > 0 && m.intent && m.intent.roll && m.intent.roll.action === 'Hide' && !m.stunned && !m.confused);
 function heroTargets(h) {
-  let pool = (isRanged(h.roll) || arenaVs() ? livingMonsters() : livingMonsters().filter(foeIsFront)).filter(m => !foeHiding(m));
+  let pool = (isRanged(h.roll) || arenaVs() || sideTags(h.roll).includes('targeted') ? livingMonsters() : livingMonsters().filter(foeIsFront)).filter(m => !foeHiding(m));
   if (h.roll.heavy || h.roll.action === 'Colossus') { const top = Math.max(...pool.map(m => m.hp)); pool = pool.filter(m => m.hp === top); }
   return pool;
 }
 
-function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !== 'Blank' && !outOfReach(h) && !(arenaVs() && ARENA_OFF.has(h.roll.action)); }
+function usable(h) { return h && !h.dead && !h.used && h.roll && h.roll.action !== 'Blank' && h.roll.action !== 'Echo' && !outOfReach(h) && !(arenaVs() && ARENA_OFF.has(h.roll.action)); }
 const ARENA_OFF = new Set(['Recruit', 'Move']); // no summons in the Arena, and nowhere to move
 
 // Who a hero can hit with the die they hold (see heroTargets): Melee the front of a column, Ranged anyone.
 function canReach(h, m) {
   if (!h || !m || m.hp <= 0) return false;
   if (foeHiding(m)) return false; // hidden this turn
-  if (h.roll.action === 'Confuse' || h.roll.action === 'Silence' || h.roll.action === 'Move') return true; // any monster
+  if (['Confuse', 'Silence', 'Move', 'Mark', 'Doom', 'Undertow'].includes(h.roll.action)) return true; // any monster (v141: Mark, Doom, Undertow are Targeted)
   if (h.roll.action === 'Taunt') return !!(m.intent && isFoeAttack(m.intent.roll) && !foeAct(m.intent.roll).row); // only something that's about to attack
   if (colAttack(h)) return true; // a whole column: any of them
   if (!heroAttack(h.roll)) return true;
@@ -1953,7 +1979,9 @@ function moveTargetsOn() { return state.phase === 'assign' && !!state.moving && 
 const ROW_IDX = { front: 0, mid: 1, back: 2 };
 // With a Move die, only squares within its range light up.
 // A unit moving itself in a fight: one square up, down, left or right, and that's it (user, v104). Swapping counts.
-const stepOk = (h, row, pos) => !!h && Math.abs(ROW_IDX[row] - ROW_IDX[h.row]) + Math.abs(pos - h.pos) === 1;
+// v141: Runner's Boots let the wearer step 2 squares.
+const stepRange = h => gearHas(h, 'move2') ? 2 : 1;
+const stepOk = (h, row, pos) => { if (!h) return false; const d = Math.abs(ROW_IDX[row] - ROW_IDX[h.row]) + Math.abs(pos - h.pos); return d >= 1 && d <= stepRange(h); };
 function inMoveRange(row, pos) {
   if (!state.moveBy) { const h = hero(state.moving), o = memberAt(row, pos); return stepOk(h, row, pos) && !(o && o.rooted); }
   const by = hero(state.moveBy), h = hero(state.moving);
@@ -1972,7 +2000,7 @@ function moveHere(cell) {
   if (!moveTargetsOn() || !h || h.dead || (!by && !canMoveNow(h))) return;
   const [row, posS] = cell.split(':'); const pos = Number(posS);
   if (h.row === row && h.pos === pos) return;
-  if (!by && !stepOk(h, row, pos)) { state.warn = `${h.name} can only step one square: up, down, left or right.`; Sfx.cancel(); return render(); }
+  if (!by && !stepOk(h, row, pos)) { state.warn = `${h.name} can only step ${stepRange(h) > 1 ? 'two squares' : 'one square'}: up, down, left or right.`; Sfx.cancel(); return render(); }
   if (by && Math.abs(ROW_IDX[row] - ROW_IDX[h.row]) + Math.abs(pos - h.pos) > by.roll.value) { state.warn = `${by.name} can move ${h.name} up to ${by.roll.value} square${by.roll.value > 1 ? 's' : ''}.`; Sfx.cancel(); return render(); }
   snapshot();
   const other = memberAt(row, pos);
@@ -2011,6 +2039,8 @@ function tapHero(id) {
   if (h.roll.action === 'Dodge' && state.selected === id) return dodge(h);
   if (h.roll.action === 'ThickSkin' && state.selected === id) return thickSkin(h);
   if (h.roll.action === 'Remedy' && state.selected === id) return remedy(h);
+  if (h.roll.action === 'Guard' && state.selected === id) return guardUp(h); // v141
+  if (h.roll.action === 'Prayer' && state.selected === id) return prayer(h);
   state.selected = state.selected === id ? null : id;
   state.selected ? Sfx.select() : Sfx.cancel();
   render();
@@ -2020,9 +2050,9 @@ function tapHero(id) {
 function enrage(h) {
   if (state.anim) return;
   snapshot();
-  h.used = true; h.double = 'armed'; // v133 (user): Rage = his next die is used twice (x2)
+  h.used = true; h.double = 'armed'; h.dblN = h.roll.times || 2; // v133 (user): Rage = his next die is used twice (x2); v141 Inferno: x4
   state.selected = null;
-  log(`${h.name} is enraged! Next turn his die works twice (x2).`);
+  log(`${h.name} is enraged! Next turn his die works ${h.dblN > 2 ? h.dblN + ' times' : 'twice'} (x${h.dblN}).`);
   if (!INSTANT) { Sfx.reveal && Sfx.reveal(true); }
   afterUse();
   if (!INSTANT) flash(h.id, 'is-raging');
@@ -2074,7 +2104,7 @@ function fleeCell(m) {
 }
 function willFlee(m) {
   const z = zoneAt(m);
-  if (!z || m.hp <= 0 || m.confused) return false;
+  if (!z || m.hp <= 0 || m.confused || m.frozen) return false; // v141: frozen foes can't move
   const after = m.hp - z - (m.burn || 0); // what's left after this turn's gas and fire
   return after > 0 && after > z && fleeCell(m) != null;
 }
@@ -2172,8 +2202,9 @@ async function recruit(h, roomMade) {
     return askRoom(`${h.name}'s ${label || 'Recruit'}`, ok => ok ? recruit(h, true) : (log('The party is full. No one joins.'), afterUse()));
   }
   if (livingHeroes().length >= PARTY_MAX) { log('The party is full. No one joins.'); return afterUse(); }
-  const r = makeMember(drawFromPool(pool), 1, 'front');
+  const r = makeMember(recruitDraw(h, pool), 1, 'front'); // v141: Lolar's Luck
   r.owner = h.id; // a commander's unit: if the commander falls, so do they
+  if (h.roll.arriveShield) r.shield = h.roll.arriveShield; // v141 Lolar's Call
   if (!seat(r, newcomerRow(true))) { log('No room on the board. No one joins.'); return afterUse(); }
   state.selected = null;
   if (!INSTANT) { state.anim = true; render(); await summonShow(r, h); state.anim = false; }
@@ -2181,6 +2212,7 @@ async function recruit(h, roomMade) {
   state.undo = []; // a summon is final: no undoing your way to a better pull
   log(`${h.name} ${label === 'Necromancy' ? 'raises' : 'summons'} ${r.name}${r.category === 'Special pawn' ? ' (special!)' : ''}. They roll next turn.`);
   startPlacing(r);
+  if ((h.roll.count || 1) > 1 && !h.secondPull) { h.secondPull = true; state.placing = null; await recruit(h, false); h.secondPull = false; return; } // v141: Lolar's Call pulls 2
   afterUse();
 }
 
@@ -2294,6 +2326,7 @@ function lose() {
 }
 function afterUse() {
   sweepCommanders();
+  v141Used(); v141After(); // v141: Echo, Bleed on use, Alchemy, Blood Scent, the Raven
   const gaveUp = livingHeroes().length && surrenderCheck();
   if (!livingMonsters().length && returnAway(true)) { state.selected = null; return render(); } // the ones who stepped aside are still in it
   if (!livingMonsters().length && wiped() && state.phase !== 'lost') return lose(); // v140c: a trade that leaves nobody standing is a loss
@@ -2324,30 +2357,40 @@ function hitMonster(mid, viaLane) {
   if (h.roll.action === 'Taunt') return tauntMonster(h, m);
   if (h.roll.action === 'Silence') return silenceMonster(h, m);
   if (h.roll.action === 'Move') return pickFoeToMove(h, m);
+  if (h.roll.action === 'Mark') return markMonster(h, m); // v141
+  if (h.roll.action === 'Doom') return doomMonster(h, m);
+  if (h.roll.action === 'Undertow') return undertowMonster(h, m);
   if (h.roll.action !== 'Damage' && h.roll.action !== 'Colossus' && h.roll.action !== 'Stun') return;
   snapshot();
-  const rage = h.rage, times = h.double === 'ready' ? 2 : 1; // v133: x2 = the die activates twice in a row
+  const rage = h.rage, times = firesTimes(h); // v133: x2 = the die activates twice in a row (v141: Inferno x4, Haste, Crown of Echoes)
   if (times > 1) h.double = null;
   const dmg = h.roll.value * (rage ? 3 : 1);
   const el = elementOf(h.roll);
   const column = sideTags(h.roll).includes('column');
   const pull = sideTags(h.roll).includes('pull');
-  const targets = rage || column ? (arenaVs() ? livingMonsters() : columnOf(m)) : [m]; // Arena: an area hits them all
+  const targets = areaFoes(m, h.roll) || (rage || column ? (arenaVs() ? livingMonsters() : columnOf(m)) : [m]); // Arena: an area hits them all (v141: 2x2, 3x3, Kraken)
+  let dealtTotal = 0, overkill = 0; const roll0 = h.roll;
+  if (roll0.ult && h.ultBonus) { log(`${h.name}'s Ult gets +${h.ultBonus} (Blood Scent).`); }
+  const ultPlus = roll0.ult && h.ultBonus ? h.ultBonus : 0; if (ultPlus) h.ultBonus = 0;
   h.used = true; h.rage = false;
   const hitOnce = k => { // v140 (user): x2 really hits twice, each with its own flight and flash
     state.hits = {};
     for (const t of targets) {
       if (t.hp <= 0) continue;
-      const raw = dmg + (h.strength || 0) + (t.weaken || 0); // v139: Strengthen and Weaken
+      const raw = dmg + ultPlus + (h.strength || 0) + (t.weaken || 0) + heroAttackBonus(h, t, roll0); // v139: Strengthen and Weaken; v141: Mark, passives, items
       const blocked = sideTags(h.roll).includes('direct') ? 0 : Math.min(t.shield || 0, raw);
       t.shield = (t.shield || 0) - blocked;
+      const before = t.hp;
       t.hp = Math.max(0, t.hp - (raw - blocked));
+      dealtTotal += before - t.hp; if (raw - blocked > before) overkill = Math.max(overkill, raw - blocked - before);
       state.hits[t.id] = raw - blocked;
       if (blocked) log(`${t.label} ${t.name}'s shield blocks ${blocked}.`);
-      if (el === 'Fire' && t.hp > 0) t.burn = (t.burn || 0) + 1;
-      if (el === 'Water' && t.hp > 0) addDampen(t, 1);
-      if (sideTags(h.roll).includes('curse') && raw - blocked > 0 && t.hp > 0) addWeaken(t, raw - blocked);
-      if (sideTags(h.roll).includes('lifesteal')) lifeSteal(h, raw - blocked);
+      const pm = procMult(h, roll0); // v141 Gideon's Hex Echo
+      if (el === 'Fire' && t.hp > 0) t.burn = (t.burn || 0) + pm * (1 + (gearHas(h, 'alchemist') ? 1 : 0));
+      if (el === 'Water' && t.hp > 0) { addDampen(t, pm); state.fightDamp = (state.fightDamp || 0) + pm; }
+      if (sideTags(h.roll).includes('curse') && raw - blocked > 0 && t.hp > 0) addWeaken(t, (raw - blocked) * pm);
+      if (sideTags(h.roll).includes('lifesteal') || (gearHas(h, 'meleeLifesteal') && !isRanged(h.roll))) lifeSteal(h, raw - blocked);
+      heroHitEffects(h, t, roll0, raw - blocked);
       if (h.roll.action === 'Stun' && t.hp > 0) { t.stunned = true; log(`${t.label} ${t.name} is stunned and loses its turn.`); }
       log(`${h.name} ${rage ? 'RAGES into' : 'hits'} ${t.label} ${t.name} for ${dmg}${el === 'Fire' && t.hp > 0 ? ` and sets it burning (${t.burn})` : ''}.`);
       if (t.hp === 0) log(`${t.label} ${t.name} is down.`);
@@ -2355,6 +2398,7 @@ function hitMonster(mid, viaLane) {
   };
   const land = () => {
     if (INSTANT || times < 2) for (let k = 0; k < times; k++) hitOnce(k);
+    heroAfterAttack(h, roll0, dealtTotal, overkill); // v141: Shield Bash, Smite, Executioner's Edge, Holy Reflex
     if (pull) pullForward(m);
     if (h.roll.recoil) { // Charge: the horse takes it too
       h.hp = Math.max(0, h.hp - h.roll.recoil); state.hits[h.id] = h.roll.recoil;
@@ -2392,11 +2436,13 @@ function colSweep(col) {
 function poisonCell(h, m) {
   snapshot();
   h.used = true;
-  const key = cellKey(m), v = h.roll.value;
+  const key = cellKey(m), v = h.roll.value + (gearHas(h, 'alchemist') ? 1 : 0); // v141 Alchemist's Belt
   const land = () => {
     if (!poisonTargeted(h.roll)) { state.zones = { ...(state.zones || {}), [key]: ((state.zones || {})[key] || 0) + v };
-    log(`${h.name} shatters a poison vial under ${m.label} ${m.name}: a ${state.zones[key]} cloud. Whoever ends the turn there is poisoned.`); }
+    if (h.roll.area) { ensureCols(); const c0 = Math.min(m.col, 1); for (const row of ['front', 'back']) for (const c of [c0, c0 + 1]) { const k = `${row}:0:${c}`; if (k !== key) state.zones[k] = (state.zones[k] || 0) + v; } } // v141 Great Vial: 2x2
+    log(`${h.name} shatters a poison vial under ${m.label} ${m.name}: a ${state.zones[key]} cloud${h.roll.area ? ' over a 2x2 area' : ''}. Whoever ends the turn there is poisoned.`); volatileBlast(h, m); }
     else if (m.hp > 0) { // targeted poison: straight onto them
+      volatileBlast(h, m);
       m.tox = (m.tox || 0) + v;
       log(`${m.label} ${m.name} is poisoned: ${m.tox} a turn, wherever it stands.`);
       if (!INSTANT) flash(m.id, 'is-poisoned');
@@ -2426,7 +2472,7 @@ function poisonCell(h, m) {
 function confuseMonster(h, m) {
   snapshot();
   h.used = true;
-  const land = () => { m.confused = true; log(`${h.name} confuses ${m.label} ${m.name}! Its next attack hits itself.`); afterUse(); };
+  const land = () => { for (const x of (areaFoes(m, h.roll) || [m])) { x.confused = true; log(`${h.name} confuses ${x.label} ${x.name}! Its next attack hits itself.`); } afterUse(); };
   if (INSTANT) return land();
   state.anim = true;
   fly(portraitOf(h.id), portraitOf(m.id), ACTION_FX.Confuse(h.roll), { size: 52, spin: 720 }).then(() => { state.anim = false; land(); flash(m.id, 'is-confused'); });
@@ -2435,7 +2481,7 @@ function confuseMonster(h, m) {
 function retribution(h) {
   if (state.anim) return;
   snapshot();
-  h.used = true; h.reflect = 2;
+  h.used = true; h.reflect = h.roll.forever ? 999 : 2; // v141: Stinger L3, the whole fight
   state.selected = null;
   log(`${h.name} braces: for 2 turns, damage he takes is reflected back.`);
   afterUse();
@@ -2445,9 +2491,9 @@ function retribution(h) {
 function dodge(h) {
   if (state.anim) return;
   snapshot();
-  h.used = true; h.untargetable = true;
+  h.used = true; h.untargetable = true; h.riposte = h.roll.riposte || 0; // v141 Riposte
   state.selected = null;
-  log(`${h.name} dodges out of reach. Attacks on ${h.name} this turn are cancelled.`);
+  log(`${h.name} dodges out of reach. Attacks on ${h.name} this turn are cancelled${h.riposte ? `, and whoever tries takes ${h.riposte}` : ''}.`);
   afterUse();
   if (!INSTANT) flash(h.id, 'is-raging');
 }
@@ -2580,6 +2626,7 @@ function tauntMonster(h, m) {
   h.used = true;
   if (isFoeAttack(m.intent.roll) && !foeAct(m.intent.roll).row) m.intent.targetId = h.id;
   log(`${h.name} taunts ${m.label} ${m.name}. It turns on ${h.name}.`);
+  if (h.roll.selfShield) { const v = cutByDampen(h, h.roll.selfShield); h.shield += v; if (elementOf(h.roll) === 'Fire') { h.wards = [...new Set([...(h.wards || []), 'Fire'])]; h.counters = [...new Set([...(h.counters || []), 'Fire'])]; } log(`${h.name} braces: Shield ${v}${elementOf(h.roll) === 'Fire' ? ', a Fire Shield' : ''}.`); } // v141
   if (!INSTANT) { Sfx.select(); flash(m.id, 'is-attacking'); }
   afterUse();
 }
@@ -2650,7 +2697,11 @@ function applyOnce(h, t, v) { // v is let-like: Dampen may cut it
     if (el && !t.wards.includes(el)) t.wards = [...(t.wards || []), el];
     if (el === 'Fire' || el === 'Water') t.counters = [...new Set([...(t.counters || []), el])];
     log(`${h.name} gives ${t === h ? 'themself' : t.name} ${el ? `a ${el} Shield` : 'a shield'} of ${v}${el ? `: immune to ${el} this turn, and attackers get ${el === 'Fire' ? 'burned' : el === 'Water' ? 'soaked' : 'hit back'}` : ''}.`);
+  } else if (h.roll.action === 'Antidote') { // v141 Kalius L2
+    cleanseUnit(t, `${t.row}:${t.pos}`, state.pzones || {});
   } else if (h.roll.action === 'DivineHeal') {
+    if (h.roll.lastRites) { state.lastRites = true; log('Last Rites: this turn nobody on your side drops below 1 HP.'); }
+    v = healBoost(h, t, v);
     const healed = Math.min(cutByDampen(t, v), t.maxHp - t.hp);
     t.hp += healed; t.regen = (t.regen || 0) + (h.roll.regen || 3);
     state.heals = { [t.id]: healed };
@@ -2661,10 +2712,14 @@ function applyOnce(h, t, v) { // v is let-like: Dampen may cut it
   } else if (h.roll.action === 'Empower') {
     t.roll = { ...t.roll, value: t.roll.value + v, text: `${t.roll.text || t.roll.value}+${v}` };
     log(`${h.name} empowers ${t.name}: their attack is now ${t.roll.value}.`);
+    if (h.roll.haste) { if (t.double !== 'ready') t.dblN = 2; t.double = 'ready'; log(`Shadow Partner: ${t.name}'s die fires twice.`); } // v141
+    foresight();
   } else if (h.roll.action === 'Boost') {
     t.roll = { ...t.roll, value: t.roll.value + v, text: `${t.roll.text || t.roll.value}+${v}` };
-    log(`${h.name} boosts ${t.name}: their ${sideName(t.roll).toLowerCase()} is now ${t.roll.value}.`);
+    log(`${h.name} boosts ${t.name}: their ${sideName({ ...t.roll, value: t.roll.value - v }).toLowerCase()} is now ${t.roll.value}.`);
+    foresight(); // v141 Kichiro
   } else if (h.roll.action === 'Heal') {
+    v = healBoost(h, t, v);
     const healed = Math.min(cutByDampen(t, v), t.maxHp - t.hp);
     t.hp += healed;
     state.heals = { [t.id]: healed };
@@ -2721,7 +2776,8 @@ function pickSide(n) {
     state.rewriteBy = null;
     snapshot();
     h.forced = n; h.roll = rollHero(h);
-    by.used = true; by.untargetable = true; // v133 (user): Kichiro also vanishes from sight this turn
+    by.untargetable = true; // v133 (user): Kichiro also vanishes from sight this turn
+    if ((by.roll.times || 1) > 1 && !by.rewroteOnce) { by.rewroteOnce = true; log(`${by.name} can rewrite one more die.`); } else { by.used = true; by.rewroteOnce = false; } // v141 L3: two dice
     log(`${by.name} rewrites fate: ${h.name}'s die is now ${sideName(h.roll)}. ${by.name} can't be targeted this turn.`);
     if (!INSTANT) { flash(h.id, 'is-raging'); Sfx.reveal && Sfx.reveal(true); }
     return afterUse();
@@ -2775,6 +2831,7 @@ async function endTurn() {
   const fleeing = new Set(livingMonsters().filter(willFlee).map(m => m.id)); // decided before the gas ticks, as shown
   statusTurnEnd('foes'); // v139: your turn is over: their Weaken goes, old Dampen dries
   if (INSTANT) { livingMonsters().filter(x => x.burn > 0).forEach(burnOne); cloudMonsters(); livingMonsters().filter(x => x.tox > 0).forEach(m => poisonOne(m)); state.hits = {}; } else await burnTick();
+  doomTick(); v141After(); // v141: Doom counts down when your turn ends
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); }
   await charmedAct(); // the seduced use their die for the other side first
   if (wiped()) return lose();
@@ -2808,6 +2865,7 @@ async function endTurn() {
     if (m.stunned) { log(`${m.label} ${m.name} is stunned and loses its turn.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
     if (m.intent.noCover || foeNoCover(m, roll)) { log(foeAct(roll).reach === 'M' ? `${m.label} ${m.name} has an ally in front of it: its Melee side can't be used.` : `${m.label} ${m.name} has nobody in front of it: its Ranged side can't be used.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
     if (roll.action === 'Hide') { log(`${m.label} ${m.name} slips back into the shadows.`); continue; } // it already worked: nobody could pick it this turn
+    if (roll.action !== 'Blank' && m.bleed > 0) { bleedTick(m, 'acts'); if (!INSTANT) { flash(m.id, 'is-bleed'); render(); await pause(350); } if (m.hp <= 0) continue; } // v141 Bleed
     if (roll.action === 'Regenerate') {
       for (const x of livingMonsters()) x.regen = (x.regen || 0) + roll.value; // her whole team (user, v107)
       log(`${m.label} ${m.name} casts Regenerate: her whole team gets Regen ${roll.value}.`);
@@ -2882,8 +2940,9 @@ async function endTurn() {
       log(`${v.name} stands in front of ${target.name} and takes the hit.`);
       m.intent.targetId = v.id; target = v;
     }
+    if (!zone && target && !target.untargetable && guardFor(target)) { const g = guardFor(target); log(`${g.name} guards ${target.name} and takes the hit.`); m.intent.targetId = g.id; target = g; } // v141 Guard
     if (!zone && target && target.untargetable) {
-      log(`${m.label} ${m.name}'s attack on ${target.name} is cancelled.`);
+      if (target.riposte > 0 && m.hp > 0) { m.hp = Math.max(0, m.hp - target.riposte); state.hits = { ...(state.hits || {}), [m.id]: target.riposte }; log(`${target.name} ripostes: ${target.riposte} back at ${m.label} ${m.name}.`); } // v141
       if (!INSTANT) { flash(m.id, 'is-fizzle'); Sfx.block(); await pause(600); }
       continue;
     }
@@ -2921,10 +2980,12 @@ async function endTurn() {
         if (act.stun) { t.stun = 1; log(`${t.name} is stunned anyway: no roll next turn.`); }
         continue;
       }
+      raw = foeHitAdjust(m, t, raw); // v141: Frozen halves it
       const blocked = pierce ? 0 : Math.min(t.shield, raw);
       t.shield -= blocked;
       const dmg = raw - blocked;
       t.hp = Math.max(0, t.hp - dmg);
+      lastRitesSave(t); foeAfterHit(m, t, act, raw); // v141: Last Rites, Thorns
       state.hits[t.id] = dmg;
       log(`${m.label} ${m.name} ${act.steal ? 'hits' : act.verb.toLowerCase()} ${t.name} for ${dmg}${blocked ? ` (${blocked} blocked)` : pierce && t.shield ? ' (straight through the shield)' : ''}.`);
       if (t.hp > 0 && el === 'Fire') { t.burn = (t.burn || 0) + 1; log(`${t.name} catches fire (Burn ${t.burn}).`); } // v139 statuses
@@ -2952,6 +3013,7 @@ async function endTurn() {
   if (wiped()) return lose(); // v140c: everyone down on both sides is a loss, never a win with an empty party
   if (!livingMonsters().length) { state.phase = 'assign'; return afterUse(); } // they beat themselves
   for (const h of state.heroes) if (h.reflect > 0) h.reflect--;
+  for (const m of state.monsters) if (m.frozen) { m.frozen = false; log(`${unitName(m)} thaws.`); } // v141: Freeze lasts one enemy turn
   statusTurnEnd('heroes'); // v139: their turn is over: your Weaken goes, old Dampen dries
   state.turn++;
   startTurn();
@@ -3191,6 +3253,7 @@ async function necromancy(h, roomMade) {
   state.undo = [];
   startPlacing(r);
   log(`${h.name} digs up ${r.name}${tier === 'skeleton' ? '' : tier === 'ours' ? ', back from the dead' : tier === 'foe' ? ', an enemy no more' : ' (rare!)'}. Undead: falls if ${h.name} falls. They roll next turn.`);
+  if ((h.roll.count || 1) > 1 && !h.secondPull) { h.secondPull = true; state.placing = null; await necromancy(h, false); h.secondPull = false; return; } // v141 L2: raises 2
   afterUse();
 }
 // The cemetery call: same frame and beats as Aelita's, in purple.
@@ -3706,7 +3769,7 @@ function previewMember(key, level = 1) {
 // a spinning die and the die unfolded as a cross. Tap a face to read what it does.
 function sideName(sd) {
   if (sd.foe) return foeSideName(sd);
-  if (sd.label) return /\d+$/.test(sd.label) ? sd.label.replace(/\d+$/, sd.value) : sd.label;
+  if (sd.label) return /\d+$/.test(sd.label) && !/\dx\d+$/.test(sd.label) ? sd.label.replace(/\d+$/, sd.value) : sd.label; // v141: '2x1' is a size, not a number
   if (sd.action === 'Recruit') return `Recruit ${sd.pool} member`;
   if (sd.action === 'Dodge') return 'Dodge';
   if (sd.action === 'ThickSkin') return `Thick Skin ${sd.value}`;
@@ -3729,6 +3792,7 @@ function sideName(sd) {
 function sideHelp(sd) {
   if (sd.foe) return foeSideHelp(sd);
   if (sd.action === 'Blank') return 'Does nothing.';
+  const v141 = sideHelp141(sd); if (v141) return v141;
   const tg = sd.tags || [];
   if (tg.includes('pull')) return `Hit any monster, even in the back row, for ${sd.value}. Then drag it into the front row: whoever stood there is shoved back.`;
   if (sd.recoil) return `Charge down a column: ${sd.value} damage to every enemy in it, and ${sd.recoil} to itself.`;
@@ -3893,7 +3957,7 @@ function cardHtml() {
         </div>
       </div>
     </div>
-    ${def.passive ? `<div class="hc-passive"><b>Passive · ${def.passive.name}</b> ${def.passive.text}${state.ui.card && def.passive.id === 'undeadBoost' ? ` <i>Now: +${Math.min(14, undeadOnField())}</i>` : ''}</div>` : ''}
+    ${(h.hero && !h.pawn ? passivesOf(h.hero, h.level) : def.passive ? [def.passive] : []).map(p => `<div class="hc-passive"><b>${p.lv > 1 ? `<span class="hc-lv">L${p.lv}</span>` : ''}Passive · ${p.name}</b> ${p.text}${state.ui.card && p.id === 'undeadBoost' ? ` <i>Now: +${Math.min(14, undeadOnField())}</i>` : ''}</div>`).join('')}
     <div class="hc-caption">${caption}</div>
     ${gearStripHtml(h)}
   </div></div>`;
@@ -3994,7 +4058,7 @@ function arenaPassiveHtml(u, foe) {
 }
 function arenaCard(html, u, foe) {
   html = html.replace(/(<div class="pf-wrap[^>]*>)/, `$1${arenaPassiveHtml(u, foe)}`);
-  const pic = arenaPicOf(u, foe);
+  let pic = arenaPicOf(u, foe);
   if (!pic) return foe ? html.replace('class="portrait ', 'class="portrait is-pixel ') : html.replace('class="portrait ', 'class="portrait is-card ').replace(/<img src="([^"]*)" alt="">/, '<img src="$1" alt="" style="object-position:50% 20%">');
   pic = artSwap(pic); const m = pic.match(/^art\/heroes\/([^/]+)\/art\./), f = FACE_FOCUS[pic] || (m && FACE_FOCUS[m[1]]) || [.5, .25];
   const y = Math.max(0, Math.min(1, (f[1] - .2) / .4)); // the panel shows ~60% of the card: the face sits a fifth of the way down
@@ -4505,6 +4569,7 @@ function render() {
     const ch = controlsHtml(), hm = ch.match(/<p class="hint[^"]*">[\s\S]*?<\/p>/);
     $('hint').innerHTML = hm ? hm[0] : '';
     $('controls').innerHTML = hm ? ch.replace(hm[0], '') : ch;
+    if (state.screen === 'battle' && fightLook() === 'field') { const ks = new Set(); for (const u of [...livingHeroes(), ...livingMonsters()]) for (const x of slabStatus(u, !state.heroes.includes(u))) ks.add(x[0]); statusToasts([...ks]); } // v141: first-time status toasts
   }
   sideHeroUpdate();
   if (state.screen === 'battle' && state.phase === 'rolling' && !state.rolling) Tray.setLocked(new Set(livingHeroes().filter(h => h.locked && h.roll).flatMap(h => throwsFor(h).map(t => t.key))));
@@ -5582,7 +5647,7 @@ function canonSeen() {
 // "Open field": no wooden table, no framed grids or tray. One continuous picture for the fight or the act
 // sits behind everything and the dice roll straight on it. The old table stays one tap away in Settings.
 // Hero art (user, Dec 9): the Ladian 16 Codex cards and portraits by default; Settings can bring back the pre-Ladian 16 ones.
-let PRE_L16 = null;
+var PRE_L16 = null; // var: art() runs before this line is reached
 function preL16() { if (PRE_L16 == null) { try { PRE_L16 = localStorage.getItem('ld-prel16') === '1'; } catch (e) { PRE_L16 = false; } } return PRE_L16; }
 function artSwap(path) {
   if (!path || typeof path !== 'string' || !preL16()) return path;
@@ -5732,8 +5797,8 @@ function slabStatus(u, foe) {
   if (foe && foeHiding(u) && state.phase !== 'formation') st.push(['hide', 'Hidden', 'Hidden: cannot be picked this turn']);
   if (foe && willFlee(u) && state.phase !== 'formation') st.push(['poison', 'Flee', 'Steps out of the gas instead of attacking']);
   if (foe && cancelled(u)) st.push(['hide', 'X', 'Its attack is cancelled']);
-  if (!foe && u.double === 'armed') st.push(['x2', 'x2 next', 'Rage: next turn his die is used twice']);
-  if (!foe && u.double === 'ready') st.push(['x2', 'x2', 'x2: this die is used twice in a row']);
+  if (!foe && u.double === 'armed') st.push(['x2', `x${u.dblN || 2} next`, `Rage: next turn his die is used ${u.dblN > 2 ? u.dblN + ' times' : 'twice'}`]);
+  if (!foe && u.double === 'ready') st.push(['x2', `x${u.dblN || 2}`, `x${u.dblN || 2}: this die is used ${u.dblN > 2 ? u.dblN + ' times' : 'twice'} in a row`]);
   if (!foe && u.aegis > 0) st.push(['aegis', `◎${u.aegis}`, `Aegis: the next ${u.aegis > 1 ? u.aegis + ' attacks are' : 'attack is'} blocked completely this turn`]);
   if (!foe && (u.counters || []).includes('Fire')) st.push(['fireshield', 'F.Shield', 'Fire Shield: immune to Fire this turn, and attackers start burning']);
   if (!foe && (u.counters || []).includes('Water')) st.push(['watershield', 'W.Shield', 'Water Shield: immune to Water this turn, and attackers get soaked (-1 on their next attack)']);
@@ -5742,19 +5807,31 @@ function slabStatus(u, foe) {
   const plainWards = (u.wards || []).filter(w => !(u.counters || []).includes(w));
   if (!foe && plainWards.length) st.push(['shield', plainWards.join(' '), `Blocks all ${plainWards.join(' and ')} damage`]);
   if (!foe && u.untargetable) st.push(['hide', '⊘', "Can't be attacked this turn"]);
+  // v141 (user, Dec 9): the new statuses, each with its own colour
+  if (u.mark > 0) st.push(['mark', `◎+${u.mark}`, `Marked: the next hit on it deals +${u.mark}, then the mark is gone`]);
+  if (u.bleed > 0) st.push(['bleed', `🩸${u.bleed}`, `Bleeding: loses ${u.bleed} every time it acts or moves. Lasts the fight`]);
+  if (u.frozen) st.push(['freeze', '❄', "Frozen: can't move, its next hit is halved. Fire shatters the ice for +3"]);
+  if (u.doom > 0) st.push(['doom', `⏳${u.doom}`, `Doomed: in ${u.doom} turn${u.doom > 1 ? 's' : ''} it takes 10 damage, straight through shields`]);
+  if (u.shock > 0) st.push(['shock', `⚡${u.shock}`, `Shocked: when it's hit, 1 damage jumps to ${u.shock} neighbour${u.shock > 1 ? 's' : ''}`]);
+  if (u.fury) st.push(['fury', `Fury+${furyBonus(u)}`, 'Fury: +1 damage for every missing heart (max +3)']);
+  if (!foe && u.guard) st.push(['guard', 'Guard', 'Guard: takes the hits meant for the ally standing right behind him this turn']);
+  if (!foe && u.riposte > 0) st.push(['guard', `↺${u.riposte}`, `Riposte: anyone who tries to hit him this turn takes ${u.riposte}`]);
+  const th = thornsOf(u); if (!foe && th > 0) st.push(['thorns', `🌵${th}`, `Thorns: melee attackers take ${th} back`]);
+  if (!foe && u.ultBonus > 0) st.push(['x2', `Ult+${u.ultBonus}`, `Blood Scent: his next Ult deals +${u.ultBonus}`]);
+  if (!foe && state.lastRites && !u.dead) st.push(['aegis', 'Rites', 'Last Rites: nobody on your side can drop below 1 HP this turn']);
   return st;
 }
 function slabCls(u, foe) {
   if (fightLook() !== 'field' || state.screen !== 'battle') return '';
   const k = new Set(slabStatus(u, foe).map(x => x[0]));
-  return ['burn', 'poison', 'stun', 'regen', 'aegis', 'fireshield', 'watershield'].filter(x => k.has(x)).map(x => 'st-' + x).join(' ');
+  return ['burn', 'poison', 'stun', 'regen', 'aegis', 'fireshield', 'watershield', 'mark', 'bleed', 'freeze', 'doom', 'guard'].filter(x => k.has(x)).map(x => 'st-' + x).join(' ');
 }
 function slabChips(u, foe) {
   if (fightLook() !== 'field' || state.screen !== 'battle') return '';
   const st = slabStatus(u, foe);
   const fx = (st.some(x => x[0] === 'burn') ? '<i class="st-fx fx-burn"><b></b><b></b><b></b></i>' : '') + (st.some(x => x[0] === 'poison') ? '<i class="st-fx fx-poison"><b></b><b></b><b></b></i>' : '') + (st.some(x => x[0] === 'stun') ? '<i class="st-fx fx-stun"><b>✦</b><b>✦</b></i>' : '');
   const ov = (st.some(x => x[0] === 'aegis') ? '<i class="st-fx fx-aegis"></i>' : '') + (st.some(x => x[0] === 'fireshield') ? '<i class="st-fx fx-fshield"><b></b><b></b><b></b><b></b></i>' : '') + (st.some(x => x[0] === 'watershield') && !foe ? '<i class="st-fx fx-wshield"><b></b><b></b></i>' : '');
-  return fx + ov + (st.length ? `<div class="st-chips">${st.map(([k, t, tip]) => `<i class="st-chip c-${k}" title="${escA(tip)}">${t}</i>`).join('')}</div>` : '');
+  return fx + ov + (st.length ? `<div class="st-chips">${st.map(([k, t, tip]) => `<i class="st-chip c-${k}" title="${escA(tip)}" data-st="${k}">${t}</i>`).join('')}</div>` : '');
 }
 window.addEventListener('resize', () => { document.documentElement._rows = null; if (typeof fieldRows === 'function') fieldRows(); });
 

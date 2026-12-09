@@ -366,7 +366,7 @@ function eulerItems() {
   const order = ['Garbage', 'Decent', 'Good', 'Legendary'];
   const out = [];
   for (const r of ['Decent', 'Good', 'Good']) { // gear, common to rare (v110: items are mostly equipment)
-    const keys = Object.keys(ITEMS).filter(k => ITEMS[k].rarity === r && !out.some(o => o.key === k));
+    const keys = Object.keys(ITEMS).filter(k => ITEMS[k].rarity === r && !NO_DROP.has(k) && itemTier(ITEMS[k]) < 3 && !out.some(o => o.key === k));
     if (keys.length) out.push({ kind: 'gear', key: pick(keys) });
   }
   return out.sort((x, y) => order.indexOf(jcDef(x).rarity) - order.indexOf(jcDef(y).rarity));

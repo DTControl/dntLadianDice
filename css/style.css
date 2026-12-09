@@ -4092,3 +4092,50 @@ body.arena-vs .vs-side.is-hidden .vs-passive { opacity: 0; }
 body:not([data-screen="battle"]) #app { background: #06070d !important; }
 body:not([data-screen="battle"]) { background: #06070d !important; }
 @media (min-width: 700px) { body:not([data-screen="battle"])::before { background: #06070d !important; filter: none !important; } }
+
+/* ===== v141 (user, Dec 9): the new statuses, colour-coded, tap cards and first-time toasts ===== */
+body.look-field .st-chips { pointer-events: auto; }
+body.look-field .st-chip { cursor: help; }
+body.look-field .st-chip.c-mark, .ru-status .c-mark, .stc-card .c-mark { background: #d02a6a; }
+body.look-field .st-chip.c-bleed, .ru-status .c-bleed, .stc-card .c-bleed { background: #8a0d16; }
+body.look-field .st-chip.c-freeze, .ru-status .c-freeze, .stc-card .c-freeze { background: #5ec8f0; color: #08263a; text-shadow: none; }
+body.look-field .st-chip.c-doom, .ru-status .c-doom, .stc-card .c-doom { background: #24102e; color: #e070ff; box-shadow: 0 0 0 1px #000, 0 0 6px 1px #b040ff; }
+body.look-field .st-chip.c-shock, .ru-status .c-shock, .stc-card .c-shock { background: #e8c818; color: #2a2000; text-shadow: none; }
+body.look-field .st-chip.c-fury, .ru-status .c-fury, .stc-card .c-fury { background: #e0400a; }
+body.look-field .st-chip.c-guard, .ru-status .c-guard, .stc-card .c-guard { background: #7a8a9a; }
+body.look-field .st-chip.c-thorns, .ru-status .c-thorns, .stc-card .c-thorns { background: #4a6a1a; }
+body.look-field .st-chip.c-haste, .ru-status .c-haste, .stc-card .c-haste { background: #b0140c; color: #fff36a; }
+body.look-field .st-chip.c-echo, .ru-status .c-echo, .stc-card .c-echo { background: #6a4ad0; }
+body.look-field .st-chip.c-silence, .ru-status .c-silence, .stc-card .c-silence { background: #505060; }
+.ru-status .c-stun, .stc-card .c-stun { background: #8a8a80; } .ru-status .c-hide, .stc-card .c-hide { background: #4a4a6a; } .ru-status .c-shield, .stc-card .c-shield { background: #3a6ad0; }
+.ru-status .c-weaken, .stc-card .c-weaken { background: #6a2fb0; } .ru-status .c-strength, .stc-card .c-strength { background: #b07a10; }
+.stc-card .c-burn { background: #c4471c; } .stc-card .c-poison { background: #3f8d24; } .stc-card .c-regen { background: #2d8a6a; } .stc-card .c-dampen { background: #2a62c4; }
+.stc-card .c-x2 { background: #b0140c; color: #fff36a; } .stc-card .c-aegis { background: #3a6ad0; } .stc-card .c-fireshield { background: #d0601a; } .stc-card .c-watershield { background: #1a7ad0; }
+/* slab looks for the new statuses */
+body.look-field .st-mark::after { content: ''; position: absolute; inset: 18% 22%; border: 3px solid #ff3a8a; border-radius: 50%; box-shadow: 0 0 10px #ff3a8a, inset 0 0 8px #ff3a8a; pointer-events: none; z-index: 3; animation: mark-spin 1.6s ease-in-out infinite alternate; }
+@keyframes mark-spin { from { transform: scale(.92); opacity: .75; } to { transform: scale(1.04); opacity: 1; } }
+body.look-field .st-bleed { box-shadow: inset 0 -10px 14px -6px #b0101acc !important; }
+body.look-field .st-freeze { filter: saturate(.55) hue-rotate(160deg) brightness(1.15); outline: 2px solid #a8e8ff; outline-offset: -2px; }
+body.look-field .st-doom { box-shadow: 0 0 0 2px #b040ff, 0 0 14px 2px #7a20c0 !important; animation: doom-throb 1.2s ease-in-out infinite alternate; }
+@keyframes doom-throb { from { filter: brightness(1); } to { filter: brightness(.8) saturate(1.3); } }
+body.look-field .st-guard { box-shadow: 0 -4px 0 0 #c8d4e0, 0 0 10px 2px #c8d4e088 !important; }
+[data-unit].is-doom { animation: doom-fall .7s ease-out; }
+@keyframes doom-fall { 0% { filter: brightness(3) saturate(0); } 40% { filter: brightness(.3) hue-rotate(260deg); } 100% { filter: none; } }
+[data-unit].is-marked { animation: marked .5s ease-out; }
+@keyframes marked { 0% { filter: brightness(2.4) hue-rotate(300deg); } 100% { filter: none; } }
+[data-unit].is-bleed { animation: bleed-flash .45s ease-out; }
+@keyframes bleed-flash { 0% { filter: brightness(1.8) sepia(1) hue-rotate(-50deg) saturate(5); } 100% { filter: none; } }
+/* the tap card */
+.stc-pop { position: fixed; z-index: 9000; pointer-events: none; animation: stc-in .14s ease-out; }
+@keyframes stc-in { from { transform: translateY(4px); opacity: 0; } to { transform: none; opacity: 1; } }
+.stc-card { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: #0b1230; border: 2px solid #3a4a8a; border-radius: 6px; box-shadow: 0 0 0 2px #000, 0 8px 20px #000c; color: #e8ecff; font-size: 13px; line-height: 1.35; }
+.stc-card .st-chip { flex: none; display: grid; place-items: center; min-width: 34px; height: 24px; padding: 0 4px; border-radius: 4px; font: 700 12px/1 'Pixelify Sans', monospace; font-style: normal; color: #fff; background: #333; box-shadow: 0 0 0 1px #000; }
+.stc-card b { display: block; font-family: 'Pixelify Sans', monospace; font-size: 15px; color: #fff36a; }
+.stc-card span { display: block; }
+.stc-card small { display: block; margin-top: 4px; color: #9aa6d8; font-size: 12px; }
+.stc-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 8999; max-width: min(92vw, 380px); padding: 8px 12px; background: #0b1230ee; border: 2px solid #3a4a8a; border-radius: 6px; color: #e8ecff; font-size: 12px; line-height: 1.35; box-shadow: 0 0 0 2px #000; pointer-events: none; animation: stc-in .2s ease-out; transition: opacity .5s, transform .5s; }
+.stc-toast b { color: #fff36a; font-family: 'Pixelify Sans', monospace; margin-right: 4px; }
+.stc-toast small { display: block; color: #9aa6d8; margin-top: 2px; }
+.stc-toast.is-out { opacity: 0; transform: translate(-50%, -8px); }
+.hc-passive + .hc-passive { margin-top: 4px; }
+.hc-passive .hc-lv { display: inline-block; margin-right: 4px; padding: 0 4px; border-radius: 3px; background: #3a4a8a; color: #fff; font-size: 10px; }

@@ -118,6 +118,14 @@ const Bot = (() => {
     if (cf) { const t = livingMonsters().filter(m => hitsOf(m).length).sort((a, b) => threat(b) - threat(a))[0]; if (t) { tapHero(cf.id); hitMonster(t.id); return true; } }
     const po = A('Poison')[0];
     if (po) { const t = livingMonsters().sort((a, b) => ehp(b) - ehp(a))[0]; tapHero(po.id); hitMonster(t.id); return true; }
+    // v141 sides (no retuning, just so Auto uses them): Mark/Doom the toughest foe, Undertow a backliner,
+    // Guard and Prayer on themselves, Antidote on whoever burns or is poisoned
+    const tough = () => livingMonsters().filter(m => !foeHiding(m)).sort((a, b) => ehp(b) - ehp(a))[0];
+    for (const h of A('Mark')) { const t = tough(); if (t) { tapHero(h.id); hitMonster(t.id); return true; } }
+    for (const h of A('Doom')) { const t = livingMonsters().filter(m => !foeHiding(m) && !(m.doom > 0)).sort((a, b) => ehp(b) - ehp(a))[0]; if (t) { tapHero(h.id); hitMonster(t.id); return true; } }
+    for (const h of A('Undertow')) { const t = livingMonsters().filter(m => !foeHiding(m)).sort((a, b) => (b.row === 'back') - (a.row === 'back') || threat(b) - threat(a))[0]; if (t) { tapHero(h.id); hitMonster(t.id); return true; } }
+    for (const h of [...A('Guard'), ...A('Prayer')]) { tapHero(h.id); tapHero(h.id); return true; }
+    for (const h of A('Antidote')) { const t = livingHeroes().find(x => x.burn > 0 || x.tox > 0 || x.weaken > 0) || h; tapHero(h.id); tapHero(t.id); return true; }
     // chip damage
     if (plan) { tapHero(plan.h.id); hitMonster(plan.m.id); return true; }
     // shields on whoever takes the most, heals on whoever is most hurt

@@ -14,38 +14,38 @@
 // A level with no HP/Die/sides is "not designed yet".
 const HERO_ROWS = [
   ['Laedina', 1, 8, 'd6', ['Recruit SGE member', 'Ranged 3 Damage', 'Dodge', 'Blank', 'Ranged 2 damage', 'Dodge'], 'Ranger / Commander', 'Yes', null, 'Full name Laedina Lolar. Ultimate: Recruit SGE member.'],
-  ['Laedina', 2, 8, 'd6', ['Recruit SGE member', 'Ranged 3 Damage', 'Dodge', 'Blank', 'Ranged 2 damage', 'Dodge'], 'Ranger / Commander', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Laedina', 3, 8, 'd6', ['Recruit SGE member', 'Ranged 3 Damage', 'Dodge', 'Blank', 'Ranged 2 damage', 'Dodge'], 'Ranger / Commander', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Laedina', 2, 8, 'd6', ['Recruit SGE member', 'Ranged 3 Damage', 'Dodge', 'Mark 2', 'Ranged 3 Damage', 'Dodge'], 'Ranger / Commander', null, null, 'L2 (user, Dec 9): Blank becomes Mark 2, Ranged 2 becomes Ranged 3, and her Recruit pulls better girls (+30% odds for the rarer SGE).'],
+  ['Laedina', 3, 8, 'd6', ["Lolar's Call", 'Ranged 3 Damage', 'Volley 2', 'Mark 2', 'Ranged 3 Damage', 'Dodge'], 'Ranger / Commander', null, null, "L3 (user, Dec 9): Ult Lolar's Call recruits 2 SGE girls who arrive with Shield 1. One Dodge becomes Volley 2 (a ranged 3x3: 2 to every enemy)."],
   ['Akuma', 1, 12, 'd6', ['Rage', 'Damage 2 +Fire', 'Damage 2 +Fire', 'Fire Shield 2', 'Damage 2 +Fire', 'Fire Shield 2'], 'Fighter', 'No', null, 'Passive: immune to Fire (ranged, melee and area). Fire punches leave 1 Burn per hit (stacks). Fire Shield: shield + immune to Fire this turn, and whoever hits the holder starts burning. Ultimate: Rage (his next die is used twice, x2).'],
-  ['Akuma', 2, 12, 'd6', ['Rage', 'Damage 2 +Fire', 'Damage 2 +Fire', 'Fire Shield 2', 'Damage 2 +Fire', 'Fire Shield 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Akuma', 3, 12, 'd6', ['Rage', 'Damage 2 +Fire', 'Damage 2 +Fire', 'Fire Shield 2', 'Damage 2 +Fire', 'Fire Shield 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Akuma', 2, 15, 'd6', ['Rage', 'Damage 3 +Fire', 'Damage 3 +Fire', 'Flame Taunt 1', 'Damage 3 +Fire', 'Fire Burst 2'], 'Fighter', null, null, 'L2 (user, Dec 9): fire punches 3, +3 max HP. One Fire Shield becomes Fire Burst 2 (a 2x2 fire area), the other Flame Taunt 1 (Taunt + Fire Shield 1).'],
+  ['Akuma', 3, 18, 'd6', ['Inferno', 'Damage 3 +Fire', 'Damage 3 +Fire', 'Flame Taunt 1', 'Damage 3 +Fire', 'Fire Burst 2'], 'Fighter', null, null, 'L3 (user, Dec 9): Ult Inferno = Rage x4 (his next die is used four times). +3 max HP. Passive: his punches deal +1 per Burn on the target (max +4).'],
   ['Gideon', 1, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Curse', 'Blank', 'Ranged 2 damage +Curse', 'Empower 1'], 'Caster', 'No', null, 'Full name Gideon Starlight. Ultimate: Confuse. Evil orb = ranged magic attack. Empower = +1 to an ally\'s attack die. HP 7 is a placeholder.'],
-  ['Gideon', 2, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Curse', 'Blank', 'Ranged 2 damage +Curse', 'Empower 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Gideon', 3, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Curse', 'Blank', 'Ranged 2 damage +Curse', 'Empower 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Gideon', 2, 7, 'd6', ['Confuse 2x1', 'Empower 3', 'Ranged 3 damage +Curse', 'Doom 6', 'Heavy Curse 4', 'Empower 1'], 'Caster', null, null, 'L2 (user, Dec 9): Curse 3, one Empower 3, Confuse hits a 2x1 area, one side is Heavy Curse 4, the Blank is Doom 6.'],
+  ['Gideon', 3, 7, 'd6', ['Mass Confusion', 'Empower 3', 'Ranged 3 damage +Curse', 'Doom 3', 'Heavy Curse 4', 'Empower 1'], 'Caster', null, null, 'L3 (user, Dec 9): Ult Mass Confusion confuses every enemy. Doom 3 (10 damage in 3 turns). His ranged statuses land three times.'],
   ['Stinger', 1, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 3', 'Damage 3'], 'Barbarian / Knight', 'No', null, 'Ultimate: Retribution (for 2 turns, the attacker takes double the damage Stinger takes). Taunt: a monster must attack him. Sides placed to match the user\'s die layout.'],
-  ['Stinger', 2, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 3', 'Damage 3'], 'Barbarian / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Stinger', 3, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 3', 'Damage 3'], 'Barbarian / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Stinger', 2, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt 3', 'Shield Bash 3', 'Damage 3'], 'Barbarian / Knight', null, null, 'L2 (user, Dec 9): one Damage 3 becomes Shield Bash 3 (hit 3 and shield himself 3). Taunt also gives him Shield 3.'],
+  ['Stinger', 3, 12, 'd6', ['Retribution Forever', 'Guard 3', 'Shield 3', 'Taunt 3', 'Shield Bash 3', 'Damage 3'], 'Barbarian / Knight', null, null, 'L3 (user, Dec 9): Retribution lasts the whole fight. Passive Thorns 1. One Shield 3 becomes Guard 3 (he takes the hits meant for the ally behind him, with Shield 3).'],
   ['Balasar', 1, 10, 'd6', ['Divine Heal 4', 'Aegis 1', 'Heavy 3', 'Blank', 'Heal 2', 'Heal 2'], 'Healer / Knight', 'No', null, 'Ultimate: Divine Heal (heal 4 + Regen 4: heals 4, 3, 2, 1 at the start of the next turns). Heavy 3 = hammer attack that can only hit the enemy with the most HP. Aegis 1: the next attack on that ally is blocked completely this turn. HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
-  ['Balasar', 2, 10, 'd6', ['Divine Heal 4', 'Aegis 1', 'Heavy 3', 'Blank', 'Heal 2', 'Heal 2'], 'Healer / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
-  ['Balasar', 3, 10, 'd6', ['Divine Heal 4', 'Aegis 1', 'Heavy 3', 'Blank', 'Heal 2', 'Heal 2'], 'Healer / Knight', null, null, 'Placeholder: same dice as L1 until designed (user, v128).'],
+  ['Balasar', 2, 10, 'd6', ['Divine Heal 4', 'Aegis 1', 'Smite 3', 'Prayer 1', 'Heal 2', 'Heal 2'], 'Healer / Knight', null, null, 'L2 (user, Dec 9): the Blank becomes Prayer 1 (heal 1 to the whole party). Heavy 3 becomes Smite 3 (it also heals the most hurt ally for the damage dealt).'],
+  ['Balasar', 3, 10, 'd6', ['Last Rites 4', 'Aegis 2', 'Smite 3', 'Prayer 1', 'Heal 2', 'Heal 2'], 'Healer / Knight', null, null, "L3 (user, Dec 9): Ult Last Rites: this turn no ally can drop below 1 HP (it keeps Divine Heal 4: Claude's call). Aegis 2."],
   ['Baltus', 1, 10, 'd6', ['Assist 4', 'Damage 2', 'Dodge', 'Blank', 'Damage 2', 'Dodge'], 'Knight / Rogue', 'No', null, 'Full name Baltus Silvermoon. Ultimate: Assist (+4 to another ally\'s unused attack die). Hood = Dodge (he can\'t be attacked this turn). HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
-  ['Baltus', 2, 10, 'd6', ['Assist 4', 'Damage 2', 'Dodge', 'Blank', 'Damage 2', 'Dodge'], 'Knight / Rogue', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
-  ['Baltus', 3, 10, 'd6', ['Assist 4', 'Damage 2', 'Dodge', 'Blank', 'Damage 2', 'Dodge'], 'Knight / Rogue', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
+  ['Baltus', 2, 10, 'd6', ['Assist 4', 'Backstab 4', 'Dodge', 'Mark 2', 'Shield Bash 2', 'Aegis 1'], 'Knight / Rogue', null, null, 'L2 (user, Dec 9): one Damage 2 becomes Backstab 4 (the knife: targeted), the Blank Mark 2, one side Aegis 1, one side Shield Bash 2.'],
+  ['Baltus', 3, 10, 'd6', ['Shadow Partner 4', 'Backstab 4', 'Riposte 2', 'Mark 2', 'Shield Bash 2', 'Aegis 1'], 'Knight / Rogue', null, null, 'L3 (user, Dec 9): Ult Shadow Partner: Assist 4 and that ally gets Haste (the die fires twice). Dodge becomes Riposte 2 (dodge, and hit back 2 if attacked).'],
   ['Edgar', 1, 7, 'd6', ['Necromancy', 'Heal 2', 'Heal 2', 'Blank', 'Heavy 2', 'Heal 2'], 'Cleric / Commander', 'No', null, 'Full name Edgar Poe. Ultimate: Necromancy (summons an undead from pool Undead). HP 7 is a placeholder.'],
-  ['Edgar', 2, 7, 'd6', ['Necromancy', 'Heal 2', 'Heal 2', 'Blank', 'Heavy 2', 'Heal 2'], 'Cleric / Commander', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
-  ['Edgar', 3, 7, 'd6', ['Necromancy', 'Heal 2', 'Heal 2', 'Blank', 'Heavy 2', 'Heal 2'], 'Cleric / Commander', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
+  ['Edgar', 2, 7, 'd6', ['Necromancy 2', 'Heal 2', 'Heal 2', 'Blank', 'Drain 2', 'Heal 2'], 'Cleric / Commander', null, null, 'L2 (user, Dec 9): Necromancy raises 2 undead. Heavy 2 becomes Drain 2 (targeted, lifesteal).'],
+  ['Edgar', 3, 7, 'd6', ['Necromancy 2', 'Heal 2', 'Heal 2', 'Blank', 'Drain 2', 'Heal 2'], 'Cleric / Commander', null, null, 'L3 (user, Dec 9): passive The Raven (every death on either side = 1 charge; at 3 he raises the fallen on your side). Heals on undead count double.'],
   ['Rodrik', 1, 11, 'd6', ['Tentacle Slam 3', 'Spear 2', 'Water Sword 2', 'Blank', 'Spear 2', 'Water Sword 2'], 'Fighter', 'No', null, 'Full name Rodrik Redwall. Ultimate: Tentacle Slam (3 to a whole column, Dampens all it hits). Spear 2 = a 1x3 area down a column, from any row. Water Sword 2 = melee Water (1 Dampen). HP 11 is a placeholder.'],
-  ['Rodrik', 2, 11, 'd6', ['Tentacle Slam 3', 'Spear 2', 'Water Sword 2', 'Blank', 'Spear 2', 'Water Sword 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
-  ['Rodrik', 3, 11, 'd6', ['Tentacle Slam 3', 'Spear 2', 'Water Sword 2', 'Blank', 'Spear 2', 'Water Sword 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
+  ['Rodrik', 2, 11, 'd6', ['Tentacle Slam 3', 'Spear 3', 'Water Sword 2', 'Undertow 1', 'Spear 3', 'Water Sword 2'], 'Fighter', null, null, 'L2 (user, Dec 9): the Blank becomes Undertow 1 (pull a back-row foe to the front + Dampen 1). Spear 3.'],
+  ['Rodrik', 3, 11, 'd6', ['Kraken 3', 'Spear 3', 'Water Sword 2', 'Undertow 1', 'Spear 3', 'Water Sword 2'], 'Fighter', null, null, 'L3 (user, Dec 9): Ult Kraken: the slam hits 2 columns and Freezes. Passive: Dampened foes take +1 from him.'],
   ['Kichiro', 1, 6, 'd6', ['Rewrite Fate', 'Ranged 1 damage', 'Ranged 1 damage', 'Blank', 'Boost 2', 'Boost 2'], 'Caster', 'No', null, 'Full name Ezume Kichiro. Ultimate: Rewrite Fate (pick an ally\'s unused die and set it to any of its sides; Kichiro also can\'t be targeted this turn). Thrown card = Ranged 1. Boost 2 = +2 to an ally\'s unused attack, shield or heal die. HP 6 is a placeholder.'],
-  ['Kichiro', 2, 6, 'd6', ['Rewrite Fate', 'Ranged 1 damage', 'Ranged 1 damage', 'Blank', 'Boost 2', 'Boost 2'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
-  ['Kichiro', 3, 6, 'd6', ['Rewrite Fate', 'Ranged 1 damage', 'Ranged 1 damage', 'Blank', 'Boost 2', 'Boost 2'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
+  ['Kichiro', 2, 6, 'd6', ['Rewrite Fate', 'Card Trick 1', 'Card Trick 1', 'Blank', 'Boost 3', 'Boost 3'], 'Caster', null, null, 'L2 (user, Dec 9): Ranged 1 becomes Card Trick 1 (ranged 1 + Mark 1). Boost 3.'],
+  ['Kichiro', 3, 6, 'd6', ['Rewrite Fate 2', 'Card Trick 1', 'Card Trick 1', 'Echo', 'Boost 3', 'Boost 3'], 'Caster', null, null, "L3 (user, Dec 9): Ult rewrites 2 dice. The Blank becomes Echo (copies the last die used this turn). Passive: +1 party reroll on each fight's first turn."],
   ['Kalius', 1, 6, 'd6', ['Poison Vial 4', 'Empower 1', 'Firebolt 2', 'Blank', 'Firebolt 2', 'Heal 1'], 'Caster', 'No', null, 'Full name Kalius Rainiac. Ultimate: Poison Vial (that square deals 4 poison every turn for the rest of the fight; stacks). Firebolt 2 = ranged Fire. Empower = +1 to an ally\'s attack. HP 6 is a placeholder.'],
-  ['Kalius', 2, 6, 'd6', ['Poison Vial 4', 'Empower 1', 'Firebolt 2', 'Blank', 'Firebolt 2', 'Heal 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
-  ['Kalius', 3, 6, 'd6', ['Poison Vial 4', 'Empower 1', 'Firebolt 2', 'Blank', 'Firebolt 2', 'Heal 1'], 'Caster', null, null, 'Placeholder: same dice as L1 until designed (user, v135).'],
+  ['Kalius', 2, 6, 'd6', ['Poison Vial 4', 'Empower 1', 'Firebolt 2', 'Vial 2', 'Firebolt 2', 'Antidote'], 'Caster', null, null, 'L2 (user, Dec 9): Heal 1 becomes Antidote (cleanse an ally and their square). The Blank becomes Vial 2 (a 1x1 cloud).'],
+  ['Kalius', 3, 6, 'd6', ['Great Vial 4', 'Empower 1', 'Firebolt 2', 'Vial 2', 'Firebolt 2', 'Antidote'], 'Caster', null, null, 'L3 (user, Dec 9): Ult Great Vial = a 2x2 cloud. Passive Volatile: poison on a burning foe explodes for 2 on the 3x3 around it.'],
   ['Dundee', 1, 12, 'd6', ['Chomp 6', 'Thick Skin 2', 'Damage 2', 'Blank', 'Damage 2', 'Thick Skin 2'], 'Fighter', 'No', null, 'Ultimate: Dundee Chomp (Heavy 6: a bite on the enemy with the most HP). Thick Skin = shield 2 on himself. HP 12 is a placeholder. Sides placed to match the user\'s die layout.'],
-  ['Dundee', 2, 12, 'd6', ['Chomp 6', 'Thick Skin 2', 'Damage 2', 'Blank', 'Damage 2', 'Thick Skin 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v136).'],
-  ['Dundee', 3, 12, 'd6', ['Chomp 6', 'Thick Skin 2', 'Damage 2', 'Blank', 'Damage 2', 'Thick Skin 2'], 'Fighter', null, null, 'Placeholder: same dice as L1 until designed (user, v136).'],
+  ['Dundee', 2, 12, 'd6', ['Chomp 6 +Lifesteal', 'Thick Skin 4', 'Bite 2', 'Blank', 'Damage 2', 'Thick Skin 4'], 'Fighter', null, null, 'L2 (user, Dec 9): Chomp has Lifesteal. One Damage 2 becomes Bite 2 (+ Bleed 1). Thick Skin 4.'],
+  ['Dundee', 3, 12, 'd6', ['Death Roll 6', 'Thick Skin 4', 'Bite 2', 'Blank', 'Damage 2', 'Thick Skin 4'], 'Fighter', null, null, "L3 (user, Dec 9): Ult Death Roll: Chomp 6 with Lifesteal + Stun. Passive Thorns 1, +1 for every 4 HP he's missing."],
 ];
 
 // ===== Pawns tab =====
@@ -555,9 +555,30 @@ const ITEM_ROWS = [
   // Gear that aims at a side position (dice standard, v112): Face + = "Position +N", Face copy = "From>To", Face set = "Position=Side".
   // The changed side keeps the hero's own die colours. Names and numbers are Claude's placeholders.
   ['Honed Edge',      'Equip',      'Decent',    'Face +',    'Middle +1', null, 'Your Middle side gets +1.'],
-  ['Mirror Charm',    'Equip',      'Good',      'Face copy', 'Top>Middle', null, 'Your Middle side becomes a copy of your Top side.'],
+  ['Mirror Charm',    'Equip',      'Good',      'Face copy', 'Top>Middle,Top>Bottom', null, 'Your Middle and Bottom sides become copies of your Top side.'], // v141 (user tweak: Middle and Bottom)
   ['Spare Plate',     'Equip',      'Decent',    'Face set',  'Right=Shield 2', null, 'Your Right side becomes Shield 2.'],
+  // v141 (user green-list, Dec 9). L1 = Garbage/Decent, L2 = Good, L3 = Legendary. L3 drops only after the mid boss.
+  ['Leather Vest',       'Equip', 'Decent',    'HP',             2,    null, '+2 max HP.'],
+  ['Lucky Coin',         'Equip', 'Decent',    'Face set',       'Right=Sword 1', null, 'Your Right (worst) side becomes Damage 1.'],
+  ['Field Bandage',      'Equip', 'Decent',    'Blank to',       'Heal 1', null, 'Every Blank side becomes Heal 1.'],
+  ['Flint Knuckles',     'Equip', 'Decent',    'Melee fire',     null, null, 'Melee attack sides gain Fire: 1 Burn per hit.'],
+  ["Runner's Boots",     'Equip', 'Decent',    'Move 2',         null, null, 'Moves up to 2 squares instead of 1.'],
+  ['Spiked Pauldron',    'Equip', 'Decent',    'Thorns',         1,    null, 'Thorns 1: melee attackers take 1 back.'],
+  ['Vampire Fang',       'Equip', 'Good',      'Melee lifesteal', null, null, 'Melee attacks have Lifesteal (user tweak: melee only).'],
+  ['Sniper Scope',       'Equip', 'Good',      'Targeted',       null, null, 'Melee attack sides become Targeted (the knife): hit anyone, any row.'],
+  ["Headsman's Ledger",  'Equip', 'Good',      'Execute',        null, null, 'A hit that leaves a foe at 2 HP or less kills it.'],
+  ["Alchemist's Belt",   'Equip', 'Good',      'Alchemist',      null, null, 'Burn and Poison you apply get +1 stack.'],
+  ['Stone Skin',         'Equip', 'Good',      'Stone skin',     null, null, 'At the start of every turn, gain Shield 1 (user tweak).'],
+  ['First Strike Hourglass', 'Equip', 'Good',  'First strike',   null, null, 'On turn 1 of every fight, this die fires twice.'],
+  ['Thorn Mail',         'Equip', 'Good',      'Thorns',         2,    null, 'Thorns 2: melee attackers take 2 back.'],
+  ['Crown of Echoes',    'Equip', 'Legendary', 'Crown',          null, null, 'Every die this hero uses fires twice. Always x2.'],
+  ['Dragon Heart',       'Equip', 'Legendary', 'Face copy',      'Ult>Left,Ult>Middle,Ult>Top', null, 'Left, Middle and Top all become the Ult side.'],
+  ['Lolar Banner',       'Equip', 'Legendary', 'Banner',         null, null, "Aura: every ally's attacks and heals get +1."],
+  ['Chaos Die',          'Equip', 'Legendary', 'Chaos',          null, null, 'Blank sides become a random Ult from anyone in your party, rerolled every turn.'],
+  ["Executioner's Edge", 'Equip', 'Legendary', 'Overkill',       null, null, 'Overkill carries to the next foe, and keeps carrying until it runs out.'],
 ];
+// v141 (user said No): kept so old saves still load, but they never drop or sell.
+const NO_DROP = new Set(['twinfang']);
 const RARITY = {
   Garbage:   { color: '#8b8b86', price: 5 },
   Decent:    { color: '#4caf5c', price: 15 },
@@ -604,6 +625,14 @@ const ACTIONS = {
   Operate:      { target: 'hero',    color: '#e8dcf2', ink: '#4a1a5a' }, // move a side from one ally's die to another's (this fight)
   Aegis:        { target: 'hero',    color: '#e8eef8', ink: '#2a4a8a' }, // v133: blocks N whole attacks this turn (statuses still land)
   Rewrite:      { target: 'hero',    color: '#f2e8c8', ink: '#6a4a10' }, // set an ally's unused die to any of its sides
+  // v141 (user, Dec 9)
+  Mark:         { target: 'monster', color: '#f8e0a0', ink: '#8a5a00' }, // the next hit on it deals +N
+  Doom:         { target: 'monster', color: '#d8c8e8', ink: '#3a1a5a' }, // in N turns it takes 10
+  Undertow:     { target: 'monster', color: '#c8e0f2', ink: '#1a4a7a' }, // pull a back-row foe to the front + Dampen N
+  Guard:        { target: null,      color: '#d8dce4', ink: '#2a3a5a' }, // instant: shield N and take the hits meant for the ally behind
+  Prayer:       { target: null,      color: '#e8f2d8', ink: '#2a5a1a' }, // instant: heal N to the whole party
+  Echo:         { target: null,      color: '#f2e8c8', ink: '#6a4a10' }, // becomes the last die used this turn
+  Antidote:     { target: 'hero',    color: '#d8f2d0', ink: '#1a5a2a' }, // cleanse an ally and their square
   Blank:        { target: null,      color: '#8f979c', ink: '#5a6166' },
 };
 // Which face a side shows. Standard face names: blank, untargetable, recruit, sword_N, bow_N, shield_N, heal_N (N 1-6).
@@ -663,6 +692,8 @@ const TAGS = {
   lifesteal:    { label: 'Lifesteal',    short: 'L', desc: 'Lifesteal: the user heals 1 for every 1 of direct damage it deals.' },
   direct:       { label: 'Direct',       short: 'D', desc: 'Direct: goes straight through shields.' },
   area:         { label: 'Area',         short: 'A', desc: 'An area: hits every unit in its squares.' },
+  targeted:     { label: 'Targeted',     short: 'T', desc: 'Targeted: total freedom. It can pick any unit, from any row; only Untargetable stops it.' },
+  all:          { label: 'All',          short: 'A', desc: 'A 3x3 area: hits every enemy.' },
 };
 // ===== Elements (Key tab) =====
 // An attack can carry one element, written as a tag: "Damage 4 +Fire". A Shield with an element
@@ -690,11 +721,20 @@ const EQUIP_MODS = {
   'Face +': v => { const [pos, n] = String(v).split(/\s+/); return { type: 'face', pos: pos.toLowerCase(), add: Number(n) }; },
   'Face copy': v => { const [from, to] = String(v).split('>'); return { type: 'face', pos: to.trim().toLowerCase(), copy: from.trim().toLowerCase() }; },
   'Face set': v => { const [pos, side] = String(v).split('='); return { type: 'face', pos: pos.trim().toLowerCase(), set: side.trim() }; },
+  // v141 items
+  'Blank to': v => ({ type: 'blank', set: v }), Thorns: v => ({ type: 'thorns', value: Number(v) }),
+  'Melee fire': () => ({ type: 'meleeFire' }), 'Move 2': () => ({ type: 'move2' }), 'Melee lifesteal': () => ({ type: 'meleeLifesteal' }),
+  Targeted: () => ({ type: 'targeted' }), Execute: () => ({ type: 'execute' }), Alchemist: () => ({ type: 'alchemist' }),
+  'Stone skin': () => ({ type: 'stoneskin' }), 'First strike': () => ({ type: 'firstStrike' }), Crown: () => ({ type: 'crown' }),
+  Banner: () => ({ type: 'banner' }), Chaos: () => ({ type: 'chaos' }), Overkill: () => ({ type: 'overkill' }),
 };
 
 // Item icons (pixel sprites from js/look.js).
 const ITEM_LOOKS = { 'Health Potion': 'potion', 'Healing Salve': 'salve', 'Steel Die': 'die', 'Iron Die': 'die', 'Tactical Plan': 'scroll', 'Twin Fang': 'fang', 'Stale Bread': 'bread', 'Weak Tea': 'salve', 'Pocket Lint': 'lint', 'Roll Picker': 'eye', 'Phoenix Feather': 'feather',
-  'Leather Cap': 'helm', 'Iron Helm': 'helm', 'Buckler': 'buckler', 'Whetstone': 'die', 'Throwing Knives': 'knives', 'Tower Shield': 'tower', 'Lucky Ring': 'ring', 'Troll Heart': 'heart', 'Headsman Axe': 'axe', 'Comet Shard': 'feather', 'Honed Edge': 'die', 'Mirror Charm': 'ring', 'Spare Plate': 'buckler' };
+  'Leather Cap': 'helm', 'Iron Helm': 'helm', 'Buckler': 'buckler', 'Whetstone': 'die', 'Throwing Knives': 'knives', 'Tower Shield': 'tower', 'Lucky Ring': 'ring', 'Troll Heart': 'heart', 'Headsman Axe': 'axe', 'Comet Shard': 'feather', 'Honed Edge': 'die', 'Mirror Charm': 'ring', 'Spare Plate': 'buckler',
+  'Leather Vest': 'helm', 'Lucky Coin': 'ring', 'Field Bandage': 'salve', 'Flint Knuckles': 'axe', "Runner's Boots": 'feather', 'Spiked Pauldron': 'buckler', 'Vampire Fang': 'fang', 'Sniper Scope': 'eye',
+  "Headsman's Ledger": 'scroll', "Alchemist's Belt": 'potion', 'Stone Skin': 'tower', 'First Strike Hourglass': 'star', 'Thorn Mail': 'tower', 'Crown of Echoes': 'ring', 'Dragon Heart': 'heart',
+  'Lolar Banner': 'scroll', 'Chaos Die': 'die', "Executioner's Edge": 'axe' };
 
 // Dice shapes the tray can throw.
 const DICE = { d6: { sides: 6 }, d8: { sides: 8 }, d10: { sides: 10 } };
@@ -767,6 +807,39 @@ function parseSide(text) {
   const tags = words.filter(p => p.startsWith('+')).map(p => p.slice(1).toLowerCase());
   const body = words.filter(p => !p.startsWith('+')).join(' ');
   let m;
+  // ---- v141 (user, Dec 9): the L2/L3 sides. Every new side is a standard action plus a few fields. ----
+  if ((m = body.match(/^mark\s+(\d+)$/i))) return { action: 'Mark', value: Number(m[1]), tags: [...new Set(['ranged', 'targeted', ...tags])], label: `Mark ${m[1]}` };
+  if ((m = body.match(/^doom\s+(\d+)$/i))) return { action: 'Doom', value: Number(m[1]), tags: [...new Set(['ranged', 'targeted', ...tags])], label: `Doom ${m[1]}` };
+  if ((m = body.match(/^undertow\s+(\d+)$/i))) return { action: 'Undertow', value: Number(m[1]), tags: [...new Set(['ranged', 'targeted', 'water', ...tags])], label: `Undertow ${m[1]}` };
+  if ((m = body.match(/^volley\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'all', ...tags])], face: 'volley', label: `Volley ${m[1]}` };
+  if ((m = body.match(/^fire\s+burst\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['fire', 'area', ...tags])], area: [2, 2], face: 'burst', label: `Fire Burst ${m[1]}` };
+  if ((m = body.match(/^flame\s+taunt\s+(\d+)$/i))) return { action: 'Taunt', value: Number(m[1]), tags: [...new Set(['fire', ...tags])], selfShield: Number(m[1]), label: `Flame Taunt ${m[1]}` };
+  if ((m = body.match(/^taunt\s+(\d+)$/i))) return { action: 'Taunt', value: Number(m[1]), tags, selfShield: Number(m[1]), label: `Taunt ${m[1]}` };
+  if (/^inferno$/i.test(body)) return { action: 'Rage', value: 0, tags, times: 4, label: 'Inferno' };
+  if (/^confuse\s+2x1$/i.test(body)) return { action: 'Confuse', value: 0, tags, area: [2, 1], label: 'Confuse 2x1' };
+  if (/^mass\s+confusion$/i.test(body)) return { action: 'Confuse', value: 0, tags: [...new Set(['all', ...tags])], label: 'Mass Confusion' };
+  if ((m = body.match(/^heavy\s+curse\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'curse', ...tags])], heavy: true, label: `Heavy Curse ${m[1]}` };
+  if ((m = body.match(/^shield\s+bash\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags, selfShield: Number(m[1]), face: 'shieldbash', label: `Shield Bash ${m[1]}` };
+  if ((m = body.match(/^guard\s+(\d+)$/i))) return { action: 'Guard', value: Number(m[1]), tags, label: `Guard ${m[1]}` };
+  if (/^retribution\s+forever$/i.test(body)) return { action: 'Retribution', value: 0, tags, forever: true, label: 'Retribution ∞' };
+  if ((m = body.match(/^prayer\s+(\d+)$/i))) return { action: 'Prayer', value: Number(m[1]), tags, label: `Prayer ${m[1]}` };
+  if ((m = body.match(/^smite\s+(\d+)$/i))) return { action: 'Colossus', value: Number(m[1]), tags: [...new Set(['heavenly', ...tags])], heavy: true, smite: true, face: 'smite', label: `Smite ${m[1]}` };
+  if ((m = body.match(/^last\s+rites\s+(\d+)$/i))) return { action: 'DivineHeal', value: Number(m[1]), regen: Number(m[1]), tags, lastRites: true, label: `Last Rites ${m[1]}` };
+  if ((m = body.match(/^backstab\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'targeted', ...tags])], face: 'knife', label: `Backstab ${m[1]}` };
+  if ((m = body.match(/^shadow\s+partner\s+(\d+)$/i))) return { action: 'Empower', value: Number(m[1]), tags, assist: true, haste: true, label: `Shadow Partner ${m[1]}` };
+  if ((m = body.match(/^riposte\s+(\d+)$/i))) return { action: 'Dodge', value: Number(m[1]), tags, riposte: Number(m[1]), face: 'riposte', label: `Riposte ${m[1]}` };
+  if (/^necromancy\s+2$/i.test(body)) return { action: 'Recruit', value: 0, tags, pool: poolName('Undead'), label: 'Necromancy', count: 2 };
+  if ((m = body.match(/^drain\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'targeted', 'lifesteal', ...tags])], face: 'drain', label: `Drain ${m[1]}` };
+  if ((m = body.match(/^kraken\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', 'water', ...tags])], face: 'tentacle', kraken: true, label: `Kraken ${m[1]}` };
+  if ((m = body.match(/^card\s+trick\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])], mark: 1, face: 'card', label: `Card Trick ${m[1]}` };
+  if (/^echo$/i.test(body)) return { action: 'Echo', value: 0, tags, label: 'Echo' };
+  if (/^rewrite\s+fate\s+2$/i.test(body)) return { action: 'Rewrite', value: 0, tags, times: 2, label: 'Rewrite Fate x2' };
+  if (/^antidote$/i.test(body)) return { action: 'Antidote', value: 0, tags, label: 'Antidote' };
+  if ((m = body.match(/^vial\s+(\d+)$/i))) return { action: 'Poison', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])], label: `Vial ${m[1]}` };
+  if ((m = body.match(/^great\s+vial\s+(\d+)$/i))) return { action: 'Poison', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])], area: [2, 2], label: `Great Vial ${m[1]}` };
+  if ((m = body.match(/^bite\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags, bleed: 1, face: 'bite', label: `Bite ${m[1]}` };
+  if ((m = body.match(/^death\s+roll\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['lifesteal', ...tags])], face: 'chomp', heavy: true, stun: true, label: `Death Roll ${m[1]}` };
+  if (/^lolar's\s+call$/i.test(body)) return { action: 'Recruit', value: 0, tags, pool: poolName('SGE'), count: 2, arriveShield: 1, label: "Lolar's Call" };
   if ((m = body.match(/^ranged\s+(\d+)\s*damage$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])] };
   if ((m = body.match(/^divine\s+heal\s+(\d+)$/i))) return { action: 'DivineHeal', value: Number(m[1]), regen: Number(m[1]), tags }; // v133: regen = the heal (Balasar: 4 + Regen 4)
   // v133 standards: Aegis N (blocks N whole attacks this turn), Fire/Water Shield N, Assist N (Empower on another ally)
@@ -823,7 +896,7 @@ const STARTING_BAG = {};
 for (const [name, kind, rarity, effect, value, starts, notes] of ITEM_ROWS) {
   const key = keyOf(name);
   if (kind === 'Equip') {
-    ITEMS[key] = { name, rarity, icon: ITEM_LOOKS[name] || 'fang', desc: notes || effect, mods: MODIFIERS[effect] ? [MODIFIERS[effect]] : EQUIP_MODS[effect] ? [EQUIP_MODS[effect](value)] : [], holder: starts };
+    ITEMS[key] = { name, rarity, icon: ITEM_LOOKS[name] || 'fang', desc: notes || effect, mods: MODIFIERS[effect] ? [MODIFIERS[effect]] : EQUIP_MODS[effect] ? String(value ?? '').split(',').map(v => EQUIP_MODS[effect](value == null ? value : v)) : [], holder: starts };
   } else {
     CONSUMABLES[key] = { name, rarity, desc: notes || `${effect} ${value ?? ''}`.trim(), icon: ITEM_LOOKS[name] || 'potion', target: ['Reroll', 'Nothing'].includes(effect) ? null : 'hero', effect: { type: effect.toLowerCase(), value } };
     if (effect === 'Heal' && !notes) CONSUMABLES[key].desc = `Heal one hero for ${value} HP. Can't bring back the dead.`;

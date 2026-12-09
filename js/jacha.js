@@ -18,8 +18,7 @@ const JACHA = {
 const jcPrice = it => RARITY[(it.kind === 'gear' ? ITEMS : CONSUMABLES)[it.key].rarity].price;
 const jcDef = it => (it.kind === 'ty' ? TY_OFFERS : it.kind === 'gear' ? ITEMS : CONSUMABLES)[it.key];
 function jcStock() {
-  const gearKeys = Object.keys(ITEMS), gear = [];
-  while (gear.length < 2 && gearKeys.length) gear.push({ kind: 'gear', key: gearKeys.splice(Math.floor(Math.random() * gearKeys.length), 1)[0] });
+  const tw = tierWeights(), gear = drawGear(2, () => true, it => tw[itemTier(it)] || 0).map(key => ({ kind: 'gear', key })); // v141: tiered like the rewards
   // bag items fill the rest, so all 6 compartments always hold something
   const bag = drawItems(6 - gear.length, () => true, { Garbage: 1, Decent: 3, Good: 3, Legendary: 1.2 }).map(key => ({ kind: 'bag', key }));
   return shuffle([...bag, ...gear]).map(x => ({ ...x, sold: false }));

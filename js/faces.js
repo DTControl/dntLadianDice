@@ -64,13 +64,16 @@ const styleKey = style => String(style || '').split(',').find(s => FACE_STYLES[s
 // Which symbol a side shows, its area label and its number. One table for heroes and monsters.
 const SIGNED = new Set(['Empower', 'Boost', 'Rally']);              // these print +N
 const NO_NUM = new Set(['Blank', 'Untargetable', 'Recruit', 'Confuse', 'Rage', 'Retribution', 'Taunt', 'Dodge', 'Encore', 'Operate',
-  'Rewrite', 'Hide', 'Summon', 'Suit', 'Seduce', 'Silence']);
+  'Rewrite', 'Hide', 'Summon', 'Suit', 'Seduce', 'Silence', 'Echo', 'Antidote']);
 function heroSym(sd) {
   const t = sd.tags || [], f = String(sd.face || '');
   switch (sd.action) {
     case 'Blank': return 'blank';
     case 'Damage':
       if (f === 'chomp') return 'chomp';
+      if (['volley', 'shieldbash', 'card', 'bite', 'knife', 'drain'].includes(f)) return f; // v141
+      if (f === 'burst') return 'explosion';
+      if (sd.heavy && t.includes('ranged')) return 'bolt'; // the standard heavy ranged (Gideon's Heavy Curse)
       if (f.startsWith('stab')) return 'stab';
       if (f === 'backline') return 'backline';
       if (f === 'tentacle') return 'tentacle';
@@ -86,17 +89,24 @@ function heroSym(sd) {
       if (t.includes('curse')) return t.includes('ranged') ? 'evilorb' : 'evil'; // v139: curse = the evil symbols
       if (t.includes('lifesteal')) return 'drain';
       return t.includes('ranged') ? 'bow' : 'sword';
-    case 'Colossus': return 'hammer';
+    case 'Colossus': return sd.smite ? 'smite' : 'hammer';
+    case 'Mark': return 'mark';
+    case 'Doom': return 'doom';
+    case 'Undertow': return 'undertow';
+    case 'Guard': return 'guard';
+    case 'Prayer': return 'prayer';
+    case 'Echo': return 'echo';
+    case 'Antidote': return 'antidote';
     case 'Shield': return t.includes('fire') ? 'fireshield' : t.includes('water') ? 'watershield' : 'shield';
     case 'Aegis': return 'aegis';
     case 'ThickSkin': return 'thickskin';
     case 'Heal': return 'heal';
-    case 'DivineHeal': return 'divineheal';
+    case 'DivineHeal': return sd.lastRites ? 'lastrites' : 'divineheal';
     case 'Untargetable': return 'untargetable';
     case 'Recruit': return sd.label === 'Necromancy' ? 'necromancy' : 'recruit';
-    case 'Empower': return 'empower';
+    case 'Empower': return sd.haste ? 'shadow' : 'empower';
     case 'Boost': return 'boost';
-    case 'Dodge': return f === 'stealth' ? 'stealth' : 'dodge';
+    case 'Dodge': return f === 'stealth' ? 'stealth' : sd.riposte ? 'riposte' : 'dodge';
     case 'Poison': return 'poison';
     case 'Silence': return 'trash';
     case 'Move': return 'move';
@@ -122,17 +132,23 @@ function areaLabel(sd, foe) {
     if (sd.action === 'Poison') return '1x1';
     return '';
   }
+  if (sd.area) return `${sd.area[0]}x${sd.area[1]}`; // v141: Fire Burst, Great Vial, Confuse 2x1
+  if ((sd.tags || []).includes('all')) return '3x3';   // Volley, Mass Confusion
+  if (sd.kraken) return '2x3';
   if (sd.action === 'Poison') return '1x1';
   if ((sd.tags || []).includes('column')) return '1x3'; // v139: Rodrik's spear / slam
   return '';
 }
 function numText(sd) {
+  if (sd.times > 1 && (sd.action === 'Rage' || sd.action === 'Rewrite')) return `x${sd.times}`; // v141: Inferno x4, Rewrite Fate x2
+  if (sd.riposte) return String(sd.riposte);
+  if (sd.selfShield && sd.action === 'Taunt') return String(sd.selfShield);
   if (NO_NUM.has(sd.action) || !sd.value) return '';
   const v = sd.value;
   return v < 0 ? `-${-v}` : SIGNED.has(sd.action) ? `+${v}` : String(v);
 }
 // v139 STANDARD (user): a symbol inside a circle means SELF only. Self heal, self shield, self regen, self bless...
-const SELF_HERO = new Set(['ThickSkin', 'Dodge', 'Rage', 'Retribution']);
+const SELF_HERO = new Set(['ThickSkin', 'Dodge', 'Rage', 'Retribution', 'Guard']);
 const SELF_FOE = new Set(['Mend', 'Bless', 'Regrow', 'Hide']);
 const isSelfSide = (sd, foe) => !!sd && (sd.self || (foe ? SELF_FOE.has(sd.action) : SELF_HERO.has(sd.action)));
 // The key art() understands. ult = the side sits in the Ult position of a hero's die.
@@ -282,13 +298,31 @@ loadSymbols();
 
 // ---------- items that aim at a side position ----------
 // mods: { type: 'face', pos: 'middle', add: 1 } / { type: 'face', pos: 'middle', copy: 'top' } / { type: 'face', pos: 'right', set: 'Shield 2' }
+// v141 Chaos Die: a random Ult from anyone in the party, picked once per turn per unit.
+function chaosUlt(unit) {
+  const key = `${(typeof state !== 'undefined' && state.turn) || 0}:${unit.id}`;
+  if (!unit.chaos || unit.chaos.key !== key) {
+    const ults = (typeof state !== 'undefined' ? state.heroes : []).filter(h => !h.dead && h.sides && h.sides[0] && h.sides[0].action !== 'Blank').map(h => h.sides[0]);
+    const sd = ults.length ? ults[Math.floor(Math.random() * ults.length)] : { action: 'Damage', value: 3, tags: [] };
+    unit.chaos = { key, sd: { ...sd, ult: false } };
+  }
+  return unit.chaos.sd;
+}
 function faceMods(unit) { return (typeof allMods === 'function' ? allMods(unit) : []).filter(m => m.type === 'face'); }
 // The die a unit really rolls: its own sides with gear applied, in standard positions.
 function liveSides(unit) {
   const base = unit.sides || [];
   const mods = faceMods(unit);
-  if (!mods.length || base.length !== 6) return base;
+  const extra = typeof allMods === 'function' && !unit.foe ? allMods(unit).filter(m => ['blank', 'meleeFire', 'targeted', 'chaos'].includes(m.type)) : []; // v141 items
+  if ((!mods.length && !extra.length) || base.length !== 6) return base;
   const out = base.map(sd => ({ ...sd }));
+  for (const m of extra) for (let i = 0; i < 6; i++) {
+    const sd = out[i], melee = (sd.action === 'Damage' || sd.action === 'Colossus') && !(sd.tags || []).includes('ranged');
+    if (m.type === 'blank' && sd.action === 'Blank') out[i] = { ...parseSide(m.set), gear: true };
+    if (m.type === 'meleeFire' && melee && !(sd.tags || []).includes('fire')) out[i] = { ...sd, tags: [...(sd.tags || []), 'fire'], gear: true };
+    if (m.type === 'targeted' && melee && !(sd.tags || []).includes('targeted')) out[i] = { ...sd, tags: [...(sd.tags || []), 'targeted'], face: sd.face || 'knife', gear: true };
+    if (m.type === 'chaos' && sd.action === 'Blank') out[i] = { ...chaosUlt(unit), gear: true };
+  }
   for (const m of mods) { // v131 (user): gear applies in slot order, slot 1 then slot 2
     const i = posIndex(m.pos); if (i < 0) continue;
     if (m.copy) { const j = posIndex(m.copy); if (j >= 0) out[i] = { ...out[j], ult: i === 0 && out[j].ult, gear: true }; }
