@@ -16,7 +16,7 @@ head = '''<meta charset="utf-8">
 out = head + '<style>\n' + css + '\n</style>\n<main id="app"></main>\n'
 out += '<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>\n<script src="https://cdn.jsdelivr.net/npm/cannon@0.6.2/build/cannon.min.js"></script>\n'
 # the art: js/artdata.js is one entry per line; split it into chunks that fill the shared ART_DATA
-out += '<script>\nvar ART_DATA = {};\nfunction art(path) { if (typeof artSwap === 'function') path = artSwap(path); return (path && ART_DATA[path]) || path; }\n</script>\n'
+out += '<script>\nvar ART_DATA = {};\nfunction art(path) { if (typeof artSwap === \'function\') path = artSwap(path); return (path && ART_DATA[path]) || path; }\n</script>\n'
 entries = [l for l in open(R + 'js/artdata.js').read().split('\n') if l.startswith("  '")]
 chunks, cur, size = [], [], 0
 for l in entries:
