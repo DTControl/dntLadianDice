@@ -100,9 +100,17 @@ drawAims = function () { // eslint-disable-line no-global-assign
 let showGear148 = 0;
 const _liveSides148 = liveSides;
 liveSides = function (unit) { // eslint-disable-line no-global-assign
-  const out = _liveSides148.apply(this, arguments);
-  if (!showGear148 || !unit || !unit.items || !unit.items.length || typeof modFlags !== 'function') return out;
+  let out = _liveSides148.apply(this, arguments);
+  if (!unit || !unit.items || !unit.items.length || typeof modFlags !== 'function' || unit.foe) return out;
   const f = modFlags(unit);
+  // v151 (user: "real time dice editing"): gear that changes what an attack IS shows on the face itself, everywhere
+  // (rollHero already applies the same at roll time: Ranged adds the tag, Heavy makes it heavy)
+  if (f.ranged || f.heavy) out = out.map(sd => {
+    if (!sd || !['Damage', 'Colossus'].includes(sd.action)) return sd;
+    const tg = sd.tags || [];
+    return { ...sd, tags: f.ranged && !tg.includes('ranged') ? [...tg, 'ranged'] : tg, heavy: sd.heavy || f.heavy || undefined, gear: true };
+  });
+  if (!showGear148) return out;
   if (!f.atk && !f.bonus) return out;
   return out.map(sd => {
     if (!sd || sd.action === 'Blank' || !(sd.value > 0)) return sd;

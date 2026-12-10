@@ -89,7 +89,7 @@ function heroSym(sd) {
       if (t.includes('curse')) return t.includes('ranged') ? 'evilorb' : 'evil'; // v139: curse = the evil symbols
       if (t.includes('lifesteal')) return 'drain';
       return t.includes('ranged') ? 'bow' : 'sword';
-    case 'Colossus': return sd.smite ? 'smite' : 'hammer';
+    case 'Colossus': return sd.smite ? 'smite' : (sd.tags || []).includes('ranged') ? 'bolt' : 'hammer'; // v151: gear made it ranged = the heavy ranged bolt
     case 'Mark': return 'mark';
     case 'Doom': return 'doom';
     case 'Undertow': return 'undertow';
