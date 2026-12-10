@@ -4317,3 +4317,24 @@ body.fs2 .side-hero, body.fs2 .tray-lineup .lineup-cards { display: none !import
 .mc-row .td-panel.is-dead { opacity: .4; filter: grayscale(1); }
 .mc-pas { display: inline-grid; place-items: center; width: 17px; height: 17px; border: 1px solid #19d9ff; color: #5ff4ff; font: 700 10px/1 var(--font-display); font-style: normal; cursor: pointer; }
 .mc-row.is-foe .td-panel { --pc: #8a2a22; }
+/* v148: gear sits in the net's corner cells, like the hero card */
+.td-net .td-item.mc-slot { width: auto !important; height: auto !important; aspect-ratio: 1; border: 1px solid var(--pc); background: #151a28; }
+.td-net .td-item.mc-slot img, .td-net .td-item.mc-slot svg { width: 70%; height: 70%; }
+/* ===== v148 ===== */
+.rv-ov.is-kept, .rv-ov.is-kept :not(.rv-items, .rv-items *) { animation: none !important; }
+.rv-ov.is-kept .rv-unit { opacity: 1; }
+.overlay, .rv-ov, .rv, .rv-ov * { scrollbar-width: none; }
+.overlay::-webkit-scrollbar, .rv-ov::-webkit-scrollbar, .rv::-webkit-scrollbar, .rv-ov *::-webkit-scrollbar { display: none; }
+#app > #blackout { transition: opacity .35s ease, visibility 0s .35s; }
+body.ld-black #app > #blackout, body.ld-hold #app > #blackout { opacity: 1; visibility: visible; transition: none; }
+body.ld-hold #app > :is(.aims, .hint-bar) { visibility: hidden; }
+.vs-ko.is-done, .vs-ko.is-done .ko-stamp { animation: none !important; }
+.ty-emergency.v148 { top: 13cqh; }
+.ty-emergency.v148 b { font-size: min(13cqw, 9cqh); white-space: nowrap;
+  animation: v145-emerg-in .35s cubic-bezier(.2, 1.5, .4, 1) both, v145-blink .55s steps(2, jump-none) .35s 6, v148-gone .7s ease 3.8s forwards; }
+@keyframes v148-gone { to { opacity: 0; transform: scale(1.15); filter: blur(3px); } }
+.ty-sgefaces.v148 img { --S: min(16cqh, 27cqw); --D: min(19cqh, 31cqw); width: var(--S); right: auto; border-radius: 4px; border-width: 3px;
+  left: calc(50cqw - 1.6cqh - var(--S) / 2 + var(--dx) * var(--D)); top: calc(29.5cqh - var(--S) / 2 + var(--dy)); }
+.ty-sgefaces.v148 img:nth-child(1) { --dx: -1; --dy: -8cqh; } .ty-sgefaces.v148 img:nth-child(2) { --dx: 1; --dy: -8cqh; }
+.ty-sgefaces.v148 img:nth-child(3) { --dx: -1; --dy: 9cqh; } .ty-sgefaces.v148 img:nth-child(4) { --dx: 1; --dy: 9cqh; }
+

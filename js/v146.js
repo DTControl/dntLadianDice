@@ -111,13 +111,13 @@ function teamDiceHtml() {
   const list = [...livingHeroes(), ...(state.screen === 'battle' ? [] : (state.dock || []))];
   const panel = h => {
     const d = HEROES[h.hero] || {}, sides = liveSides(h), style = d.dieStyle, pic = Array.isArray(h.portrait || d.portrait) ? (h.portrait || d.portrait)[0] : (h.portrait || d.portrait);
-    const NET = [[5, 1, 2], [2, 2, 1], [3, 2, 2], [4, 2, 3], [1, 2, 4], [6, 3, 2]]; // [side number, row, col]: Top / Left Middle Right Ult / Bottom
+    const NET = NET6; // [side number, row, col]: Top / Left Middle Right Ult / Bottom
     const faces = sides.length === 6 ? NET.map(([n, r, c]) => `<button class="td-face${n === 1 ? ' is-ult' : ''}" data-td="${h.id}:${n - 1}" style="grid-row:${r};grid-column:${c}">${faceHtml(sides[n - 1], 'net', '', style)}</button>`).join('')
       : sides.map((sd, i) => `<button class="td-face" data-td="${h.id}:${i}">${faceHtml(sd, 'net', '', style)}</button>`).join('');
     return `<div class="td-panel" style="--pc:${d.color || '#6a6a7a'}">
       <div class="td-head"><i class="td-lvl">${h.pawn ? 'P' : h.level}</i><b>${h.nick || h.name}</b>${pic ? `<img class="td-pic" src="${art(pic)}" alt="">` : ''}</div>
-      <div class="td-net">${faces}</div>
-      <div class="td-foot"><span class="td-hp">${icon('heart', 'tiny')} ${h.hp}/${h.maxHp}</span>${(h.items || []).map(k => ITEMS[k] ? `<i class="td-item" data-tdi="${k}" title="${escA(ITEMS[k].name)}">${icon(ITEMS[k].icon)}</i>` : '').join('')}</div>
+      <div class="td-net">${faces}${sides.length === 6 ? (h.items || []).slice(0, 2).map((k, i) => ITEMS[k] ? `<i class="td-item mc-slot" data-tdi="${k}" title="${escA(ITEMS[k].name)}" style="grid-row:${i ? 3 : 1};grid-column:4">${icon(ITEMS[k].icon)}</i>` : '').join('') : ''}</div>
+      <div class="td-foot"><span class="td-hp">${icon('heart', 'tiny')} ${h.hp}/${h.maxHp}</span>${(sides.length === 6 ? [] : h.items || []).map(k => ITEMS[k] ? `<i class="td-item" data-tdi="${k}" title="${escA(ITEMS[k].name)}">${icon(ITEMS[k].icon)}</i>` : '').join('')}</div>
     </div>`;
   };
   return `<div class="td-wrap" data-stop><div class="td-top"><h3>Team dice</h3><button class="td-x" data-tdclose="1" aria-label="Close">✕</button></div>

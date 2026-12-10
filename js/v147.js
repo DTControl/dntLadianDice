@@ -39,7 +39,7 @@ fieldBarHtml = function () { // eslint-disable-line no-global-assign
 };
 
 // ---------- 2. mini cards: the die unfolded, HP, items / passives ----------
-const NET147 = [[5, 1, 2], [2, 2, 1], [3, 2, 2], [4, 2, 3], [1, 2, 4], [6, 3, 2]]; // [side number, row, col]
+const NET147 = NET6; // v148 (user): the standard net, same as the hero card: Ult | Left | Middle | Right, Top/Bottom over Middle
 const FOE_PASSIVE_TEXT = {
   orcHeal: ['Orc blood', 'Regen 1 every turn, forever.'],
   noCurse: ['Vampire', 'Immune to Curse.'],
@@ -69,7 +69,8 @@ function miniCardHtml(u, foe) {
     faces = sides.length === 6 ? NET147.map(([s, r, c]) => `<button class="td-face${s === 1 ? ' is-ult' : ''}" data-mch="${u.id}:${s - 1}" style="grid-row:${r};grid-column:${c}">${faceHtml(sides[s - 1], 'net', '', style)}</button>`).join('')
       : sides.map((sd, i) => `<button class="td-face" data-mch="${u.id}:${i}">${faceHtml(sd, 'net', '', style)}</button>`).join('');
     const pp = u.portrait || d.portrait; pic = Array.isArray(pp) ? pp[0] : pp; name = u.nick || u.name; color = d.color || '#6a6a7a';
-    foot += (u.items || []).map(k => ITEMS[k] ? `<i class="td-item" data-tdi="${k}" title="${escA(ITEMS[k].name)}">${icon(ITEMS[k].icon)}</i>` : '').join('');
+    if (sides.length === 6) faces += (u.items || []).slice(0, 2).map((k, i) => ITEMS[k] ? `<i class="td-item mc-slot" data-tdi="${k}" title="${escA(ITEMS[k].name)}" style="grid-row:${i ? 3 : 1};grid-column:4">${icon(ITEMS[k].icon)}</i>` : '').join(''); // the hero card's gear corners
+    else foot += (u.items || []).map(k => ITEMS[k] ? `<i class="td-item" data-tdi="${k}" title="${escA(ITEMS[k].name)}">${icon(ITEMS[k].icon)}</i>` : '').join('');
   }
   return `<div class="td-panel mc${u.hp <= 0 ? ' is-dead' : ''}" style="--pc:${color}">
     <div class="td-head"><i class="td-lvl">${foe ? (u.boss ? 'B' : '') || (u.rank || 1) : u.pawn ? 'P' : u.level}</i><b>${name}</b>${pic ? `<img class="td-pic" src="${art(pic)}" alt="">` : ''}</div>
@@ -87,7 +88,14 @@ function renderCards() {
   const [fc, oc] = cardsBoxes(); if (!fc) return;
   const on = fsOn() && document.body.classList.contains('fight-on');
   if (!on) { if (fc.innerHTML) fc.innerHTML = ''; if (oc.innerHTML) oc.innerHTML = ''; return; }
-  const fh = livingMonsters().map(m => miniCardHtml(m, true)).join(''), oh = livingHeroes().map(h => miniCardHtml(h, false)).join('');
+  // v148 (user): the cards stand where the units stand on the board (rows in screen order, 3 columns); empty rows fold away
+  const place = (units, rowOf, colOf, foe) => {
+    const rows = [...new Set(units.map(rowOf))].sort((a, b) => a - b);
+    return units.map(u => miniCardHtml(u, foe).replace('<div class="td-panel mc', `<div style="grid-row:${rows.indexOf(rowOf(u)) + 1};grid-column:${colOf(u) + 1}" class="td-panel mc`)).join('');
+  };
+  ensureCols();
+  const fh = place(livingMonsters(), m => (m.row === 'back' ? 10 : 20) - (m.sub || 0), m => m.col || 0, true);
+  const oh = place(livingHeroes(), h => ({ front: 0, mid: 1, back: 2 })[h.row] ?? 1, h => h.pos ?? 0, false);
   if (fc._h !== fh) { fc._h = fh; fc.innerHTML = fh; }
   if (oc._h !== oh) { oc._h = oh; oc.innerHTML = oh; }
 }
@@ -140,7 +148,13 @@ fightScroll = function () { // eslint-disable-line no-global-assign
   scroll147 = mode;
   if (!fs || INSTANT) return;
   const smooth = reduced() ? 'auto' : 'smooth';
-  if (mode === 'foes' || mode === 'enemy') requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: smooth }));
+  if (mode === 'free' && state.phase === 'assign') setTimeout(() => requestAnimationFrame(() => { // v148 (user): both 3x3s centred
+    const top = el => { let y = 0; for (let e = el; e; e = e.offsetParent) y += e.offsetTop; return y; };
+    const mo = $('monsters'), pa = $('party'); if (!mo || !pa) return;
+    const a = top(mo), z = top(pa) + pa.offsetHeight, view = innerHeight - 76; // above the button bar
+    window.scrollTo({ top: Math.max(0, (a + z) / 2 - view / 2), behavior: smooth });
+  }), 120);
+  else if (mode === 'foes' || mode === 'enemy') requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: smooth }));
   else if (mode === 'roll') setTimeout(() => requestAnimationFrame(() => {
     const p = $('party'); if (!p) return;
     let y = 0; for (let e = p; e; e = e.offsetParent) y += e.offsetTop; // layout position: the grids may still be gliding (FLIP transforms)
