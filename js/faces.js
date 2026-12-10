@@ -268,15 +268,18 @@ function paintFace(key) {
     const iw = im.naturalWidth, ih = im.naturalHeight, m = Math.max(iw, ih);
     let k = m > room ? room / m : m < 50 ? Math.min(64, room) / m : 1;
     if (num && !big) k = Math.min(k, (self === 's' ? 46 : 68) / m);
+    if (sym.startsWith('c_')) k = (self === 's' ? room : num && !big ? 76 : Math.max(room, 80)) / m; // v155: the colour art runs corner to corner, so it can take more of the well
     const w = Math.round(iw * k), h = Math.round(ih * k);
     const tint = (c, col) => { c.width = iw; c.height = ih; const x = c.getContext('2d'); x.clearRect(0, 0, iw, ih); x.globalCompositeOperation = 'source-over'; x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, iw, ih); return c; };
-    const t = tint(tintCanvas || (tintCanvas = document.createElement('canvas')), sym === 'blank' ? BLANK_RED : S.ink);
+    const colour = sym.startsWith('c_'); // v155: the user's full-colour symbols are drawn as they are, never tinted
+    const t = colour ? im : tint(tintCanvas || (tintCanvas = document.createElement('canvas')), sym === 'blank' ? BLANK_RED : S.ink);
     const o = tint(lineCanvas || (lineCanvas = document.createElement('canvas')), '#000');
     const cx = num ? 59 : 64, cy = (num ? 59 : 64) + top / 2;
     const x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
     // black outline (user, v114): the symbol stamped in black 2px around, then the symbol on top
     // (a near-black ink is its own outline: stamping black round it would fill its inner lines)
-    if (!darkInk(S.ink) || sym === 'blank') for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if ((dx || dy) && dx * dx + dy * dy <= 5) g.drawImage(o, x0 + dx, y0 + dy, w, h);
+    if (colour) { for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, -1], [-1, 1], [1, 1]]) g.drawImage(o, x0 + dx, y0 + dy, w, h); } // a thin black edge so it reads on any well
+    else if (!darkInk(S.ink) || sym === 'blank') for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if ((dx || dy) && dx * dx + dy * dy <= 5) g.drawImage(o, x0 + dx, y0 + dy, w, h);
     g.drawImage(t, x0, y0, w, h);
     if (fx === 'l' && sym === 'chomp') { // v143 (user): blood between Dundee's teeth
       const drip = (x, y, n) => { g.fillStyle = '#000'; g.fillRect(x - 1, y - 1, 6, n + 4); g.fillStyle = '#d0102a'; g.fillRect(x, y, 4, n); g.fillStyle = '#ff5a6a'; g.fillRect(x, y, 2, 2); };
