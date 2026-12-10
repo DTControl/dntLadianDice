@@ -25,7 +25,7 @@ Object.assign(FACE_STYLES, {
 });
 
 // ---------- 2. Wind (user): a new keyword. Its status is MOVE: the unit is shoved one square in a random direction ----------
-Object.assign(TAGS, { wind: { label: 'Wind', short: 'G', desc: 'Wind: the hit shoves the target one square in a random direction (it swaps with whoever stands there).' } });
+Object.assign(TAGS, { wind: { label: 'Wind', short: 'G', desc: 'the hit shoves the target one square in a random direction (it swaps with whoever stands there).' } });
 KW.G = { name: 'Wind', tip: 'Wind: the hit shoves the target one square in a random direction, by force. If someone stands there, they swap. Rooted or frozen units hold.' };
 RU_STATUS.push(['wind', '🌀', 'Wind (Move)', 'From Wind attacks. The target is shoved one square in a random direction, by force (up, down, left or right; it swaps with whoever is there). Rooted and frozen units hold. Lala Langie.']);
 STATUS_INFO.wind = { name: 'Wind', rule: 'Shoved one square in a random direction.' };

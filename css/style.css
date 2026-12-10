@@ -4252,3 +4252,45 @@ body.look-field .st-chip.c-wind, .ru-status .c-wind, .stc-card .c-wind { backgro
 /* Collection: the fused Units drawer */
 .col-back { margin: 4px 0 6px; }
 .col-sec.is-sub { font-size: .85em; opacity: .85; margin-top: 10px; }
+
+/* ===== v146 (user, Dec 10) ===== */
+/* Coloured keywords in descriptions, and their pop-ups (which open more pop-ups) */
+b.gl { color: var(--gc); font-weight: 700; cursor: help; text-decoration: underline dotted color-mix(in srgb, var(--gc) 60%, transparent); text-underline-offset: 2px; }
+.gl-pop { position: fixed; padding: 8px 10px; background: #0b0d16f5; border: 2px solid var(--gc, #7a86a0); border-radius: 4px; box-shadow: 0 0 0 2px #000, 0 8px 22px #000c; color: #e8ecf6;
+  font: 13px/1.35 var(--font-body, sans-serif); animation: gl-in .16s ease-out both; }
+.gl-pop .gl-t { display: block; margin-bottom: 3px; color: var(--gc, #ffd76e); font: 700 15px/1.1 'Pixelify Sans', var(--font-display); letter-spacing: .02em; }
+.gl-pop.is-side { --gc: #d8b04a; display: flex; gap: 8px; align-items: flex-start; }
+.gl-pop.is-side .die-face, .gl-pop.is-side img { flex: none; }
+.gl-pop.is-side span { display: block; margin-top: 3px; }
+@keyframes gl-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* Team dice: a panel per character with the die as a cross */
+.td-overlay { position: fixed; inset: 0; z-index: 300; background: #05060bd9; overflow-y: auto; overscroll-behavior: contain; opacity: 0; transition: opacity .18s ease; }
+.td-overlay.is-on { opacity: 1; }
+.td-wrap { max-width: 480px; margin: 0 auto; padding: 10px 10px 30px; }
+.td-top { display: flex; align-items: center; justify-content: space-between; }
+.td-top h3 { margin: 4px 0; font: 400 22px/1 'Pixelify Sans', var(--font-display); color: #ffd76e; }
+.td-x { width: 36px; height: 36px; border: 2px solid #4a5068; background: #10131e; color: #fff; border-radius: 4px; font-size: 16px; cursor: pointer; }
+.td-note { margin: 0 0 8px; font-size: 12px; }
+.td-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.td-panel { border: 2px solid var(--pc); background: #0c0e16; padding: 4px 5px 5px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.td-head { display: flex; align-items: center; gap: 5px; border-bottom: 2px solid var(--pc); padding-bottom: 3px; min-width: 0; }
+.td-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 15px/1.1 'Pixelify Sans', var(--font-display); color: #f2e6c8; }
+.td-lvl { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border: 2px solid var(--pc); font: 700 12px/1 var(--font-display); color: #f2e6c8; font-style: normal; }
+.td-pic { flex: none; width: 34px; height: 34px; object-fit: cover; border: 2px solid var(--pc); image-rendering: pixelated; }
+.td-net { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, auto); gap: 2px; }
+.td-face { padding: 0; border: 0; background: none; aspect-ratio: 1; cursor: pointer; position: relative; }
+.td-face > * { width: 100% !important; height: 100% !important; }
+.td-face.is-ult { box-shadow: 0 0 0 1px #ffd76e; }
+.td-face.is-on { outline: 2px solid #fff; outline-offset: 1px; z-index: 1; }
+.td-foot { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font: 600 11px/1 var(--font-body); color: #ffb0b0; }
+.td-hp { display: inline-flex; align-items: center; gap: 2px; margin-right: auto; }
+.td-item { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid #4a5068; background: #151a28; cursor: pointer; }
+.td-item img { width: 16px; height: 16px; }
+.btn.td-btn.is-team { margin-left: 6px; }
+/* The fight scrolls: big rows, the button bar pinned to the bottom, the corner buttons pinned to the top */
+body.fight-scroll.look-field.fight-on .board { flex: none; min-height: 0; padding-bottom: 84px; grid-template-rows: auto auto auto auto !important; }
+body.fight-scroll.look-field.fight-on .tray-box { min-height: 150px; transition: min-height .45s cubic-bezier(.25, .9, .3, 1); }
+body.fight-scroll.look-field.fight-on.roll-room .tray-box { min-height: max(300px, 58dvh); }
+body.fight-scroll.look-field.fight-on .board > .controls { position: fixed; left: max(0px, calc(50vw - 240px)); bottom: 0; transform: none; width: min(480px, 100vw); box-sizing: border-box; z-index: 30;
+  padding: 8px max(10px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)); background: linear-gradient(#0000, #05060be6 30%); }
+body.fight-scroll.look-field.fight-on .fc-corner { position: fixed; top: 2px; right: max(2px, calc(50vw - 238px)); }
