@@ -210,3 +210,22 @@ function fightScroll() {
   document.addEventListener('pointermove', e => { if (!d) return; const dy = e.clientY - d.y; if (Math.abs(dy) > 4) d.moved = true; if (d.moved) window.scrollTo(0, d.s - dy); });
   document.addEventListener('pointerup', () => { d = null; });
 })();
+
+// ---------- 4. Dark dice (user, Dec 10): every face background is near black with only a hint of its colour ----------
+// Ahead of the symbol rehaul. The hue of each owner's background stays, lightness drops to ~8%; inks that were dark
+// (made for the old light backgrounds) turn into a pale tint so the symbols still read. Rims are untouched.
+(() => {
+  const hex2rgb = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); };
+  const rgb2hsl = ([r, g, b]) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; if (mx === mn) return [0, 0, l]; const d = mx - mn, s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h / 6, s, l]; };
+  const hsl2hex = (h, s, l) => { const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+  const lum = h => { const [r, g, b] = hex2rgb(h); return .299 * r + .587 * g + .114 * b; };
+  const darken = c => { const [h, s] = rgb2hsl(hex2rgb(c)); return hsl2hex(h, Math.min(s, .55), s < .08 ? .07 : .085); };
+  for (const S of Object.values(FACE_STYLES)) {
+    if (!S || !S.bg || S.orig) continue;
+    S.orig = { bg: S.bg, ink: S.ink };
+    const tone = rgb2hsl(hex2rgb(lum(S.bg) > .6 && S.border ? S.border : S.bg));
+    if (S.ink && lum(S.ink) < .5) S.ink = hsl2hex(tone[0], Math.min(tone[1], .6), .88); // old dark ink: a pale tint of the owner colour
+    S.bg = darken(lum(S.bg) > .6 && S.border ? S.border : S.bg); // white/cream wells take their hint from the rim
+  }
+  if (typeof FACE_CACHE !== 'undefined') FACE_CACHE.clear();
+})();
