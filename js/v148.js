@@ -18,9 +18,11 @@ overlayHtml = function () { // eslint-disable-line no-global-assign
   let s = _overlayHtml148.apply(this, arguments);
   const vic = state.phase === 'won' || state.phase === 'reward', ov = $('overlays');
   if (!vic || !s.includes('rv-ov') || !ov) { if (ov) ov._raw148 = null; return s; }
-  if (ov._raw148 === s && ov.querySelector('.rv-ov')) return ov._html; // nothing changed: leave the screen alone
+  // v150 fix: return OUR last piece (never the whole #overlays html: that also holds the hero card, which then could not close)
+  if (ov._raw148 === s && ov._out148 && ov.querySelector('.rv-ov')) return ov._out148; // nothing changed: same string, so the screen is left alone
   const up = !!ov.querySelector('.rv-ov'); ov._raw148 = s;
   if (up) s = s.replace('class="overlay vic-ov rv-ov', 'class="overlay vic-ov rv-ov is-settled is-kept'); // already on screen: don't play it again
+  ov._out148 = s;
   return s;
 };
 const _render148 = render;

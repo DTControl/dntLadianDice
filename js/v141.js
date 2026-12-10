@@ -370,7 +370,7 @@ function sideHelp141(sd) {
   if (sd.action === 'Confuse' && tg.includes('all')) return 'Every enemy is confused: their next attacks hit themselves.';
   if (sd.label && sd.label.startsWith('Heavy Curse')) return `Ranged, Heavy and Curse: ${v} to the enemy with the most HP, and Weaken for the damage dealt.`;
   if (sd.face === 'shieldbash') return `Melee: hit for ${v}, and Shield ${sd.selfShield} on himself.`;
-  if (sd.action === 'Retribution' && sd.forever) return 'Tap twice: for the rest of the fight, any attacker takes DOUBLE the damage it deals him.';
+  if (sd.action === 'Retribution' && sd.forever) return 'Tap twice: for the rest of the fight, any attacker takes DOUBLE the damage it deals him. Does NOT work on area (AoE) attacks.';
   if (sd.smite) return `Heavy hammer for ${v}. The most hurt ally heals what it dealt.`;
   if (sd.lastRites) return `Heal someone ${v} + Regen ${sd.regen}. This turn, nobody on your side can drop below 1 HP.`;
   if (sd.face === 'knife') return `Targeted (the knife): ${v} to any enemy, any row.`;

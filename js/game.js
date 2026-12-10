@@ -3026,7 +3026,7 @@ async function endTurn() {
       if (act.lifesteal && dmg > 0) lifeSteal(m, dmg);
       if (act.steal && t.hp > 0) stealSide(m, t);
       if (act.bleed && t.hp > 0) addBleed(t, 1); // v144 Slice
-      if (t.reflect > 0 && raw > 0) { // Retribution (v133): the attacker takes DOUBLE the hit back
+      if (t.reflect > 0 && raw > 0 && !zone) { // Retribution (v133): the attacker takes DOUBLE the hit back. v150 (user): never from area (AoE) attacks
         m.hp = Math.max(0, m.hp - raw * 2);
         state.hits[m.id] = raw * 2;
         log(`${t.name} reflects double, ${raw * 2}, back at ${m.label} ${m.name}.`);
@@ -3775,7 +3775,7 @@ function heroHtml(h) {
         ${h.untargetable || h.stunned || h.rage || h.reflect || h.regen || (h.wards || []).length ? `<div class="h-foot">
           ${h.rage ? '<span class="h-rage" title="Rage: next attack x3, hits the whole column">RAGE</span>' : ''}
           ${h.regen ? `<span class="h-regen" title="Regen: heals ${h.regen} at the start of next turn, then drops by 1">✚${h.regen}</span>` : ''}
-          ${h.reflect ? `<span class="h-reflect" title="Retribution: reflects damage for ${h.reflect} more turn(s)">⟲${h.reflect}</span>` : ''}
+          ${h.reflect ? `<span class="h-reflect" title="Retribution: reflects double damage for ${h.reflect} more turn(s). Not area (AoE) attacks">⟲${h.reflect}</span>` : ''}
           ${(h.wards || []).length ? `<span class="h-shield is-warded" title="Blocks all ${h.wards.join(' and ')} damage">${h.wards.join(' ')}</span>` : ''}
           ${h.untargetable ? '<span class="h-untarget" title="Can\'t be attacked this turn">⊘</span>' : ''}
           ${h.stunned ? '<span class="h-untarget is-stun" title="Stunned: no roll this turn">💫</span>' : ''}
@@ -3864,7 +3864,7 @@ function sideHelp(sd) {
   if (sd.action === 'Rage') return SIDE_HELP.Rage;
   if (sd.action === 'DivineHeal') return `Heal someone for ${sd.value} and give them Regen ${sd.regen || 3}: they heal ${sd.regen || 3}, then ${(sd.regen || 3) - 1}, then ... at the start of the next turns.`;
   if (sd.action === 'Colossus') return `A hammer blow for ${sd.value}. Melee and Heavy: it must take the enemy with the most HP among those first in their column.`;
-  if (sd.action === 'Retribution') return 'Tap twice: for 2 turns, any attacker takes DOUBLE the damage it deals him.';
+  if (sd.action === 'Retribution') return 'Tap twice: for 2 turns, any attacker takes DOUBLE the damage it deals him. Does NOT work on area (AoE) attacks.';
   if (sd.action === 'Taunt') return 'Tap a monster in any row: it must attack him this turn.';
   if (sd.action === 'Confuse') return 'Tap a monster in any row: its next attack hits itself instead.';
   if (sd.action === 'Empower' && sd.assist) return `Assist: tap ANOTHER ally with an unused attack die: +${sd.value} damage to it.`;
@@ -4248,7 +4248,7 @@ function controlsFor() {
         Confuse: 'Tap a monster: its next attack hits itself.',
         DivineHeal: `Tap someone: heal ${h.roll.value} and Regen ${h.roll.regen || 3}.`,
         Colossus: `${kwChips(heroKw(h.roll))} Tap the monster with the most HP among the first in each column: ${h.roll.value} damage.`,
-        Retribution: `Tap ${h.name} again: for 2 turns attackers take double back.`,
+        Retribution: `Tap ${h.name} again: for 2 turns attackers take double back (not from area attacks).`,
         Taunt: `Tap a monster: it must attack ${h.name}.`,
         Blank: 'Blank die: nothing to use, but they can Move.',
       };
@@ -5859,7 +5859,7 @@ function slabStatus(u, foe) {
   if (!foe && (u.counters || []).includes('Fire')) st.push(['fireshield', 'F.Shield', 'Fire Shield: immune to Fire this turn, and attackers start burning']);
   if (!foe && (u.counters || []).includes('Water')) st.push(['watershield', 'W.Shield', 'Water Shield: immune to Water this turn, and attackers get soaked (-1 on their next attack)']);
   if (foe && u.soaked > 0) st.push(['watershield', `💧-${u.soaked}`, `Soaked: its next attack deals ${u.soaked} less`]);
-  if (!foe && u.reflect) st.push(['shield', `⟲${u.reflect}`, `Retribution: reflects damage for ${u.reflect} more turn(s)`]);
+  if (!foe && u.reflect) st.push(['shield', `⟲${u.reflect}`, `Retribution: reflects double damage for ${u.reflect} more turn(s). Not area (AoE) attacks`]);
   const plainWards = (u.wards || []).filter(w => !(u.counters || []).includes(w));
   if (!foe && plainWards.length) st.push(['shield', plainWards.join(' '), `Blocks all ${plainWards.join(' and ')} damage`]);
   if (!foe && u.untargetable) st.push(['hide', '⊘', "Can't be attacked this turn"]);

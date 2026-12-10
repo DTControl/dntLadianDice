@@ -4354,11 +4354,11 @@ body.fs2.look-field.fight-on .tray-box, body.fs2.look-field.fight-on.roll-room .
   border: 0 !important; background: none !important; box-shadow: none !important; z-index: 3 !important; }
 body.fs2.look-field.fight-on.tray-mid .tray-box { grid-area: fbox !important; }
 body.fs2.look-field.fight-on #foeCards { margin-top: 40px; }
-body.fs2.look-field.fight-on #ourCards { min-height: var(--view-h, 80dvh); align-content: start; padding-bottom: 90px; box-sizing: border-box; }
+body.fs2.look-field.fight-on #ourCards { min-height: calc(var(--view-h, 80dvh) - var(--obox-h, 360px)); align-content: start; padding-bottom: 90px; box-sizing: content-box; }
 /* snap stops */
 html.fs-snap { scroll-snap-type: y mandatory; }
 html.fs-snap.fs-drag { scroll-snap-type: none; }
-body.fs2.fight-on :is(#foeCards, #foeBox, #monsters, #party, #ourCards) { scroll-snap-align: start; }
+body.fs2.fight-on :is(#foeCards, #foeBox, #monsters, #party, #ourBox) { scroll-snap-align: start; } /* v150: the last stop down = our box + our cards */
 body.fs2.fight-on #foeCards { scroll-snap-align: start; scroll-margin-top: 40px; }
 /* fight start: a small zoom into the two boards */
 .field.fs-intro > #monsters { animation: fs-zoom-m 2s cubic-bezier(.2, .8, .3, 1) both; transform-origin: 50% 100%; }
