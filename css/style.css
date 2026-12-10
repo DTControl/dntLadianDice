@@ -4366,3 +4366,22 @@ body.fs2.fight-on #foeCards { scroll-snap-align: start; scroll-margin-top: 40px;
 @keyframes fs-zoom-m { from { transform: scale(1.1); } to { transform: none; } }
 @keyframes fs-zoom-p { from { transform: scale(1.1); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .field.fs-intro > :is(#monsters, #party) { animation: none; } }
+
+/* ===== v152 (user): Clyde's spells are items, so they get the item card (icon, name, rarity, what it does) ===== */
+.jacha.is-library .jc-case.is-shelf { top: 37%; height: 33%; padding: 2.5% 2.5% 5%; }
+.is-shelf .jc-slot.jc-itemcard { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .8cqw; padding: 3cqw 1.5cqw 2cqw;
+  background: linear-gradient(180deg, #1a2140, #0b0f22); border: 2px solid var(--rar) !important; border-radius: 4px;
+  box-shadow: 0 0 0 2px #05060e, inset 0 0 12px #0009 !important; overflow: hidden; }
+.jc-itemcard .jc-ico { position: relative; inset: auto; width: 13cqw; height: 13cqw; flex: none; display: grid; place-items: center; border-radius: 50%; }
+.jc-itemcard .jc-ico svg, .jc-itemcard .jc-ico img { width: 80%; height: 80%; }
+.jc-itemcard .ic-name { font: 700 3cqw/1.1 var(--font-display); color: #fff3d6; text-align: center; }
+.jc-itemcard .rar-tag { font-size: 2cqw; }
+.jc-itemcard .ic-desc { font-size: 2.45cqw; line-height: 1.28; color: #c9cde0; text-align: center; overflow: hidden; }
+.jc-itemcard .jc-tag { position: absolute; left: 4%; top: 2.5%; }
+.jc-itemcard .jc-price { position: absolute; right: 4%; top: 2.5%; bottom: auto; }
+.jc-itemcard.is-sel { filter: drop-shadow(0 0 8px var(--rar)); }
+.jc-itemcard.is-sel .jc-ico { background: radial-gradient(circle, color-mix(in srgb, var(--rar) 55%, #fff3c4) 0, #0d040a00 72%); }
+/* v152: the beach board's sand shows through, not the street's grey, while the art loads */
+body.look-field.bg-board.board-beach[data-screen="battle"] #app { background-color: #d89a52; }
+/* v152: the ocean and the buildings show whole (the street's houses hide half off-screen) */
+body.look-field.bg-board.board-beach { --sw: clamp(44px, 15vw, 150px); --hw: var(--sw); }

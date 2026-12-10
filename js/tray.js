@@ -13,7 +13,7 @@ const Tray = (() => {
   const SPEEDS = [1, 2, 4];
   const GRAVITY = -22;        // light: dice are tossed up, tumble and hang in the air before they land
   const SETTLE_MS = 1500;     // dice sit still this long after landing, so you can read every roll
-  const DEPTH = 3.8;          // smaller = bigger dice (v135, user: "a little bit bigger": 4.5 -> 3.8) (the camera frames exactly this depth)          // tray depth in world units. Width follows the box's aspect ratio
+  const DEPTH = 4.75;         // smaller = bigger dice (v135: 4.5 -> 3.8; v150: 3.3 -> 3.8; v152, user "4/5s": 3.8 -> 4.75) (the camera frames exactly this depth)          // tray depth in world units. Width follows the box's aspect ratio
   const MAX_STEPS = 60 * 8;   // give up simulating after 8s of game time
 
   let ready = false;

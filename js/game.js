@@ -1297,7 +1297,7 @@ const RU_SYMBOLS = [
   ['volley', 'Arrow volley (area)', 'Volley 2'], ['shieldbash', 'Shield Bash: hit + shield yourself', 'Shield Bash 3'], ['card', 'Card Trick: ranged hit', 'Card Trick 1'], ['bite', 'Bite: melee + Bleed', 'Bite 2'],
   ['smite', 'Smite: hit + heal the ally with least HP', 'Smite 3'], ['mark', 'Mark: next hit on it +N', 'Mark 2'], ['doom', 'Doom: 10 damage in N turns', 'Doom 6'], ['undertow', 'Undertow: pull a backliner forward', 'Undertow 1'],
   ['guard', 'Guard: shield + take hits for the ally behind', 'Guard 3'], ['prayer', 'Prayer: heal everyone', 'Prayer 1'], ['echo', 'Echo: copies your last used die', 'Echo'], ['antidote', 'Antidote: cleanse an ally', 'Antidote'],
-  ['riposte', 'Riposte: dodge + strike back', 'Riposte 2'], ['lastrites', 'Last Rites: nobody drops below 1', 'Last Rites 4'], ['shadow', 'Shadow Partner: an ally fires twice', 'Shadow Partner 4'],
+  ['riposte', 'Riposte: dodge + hit every attacker at once', 'Riposte 2'], ['lastrites', 'Last Rites: nobody drops below 1', 'Last Rites 4'], ['shadow', 'Shadow Partner: an ally fires twice', 'Shadow Partner 4'],
   ['blank', 'Blank: nothing', 'Blank'],
 ];
 function ruDiceHtml() {
@@ -5871,7 +5871,7 @@ function slabStatus(u, foe) {
   if (u.shock > 0) st.push(['shock', `⚡${u.shock}`, `Shocked: when it's hit, 1 damage jumps to ${u.shock} neighbour${u.shock > 1 ? 's' : ''}`]);
   if (u.fury) st.push(['fury', `Fury+${furyBonus(u)}`, 'Fury: +1 damage for every missing heart (max +3)']);
   if (!foe && u.guard) st.push(['guard', 'Guard', 'Guard: takes the hits meant for the ally standing right behind him this turn']);
-  if (!foe && u.riposte > 0) st.push(['guard', `↺${u.riposte}`, `Riposte: anyone who tries to hit him this turn takes ${u.riposte}`]);
+  if (!foe && u.riposte > 0) st.push(['guard', `↺${u.riposte}`, `Riposte: dodging, its counter is spent`]);
   const th = foe ? u.thorns || 0 : thornsOf(u); if (th > 0) st.push(['thorns', `🌵${th}`, `Thorns: melee attackers take ${th} back`]);
   if (!foe && u.ultBonus > 0) st.push(['x2', `Ult+${u.ultBonus}`, `Blood Scent: his next Ult deals +${u.ultBonus}`]);
   if (!foe && state.lastRites && !u.dead) st.push(['aegis', 'Rites', 'Last Rites: nobody on your side can drop below 1 HP this turn']);

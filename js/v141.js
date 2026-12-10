@@ -375,7 +375,7 @@ function sideHelp141(sd) {
   if (sd.lastRites) return `Heal someone ${v} + Regen ${sd.regen}. This turn, nobody on your side can drop below 1 HP.`;
   if (sd.face === 'knife') return `Targeted (the knife): ${v} to any enemy, any row.`;
   if (sd.haste) return `Tap an ally with an unused attack: +${v}, and their die fires twice (Haste).`;
-  if (sd.riposte) return `Tap twice: he dodges, and anyone who tries to hit him takes ${sd.riposte}.`;
+  if (sd.riposte) return `Tap twice: dodge (attacks on this unit are cancelled), and every enemy attacking it takes ${sd.riposte} right away.`;
   if (sd.label === 'Necromancy' && sd.count > 1) return 'Tap twice: two things rise from the grave and join the party. They fall if Edgar falls.';
   if (sd.face === 'drain') return `Targeted, Lifesteal: ${v} to any enemy, and he heals what it dealt.`;
   if (sd.kraken) return `Pick a column: the Kraken slams it and the next one, ${v} to each, Dampen and Freeze.`;
