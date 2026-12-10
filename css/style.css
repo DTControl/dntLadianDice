@@ -4294,3 +4294,26 @@ body.fight-scroll.look-field.fight-on.roll-room .tray-box { min-height: max(300p
 body.fight-scroll.look-field.fight-on .board > .controls { position: fixed; left: max(0px, calc(50vw - 240px)); bottom: 0; transform: none; width: min(480px, 100vw); box-sizing: border-box; z-index: 30;
   padding: 8px max(10px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)); background: linear-gradient(#0000, #05060be6 30%); }
 body.fight-scroll.look-field.fight-on .fc-corner { position: fixed; top: 2px; right: max(2px, calc(50vw - 238px)); }
+/* ===== v147 (user): the fight page = foe cards / (their roll box) / enemies / us / our roll box / our cards. Not in the Arena. ===== */
+.mc-row { display: none; }
+body.fs2.look-field.fight-on .mc-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 4px 2px; position: relative; z-index: 2; }
+body.fs2.look-field.fight-on #foeCards { grid-area: fcards; margin-top: 40px; }
+body.fs2.look-field.fight-on #ourCards { grid-area: ocards; }
+body.fs2.look-field.fight-on .board, body.fs2.look-field.fight-on.tray-low .board {
+  grid-template-areas: "fcards" "mon" "party" "tray" "ocards" !important; grid-template-rows: auto !important; grid-auto-rows: auto; padding-bottom: 84px; }
+body.fs2.look-field.fight-on.tray-mid .board { grid-template-areas: "fcards" "tray" "mon" "party" "ocards" !important; }
+body.fs2.look-field.fight-on .tray-box, body.fs2.look-field.fight-on.roll-room .tray-box { height: var(--tray-h, 220px) !important; min-height: 0 !important; padding-bottom: 0 !important; margin: 4px 0 !important;
+  border: 2px solid #c9902e !important; border-radius: 6px !important; background: linear-gradient(#0d1018b3, #070910cc) !important; box-shadow: inset 0 0 0 2px #000, 0 6px 18px #000a !important; box-sizing: border-box;
+  transition: height .4s cubic-bezier(.25, .9, .3, 1); }
+body.fs2 .side-hero, body.fs2 .tray-lineup .lineup-cards { display: none !important; }
+.mc-row .td-panel { padding: 3px; gap: 3px; background: #0b0d15e6; border-width: 2px; }
+.mc-row .td-head { gap: 3px; padding-bottom: 2px; }
+.mc-row .td-head b { font-size: 12px; }
+.mc-row .td-lvl { width: 14px; height: 14px; font-size: 10px; border-width: 1px; }
+.mc-row .td-pic { width: 24px; height: 24px; border-width: 1px; }
+.mc-row .td-net { gap: 1px; }
+.mc-row .td-foot { font-size: 10px; gap: 2px; }
+.mc-row .td-item { width: 17px; height: 17px; } .mc-row .td-item img { width: 13px; height: 13px; }
+.mc-row .td-panel.is-dead { opacity: .4; filter: grayscale(1); }
+.mc-pas { display: inline-grid; place-items: center; width: 17px; height: 17px; border: 1px solid #19d9ff; color: #5ff4ff; font: 700 10px/1 var(--font-display); font-style: normal; cursor: pointer; }
+.mc-row.is-foe .td-panel { --pc: #8a2a22; }
