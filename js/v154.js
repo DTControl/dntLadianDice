@@ -22,3 +22,22 @@ afterWin = function () { // eslint-disable-line no-global-assign
   }
   return _afterWin154.apply(this, arguments);
 };
+
+// v154b (user): Team Zaza and the mid boss drop at normal rates (no more Rare/Super Rare-only picks). The Typhoon's
+// Super Rare pick stays. Clyde's library is rarer: 1 in 10 per wheel (was 1 in 7).
+ENCOUNTER.clyde = 1 / 10;
+const _afterWin154b = afterWin;
+afterWin = function () { // eslint-disable-line no-global-assign
+  if (!state.testMode && state.zazaRevenge) {
+    state.zazaRevenge = false; state.zazaAt = null;
+    log('Team Zaza is beaten. They drop their purse and their gear.');
+    return offerReward();
+  }
+  return _afterWin154b.apply(this, arguments);
+};
+const _offerReward154 = offerReward;
+offerReward = function () { // eslint-disable-line no-global-assign
+  if (state.fightKind !== 'mid') return _offerReward154.apply(this, arguments);
+  state.fightKind = 'fight'; state.midAsFight154 = true; // the plain draw: no Rare-only filter
+  try { return _offerReward154.apply(this, arguments); } finally { state.fightKind = 'mid'; state.midAsFight154 = false; }
+};
