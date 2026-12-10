@@ -71,3 +71,14 @@ hitMonster = function (mid) { // eslint-disable-line no-global-assign
   }
   return out;
 };
+
+// ---------- 3. Light gear on a Heavy side (user: "Balasar's middle has become light and targeted but the image is still the same") ----------
+// A Colossus (heavy) side that gear makes Light stops being a Colossus: it is a light Targeted attack, drawn as the knife.
+const _applyKw153 = applyKw;
+applyKw = function (sd, kw) { // eslint-disable-line no-global-assign
+  const out = _applyKw153.apply(this, arguments);
+  if (kw === 'light' && out && out.action === 'Colossus' && !out.smite) {
+    return { ...out, action: 'Damage', heavy: false, light: true, face: 'knife', tags: (out.tags || []).filter(t => t !== 'heavy'), label: out.label && /heavy|colossus/i.test(out.label) ? null : out.label };
+  }
+  return out;
+};
