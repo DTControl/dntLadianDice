@@ -11,7 +11,7 @@ exec(open(os.path.join(HERE, 'stamp.py')).read().split('for name, (full, face')[
 CARDS = {
   'Infinite': ('art/monsters/full/infinite.jpg', 'art/monsters/infinite.jpg', .5, .36, .2),
   'Catastrophe': ('art/monsters/full/catastrophe.jpg', 'art/monsters/catastrophe.jpg', .24, .44, .17),
-  'Penumbra': ('art/monsters/full/penumbra.jpg', 'art/monsters/penumbra.jpg', .53, .2, .1),
+  'Penumbra': ('art/monsters/full/penumbra.jpg', 'art/monsters/penumbra.jpg', .52, .13, .1),
   'Geopolitical': ('art/monsters/full/geopolitical.jpg', 'art/monsters/geopolitical.jpg', .35, .39, .13),
   'Stratosphere': ('art/monsters/full/stratosphere.jpg', 'art/monsters/stratosphere.jpg', .51, .31, .13),
   'Armored Stentor': ('art/monsters/full/armored_stentor.jpg', 'art/monsters/armored_stentor.jpg', .51, .27, .12),
@@ -22,7 +22,7 @@ CARDS = {
   'Mercurius Aurelius': ('art/heroes/mercuriusaurelius/art.jpg', 'art/heroes/mercuriusaurelius/face.jpg', .36, .27, .09),
   'Rika Thatcher': ('art/heroes/rikathatcher/art.jpg', 'art/heroes/rikathatcher/face.jpg', .59, .15, .09),
   'Spikestorm': ('art/heroes/acepikestorm/art.jpg', None, 0, 0, 0),
-  'Thermodynamics': ('art/heroes/thermodynamics/art.jpg', 'art/heroes/thermodynamics/face.jpg', .52, .15, .1),
+  'Thermodynamics': ('art/heroes/thermodynamics/art.jpg', 'art/heroes/thermodynamics/face.jpg', .5, .15, .1),
 }
 for name, (full, face, fx, fy, r) in CARDS.items():
     src = Image.open(os.path.join(SRC, name + '.png')).convert('RGB')
@@ -44,7 +44,7 @@ print('v144 art', 'tagged' if TAG else 'untagged')
 def trio():
     W, H = 720, 1280
     out = Image.new('RGB', (W, H), (6, 7, 13))
-    parts = [('Catastrophe', .24), ('Infinite', .5), ('Penumbra', .53)]
+    parts = [('Catastrophe', .24), ('Infinite', .5), ('Penumbra', .52)]
     for i, (n, fx) in enumerate(parts):
         src = Image.open(os.path.join(SRC, n + '.png')).convert('RGB').resize((720, 1280), Image.LANCZOS)
         cx = int(720 * fx); x0 = max(0, min(720 - 300, cx - 150))

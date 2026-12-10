@@ -1186,7 +1186,7 @@ const KW = {
   T: { name: 'Targeted', tip: 'An attack type like Melee and Ranged: total freedom. Picks any unit, front or back, no cover needed. Only Untargetable stops it. Light targeted = the knife.' },
   S: { name: 'Self', tip: 'Only works on the user. A symbol inside a circle always means self.' },
 };
-const statusKw = tags => (tags || []).map(t => ({ fire: 'F', water: 'W', curse: 'C', lifesteal: 'V', direct: 'D', slice: 'B', toxic: 'P' })[t]).filter(Boolean); // v144: Slice = B (Bleeding)
+const statusKw = tags => (tags || []).map(t => ({ fire: 'F', water: 'W', curse: 'C', lifesteal: 'V', direct: 'D', slice: 'B', toxic: 'P', wind: 'G' })[t]).filter(Boolean); // v144: Slice = B (Bleeding)
 const kwChips = (list, small) => (list || []).map(k => `<b class="kw kw-${k}${small ? ' is-sm' : ''}" title="${KW[k].name}: ${escA(KW[k].tip)}"${small ? '' : ` data-action="rules" data-id="${k}" role="button"`}>${k}</b>`).join('');
 const kwName = k => `<b class="kw kw-${k}">${k}</b><b class="kw-name kw-t-${k}">${KW[k].name}</b>`;
 
@@ -1323,7 +1323,7 @@ function foeKw(sd) {
   if (sd.action === 'Poison' || sd.action === 'Gas') out.push('P');
   if (fa.self) out.push('S');
   if (fa.any) out.push('T');
-  return out.concat(statusKw([fa.element && fa.element.toLowerCase(), fa.curse && 'curse', fa.lifesteal && 'lifesteal', fa.direct && 'direct', fa.bleed && 'slice', fa.stun && 'stun', fa.tox && 'toxic'].filter(Boolean)));
+  return out.concat(statusKw([fa.element && fa.element.toLowerCase(), fa.curse && 'curse', fa.lifesteal && 'lifesteal', fa.direct && 'direct', fa.bleed && 'slice', fa.stun && 'stun', fa.tox && 'toxic', fa.wind && 'wind'].filter(Boolean)));
 }
 function heroKw(sd) {
   if (!sd) return [];
@@ -1930,7 +1930,7 @@ function outOfReach(h) {
 }
 // The monsters a hero's single attack may pick: Melee the front of each column, Ranged anyone; Heavy the most HP of those.
 // Hide (Luke): a monster showing Hide can't be picked by your heroes this turn.
-const foeHiding = m => !!(m && m.hp > 0 && m.intent && m.intent.roll && m.intent.roll.action === 'Hide' && !m.stunned && !m.confused);
+const foeHiding = m => !!(m && m.hp > 0 && ((m.intent && m.intent.roll && m.intent.roll.action === 'Hide' && !m.stunned && !m.confused) || (typeof foeVeiled === 'function' && foeVeiled(m)))); // v145: Yota Nua's passive
 function heroTargets(h) {
   let pool = (isRanged(h.roll) || arenaVs() || sideTags(h.roll).includes('targeted') ? livingMonsters() : livingMonsters().filter(foeIsFront)).filter(m => !foeHiding(m));
   if ((h.roll.heavy || h.roll.action === 'Colossus') && !h.roll.light) { const top = Math.max(...pool.map(m => m.hp)); pool = pool.filter(m => m.hp === top); }
@@ -3613,7 +3613,7 @@ function monsterHtml(m) {
     <button style="--nc:${MONSTER_COLORS[m.type] || '#ffb0a0'};${stoneOff(m.id)}" class="monster ${dead ? '' : slabCls(m, true)} ${dead ? 'is-dead' : ''} ${!dead && m.intent && m.intent.done && state.phase !== 'enemy' ? 'is-used' : ''} ${canHit ? 'is-target ' + (arenaVs() && colAttack(sel) ? 'is-aura-all' : 'is-aura-one') : !dead && state.phase === 'assign' && !state.rolling && sel && colAttack(sel) && !arenaVs() && !state.moving ? 'is-in-lane' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="${canHit ? 'hit' : 'foeCard'}" data-id="${m.id}" ${canHit || (!state.rolling && foeViewDef(m.name)) ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
-      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${passiveOf(m) === 'thornGrow' ? `<i class="tk-passive" title="Passive: +1 Thorns every turn (now ${m.thorns || 0})">P</i>` : ''}${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
+      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${passiveOf(m) === 'thornGrow' ? `<i class="tk-passive" title="Passive: +1 Thorns every turn (now ${m.thorns || 0})">P</i>` : passiveOf(m) === 'tideVeil' ? `<i class="tk-passive is-tide" title="Passive: untargetable on turns 1, 4, 7...">P</i>` : ''}${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
       ${(() => { const msh = dead ? 0 : m.shield || 0, bSh = Math.min(msh, m.burn || 0), pSh = Math.min(msh - bSh, zoneAt(m) + (m.tox || 0)); return hearts(m.hp, m.maxHp, { board: true, shield: msh, shieldThreat: bSh, shieldTox: pSh, burn: dead ? 0 : Math.min(m.hp, (m.burn || 0) - bSh), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0) + bSh), zoneAt(m) + (m.tox || 0) - pSh), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 }); })()}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
       ${foeHiding(m) && !dead && state.phase !== 'formation' ? '<div class="tk-tag is-hide">Hidden</div>' : m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
@@ -5574,6 +5574,8 @@ $app.addEventListener('click', e => {
     case 'evsNext': return evsNext();
     case 'evsYes': return evsYes();
     case 'jcSel': return jcSel(id);
+    case 'jcRevive': return jcRevive(id); // v145 Apple Door
+    case 'colGroup': state.colGroup = id || null; return render(); // v145: the fused Units drawer
     case 'jcDeal': return jcDeal();
     case 'jcBack': return jcBack();
     case 'jcSkip': return jcSkip();
