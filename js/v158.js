@@ -161,7 +161,6 @@ function inv15Intro(then) {
     <div class="i15-desk"><img class="i15-rika" src="${art('art/heroes/rikathatcher/art.jpg')}" alt=""><i class="i15-papers"></i>
       <img class="i15-girl" src="${art('art/sge/blue_08.png')}" alt=""><p class="i15-whisper">Commander... ships. Hundreds of them.</p><b class="i15-gasp">!</b></div>
     <div class="i15-cap"></div>
-    <div class="i15-title"><small>Act 1.5</small><b>Aquitar Invasion</b></div>
     <button class="sn-skip i15-skip">Skip ▸▸</button>`;
   document.body.appendChild(el);
   const cap = t => { const c = el.querySelector('.i15-cap'); c.textContent = t; c.classList.remove('is-on'); void c.offsetWidth; c.classList.add('is-on'); };
@@ -174,8 +173,7 @@ function inv15Intro(then) {
   at(5600, () => { el.classList.add('s-desk'); cap('SGE Palace · Commander Rika Thatcher'); });
   at(7400, () => { el.classList.add('s-whisper'); Sfx.typeBlip && Sfx.typeBlip(); });
   at(9400, () => { el.classList.add('s-gasp'); Sfx.shock && Sfx.shock(); });
-  at(11000, () => { el.classList.add('s-title'); Sfx.reveal && Sfx.reveal(true); });
-  at(14200, end);
+  at(11600, end); // v159: the title is on the poster roll now, so the intro ends on her gasp
 }
 TYPHON.inv15 = TYPHON.aquitar;
 TYPHON.place.inv15 = ['SGE Palace', 'Act 1.5 · Aquitar Invasion'];

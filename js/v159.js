@@ -1,0 +1,108 @@
+// v159 (user, Dec 11): act title cards are posters.
+// - The act roll after Act 1 is no longer the event-style wheel: it is a full-screen vertical roll of the acts' posters.
+//   Where it lands, that act's title slams onto the top of its poster, then the act starts.
+// - Act 1's title card (after its comic) is its poster too: The Battle for Tops.
+// - Rika Thatcher has a new portrait (art only, tools/ladian16/v159.py).
+// One component draws a poster + title (posterEl / posterSlam); the roll and Cine's act title both use it.
+
+const ACT_POSTERS = {
+  1: { img: 'art/posters/act1_tops.jpg', kicker: 'Act I', lines: ['The Battle for', 'Tops'], theme: 'tops', foot: 'LadTown · 539 Human Era' },
+  inv15: { img: 'art/posters/act15_aquitar.jpg', kicker: 'Act 1.5', lines: ['Aquitar', 'Invasion'], theme: 'aquitar', foot: 'The beaches of LadTown' },
+};
+
+// A poster with its title (hidden until posterSlam).
+function posterEl(key) {
+  const p = ACT_POSTERS[key], d = document.createElement('div');
+  d.className = `pt is-${p.theme}`;
+  d.innerHTML = `<img class="pt-img" src="${art(p.img)}" alt="">
+    <i class="pt-scrim"></i>
+    <div class="pt-title"><span class="pt-kick">${p.kicker}</span>${p.lines.map((l, i) => `<b class="pt-l pt-l${i + 1}"><span class="pt-ink">${l}</span><span class="pt-fill">${l}</span></b>`).join('')}</div>
+    <div class="pt-foot">${p.foot}</div><i class="pt-flash"></i>`;
+  return d;
+}
+// The title lands: white flash, the kicker plate slides in, each line slams down with a shake, a shine runs over it.
+function posterSlam(d, opts = {}) {
+  const q = s => d.querySelector(s), E = 'cubic-bezier(.2,.9,.3,1)', go = (e, f, o) => e && e.animate(f, { fill: 'both', easing: E, ...o });
+  d.classList.add('is-on');
+  if (!opts.noFlash) go(q('.pt-flash'), [{ opacity: .95 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' });
+  go(q('.pt-img'), [{ transform: 'scale(1.07)' }, { transform: 'scale(1)' }], { duration: 900 });
+  go(q('.pt-scrim'), [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 120 });
+  go(q('.pt-kick'), [{ opacity: 0, transform: 'translateX(-140%) skewX(-14deg)' }, { opacity: 1, transform: 'translateX(0) skewX(-14deg)' }], { duration: 340, delay: 240 });
+  const lines = [...d.querySelectorAll('.pt-l')];
+  lines.forEach((l, i) => {
+    const t = 440 + i * 300;
+    go(l, [{ opacity: 0, transform: 'scale(2.6)', filter: 'blur(3px)' }, { opacity: 1, transform: 'scale(.93)', filter: 'blur(0)', offset: .7 }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }], { duration: 420, delay: t });
+    setTimeout(() => {
+      if (!d.isConnected) return;
+      Sfx.shock && Sfx.shock();
+      d.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-5px,4px)' }, { transform: 'translate(5px,-3px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'translate(0,0)' }], { duration: 260, easing: 'ease-out' });
+    }, t + 290);
+    go(l, [{ filter: 'brightness(1)' }, { filter: 'brightness(1.8)' }, { filter: 'brightness(1)' }], { duration: 520, delay: 1300 + i * 120, fill: 'none', easing: 'ease-in-out' });
+  });
+  go(q('.pt-foot'), [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 600, delay: 1100 });
+}
+posterEl.has = key => !!ACT_POSTERS[key];
+
+// ---------- the act roll ----------
+// Full-screen (inside the phone column), the posters run upward like a slot reel and land on the chosen act.
+// Locked 1.5 acts are sealed "?" posters. Tap during the roll to land at once; tap after the title (or wait) to start.
+actWheel15 = function (then) { // eslint-disable-line no-global-assign
+  if (INSTANT) return then('inv15');
+  document.querySelectorAll('.ex-wheel, .pr').forEach(e => e.remove());
+  const el = document.createElement('div'); el.className = 'pr';
+  const order = ['inv15', 'lock1', 'lock2', 'inv15', 'lock3', 'lock1', 'lock2', 'lock3'];
+  const reps = 4, strip = []; for (let r = 0; r < reps; r++) strip.push(...order);
+  const land = strip.length - order.length; // the last 'inv15' with a full poster above it
+  el.innerHTML = `<div class="pr-strip">${strip.map((k, i) => ACT_POSTERS[k] ? `<div class="pr-card" data-i="${i}" data-k="${k}"></div>`
+    : `<div class="pr-card is-lock" data-i="${i}"><b class="pr-q">?</b><small>A sealed 1.5 act</small></div>`).join('')}</div>
+    <i class="pr-streak"></i>
+    <div class="pr-head"><small>Act 1 complete</small><b>Rolling the next act</b></div>
+    <i class="pr-mark is-t"></i><i class="pr-mark is-b"></i>
+    <p class="pr-tap">Tap to begin</p>`;
+  document.body.appendChild(el);
+  el.querySelectorAll('.pr-card[data-k]').forEach(c => c.appendChild(posterEl(c.dataset.k)));
+  const sEl = el.querySelector('.pr-strip'), H = el.clientHeight;
+  el.style.setProperty('--h', H + 'px');
+  const to = -land * H, over = to - H * .05;
+  let phase = 'roll', T = [];
+  const anim = sEl.animate([
+    { transform: 'translate3d(0,0,0)' },
+    { transform: `translate3d(0,${over}px,0)`, offset: .9 },
+    { transform: `translate3d(0,${to}px,0)` },
+  ], { duration: 4200, delay: 500, easing: 'cubic-bezier(.3,.05,.2,1)', fill: 'both' });
+  el.querySelector('.pr-streak').animate([{ opacity: 0 }, { opacity: .9, offset: .25 }, { opacity: .9, offset: .55 }, { opacity: 0 }], { duration: 3900, delay: 500, fill: 'both' });
+  const leave = () => {
+    if (phase === 'out') return; phase = 'out'; T.forEach(clearTimeout);
+    el.classList.add('is-out'); then('inv15'); setTimeout(() => el.remove(), 700);
+  };
+  const landed = () => {
+    if (phase !== 'roll') return; phase = 'title';
+    anim.cancel(); sEl.style.transform = `translate3d(0,${to}px,0)`;
+    el.classList.add('is-landed');
+    const card = sEl.querySelector(`[data-i="${land}"] .pt`);
+    Sfx.reveal ? Sfx.reveal(true) : Sfx.select && Sfx.select();
+    posterSlam(card);
+    T.push(setTimeout(() => el.classList.add('is-ready'), 2000));
+    T.push(setTimeout(leave, 6500));
+  };
+  anim.finished.then(landed, () => {});
+  el.addEventListener('click', () => { if (phase === 'roll') landed(); else if (el.classList.contains('is-ready')) leave(); });
+  Sfx.whoosh && Sfx.whoosh();
+};
+
+// ---------- Test Lab: the roll and Act 1's title card on their own ----------
+if (typeof LAB_EVENTS !== 'undefined') {
+  const g = LAB_EVENTS.find(x => x[0] === 'Act 1.5');
+  if (g) g[1].splice(1, 0,
+    ['roll15', 'Act roll (posters)', 'The poster roll lands on Aquitar Invasion, then its intro', 'art/posters/act15_aquitar.jpg', ['poster', 'roll']],
+    ['title1', 'Act 1 title card', 'The Battle for Tops poster + title', 'art/posters/act1_tops.jpg', ['poster', 'act1']]);
+  labRun = (base => function (id) { // eslint-disable-line no-global-assign
+    const ev = labFind(id); if (!ev || ev[4][0] !== 'poster') return base.apply(this, arguments);
+    const how = ev[4], se = storyEnter;
+    ev[4] = ['step', 8]; storyEnter = () => {}; // eslint-disable-line no-global-assign
+    try { base.call(this, id); } finally { storyEnter = se; ev[4] = how; } // eslint-disable-line no-global-assign
+    state.inv15 = null; state.inv15Done = false;
+    if (how[1] === 'roll') return actWheel15(() => startInv15());
+    return Cine.title(1, () => render());
+  })(labRun);
+}

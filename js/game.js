@@ -98,7 +98,7 @@ const FACE_FOCUS = {
   'art/zaza/vod_blod_full.jpg': [.45, .17], 'art/zaza/vestia_full.jpg': [.4, .2], 'art/zaza/bianca_full.jpg': [.45, .22],
   'art/monsters/full/geopolitical.jpg': [.35, .39], 'art/monsters/full/stratosphere.jpg': [.51, .31], // v144: new Ladian16 cards
   'art/monsters/full/infinite.jpg': [.5, .36], 'art/monsters/full/catastrophe.jpg': [.24, .44], 'art/monsters/full/penumbra.jpg': [.53, .2], 'art/monsters/full/tops.jpg': [.46, .18],
-  regicide: [.51, .18], lancerionjackhaid: [.74, .35], mercuriusaurelius: [.36, .27], rikathatcher: [.59, .15], thermodynamics: [.52, .15], acepikestorm: [.5, .3], 'art/monsters/full/stentor_l2.jpg': [.5, .25], 'art/arena/rogart_full.jpg': [.45, .36], 'art/arena/riegar_full.jpg': [.49, .36], 'art/arena/ricardo_eduardo_full.jpg': [.53, .31], 'art/arena/transmogar_full.jpg': [.48, .37],
+  regicide: [.51, .18], lancerionjackhaid: [.74, .35], mercuriusaurelius: [.36, .27], rikathatcher: [.57, .2], thermodynamics: [.52, .15], acepikestorm: [.5, .3], 'art/monsters/full/stentor_l2.jpg': [.5, .25], 'art/arena/rogart_full.jpg': [.45, .36], 'art/arena/riegar_full.jpg': [.49, .36], 'art/arena/ricardo_eduardo_full.jpg': [.53, .31], 'art/arena/transmogar_full.jpg': [.48, .37],
   // Ladian 16 Codex cards (user, Dec 9): L1 by key, L2/L3 by path. The pre-Ladian 16 cards keep their old focus under pre_*.
   akuma: [0.55, 0.09], 'art/heroes/akuma/art_l2.jpg': [0.45, 0.12], 'art/heroes/akuma/art_l3.jpg': [0.5, 0.33],
   balasar: [0.45, 0.2], 'art/heroes/balasar/art_l2.jpg': [0.5, 0.15], 'art/heroes/balasar/art_l3.jpg': [0.55, 0.25],

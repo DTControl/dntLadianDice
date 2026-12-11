@@ -4537,3 +4537,57 @@ body.i15-q.fs2.fight-on #i15Queue { scroll-snap-align: start; }
 .i15-hud { left: calc(var(--coll) + 8px); }
 .i15-coco { left: var(--coll); max-width: calc(var(--colw) - 12px); }
 .i15, .ex-wheel.is-act15, .lv-pick { box-shadow: 0 0 0 100vmax #000; }
+
+/* ---------- v159: poster title cards + the act roll ---------- */
+.pt { position: absolute; inset: 0; overflow: hidden; background: #000; isolation: isolate; container-type: size; }
+.pt-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.pt-scrim { position: absolute; left: 0; right: 0; top: 0; height: 40%; opacity: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(4,2,12,.82) 0%, rgba(4,2,12,.55) 45%, rgba(4,2,12,0) 100%); }
+.pt-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 5; }
+.pt-title { position: absolute; left: 4%; right: 4%; top: calc(4.5% + env(safe-area-inset-top)); z-index: 3; text-align: center; transform: rotate(-4deg); pointer-events: none; }
+.pt-kick, .pt-l, .pt-foot { opacity: 0; }
+.pt-kick { display: inline-block; margin-bottom: 6px; padding: 5px 16px 3px; font: 400 clamp(16px, 4.6cqw, 24px)/1 'Bangers', sans-serif; letter-spacing: .22em; text-transform: uppercase;
+  color: #fff; background: #c81e2c; border: 2px solid #000; box-shadow: 4px 4px 0 #000; transform: skewX(-14deg); }
+.pt-l { position: relative; display: block; font: 400 clamp(58px, 17cqw, 112px)/.84 'Bangers', 'Pixelify Sans', sans-serif; letter-spacing: .03em; text-transform: uppercase; padding: 0 .06em; }
+.pt-ink, .pt-fill { display: block; padding: 0 .06em; }
+.pt-ink { position: absolute; left: 0; right: 0; top: 0; color: var(--pt-ink); -webkit-text-stroke: .16em var(--pt-ink); paint-order: stroke fill;
+  text-shadow: .07em .07em 0 #000, 0 0 .35em var(--pt-glow); }
+.pt-fill { position: relative; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; background-image: var(--pt-grad); }
+.pt-foot { position: absolute; left: 0; right: 0; bottom: calc(5% + env(safe-area-inset-bottom)); z-index: 3; text-align: center;
+  font: 600 clamp(11px, 3cqw, 15px)/1 'Pixelify Sans', monospace; letter-spacing: .28em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #000, 0 0 10px #000; }
+/* Act 1.5: a fire word over a sea word, navy ink (the poster's sunset, burning ships and surf) */
+.pt.is-aquitar { --pt-ink: #0d0b2e; --pt-glow: rgba(255,120,40,.85); }
+.pt.is-aquitar .pt-l1 { --pt-grad: linear-gradient(180deg, #fffbe6 8%, #ffd54a 40%, #ff8a1e 64%, #d42a1c 92%); }
+.pt.is-aquitar .pt-l2 { margin-top: .02em; font-size: clamp(50px, 14.5cqw, 96px); --pt-grad: linear-gradient(180deg, #f2fdff 8%, #8fe2ff 38%, #2f8fe8 68%, #1a3fa8 94%); }
+.pt.is-aquitar .pt-l2 .pt-ink { text-shadow: .07em .07em 0 #000, 0 0 .35em rgba(80,190,255,.8); }
+/* Act 1: a small gold line over a huge TOPS in gold to magenta, purple ink (Infinite's dark and the staff's glow) */
+.pt.is-tops { --pt-ink: #1c0626; --pt-glow: rgba(200,90,255,.85); }
+.pt.is-tops .pt-kick { background: #5a1a86; color: #ffe08a; }
+.pt.is-tops .pt-l1 { font-size: clamp(34px, 10cqw, 64px); --pt-grad: linear-gradient(180deg, #fff8dc 10%, #ffd86a 55%, #d8962a 95%); }
+.pt.is-tops .pt-l2 { font-size: clamp(96px, 30cqw, 190px); line-height: .8; --pt-grad: linear-gradient(180deg, #fff6c8 6%, #ffd04a 36%, #ff9a2e 60%, #d23a8c 92%); }
+.pt.is-tops .pt-img { object-position: 50% 60%; }
+/* In Cine (Act 1's title after the comic): the poster in the phone column */
+.cine .pt-box { position: absolute; top: 0; bottom: 0; left: var(--coll); width: var(--colw); z-index: 14; box-shadow: 0 0 0 100vmax #000; }
+/* The roll */
+.pr { position: fixed; top: 0; bottom: 0; left: var(--coll); width: var(--colw); z-index: 88; overflow: hidden; background: #000; box-shadow: 0 0 0 100vmax #000;
+  cursor: pointer; animation: ex-fade .45s ease-out both; transition: opacity .6s ease; }
+.pr.is-out { opacity: 0; pointer-events: none; }
+.pr-strip { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+.pr-card { position: relative; height: var(--h, 100vh); border-bottom: 6px solid #000; box-sizing: border-box; overflow: hidden; }
+.pr-card.is-lock { display: grid; place-content: center; justify-items: center; gap: 14px;
+  background: radial-gradient(ellipse at 50% 45%, #2a1446 0%, #0c0618 62%, #050309 100%); }
+.pr-card.is-lock::before { content: ''; position: absolute; inset: 18px; border: 3px solid #3a2560; border-radius: 6px; box-shadow: inset 0 0 0 2px #120a22; }
+.pr-q { font: 400 clamp(150px, 46vw, 260px)/1 'Bangers', sans-serif; color: #2a1846; -webkit-text-stroke: 4px #6a46a8; text-shadow: 0 0 40px rgba(140,90,255,.35); }
+.pr-card.is-lock small { font: 600 13px/1 'Pixelify Sans', monospace; letter-spacing: .3em; text-transform: uppercase; color: #7d68a8; }
+.pr-streak { position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,0) 0 22px, rgba(255,255,255,.07) 22px 24px), linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0) 22%, rgba(0,0,0,0) 78%, rgba(0,0,0,.55)); }
+.pr-head { position: absolute; left: 0; right: 0; top: calc(16px + env(safe-area-inset-top)); z-index: 4; text-align: center; transition: opacity .3s ease, transform .3s ease; pointer-events: none; }
+.pr-head small { display: block; font: 600 12px/1.2 'Pixelify Sans', monospace; letter-spacing: .3em; text-transform: uppercase; color: #c9b98f; text-shadow: 0 2px 0 #000; }
+.pr-head b { display: inline-block; margin-top: 6px; padding: 6px 14px; font: 400 30px/1 'Bangers', sans-serif; letter-spacing: .06em; color: #ffd36a; background: rgba(5,4,12,.82); border: 2px solid #ffd36a; box-shadow: 3px 3px 0 #000; }
+.pr-mark { position: absolute; left: 0; right: 0; height: 4px; z-index: 4; background: #ffd36a; box-shadow: 0 0 12px #ffb52e, 0 2px 0 #000; transition: opacity .3s ease; }
+.pr-mark.is-t { top: 0; } .pr-mark.is-b { bottom: 0; }
+.pr.is-landed .pr-head, .pr.is-landed .pr-mark { opacity: 0; transform: translateY(-10px); }
+.pr-tap { position: absolute; left: 0; right: 0; bottom: calc(10% + env(safe-area-inset-bottom)); z-index: 4; margin: 0; text-align: center; opacity: 0; pointer-events: none;
+  font: 600 14px/1 'Pixelify Sans', monospace; letter-spacing: .3em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #000, 0 0 8px #000; }
+.pr.is-ready .pr-tap { animation: pr-blink 1.4s ease-in-out infinite; }
+@keyframes pr-blink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
