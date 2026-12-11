@@ -4503,9 +4503,9 @@ body.look-field.bg-board.board-beach[data-screen="battle"] #app { background:
 .i15-qc img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.75) brightness(.8); }
 .i15-qc b { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 3px; background: #000b; font: 600 10px/1.1 'Pixelify Sans', monospace; color: #fff; text-align: center; }
 .i15-coco { position: fixed; z-index: 45; left: 0; top: calc(env(safe-area-inset-top, 0px) + 82px); display: flex; align-items: flex-end; gap: 8px; max-width: min(92vw, 520px); pointer-events: none;
-  transform: translateX(-105%); transition: transform .55s cubic-bezier(.2,.9,.3,1.1); }
-.i15-coco.is-on { transform: none; }
-.i15-coco.is-out { transform: translateX(-105%); transition-timing-function: ease-in; }
+  opacity: 0; transform: translateX(-28px); transition: transform .55s cubic-bezier(.2,.9,.3,1.1), opacity .35s ease; }
+.i15-coco.is-on { opacity: 1; transform: none; }
+.i15-coco.is-out { opacity: 0; transform: translateX(-28px); transition-timing-function: ease-in; }
 .i15-plat { position: relative; flex: 0 0 auto; width: 104px; }
 .i15-plat img { display: block; width: 104px; height: 150px; object-fit: cover; object-position: 50% 12%; border: 3px solid #000; border-left: 0; border-radius: 0 8px 0 0; }
 .i15-ledge { position: absolute; left: 0; right: -18px; bottom: -14px; height: 16px; background: linear-gradient(#9a8a6a, #5a4a32); border: 3px solid #000; border-left: 0; border-radius: 0 6px 6px 0; }
@@ -4529,3 +4529,11 @@ body.i15-q.fs2.look-field.fight-on .board, body.i15-q.fs2.look-field.fight-on.tr
   grid-template-areas: "i15q" "fcards" "fbox" "mon" "party" "obox" "ocards" !important; }
 body.i15-q .i15-queue { grid-area: i15q; padding-top: 44px; }
 body.i15-q.fs2.fight-on #i15Queue { scroll-snap-align: start; }
+/* v158d (user): the Act 1.5 overlays stay inside the game's phone column on a PC, never out in the side margins */
+:root { --colw: min(100vw, 480px); }
+@media (min-width: 560px) { :root { --colw: min(100vw, 640px); } }
+:root { --coll: max(0px, calc((100vw - var(--colw)) / 2)); }
+.i15, .lv-pick, .ex-wheel.is-act15 { left: var(--coll); right: auto; width: var(--colw); }
+.i15-hud { left: calc(var(--coll) + 8px); }
+.i15-coco { left: var(--coll); max-width: calc(var(--colw) - 12px); }
+.i15, .ex-wheel.is-act15, .lv-pick { box-shadow: 0 0 0 100vmax #000; }
