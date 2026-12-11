@@ -4383,8 +4383,7 @@ body.fs2.fight-on #foeCards { scroll-snap-align: start; scroll-margin-top: 40px;
 .jc-itemcard.is-sel .jc-ico { background: radial-gradient(circle, color-mix(in srgb, var(--rar) 55%, #fff3c4) 0, #0d040a00 72%); }
 /* v152: the beach board's sand shows through, not the street's grey, while the art loads */
 body.look-field.bg-board.board-beach[data-screen="battle"] #app { background-color: #d89a52; }
-/* v152: the ocean and the buildings show whole (the street's houses hide half off-screen) */
-body.look-field.bg-board.board-beach { --sw: clamp(44px, 15vw, 150px); --hw: var(--sw); }
+/* v158b (user): the beach board is laid out exactly like the street board (same side widths) */
 
 /* v156: the Test Lab */
 .lab-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; position: sticky; top: 0; z-index: 5; background: var(--bg, #120c08); padding: 4px 0; }
@@ -4480,7 +4479,7 @@ body.look-field.bg-board.board-beach { --sw: clamp(44px, 15vw, 150px); --hw: var
 .i15.s-title .i15-title b { animation: rt-name .9s ease-out .15s both; }
 .i15-skip { z-index: 4; }
 
-.i15-hud { position: fixed; z-index: 40; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 8px; padding: 4px 10px; border: 2px solid #000; border-radius: 999px;
+.i15-hud { position: fixed; z-index: 40; top: calc(env(safe-area-inset-top, 0px) + 50px); left: 8px; padding: 4px 10px; border: 2px solid #000; border-radius: 999px;
   background: #0b1a2ce6; box-shadow: 0 0 0 2px #4ab0d8; font: 600 12px/1.2 'Pixelify Sans', monospace; color: #dff4ff; white-space: nowrap; pointer-events: none; }
 .i15-hud b { color: #ffd36a; margin-right: 4px; }
 .i15-hud em { font-style: normal; color: #fff; }
@@ -4495,7 +4494,7 @@ body.look-field.bg-board.board-beach { --sw: clamp(44px, 15vw, 150px); --hw: var
 .i15-qc.is-empty { background: #0a1724; opacity: .5; }
 .i15-qc img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.75) brightness(.8); }
 .i15-qc b { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 3px; background: #000b; font: 600 10px/1.1 'Pixelify Sans', monospace; color: #fff; text-align: center; }
-.i15-coco { position: fixed; z-index: 45; left: 0; top: calc(env(safe-area-inset-top, 0px) + 40px); display: flex; align-items: flex-end; gap: 8px; max-width: min(92vw, 520px); pointer-events: none;
+.i15-coco { position: fixed; z-index: 45; left: 0; top: calc(env(safe-area-inset-top, 0px) + 82px); display: flex; align-items: flex-end; gap: 8px; max-width: min(92vw, 520px); pointer-events: none;
   transform: translateX(-105%); transition: transform .55s cubic-bezier(.2,.9,.3,1.1); }
 .i15-coco.is-on { transform: none; }
 .i15-coco.is-out { transform: translateX(-105%); transition-timing-function: ease-in; }
