@@ -31,7 +31,7 @@ for i, c in enumerate(chunks, 1):
     name = f'art-{i}-{hashlib.md5(body.encode()).hexdigest()[:8]}.js'
     open(OUT + name, 'w').write(body)
     out += f'<script src="{name}"></script>\n'
-for f in ['look', 'data', 'dice', 'faces', 'sfx', 'tray', 'game', 'v141', 'v142', 'v143', 'actstart', 'jacha', 'snoopo', 'typhon', 'arena', 'ladtown', 'bot', 'cine', 'v144', 'v145', 'v146', 'v147', 'v148', 'v149', 'v152', 'v153', 'v154', 'v155']:
+for f in ['look', 'data', 'dice', 'faces', 'sfx', 'tray', 'game', 'v141', 'v142', 'v143', 'actstart', 'jacha', 'snoopo', 'typhon', 'arena', 'ladtown', 'bot', 'cine', 'v144', 'v145', 'v146', 'v147', 'v148', 'v149', 'v152', 'v153', 'v154', 'v155', 'v156']:
     out += '<script>\n' + open(R + 'js/' + f + '.js').read() + '\n</script>\n'
 open(OUT + 'ladiandice.html', 'w').write(out)
 print('page', len(out), 'art files', [os.path.getsize(OUT + f) for f in sorted(os.listdir(OUT)) if f.startswith('art-')])

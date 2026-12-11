@@ -5109,7 +5109,7 @@ function titleHtml() {
       <div class="tt-grid">
         ${tile('collection', 'book', 'Collection', 'Heroes, pawns, enemies, items')}
         ${tile('rules', 'question', 'Rules', 'The board and keywords')}
-        ${tile('test', 'die', 'Test Mode', 'Set up any fight')}
+        ${tile('test', 'die', 'Test Lab', 'Fights, events, boards, items')}
         ${tile('settings', 'gear', 'Settings', 'Dice speed, sound, save')}
       </div>
     </nav>

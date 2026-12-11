@@ -4385,3 +4385,40 @@ body.fs2.fight-on #foeCards { scroll-snap-align: start; scroll-margin-top: 40px;
 body.look-field.bg-board.board-beach[data-screen="battle"] #app { background-color: #d89a52; }
 /* v152: the ocean and the buildings show whole (the street's houses hide half off-screen) */
 body.look-field.bg-board.board-beach { --sw: clamp(44px, 15vw, 150px); --hw: var(--sw); }
+
+/* v156: the Test Lab */
+.lab-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; position: sticky; top: 0; z-index: 5; background: var(--bg, #120c08); padding: 4px 0; }
+.lab-tab { font: 700 13px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: #e7c27a; background: #2a1a10; border: 2px solid #6b4a1e; border-radius: 4px; padding: 10px 4px; cursor: pointer; }
+.lab-tab.is-on { background: #b8862e; color: #1c120c; border-color: #ffd76a; }
+.lab-note { text-align: center; margin: 0; font-size: 12px; }
+.lab-evs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.lab-ev { display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; background: #1c120c; border: 1px solid #6b4a1e; border-radius: 4px; padding: 6px; color: var(--fg); cursor: pointer; }
+.lab-ev img { grid-row: 1 / 3; width: 40px; height: 40px; object-fit: cover; border-radius: 3px; image-rendering: pixelated; }
+.lab-ev b { font: 700 12px/1.15 var(--font-body); color: #ffd76a; }
+.lab-ev span { font-size: 10.5px; line-height: 1.2; color: var(--muted); }
+.lab-ev:active, .lab-it:active { transform: translateY(1px); }
+.lab-strip { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 2px; height: 120px; border-radius: 4px; overflow: hidden; }
+.lab-strip.is-one { grid-template-columns: 1fr; }
+.lab-strip img { width: 100%; height: 100%; object-fit: cover; }
+.lab-board.is-on { outline: 2px solid #ffd76a; }
+.lab-search { width: 100%; box-sizing: border-box; font: 14px var(--font-body); padding: 8px; background: #1c120c; color: var(--fg); border: 1px solid #6b4a1e; border-radius: 4px; }
+.lab-its { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.lab-it { display: flex; flex-direction: column; align-items: center; gap: 3px; background: #1c120c; border: 2px solid var(--rar); border-radius: 5px; padding: 6px 4px; color: var(--fg); cursor: pointer; }
+.lab-it img { width: 34px; height: 34px; }
+.lab-it b { font: 600 11px/1.15 var(--font-body); text-align: center; }
+.lab-it i { font-size: 9.5px; color: var(--muted); font-style: normal; }
+.lab-it.is-on { background: #3a2614; box-shadow: 0 0 0 2px #ffd76a; }
+.test-chip i { font-style: normal; opacity: .7; }
+.test-chip[style*="--rar"] { border-color: var(--rar); }
+.lab-detail { border: 2px solid var(--rar); }
+.lab-dhead { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; align-items: center; }
+.lab-dhead img { width: 48px; height: 48px; }
+.lab-dhead b { display: block; font: 700 16px/1.1 var(--font-display); color: #ffd76a; }
+.lab-dhead .rar-tag { margin-right: 4px; }
+.lab-desc { margin: 0; font-size: 13px; line-height: 1.35; }
+.lab-nets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lab-nets figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.lab-nets figcaption { font: 700 11px/1 var(--font-body); color: #e7c27a; text-transform: uppercase; letter-spacing: .05em; }
+.lab-nets .net { --c: clamp(30px, 10.5vw, 54px); }
+.lab-gearlist p { margin: 2px 0; font-size: 12px; }
+.lab-gem { display: inline-block; border: 1px solid var(--rar); border-radius: 3px; padding: 1px 5px; margin: 1px 2px; font-size: 11px; }
