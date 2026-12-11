@@ -264,7 +264,7 @@ function paintFace(key) {
   if (im && im.complete && im.naturalWidth) {
     const big = ult === 'u' || sym === 'chomp';
     let room = big ? (num ? 78 : 84) : 74; const top = area ? 10 : 0;
-    if (self === 's') room = Math.round(room * .66); // room for the self ring
+    if (self === 's') room = Math.round(room * (sym === 'c_dodge' ? .86 : .66)); // room for the self ring (v158 user: the self dodge reads bigger)
     const iw = im.naturalWidth, ih = im.naturalHeight, m = Math.max(iw, ih);
     let k = m > room ? room / m : m < 50 ? Math.min(64, room) / m : 1;
     if (num && !big) k = Math.min(k, (self === 's' ? 46 : 68) / m);

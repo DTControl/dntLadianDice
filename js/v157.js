@@ -12,11 +12,12 @@ function spellToTargeted157(sd) {
   if (!t.includes('ranged') || t.includes('targeted') || t.includes('all') || t.includes('area') || t.includes('column') || sd.area) return sd;
   if (SPELL_SKIP_157.test(String(sd.face || ''))) return sd;
   if (!SPELL_KW_157.some(k => t.includes(k))) return sd;
-  return { ...sd, tags: [...t, 'targeted'] };
+  return { ...sd, tags: [...t.filter(x => x !== 'ranged'), 'targeted'] }; // v158 (user): no Ranged on these, they are Targeted
 }
-parseSide = (base => function () { return spellToTargeted157(base.apply(this, arguments)); })(parseSide); // eslint-disable-line no-global-assign
-for (const d of Object.values(HEROES)) for (const lv of [1, 2, 3]) { const L = d.levels && d.levels[lv]; if (L && L.sides) L.sides = L.sides.map(spellToTargeted157); }
-liveSides = (base => function () { const out = base.apply(this, arguments); return Array.isArray(out) ? out.map(spellToTargeted157) : out; })(liveSides); // eslint-disable-line no-global-assign
+// v158 (user, Dec 11): only the casters' orbs (Gideon, Kalius). New units design ranged vs targeted spells themselves.
+const SPELL_HEROES_157 = new Set(['gideon', 'kalius']);
+for (const k of SPELL_HEROES_157) { const d = HEROES[k]; if (d) for (const lv of [1, 2, 3]) { const L = d.levels && d.levels[lv]; if (L && L.sides) L.sides = L.sides.map(spellToTargeted157); } }
+liveSides = (base => function (unit) { const out = base.apply(this, arguments); return Array.isArray(out) && unit && SPELL_HEROES_157.has(unit.hero) ? out.map(spellToTargeted157) : out; })(liveSides); // eslint-disable-line no-global-assign
 
 // ---------- 2. Which colour symbol a side gets ----------
 // Base by attack type: melee light = sword, melee heavy = hammer, ranged light = bow, ranged heavy = crossbow,
@@ -43,14 +44,17 @@ function heroColourSym157(sd, old) {
       const kw = kw157(t);
       if (t.includes('column') || f.startsWith('spear')) return cSym157('spear', kw);
       const heavy = !!sd.heavy || sd.action === 'Colossus', targeted = t.includes('targeted'), ranged = t.includes('ranged');
-      if (targeted) return heavy ? cSym157('axe', kw) : kw ? cSym157('orb', kw) : cSym157('knife', '');
+      if (targeted) return heavy ? cSym157('axe', kw) : kw && !/^(knife|backstab)/.test(f) ? cSym157('orb', kw) : cSym157('knife', kw); // v158: the knife has keyword art now
       if (ranged) return heavy ? cSym157('crossbow', kw) : cSym157('bow', kw);
       if (sd.area) return cSym157('fist', kw);
       return heavy ? cSym157('hammer', kw) : cSym157('sword', kw);
     }
-    case 'Shield': { const kw = kw157(t); return kw === 'fire' || kw === 'water' ? null : cSym157('shield', kw || (t.includes('growth') ? 'growth' : '')); } // fire/water shields: no standalone art yet
+    case 'Shield': { const kw = kw157(t); return cSym157('shield', kw || (t.includes('growth') ? 'growth' : '')); } // v158: fire/water cut from the concept sheet (Akuma)
     case 'Heal': return t.includes('cleanse') ? 'c_heartx' : 'c_heal';
     case 'Remedy': return 'c_heartx';
+    case 'Antidote': case 'Cleanse': return 'c_cleanse'; // v158 (user): cleanse = the white cross
+    case 'Empower': return sd.haste ? null : 'bless';    // v158 (user): Empower = the muscle
+    case 'Poison': return 'c_vial';                      // v158 (user): AoE poison = the poison vial
     case 'Dodge': return sd.riposte || f === 'stealth' ? null : 'c_dodge';
     case 'Move': return 'c_move';
     case 'Bless': return 'c_bless';
@@ -66,16 +70,18 @@ const FOE_C_157 = {
   Flame: ['sword', 'fire'], Torrent: ['sword', 'water'], Hex: ['sword', 'curse'],
   Bash: 'fist', Crush: 'fist', Smash: 'fist', Quake: 'fist',
   Heal: 'heal', Shield: 'shield', Mend: 'heartx', Purify: 'heartx', Bless: 'bless', Regrow: 'regen', Regenerate: 'regen',
+  Poison: 'vial', Gas: 'vial', Cleanse: 'cleanse', Hide: 'dodge', Rally: '=bless', // v158 (user)
 };
 function foeColourSym157(sd) {
   if (!sd || (sd.bleed && (sd.action === 'Sword' || sd.action === 'Hit'))) return null; // Slice keeps its own symbol
   const e = FOE_C_157[sd.action]; if (!e) return null;
   const [base, kw0] = Array.isArray(e) ? e : [e, ''];
-  if (['heal', 'shield', 'heartx', 'bless', 'regen'].includes(base)) return C_HAS_157(`c_${base}`) ? `c_${base}` : null;
+  if (base[0] === '=') return base.slice(1); // a plain old mask (Rally = the Empower muscle)
+  if (['heal', 'shield', 'heartx', 'bless', 'regen', 'vial', 'cleanse', 'dodge'].includes(base)) return C_HAS_157(`c_${base}`) ? `c_${base}` : null;
   let b = base;
   if (sd.heavy && b === 'sword') b = 'hammer';
   if (sd.heavy && b === 'bow') b = 'crossbow';
-  if (sd.heavy && b === 'knife') b = 'axe';
+  if (sd.heavy && (b === 'knife' || b === 'orb')) b = 'axe'; // v158: targeted heavy = the axe (Katara)
   const kw = kw0 || (sd.curse ? 'curse' : sd.lifesteal ? 'lifesteal' : sd.wind ? 'wind' : '');
   return cSym157(b, kw);
 }
@@ -88,6 +94,7 @@ stdFaceKey = (base => function (sd, style, foe) { // eslint-disable-line no-glob
   let sym = null;
   try { sym = foe ? foeColourSym157(sd) : heroColourSym157(sd, old); } catch (e) { sym = null; }
   if (sym) parts[2] = sym;
+  if (foe && sd.action === 'Hide') parts[6] = 's'; // v158 (user): Hide is just a self dodge
   const grow = (sd.tags || []).includes('growth') || sd.growth;
   if (grow && parts[2] !== 'c_shield_growth') parts[2] += '+g';
   return parts.join('|');
