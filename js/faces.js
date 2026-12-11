@@ -285,7 +285,11 @@ function paintFace(key) {
       const drip = (x, y, n) => { g.fillStyle = '#000'; g.fillRect(x - 1, y - 1, 6, n + 4); g.fillStyle = '#d0102a'; g.fillRect(x, y, 4, n); g.fillStyle = '#ff5a6a'; g.fillRect(x, y, 2, 2); };
       drip(x0 + Math.round(w * .30), y0 + Math.round(h * .48), 9); drip(x0 + Math.round(w * .52), y0 + Math.round(h * .50), 13); drip(x0 + Math.round(w * .70), y0 + Math.round(h * .47), 7);
     }
-    if (self === 's') { // the self ring, outlined in black like the symbols
+    const ring = SYM_IMG.c_ov_self;
+    if (self === 's' && colour && ring && ring.complete && ring.naturalWidth) { // v157: the user's white self ring around colour art
+      const r = Math.max(w, h) + 22, rx = Math.round(cx - r / 2), ry = Math.round(cy - r / 2);
+      g.drawImage(ring, rx, ry, r, r);
+    } else if (self === 's') { // the self ring, outlined in black like the symbols
       const r = Math.max(w, h) / 2 + 9;
       g.lineWidth = 9; g.strokeStyle = '#000'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
       g.lineWidth = 5; g.strokeStyle = S.ink; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
