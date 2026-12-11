@@ -4383,7 +4383,15 @@ body.fs2.fight-on #foeCards { scroll-snap-align: start; scroll-margin-top: 40px;
 .jc-itemcard.is-sel .jc-ico { background: radial-gradient(circle, color-mix(in srgb, var(--rar) 55%, #fff3c4) 0, #0d040a00 72%); }
 /* v152: the beach board's sand shows through, not the street's grey, while the art loads */
 body.look-field.bg-board.board-beach[data-screen="battle"] #app { background-color: #d89a52; }
-/* v158b (user): the beach board is laid out exactly like the street board (same side widths) */
+/* v158b/c (user: "same as the city one", "everything looks stretched"): the beach tiles are drawn with 3 px art pixels, the
+   street's with 2 px, so at the street's size the beach looked blown up. Here the sand is drawn at 0.61x and tiles both
+   ways, and the sides show their whole width, so a beach art pixel is about the size of a street one. */
+body.look-field.bg-board.board-beach { --hw: var(--sw); }
+body.look-field.bg-board.board-beach[data-screen="battle"] #app { background:
+    linear-gradient(90deg, #0007, #0000 var(--sw), #0000 calc(100% - var(--sw)), #0007),
+    var(--board-l) left 0 top / var(--hw) auto repeat-y,
+    var(--board-r) right 0 top / var(--hw) auto repeat-y,
+    var(--board-c) center bottom / calc((100% - 2 * var(--sw) + 4px) * .61) auto repeat, #d89a52; }
 
 /* v156: the Test Lab */
 .lab-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; position: sticky; top: 0; z-index: 5; background: var(--bg, #120c08); padding: 4px 0; }
