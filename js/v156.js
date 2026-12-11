@@ -86,7 +86,13 @@ startTest = function () { // eslint-disable-line no-global-assign
     const mine = g[`${row}:${col}`];
     return mm.call(this, k, lv, row, mine && mine.length ? [...mine] : items, col);
   };
-  try { return _startTest156.apply(this, arguments); } finally { makeMember = mm; } // eslint-disable-line no-global-assign
+  try { _startTest156.apply(this, arguments); } finally { makeMember = mm; } // eslint-disable-line no-global-assign
+  // v156b (user: "a test fight shows the menus and presentation from a week ago"): the test kept the old formation
+  // step (side menu, Fight button, no camera). The test board already placed everyone, so go straight in like a story fight.
+  if (state.screen === 'battle' && state.phase === 'formation') {
+    if (formationProblem() && typeof fixFormationAfterDeaths === 'function') fixFormationAfterDeaths();
+    startFight();
+  }
 };
 
 // ---------- 3. Events tab: every story step and every wheel encounter, for real ----------
