@@ -22,3 +22,14 @@ for f in ('coconia_present', 'coconia_info'):
     im = Image.open(os.path.join(SRC, f + '.png')).convert('RGBA'); im = im.crop(im.getbbox())
     im.resize((int(im.width * 640 / im.height), 640), Image.LANCZOS).save(os.path.join(ROOT, 'art/heroes/coconia', f.split('_')[1] + '.png'))
 print('v159f art')
+# v159g (user): the Act 1.5 comic (4 panels) and Rika's shocked-eye inset (white backdrop flood-filled to transparent).
+c = Image.open(os.path.join(SRC, 'act15_comic.png')).convert('RGB')
+c.resize((900, int(900 * c.height / c.width)), Image.LANCZOS).save(os.path.join(ROOT, 'art/intro/act15_comic.jpg'), quality=86)
+from PIL import ImageDraw as _D
+eye = Image.open(os.path.join(SRC, 'rika_eye.png')).convert('RGBA')
+W, H = eye.size
+for xy in [(0, 0), (W - 1, 0), (0, H - 1), (W - 1, H - 1), (W // 2, 2), (2, H // 2), (W - 3, H // 2), (W // 2, H - 3)]:
+    _D.floodfill(eye, xy, (0, 0, 0, 0), thresh=40)
+eye = eye.crop(eye.getbbox())
+eye.resize((480, int(480 * eye.height / eye.width)), Image.LANCZOS).save(os.path.join(ROOT, 'art/intro/act15_eye.png'))
+print('v159g art')

@@ -116,26 +116,138 @@ if (typeof LAB_EVENTS !== 'undefined') {
   })(labRun);
 }
 
-// ---------- Coconia's reinforcement dock (v159f, user) ----------
-// The purple dialogue box sits just above the bottom bar: Coconia leans out from behind it (her cut-out pose),
-// her line is in the box, and the newcomer's stone sits on top of the box, ready to drag onto the board or the trash.
-const COCO_POSE = { 1: 'present', 2: 'info', 3: 'info' };
+// ---------- Coconia's reinforcement dock (v159f/g, user) ----------
+// The purple dialogue box sits just above the bottom bar: Coconia leans out from behind it, flush with the left edge,
+// her line is in the box, and every newcomer of the wave stands on top of the box as a stone, all at once.
+// The active one is draggable; grabbing another stone swaps it in (the first goes back in line).
+// The camera puts our 3x3 right above the stones.
+const COCO_POSE = { 1: 'info', 2: 'present', 3: 'present' }; // wave 1: eyes closed, fingers on her temples (user)
+INV15_HELP[1].text = 'Battle has started! Hero, join up with Lt. Golden Dig and Lt. Bruh. You must clear a path to their center!';
 coconiaSay = function (text) { // eslint-disable-line no-global-assign
   const g = state.inv15; if (!g) return;
-  g.say = { text, pose: COCO_POSE[g.stage] || 'info', at: Date.now() };
+  g.say = { text, pose: COCO_POSE[g.stage] || 'present', at: Date.now(), cam: false };
   Sfx.typeBlip && Sfx.typeBlip();
 };
 coconiaBye = function () { // eslint-disable-line no-global-assign
   const g = state.inv15; if (g && g.say) { g.say = null; render(); }
   const old = $('i15Coco'); old && old.remove();
+  if (document.body.classList.contains('coco-on')) { document.body.classList.remove('coco-on'); document.documentElement.style.scrollSnapType = ''; }
 };
+const stoneHtml = (h, extra) => `<div class="coco-stone${extra}"><b>${h.nick || h.name}</b><div class="pf-wrap">${portraitHtml(h)}</div></div>`;
 lineupHtml = (base => function () { // eslint-disable-line no-global-assign
   const html = base.apply(this, arguments), g = state.inv15;
   if (!g || !g.say || state.fightKind !== 'inv15' || !placingOn()) return html;
-  const fresh = Date.now() - g.say.at < 500;
-  requestAnimationFrame(() => { const c = $('controls'); document.body.style.setProperty('--ctlH', (c ? c.offsetHeight : 0) + 'px'); });
+  const fresh = Date.now() - g.say.at < 500, cur = hero(state.placing);
+  const next = (g.queue || []).map(k => stoneHtml(makeMember(k, 1, 'front'), `" data-qk="${k}" data-drag="seat`)).join('');
+  requestAnimationFrame(() => {
+    const c = $('controls'); document.body.style.setProperty('--ctlH', (c ? c.offsetHeight : 0) + 'px');
+    if (!g.say || g.say.cam) return; g.say.cam = true;
+    setTimeout(() => { // our 3x3 right above the stones (the fight's scroll-snap is off while the dock is up)
+      const party = $('party'), top = document.querySelector('.coco-stones');
+      if (!party || !top) return;
+      document.documentElement.style.scrollSnapType = 'none'; document.body.classList.add('coco-on');
+      const d = party.getBoundingClientRect().bottom - (top.getBoundingClientRect().top - 6);
+      if (Math.abs(d) > 4) window.scrollBy({ top: d, behavior: 'smooth' });
+    }, 80);
+  });
   return `<div class="coco-dock${fresh ? ' is-new' : ''}">
     <img class="coco-cut" src="${art(`art/heroes/coconia/${g.say.pose}.png`)}" alt="">
     <div class="coco-box" style="background-image:url(${art('art/battle/dialogue_purple.png')})"><b>Coconia</b><p>${g.say.text}</p></div>
-    ${html}</div>`;
+    <div class="coco-stones"><div class="place-seat coco-stone is-active" data-drag="seat"><i>Drop me</i><b>${cur.nick || cur.name}</b><div class="pf-wrap">${portraitHtml(cur)}</div></div>${next}</div>
+    </div>`;
 })(lineupHtml);
+// Grabbing a waiting stone: it becomes the one being placed, the current one steps back in line (before the drag starts).
+document.addEventListener('pointerdown', e => {
+  const st = e.target.closest && e.target.closest('.coco-stone[data-qk]'), g = state.inv15;
+  if (!st || !g || !state.placing) return;
+  const cur = hero(state.placing), k = st.dataset.qk;
+  if (!cur || !(g.queue || []).includes(k)) return;
+  state.heroes = state.heroes.filter(h => h.id !== cur.id);
+  g.queue = [cur.hero, ...g.queue.filter(x => x !== k)];
+  const m = makeMember(k, 1, 'front');
+  if (!seat(m, newcomerRow(HEROES[k].role && /Lieutenant|Ranger|Caster|Cleric/.test(HEROES[k].role)))) return;
+  state.heroes.push(m); state.placing = m.id;
+  st.classList.add('is-active'); delete st.dataset.qk;
+}, true);
+// The boards still to come: plain 3x3s at the back. No names, no faces: who is in them is a surprise.
+inv15QueueHtml = function () { // eslint-disable-line no-global-assign
+  const g = inv15(), out = [];
+  for (let s = (g.stage || 1) + 1; s <= 3; s++) {
+    const used = new Set(inv15Lineup(s).map(([, row, sub, col]) => `${row === 'back' ? 1 + sub : 0}:${col}`));
+    out.push(`<div class="i15-q is-blind" data-stage="${s}"><h4>Wave ${s}</h4>
+      <div class="i15-qgrid">${[2, 1, 0].map(r => [0, 1, 2].map(c => `<span class="i15-qc${used.has(`${r}:${c}`) ? ' is-foe' : ' is-empty'}">${used.has(`${r}:${c}`) ? '<b>?</b>' : ''}</span>`).join('')).join('')}</div></div>`);
+  }
+  return out.reverse().join('');
+};
+
+// ---------- The Act 1.5 comic (v159g, user's art) ----------
+// Played like Act 1's comic, panel by panel, with more energy:
+// 1 Yota + Katara on their ship, rocking on the waves; 2 Rika reads a letter; 3 her shocked eye pops in;
+// 4 she slams the desk: "WE'RE GETTING ATTACKED?!"; 5 the beach defences, captioned "Defense of LadTown".
+// Then Lucia's EMERGENCY call as before. Tap to skip.
+const COMIC15 = {
+  img: 'art/intro/act15_comic.jpg', ratio: 1086 / 1448,
+  p: [
+    { clip: '0 0, 100% 0, 100% 36.1%, 0 36.1%', from: 'translateX(-45%)', origin: '50% 18%' },
+    { clip: '0 36.1%, 49.4% 36.1%, 49.4% 70.4%, 0 70.4%', from: 'translateX(-40%)', origin: '25% 53%' },
+    { clip: '49.4% 36.1%, 100% 36.1%, 100% 70.4%, 49.4% 70.4%', from: 'translateX(45%) scale(1.2)', origin: '75% 53%' },
+    { clip: '0 70.4%, 100% 70.4%, 100% 100%, 0 100%', from: 'translateY(35%)', origin: '50% 86%' },
+  ],
+};
+function comic15(then) {
+  if (INSTANT || reduced()) return then();
+  const root = document.createElement('div'); root.className = 'cine is-comic c15';
+  const c = COMIC15;
+  root.innerHTML = `<div class="comic-stage" style="--ratio:${c.ratio}">
+      ${c.p.map((p, i) => `<div class="comic-panel c15-p${i}" style="clip-path:polygon(${p.clip});opacity:0"><img src="${art(c.img)}" alt="" style="transform-origin:${p.origin}"></div>`).join('')}
+      <img class="c15-eye" src="${art('art/intro/act15_eye.png')}" alt="">
+      <div class="c15-burst"><svg viewBox="0 0 100 100">${Array.from({ length: 18 }, (_, i) => { const a = i / 18 * Math.PI * 2, r1 = 30 + (i % 3) * 4, r2 = 48 + (i % 2) * 4; return `<line x1="${50 + Math.cos(a) * r1}" y1="${50 + Math.sin(a) * r1}" x2="${50 + Math.cos(a) * r2}" y2="${50 + Math.sin(a) * r2}"/>`; }).join('')}</svg></div>
+      <div class="c15-shout"><svg viewBox="0 0 200 120" preserveAspectRatio="none"><polygon points="${Array.from({ length: 28 }, (_, i) => { const a = i / 28 * Math.PI * 2, r = i % 2 ? .78 : 1; return `${100 + Math.cos(a) * 96 * r},${60 + Math.sin(a) * 56 * r}`; }).join(' ')}"/></svg><b>WE'RE GETTING<br>ATTACKED?!</b></div>
+      <div class="comic-caption c15-cap">Defense of LadTown</div>
+    </div><div class="cine-skip">Tap to skip</div>`;
+  document.body.appendChild(root);
+  const q = s => root.querySelector(s), P = [...root.querySelectorAll('.comic-panel')], T = [];
+  let over = false;
+  const at = (ms, f) => T.push(setTimeout(() => { if (!over) f(); }, ms));
+  const go = (e, f, o) => e.animate(f, { fill: 'both', easing: 'cubic-bezier(.2,.8,.2,1)', ...o });
+  const snd = n => Sfx[n] && Sfx[n]();
+  const shake = (px = 6) => go(q('.comic-stage'), [{ transform: 'none' }, { transform: `translate(${-px}px,${px * .6}px)` }, { transform: `translate(${px}px,${-px * .5}px)` }, { transform: `translate(${-px * .5}px,${px * .3}px)` }, { transform: 'none' }], { duration: 320, fill: 'none', easing: 'ease-out' });
+  const reveal = (i, ms = 650) => go(P[i], [{ opacity: 0, transform: c.p[i].from, filter: 'brightness(2.4)' }, { opacity: 1, transform: 'none', filter: 'brightness(1)' }], { duration: ms });
+  const end = () => {
+    if (over) return; over = true; T.forEach(clearTimeout);
+    root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, fill: 'forwards' }).finished.then(() => { root.remove(); then(); });
+  };
+  root.addEventListener('click', end);
+  // 1: the ship rides the waves
+  at(200, () => { snd('panel'); reveal(0, 800);
+    P[0].firstChild.animate([{ transform: 'scale(1.035) translate(0,0) rotate(0deg)' }, { transform: 'scale(1.035) translate(0,-.7%) rotate(.6deg)' }, { transform: 'scale(1.035) translate(0,.5%) rotate(-.5deg)' }, { transform: 'scale(1.035) translate(0,0) rotate(0deg)' }], { duration: 3200, iterations: Infinity, easing: 'ease-in-out' });
+    snd('whoosh'); });
+  // 2: Rika reads
+  at(2600, () => { snd('panel'); reveal(1); P[1].firstChild.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }], { duration: 2600, fill: 'both', easing: 'ease-in-out' }); });
+  // 3: her eye pops in, shocked
+  at(4300, () => {
+    const e = q('.c15-eye'); snd('shock');
+    go(e, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(2.2) rotate(-8deg)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.94) rotate(2deg)', offset: .7 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(0deg)' }], { duration: 380 });
+    e.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.25)' }], { duration: 160, iterations: 6, direction: 'alternate', delay: 380 });
+    shake(5);
+  });
+  // 4: she slams the desk and shouts
+  at(5900, () => {
+    const e = q('.c15-eye');
+    go(e, [{ opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(.4) rotate(12deg)' }], { duration: 260, easing: 'ease-in' });
+    snd('panel'); reveal(2, 360); shake(9); snd('shock');
+    const b = q('.c15-burst'); go(b, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 260, delay: 150 });
+    b.firstChild.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.1)', opacity: .65 }], { duration: 260, iterations: Infinity, direction: 'alternate', delay: 420 });
+    const s = q('.c15-shout');
+    go(s, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.2) rotate(-10deg)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.12) rotate(3deg)', offset: .65 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(-2deg)' }], { duration: 420, delay: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+    s.animate([{ transform: 'translate(-50%,-50%) rotate(-2deg)' }, { transform: 'translate(calc(-50% + 2px),calc(-50% - 1px)) rotate(-1deg)' }], { duration: 90, iterations: 16, direction: 'alternate', delay: 700 });
+  });
+  // 5: the beach defences, captioned
+  at(8600, () => {
+    snd('panel'); reveal(3, 800);
+    P[3].firstChild.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }], { duration: 4200, fill: 'both', easing: 'ease-in-out' });
+    go(q('.c15-cap'), [{ opacity: 0, transform: 'translateY(-14px) rotate(-2deg)' }, { opacity: 1, transform: 'rotate(-2deg)' }], { duration: 450, delay: 500 });
+  });
+  at(12400, end);
+}
+inv15Intro = function (then) { comic15(then); }; // eslint-disable-line no-global-assign
