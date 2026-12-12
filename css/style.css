@@ -4610,3 +4610,4 @@ body.i15-q.fs2.fight-on #i15Queue { scroll-snap-align: start; }
 .pr-head b, .pr-q { font-family: 'Pixelify Sans', monospace; font-weight: 700; }
 .pr-q { -webkit-text-stroke: 0; text-shadow: 6px 0 0 #6a46a8, -6px 0 0 #6a46a8, 0 6px 0 #6a46a8, 0 -6px 0 #6a46a8, 12px 12px 0 #000; }
 .pt-kick { font: 400 clamp(18px, 5.4cqw, 28px)/.9 'VT323', 'Pixelify Sans', monospace; letter-spacing: .16em; padding: 4px 14px 3px; }
+.pr.is-cut { animation: none; } /* straight out of the book's black, no fade */

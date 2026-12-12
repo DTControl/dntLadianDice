@@ -249,7 +249,7 @@ function pickStarter(key) {
   Sfx.reveal(true);
   if (INSTANT) return startAct();
   render();
-  setTimeout(() => { const go = () => Cine.book(() => startAct()); typeof actRoll1 === 'function' ? actRoll1(go) : go(); }, 1900); // v159: the Act 1 poster roll first // let the pick animation play
+  setTimeout(() => Cine.book(() => typeof actRoll1 === 'function' ? actRoll1(() => startAct()) : startAct()), 1900); // let the pick animation play. v159: book, then the Act 1 poster roll, then the act (its comic)
 }
 
 // ---------- the act route ----------

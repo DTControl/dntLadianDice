@@ -50,7 +50,7 @@ posterEl.has = key => !!ACT_POSTERS[key];
 function posterRoll(o) {
   if (INSTANT) return o.then(o.key);
   document.querySelectorAll('.ex-wheel, .pr').forEach(e => e.remove());
-  const el = document.createElement('div'); el.className = 'pr';
+  const el = document.createElement('div'); el.className = 'pr' + (o.cut ? ' is-cut' : '');
   const order = [o.key, 'lock1', 'lock2', o.key, 'lock3', 'lock1', 'lock2', 'lock3'];
   const reps = 4, strip = []; for (let r = 0; r < reps; r++) strip.push(...order);
   const land = strip.length - order.length; // the last real poster with a full poster above it
@@ -90,10 +90,10 @@ function posterRoll(o) {
   Sfx.whoosh && Sfx.whoosh();
 }
 actWheel15 = then => posterRoll({ key: 'inv15', small: 'Act 1 complete', big: 'Rolling the next act', lock: 'A sealed 1.5 act', then }); // eslint-disable-line no-global-assign
-// New run: right after the hero pick, the Act 1s roll (only The Battle for Tops exists yet). Its title is shown here,
-// so the comic after the book ends without a second title card (state.posterSeen).
+// New run: after the book ("...What even happened?"), the Act 1s roll (only The Battle for Tops exists yet). Its title is shown here,
+// so the comic after it ends without a second title card (state.posterSeen).
 function actRoll1(then) {
-  posterRoll({ key: 1, small: 'A new run', big: 'Rolling the first act', lock: 'A sealed act', then: () => { state.posterSeen = 1; then(); } });
+  posterRoll({ key: 1, cut: true, small: 'A new run', big: 'Rolling the first act', lock: 'A sealed act', then: () => { state.posterSeen = 1; then(); } });
 }
 
 // ---------- Test Lab: the roll and Act 1's title card on their own ----------
@@ -101,7 +101,7 @@ if (typeof LAB_EVENTS !== 'undefined') {
   const g = LAB_EVENTS.find(x => x[0] === 'Act 1.5');
   if (g) g[1].splice(1, 0,
     ['roll15', 'Act roll (posters)', 'The poster roll lands on Aquitar Invasion, then its intro', 'art/posters/act15_aquitar.jpg', ['poster', 'roll']],
-    ['roll1', 'New run act roll', 'Hero pick done: the Act 1 roll lands on Battle for Tops, then the book + comic', 'art/posters/act1_tops.jpg', ['poster', 'roll1']],
+    ['roll1', 'New run act roll', 'The book, then the Act 1 roll lands on Battle for Tops, then the comic', 'art/posters/act1_tops.jpg', ['poster', 'roll1']],
     ['title1', 'Act 1 title card', 'The Battle for Tops poster + title', 'art/posters/act1_tops.jpg', ['poster', 'act1']]);
   labRun = (base => function (id) { // eslint-disable-line no-global-assign
     const ev = labFind(id); if (!ev || ev[4][0] !== 'poster') return base.apply(this, arguments);
@@ -110,7 +110,7 @@ if (typeof LAB_EVENTS !== 'undefined') {
     try { base.call(this, id); } finally { storyEnter = se; ev[4] = how; } // eslint-disable-line no-global-assign
     state.inv15 = null; state.inv15Done = false;
     if (how[1] === 'roll') return actWheel15(() => startInv15());
-    if (how[1] === 'roll1') return actRoll1(() => Cine.book(() => Cine.act(1, () => render())));
+    if (how[1] === 'roll1') return Cine.book(() => actRoll1(() => Cine.act(1, () => render())));
     state.posterSeen = 0;
     return Cine.title(1, () => render());
   })(labRun);
