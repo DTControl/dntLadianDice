@@ -45,18 +45,19 @@ posterEl.has = key => !!ACT_POSTERS[key];
 
 // ---------- the act roll ----------
 // Full-screen (inside the phone column), the posters run upward like a slot reel and land on the chosen act.
-// Locked 1.5 acts are sealed "?" posters. Tap during the roll to land at once; tap after the title (or wait) to start.
-actWheel15 = function (then) { // eslint-disable-line no-global-assign
-  if (INSTANT) return then('inv15');
+// Locked acts are sealed "?" posters. Tap during the roll to land at once; tap after the title (or wait) to go on.
+// Used after Act 1 (the 1.5 acts) and at a new run right after the hero pick (the Act 1s).
+function posterRoll(o) {
+  if (INSTANT) return o.then(o.key);
   document.querySelectorAll('.ex-wheel, .pr').forEach(e => e.remove());
   const el = document.createElement('div'); el.className = 'pr';
-  const order = ['inv15', 'lock1', 'lock2', 'inv15', 'lock3', 'lock1', 'lock2', 'lock3'];
+  const order = [o.key, 'lock1', 'lock2', o.key, 'lock3', 'lock1', 'lock2', 'lock3'];
   const reps = 4, strip = []; for (let r = 0; r < reps; r++) strip.push(...order);
-  const land = strip.length - order.length; // the last 'inv15' with a full poster above it
+  const land = strip.length - order.length; // the last real poster with a full poster above it
   el.innerHTML = `<div class="pr-strip">${strip.map((k, i) => ACT_POSTERS[k] ? `<div class="pr-card" data-i="${i}" data-k="${k}"></div>`
-    : `<div class="pr-card is-lock" data-i="${i}"><b class="pr-q">?</b><small>A sealed 1.5 act</small></div>`).join('')}</div>
+    : `<div class="pr-card is-lock" data-i="${i}"><b class="pr-q">?</b><small>${o.lock}</small></div>`).join('')}</div>
     <i class="pr-streak"></i>
-    <div class="pr-head"><small>Act 1 complete</small><b>Rolling the next act</b></div>
+    <div class="pr-head"><small>${o.small}</small><b>${o.big}</b></div>
     <i class="pr-mark is-t"></i><i class="pr-mark is-b"></i>
     <p class="pr-tap">Tap to begin</p>`;
   document.body.appendChild(el);
@@ -64,7 +65,7 @@ actWheel15 = function (then) { // eslint-disable-line no-global-assign
   const sEl = el.querySelector('.pr-strip'), H = el.clientHeight;
   el.style.setProperty('--h', H + 'px');
   const to = -land * H, over = to - H * .05;
-  let phase = 'roll', T = [];
+  let phase = 'roll'; const T = [];
   const anim = sEl.animate([
     { transform: 'translate3d(0,0,0)' },
     { transform: `translate3d(0,${over}px,0)`, offset: .9 },
@@ -73,28 +74,34 @@ actWheel15 = function (then) { // eslint-disable-line no-global-assign
   el.querySelector('.pr-streak').animate([{ opacity: 0 }, { opacity: .9, offset: .25 }, { opacity: .9, offset: .55 }, { opacity: 0 }], { duration: 3900, delay: 500, fill: 'both' });
   const leave = () => {
     if (phase === 'out') return; phase = 'out'; T.forEach(clearTimeout);
-    el.classList.add('is-out'); then('inv15'); setTimeout(() => el.remove(), 700);
+    el.classList.add('is-out'); o.then(o.key); setTimeout(() => el.remove(), 700);
   };
   const landed = () => {
     if (phase !== 'roll') return; phase = 'title';
     anim.cancel(); sEl.style.transform = `translate3d(0,${to}px,0)`;
     el.classList.add('is-landed');
-    const card = sEl.querySelector(`[data-i="${land}"] .pt`);
     Sfx.reveal ? Sfx.reveal(true) : Sfx.select && Sfx.select();
-    posterSlam(card);
+    posterSlam(sEl.querySelector(`[data-i="${land}"] .pt`));
     T.push(setTimeout(() => el.classList.add('is-ready'), 2000));
     T.push(setTimeout(leave, 6500));
   };
   anim.finished.then(landed, () => {});
   el.addEventListener('click', () => { if (phase === 'roll') landed(); else if (el.classList.contains('is-ready')) leave(); });
   Sfx.whoosh && Sfx.whoosh();
-};
+}
+actWheel15 = then => posterRoll({ key: 'inv15', small: 'Act 1 complete', big: 'Rolling the next act', lock: 'A sealed 1.5 act', then }); // eslint-disable-line no-global-assign
+// New run: right after the hero pick, the Act 1s roll (only The Battle for Tops exists yet). Its title is shown here,
+// so the comic after the book ends without a second title card (state.posterSeen).
+function actRoll1(then) {
+  posterRoll({ key: 1, small: 'A new run', big: 'Rolling the first act', lock: 'A sealed act', then: () => { state.posterSeen = 1; then(); } });
+}
 
 // ---------- Test Lab: the roll and Act 1's title card on their own ----------
 if (typeof LAB_EVENTS !== 'undefined') {
   const g = LAB_EVENTS.find(x => x[0] === 'Act 1.5');
   if (g) g[1].splice(1, 0,
     ['roll15', 'Act roll (posters)', 'The poster roll lands on Aquitar Invasion, then its intro', 'art/posters/act15_aquitar.jpg', ['poster', 'roll']],
+    ['roll1', 'New run act roll', 'Hero pick done: the Act 1 roll lands on Battle for Tops, then the book + comic', 'art/posters/act1_tops.jpg', ['poster', 'roll1']],
     ['title1', 'Act 1 title card', 'The Battle for Tops poster + title', 'art/posters/act1_tops.jpg', ['poster', 'act1']]);
   labRun = (base => function (id) { // eslint-disable-line no-global-assign
     const ev = labFind(id); if (!ev || ev[4][0] !== 'poster') return base.apply(this, arguments);
@@ -103,6 +110,8 @@ if (typeof LAB_EVENTS !== 'undefined') {
     try { base.call(this, id); } finally { storyEnter = se; ev[4] = how; } // eslint-disable-line no-global-assign
     state.inv15 = null; state.inv15Done = false;
     if (how[1] === 'roll') return actWheel15(() => startInv15());
+    if (how[1] === 'roll1') return actRoll1(() => Cine.book(() => Cine.act(1, () => render())));
+    state.posterSeen = 0;
     return Cine.title(1, () => render());
   })(labRun);
 }

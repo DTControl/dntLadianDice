@@ -170,6 +170,9 @@ const Cine = (() => {
   const TITLES = { 1: { art: 'art/intro/act1_comic.jpg', era: '539 Human Era' } };
   async function titleCard(n, cover) {
     // v159: an act with a poster gets the poster title card (posterEl / posterSlam in v159.js).
+    if (typeof posterEl === 'function' && posterEl.has(n) && cover && state.posterSeen === n) { // the roll already showed this act's poster title
+      root.appendChild(cover); await wait(300); return;
+    }
     if (typeof posterEl === 'function' && posterEl.has(n)) {
       const box = el('pt-box'), d = posterEl(n); box.appendChild(d);
       if (cover) { root.appendChild(cover); anim(cover, [{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' }); }
