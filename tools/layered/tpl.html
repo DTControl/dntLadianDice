@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layered dice symbols</title>
+<meta name="claude:search" content="A visual roadmap for redesigning LadianDice die face symbols as layers: a base symbol for what a side does, a coloured badge for its element or keyword, and a frame for scope. Shows mock-up dice faces built from the current pixel symbols, the drawing spec, the parts list and the step-by-step plan. Like a style guide or sprite sheet for game dice.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday craft reference for a pixel game artist: clear, a little playful, exact
+   IDEA a sprite sheet / pattern book: parts on the left, what they snap into on the right
+   PICTURE the big "base + badge + frame = face" equation made of real mock-up dice
+   COLOUR fixed night ground #0d0f17, warm ink, gold #e8c25a leads, ember #ff8a1f accent
+   TYPE Pixelify Sans for titles, Rubik for text
+   LAYOUT title over the equation band, then one section per rule with its row of dice; roadmap as a numbered track */
+:root{color-scheme:dark;--bg:#0d0f17;--panel:#161a26;--line:#2a3042;--ink:#f1ead9;--mute:#a9a394;--gold:#e8c25a;--ember:#ff8a1f;--bad:#ff4d5e;--ok:#6fdc7a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Pixelify Sans',Rubik,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(34px,5.4vw,52px);color:var(--gold)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 10px;max-width:68ch}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.top{background:radial-gradient(120% 90% at 80% 0%,#2a1d10 0,transparent 60%),var(--bg);border-bottom:1px solid var(--line)}
+.lead{font-size:18px;color:var(--ink);max-width:62ch;margin-top:12px}
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:clamp(8px,2vw,22px);margin-top:28px;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.eqp{display:flex;flex-direction:column;align-items:center;text-align:center;width:clamp(92px,15vw,140px)}
+.eqp img{width:100%;image-rendering:auto}
+.eqp.big{width:clamp(120px,20vw,190px)}
+.eqp b{font-family:'Pixelify Sans',sans-serif;font-size:20px;margin-top:6px}
+.eqp span{font-size:14px;color:var(--mute)}
+.eqp .ghost{margin-top:-58%;margin-bottom:28%;font:700 15px/1 Rubik,sans-serif;color:var(--gold);border:2px dashed var(--gold);border-radius:12px;padding:12px 8px}
+.eq i{font:700 clamp(26px,4vw,44px)/1 'Pixelify Sans',sans-serif;color:var(--gold);font-style:normal}
+.sec{border-bottom:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(16px,3vw,40px);align-items:start}
+.row{display:flex;flex-wrap:wrap;gap:14px}
+.f{margin:0;width:118px}
+.f img{width:118px;height:118px;display:block}
+.f figcaption{font-size:14px;margin-top:6px;line-height:1.3}
+.f figcaption b{display:block;font-weight:500}
+.f figcaption span{color:var(--mute)}
+.verdict{display:inline-block;font-size:14px;font-weight:500;padding:2px 10px;border-radius:99px;margin-bottom:8px}
+.verdict.ok{background:#173a1d;color:var(--ok)}.verdict.bad{background:#3d1419;color:var(--bad)}
+.phone{display:flex;flex-wrap:wrap;gap:6px;padding:12px;background:#05060a;border-radius:12px;border:1px solid var(--line);width:max-content;max-width:100%}
+.phone img{width:44px;height:44px}
+.parts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}
+.parts img{width:64px;height:64px}
+.parts img.bare{background:var(--panel);border-radius:10px;padding:6px}
+.spec{width:100%;border-collapse:collapse;font-size:15px}
+.spec th,.spec td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.spec th{color:var(--gold);font-weight:500}
+.scroll{overflow-x:auto}
+.track{list-style:none;margin:0;padding:0;counter-reset:s;display:grid;gap:12px}
+.track li{position:relative;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.track li::before{counter-increment:s;content:counter(s);font:700 24px/1 Rubik,sans-serif;color:var(--bg);background:var(--gold);width:44px;height:44px;border-radius:10px;display:grid;place-items:center}
+.who{font-size:13px;font-weight:500;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.who.you{background:#3a2a0e;color:var(--gold)}.who.me{background:#14263d;color:#8cc4ff}
+.track p{margin:2px 0 0;color:var(--mute)}
+.map td:first-child{white-space:nowrap}
+.note{font-size:14px;color:var(--mute)}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}.track li{grid-template-columns:44px minmax(0,1fr)}.track .who{grid-column:2;justify-self:start}}
+@media(max-width:600px){.f{width:96px}.f img{width:96px;height:96px}.eq{padding:14px}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Layered dice symbols</h1>
+<p class="lead">Draw about 25 parts once, and the game snaps them together into every face. One flame drawing covers the fire sword, the fire hammer, the fire spell and the fire shield. Every die below is a mock-up built from today's pixel symbols. None of it is in the game yet.</p>
+{{eq}}
+</div></header>
+
+<section class="band sec"><div class="wrap grid2">
+<div><h2>One flame, every weapon</h2><p>Each base drawing marks one <b>anchor point</b>: its business end. The tip of the sword, the hammer's head, the arrow's point. The flame lands on that anchor, wherever it is.</p><p>On a spell orb or a shield the anchor is the centre, so the flame becomes the spell, or sits inside the shield (Fire Shield).</p></div>
+<div>{{fire}}</div>
+</div></section>
+
+<section class="band sec"><div class="wrap grid2">
+<div><h2>One sword, every element</h2><p>The badge carries its element colour, so the shape says <i>what</i> and the colour says <i>which</i>. Orange is fire, blue water, pale cyan wind, green poison, red lifesteal, purple curse.</p><p class="note">This is a change from today's rule (one ink colour per owner). Only badges get their own colour. Bases keep the owner's ink.</p></div>
+<div>{{elem}}</div>
+</div></section>
+
+<section class="band sec"><div class="wrap grid2">
+<div><h2>The frame says who it's for</h2><p>A circle around the symbol means <b>self</b>. It's your existing rule, applied by code, so you never draw a "self" version of anything.</p><p>It stacks with a badge: shield, plus flame, plus circle, is a self Fire Shield.</p></div>
+<div>{{frame}}</div>
+</div></section>
+
+<section class="band sec"><div class="wrap grid2">
+<div><h2>Area and Ult ride on the frame too</h2><p>The area size stays top left, the number stays bottom right, and the Ult keeps its gold ring. The base and badge stay untouched by all of it.</p><p>A busy base (the area fist) makes any badge hard to see. That's a reason to keep area bases simple when you redraw them.</p></div>
+<div>{{area}}</div>
+</div></section>
+
+<section class="band sec"><div class="wrap grid2">
+<div><h2>Anchor point or fixed corner</h2><p>The fixed corner is simpler: every badge goes top right. It needs no anchor, but the flame floats away from the weapon and reads as a sticker.</p><p>The anchor is my pick: it reads as one object. The fixed corner is the fallback for any base where the anchor would hide the shape.</p></div>
+<div>{{anchor}}</div>
+</div></section>
+
+<section class="band sec"><div class="wrap grid2">
+<div><h2>The limit: one base, one badge</h2><span class="verdict bad">Hard rule</span><p>Three layers turns into soup. Extra keywords (Direct, Growth, Targeted) stay as edges, tags or the number box, like the red Lifesteal edge today.</p><h3 style="margin-top:18px">At real phone size (44 px)</h3><p class="note">This is the size of the faces in the dice nets and mini cards. The last one shows why the limit exists.</p>{{phone}}</div>
+<div>{{limit}}</div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+<h2>What you draw</h2>
+<p>Bases are white on transparent; code paints them. Badges can be drawn in their colour or in white (code can tint them). The current set, shown as mock-ups:</p>
+<div class="parts">{{parts_b}}</div>
+<div class="parts">{{parts_g}}</div>
+<div class="scroll"><table class="spec">
+<thead><tr><th>Part</th><th>Canvas</th><th>Rules</th><th>Count</th></tr></thead>
+<tbody>
+<tr><td>Base: attacks</td><td>64 × 64 px</td><td>One colour, transparent background, 2 px clear margin. Put <b>one magenta pixel (#FF00FF)</b> on the anchor; code reads it and erases it.</td><td>sword, hammer, bow, crossbow, knife, spear, fist, spell orb, vial: 9</td></tr>
+<tr><td>Base: support</td><td>64 × 64 px</td><td>Same. The anchor is usually the centre (a badge goes inside).</td><td>shield, heal cross, arrows (move), hood (dodge), arm (bless), sprout (regen): 6</td></tr>
+<tr><td>Badges</td><td>32 × 32 px</td><td>Bold silhouette, readable at 14 px. No outline: code cuts a dark gap around it.</td><td>fire, water, wind, poison, lifesteal, curse, and later ice and lightning: 6 to 8</td></tr>
+<tr><td>Frames</td><td>none</td><td>Code draws the self circle, Ult ring, area label, number box and Blank X.</td><td>0</td></tr>
+<tr><td>One-offs</td><td>64 × 64 px</td><td>Unique sides that never take a badge keep their own drawing.</td><td>recruit, necromancy, suit, rage, retribution, rewrite, summon...: about 10</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+<h2>What today's combo drawings become</h2>
+<p>These separate drawings disappear, because each is a base plus a badge:</p>
+<div class="scroll"><table class="spec map">
+<thead><tr><th>Today</th><th>Becomes</th></tr></thead>
+<tbody>
+<tr><td>firefist (melee fire)</td><td>sword + fire</td></tr>
+<tr><td>watersword</td><td>sword + water</td></tr>
+<tr><td>fireshield / watershield</td><td>shield + fire / shield + water</td></tr>
+<tr><td>fire (Firebolt), water (wave spell)</td><td>spell + fire / spell + water</td></tr>
+<tr><td>evil (melee curse), evilorb (ranged curse)</td><td>sword + curse / spell + curse</td></tr>
+<tr><td>drain (lifesteal hit)</td><td>sword + lifesteal (or knife + lifesteal when targeted)</td></tr>
+<tr><td>venom (heavy poison dart)</td><td>crossbow + poison</td></tr>
+<tr><td>explosion (fire area)</td><td>spell + fire, framed 3x3</td></tr>
+<tr><td>wind (Gust, Gale)</td><td>bow + wind / spell + wind</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Roadmap</h2>
+<p>Each step ends with something you can look at, so you always know where we are.</p>
+<ol class="track">
+<li><div><h3>Draw 4 test parts</h3><p>Sword, shield, flame and wave, to the spec above, each with its magenta anchor pixel.</p></div><span class="who you">You</span></li>
+<li><div><h3>Build the layer engine</h3><p>faces.js composes base + badge + frame at runtime, behind Settings › Dice symbols › New. The old symbols stay as the default, so nothing breaks.</p></div><span class="who me">Claude</span></li>
+<li><div><h3>Test on real dice</h3><p>I show the 6 combos (fire/water sword, fire/water shield, self versions) on the hero card, the cube, the nets and the mini cards, at phone size.</p></div><span class="who me">Claude</span></li>
+<li><div><h3>Go or no-go</h3><p>If they read well at 44 px, carry on. If not, we change the badge size or switch to the fixed corner. You've lost an afternoon, not a week.</p></div><span class="who you">You</span></li>
+<li><div><h3>Draw the rest</h3><p>About 15 bases and 6 to 8 badges. Send them in batches; each batch goes live behind the toggle as it lands.</p></div><span class="who you">You</span></li>
+<li><div><h3>Map every side</h3><p>Every side in the game gets its base + badge + frame. The one-offs keep their drawing. The Rules page gets a "How to read a face" diagram, built from this page.</p></div><span class="who me">Claude</span></li>
+<li><div><h3>Switch the default</h3><p>The new symbols become the standard. The old combo drawings are retired (kept in git).</p></div><span class="who me">Claude</span></li>
+</ol>
+</div></section>
+</body>
+</html>

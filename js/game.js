@@ -76,9 +76,11 @@ Object.assign(MONSTER_ART, {
   'vod blod': 'art/zaza/vod_blod.jpg', 'vestia': 'art/zaza/vestia.jpg', 'bianca': 'art/zaza/bianca.jpg',
   'rogart': 'art/arena/rogart.jpg', 'riegar': 'art/arena/riegar.jpg', 'ricardo eduardo': 'art/arena/ricardo_eduardo.jpg', 'transmogar': 'art/arena/transmogar.jpg', 'criminal (assassin)': 'art/monsters/criminal_assassin.jpg',
   'geopolitical': 'art/monsters/geopolitical.jpg', 'stratosphere': 'art/monsters/stratosphere.jpg', 'stentor l2': 'art/monsters/stentor_l2.jpg',
+  'infinite': 'art/monsters/infinite.jpg', 'catastrophe': 'art/monsters/catastrophe.jpg', 'penumbra': 'art/monsters/penumbra.jpg', // v144 (user)
 });
 // Full-body portraits (like a hero's card art): the monster's card and its panel in the tray when it rolls (user, v98).
-const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art/zaza/vestia_full.jpg', 'bianca': 'art/zaza/bianca_full.jpg', 'geopolitical': 'art/monsters/full/geopolitical.jpg', 'stratosphere': 'art/monsters/full/stratosphere.jpg', 'stentor l2': 'art/monsters/full/stentor_l2.jpg', 'luke simitar': 'art/luke/full.jpg', 'rogart': 'art/arena/rogart_full.jpg', 'riegar': 'art/arena/riegar_full.jpg', 'ricardo eduardo': 'art/arena/ricardo_eduardo_full.jpg', 'transmogar': 'art/arena/transmogar_full.jpg' };
+const MONSTER_CARDS = { 'vod blod': 'art/zaza/vod_blod_full.jpg', 'vestia': 'art/zaza/vestia_full.jpg', 'bianca': 'art/zaza/bianca_full.jpg', 'geopolitical': 'art/monsters/full/geopolitical.jpg', 'stratosphere': 'art/monsters/full/stratosphere.jpg', 'stentor l2': 'art/monsters/full/stentor_l2.jpg', 'luke simitar': 'art/luke/full.jpg', 'rogart': 'art/arena/rogart_full.jpg', 'riegar': 'art/arena/riegar_full.jpg', 'ricardo eduardo': 'art/arena/ricardo_eduardo_full.jpg', 'transmogar': 'art/arena/transmogar_full.jpg',
+  'infinite': 'art/monsters/full/infinite.jpg', 'catastrophe': 'art/monsters/full/catastrophe.jpg', 'penumbra': 'art/monsters/full/penumbra.jpg' }; // v144
 // Where the face is in each full-body card, as [x, y] fractions (Claude's eye, v126). The roll area crops these
 // to whatever shape the panels have; object-position at the face keeps the face inside the crop for any count.
 const FACE_FOCUS = {
@@ -94,7 +96,9 @@ const FACE_FOCUS = {
   'art/heroes/kalius/pre_art_l2.jpg': [.4, .22], 'art/heroes/dundee/pre_art_l2.jpg': [.62, .33], 'art/heroes/dundee/pre_art_l3.jpg': [.65, .27], 'art/heroes/kalius/pre_art_l3.jpg': [.5, .22],
   'art/luke/full.jpg': [.45, .22], 'art/snoopo/horse.jpg': [.5, .22],
   'art/zaza/vod_blod_full.jpg': [.45, .17], 'art/zaza/vestia_full.jpg': [.4, .2], 'art/zaza/bianca_full.jpg': [.45, .22],
-  'art/monsters/full/geopolitical.jpg': [.4, .1], 'art/monsters/full/stratosphere.jpg': [.6, .18], 'art/monsters/full/stentor_l2.jpg': [.5, .25], 'art/arena/rogart_full.jpg': [.45, .36], 'art/arena/riegar_full.jpg': [.49, .36], 'art/arena/ricardo_eduardo_full.jpg': [.53, .31], 'art/arena/transmogar_full.jpg': [.48, .37],
+  'art/monsters/full/geopolitical.jpg': [.35, .39], 'art/monsters/full/stratosphere.jpg': [.51, .31], // v144: new Ladian16 cards
+  'art/monsters/full/infinite.jpg': [.5, .36], 'art/monsters/full/catastrophe.jpg': [.24, .44], 'art/monsters/full/penumbra.jpg': [.53, .2], 'art/monsters/full/tops.jpg': [.46, .18],
+  regicide: [.51, .18], lancerionjackhaid: [.74, .35], mercuriusaurelius: [.36, .27], rikathatcher: [.57, .2], thermodynamics: [.52, .15], acepikestorm: [.5, .3], 'art/monsters/full/stentor_l2.jpg': [.5, .25], 'art/arena/rogart_full.jpg': [.45, .36], 'art/arena/riegar_full.jpg': [.49, .36], 'art/arena/ricardo_eduardo_full.jpg': [.53, .31], 'art/arena/transmogar_full.jpg': [.48, .37],
   // Ladian 16 Codex cards (user, Dec 9): L1 by key, L2/L3 by path. The pre-Ladian 16 cards keep their old focus under pre_*.
   akuma: [0.55, 0.09], 'art/heroes/akuma/art_l2.jpg': [0.45, 0.12], 'art/heroes/akuma/art_l3.jpg': [0.5, 0.33],
   balasar: [0.45, 0.2], 'art/heroes/balasar/art_l2.jpg': [0.5, 0.15], 'art/heroes/balasar/art_l3.jpg': [0.55, 0.25],
@@ -245,7 +249,7 @@ function pickStarter(key) {
   Sfx.reveal(true);
   if (INSTANT) return startAct();
   render();
-  setTimeout(() => Cine.book(() => startAct()), 1900); // let the pick animation play
+  setTimeout(() => Cine.book(() => typeof actRoll1 === 'function' ? actRoll1(() => startAct()) : startAct()), 1900); // let the pick animation play. v159: book, then the Act 1 poster roll, then the act (its comic)
 }
 
 // ---------- the act route ----------
@@ -457,7 +461,7 @@ function afterWin() {
   if (state.zazaRevenge) { // Team Zaza beaten: their purse (fightGold) and a rare item, 1 of 3 Legendaries
     state.zazaRevenge = false; state.zazaAt = null;
     log('Team Zaza is beaten. They drop their purse and something rare.');
-    state.reward = shuffle([...drawGear(2, i => i.rarity === 'Legendary'), ...drawItems(1, i => i.rarity === 'Legendary')]); state.rewardTaken = null; state.phase = 'reward'; return render();
+    state.reward = shuffle(drawGear(3, i => i.rarity === 'Super Rare')); state.rewardTaken = null; state.phase = 'reward'; return render();
   }
   if (state.luke && state.monsters.some(m => m.name === 'Luke Simitar')) { state.luke.beaten = true; log('Luke Simitar is beaten. He might turn up in a shop later, looking for work.'); }
   const key = `${state.act}:${state.fightInAct}`;
@@ -479,8 +483,8 @@ function afterWin() {
   offerReward();
 }
 
-// Draw n consumables, weighted by rarity (Garbage rarely shows up as a reward; Legendary is rare).
-const RARITY_WEIGHT = { Garbage: 0.5, Decent: 4, Good: 3, Legendary: 0.4 };
+// Draw n consumables, weighted by tier (v142: Common/Uncommon/Rare/Super Rare at 50/35/10/5).
+const RARITY_WEIGHT = { Common: 50, Uncommon: 35, Rare: 10, 'Super Rare': 5 }; // v142: split per tier in v142.js
 function drawItems(n, filter = () => true, weight = RARITY_WEIGHT) {
   const keys = Object.keys(CONSUMABLES).filter(k => filter(CONSUMABLES[k]));
   const out = [];
@@ -501,15 +505,16 @@ function drawGear(n, filter = () => true, weight = RARITY_WEIGHT) {
   while (out.length < n && keys.length) {
     let r = Math.random() * keys.reduce((a, k) => a + w(k), 0);
     let i = keys.findIndex(k => (r -= w(k)) < 0); if (i < 0) i = keys.length - 1;
-    out.push(keys.splice(i, 1)[0]);
+    const got = keys.splice(i, 1)[0]; out.push(got);
+    const fam = ITEMS[got].family; if (fam) for (let j = keys.length - 1; j >= 0; j--) if (ITEMS[keys[j]].family === fam) keys.splice(j, 1); // v142: one version per family
   }
   return out;
 }
 function offerReward() {
-  const rare = state.fightKind === 'mid' ? (i => i.rarity === 'Good' || i.rarity === 'Legendary') : undefined; // route v2: the mid boss drops 3 rare items
+  const rare = state.fightKind === 'mid' ? (i => i.rarity === 'Rare' || i.rarity === 'Super Rare') : undefined; // route v2: the mid boss drops 3 rare items
   // v141 (user): gear drops by tier: L1 from the start, L2 rare early, L3 only after the mid boss.
-  const tw = tierWeights(), gearW = it => (tw[itemTier(it)] || 0) * (RARITY_WEIGHT[it.rarity] || 1);
-  state.reward = shuffle([...drawGear(2, rare, gearW), ...drawItems(1, rare)]); // v110: mostly gear
+  const gearW = itemDropWeight; // v142: 50/35/10/5 in Arc 1, families count once
+  state.reward = shuffle(drawGear(3, rare, gearW)); // v143 (user): gear only, no one-time items
   state.rewardTaken = null;
   state.phase = 'reward';
   render();
@@ -573,7 +578,7 @@ function actOver() {
 // ---------- shop ----------
 // 4 random items (any rarity). Price = the rarity's price (Items tab).
 function openShop() {
-  state.shop = drawItems(4, () => true, { Garbage: 1.5, Decent: 4, Good: 3, Legendary: 1 }).map(key => ({ key, sold: false }));
+  state.shop = drawItems(4, () => true, { Common: 1.5, Uncommon: 4, Rare: 3, 'Super Rare': 1 }).map(key => ({ key, sold: false }));
   // Once you've beaten Luke Simitar, a shop may have him drinking in the back: hire him.
   const luke = state.luke && state.luke.beaten && !state.heroes.some(h => h.hero === 'lukesimitar') && Math.random() < HIRE.chance;
   state.hire = luke ? { key: 'lukesimitar', price: HIRE.price, sold: false } : null;
@@ -665,10 +670,10 @@ function eventChoice(c) {
       state.skipMid = true;
       return eventDone('Hop in', 'The Snoopo Brothers will drive you past the mid boss.', 'boot');
     case 'euler':
-      state.event = { ...state.event, stage: 'pick', items: drawItems(3, i => i.rarity === 'Decent' || i.rarity === 'Good', { Decent: 1, Good: 1 }) };
+      state.event = { ...state.event, stage: 'pick', items: drawItems(3, i => i.rarity === 'Uncommon' || i.rarity === 'Rare', { Uncommon: 1, Rare: 1 }) };
       return render();
     case 'lucia':
-      state.event = { ...state.event, stage: 'pick', items: drawItems(3, i => i.rarity === 'Garbage', { Garbage: 1 }) };
+      state.event = { ...state.event, stage: 'pick', items: drawItems(3, i => i.rarity === 'Common', { Common: 1 }) };
       return render();
     case 'wuscas':
       if (livingHeroes().length < 2) return eventDone('No deal', 'You can\'t sell your last party member.', 'people');
@@ -968,7 +973,7 @@ const rankFor = name => Math.min(3, metCount(name) + 1);
 function pickMonsters() {
   const act = actNow();
   if (state.fightKind === 'mid') return monstersInGroup(act.midBoss);
-  if (state.fightKind === 'boss') return act.act === 1 ? ['Infinite', 'Stratosphere', 'Catastrophe'].map(n => MONSTERS.find(m => m.name === n)).filter(Boolean) : monstersInGroup(act.boss); // route v2 (user)
+  if (state.fightKind === 'boss') return act.act === 1 ? ['Infinite', 'Catastrophe', 'Penumbra'].map(n => MONSTERS.find(m => m.name === n)).filter(Boolean) : monstersInGroup(act.boss); // route v2 (user)
   if (state.fightKind === 'zaza') return monstersInGroup('Team Zaza');
   if (state.fightKind === 'bounty') return bountyCrew();
   if (state.fightKind === 'ambush') return ambushCrew();
@@ -1013,6 +1018,11 @@ function pickMonsters() {
 // Team Zaza stands in one column (user): Vod Blod in front, Vestia behind him, Bianca at the back. The enemy board
 // grows an extra back row for it, so Vestia has cover for her crossbow. Test fights too, whatever the test grid says.
 function zazaColumn() {
+  if (['Infinite', 'Catastrophe', 'Penumbra'].every(n => state.monsters.some(m => m.kind === n))) { // v144 (user): the final boss stands in one column
+    const at = { Infinite: ['front', 0], Catastrophe: ['back', 0], Penumbra: ['back', 1] };
+    for (const m of state.monsters) { const p = at[m.kind]; if (p) { m.row = p[0]; m.sub = p[1]; m.col = 1; } }
+    return;
+  }
   if (!['Vod Blod', 'Vestia', 'Bianca'].every(n => state.monsters.some(m => m.kind === n))) return;
   const at = { 'Vod Blod': ['front', 0], 'Vestia': ['back', 0], 'Bianca': ['back', 1] };
   for (const m of state.monsters) { const p = at[m.kind]; if (p) { m.row = p[0]; m.sub = p[1]; m.col = 1; } }
@@ -1176,7 +1186,7 @@ const KW = {
   T: { name: 'Targeted', tip: 'An attack type like Melee and Ranged: total freedom. Picks any unit, front or back, no cover needed. Only Untargetable stops it. Light targeted = the knife.' },
   S: { name: 'Self', tip: 'Only works on the user. A symbol inside a circle always means self.' },
 };
-const statusKw = tags => (tags || []).map(t => ({ fire: 'F', water: 'W', curse: 'C', lifesteal: 'V', direct: 'D' })[t]).filter(Boolean);
+const statusKw = tags => (tags || []).map(t => ({ fire: 'F', water: 'W', curse: 'C', lifesteal: 'V', direct: 'D', slice: 'B', toxic: 'P', wind: 'G' })[t]).filter(Boolean); // v144: Slice = B (Bleeding)
 const kwChips = (list, small) => (list || []).map(k => `<b class="kw kw-${k}${small ? ' is-sm' : ''}" title="${KW[k].name}: ${escA(KW[k].tip)}"${small ? '' : ` data-action="rules" data-id="${k}" role="button"`}>${k}</b>`).join('');
 const kwName = k => `<b class="kw kw-${k}">${k}</b><b class="kw-name kw-t-${k}">${KW[k].name}</b>`;
 
@@ -1261,7 +1271,7 @@ const RU_STATUS = [
   // v141 (user, Dec 9): the new statuses
   ['stun', '✦✦', 'Stun', 'Skips its next die or action.'],
   ['mark', '◎+', 'Mark', 'The next hit on it deals +N, then the Mark is gone. Laedina, Baltus.'],
-  ['bleed', '🩸', 'Bleed', 'Loses N every time it acts or moves. Permanent for the fight. Dundee\'s Bite.'],
+  ['bleed', '🩸', 'Bleeding', 'From Slice (and Dundee\'s Bite). Loses 1 HP every time it acts, straight through shields. Does not stack. Lasts the fight.'],
   ['freeze', '❄', 'Freeze', 'Can\'t move, and its next hit is halved. <b>Fire shatters it</b> for +3. Rodrik\'s Kraken. Thaws after its turn.'],
   ['shock', '⚡', 'Shock', 'When it\'s hit, 1 damage jumps to N neighbours.'],
   ['thorns', '🌵', 'Thorns', 'Melee attackers take N back. Stinger L3, Dundee L3, Spiked Pauldron, Thorn Mail.'],
@@ -1287,7 +1297,7 @@ const RU_SYMBOLS = [
   ['volley', 'Arrow volley (area)', 'Volley 2'], ['shieldbash', 'Shield Bash: hit + shield yourself', 'Shield Bash 3'], ['card', 'Card Trick: ranged hit', 'Card Trick 1'], ['bite', 'Bite: melee + Bleed', 'Bite 2'],
   ['smite', 'Smite: hit + heal the ally with least HP', 'Smite 3'], ['mark', 'Mark: next hit on it +N', 'Mark 2'], ['doom', 'Doom: 10 damage in N turns', 'Doom 6'], ['undertow', 'Undertow: pull a backliner forward', 'Undertow 1'],
   ['guard', 'Guard: shield + take hits for the ally behind', 'Guard 3'], ['prayer', 'Prayer: heal everyone', 'Prayer 1'], ['echo', 'Echo: copies your last used die', 'Echo'], ['antidote', 'Antidote: cleanse an ally', 'Antidote'],
-  ['riposte', 'Riposte: dodge + strike back', 'Riposte 2'], ['lastrites', 'Last Rites: nobody drops below 1', 'Last Rites 4'], ['shadow', 'Shadow Partner: an ally fires twice', 'Shadow Partner 4'],
+  ['riposte', 'Riposte: dodge + hit every attacker at once', 'Riposte 2'], ['lastrites', 'Last Rites: nobody drops below 1', 'Last Rites 4'], ['shadow', 'Shadow Partner: an ally fires twice', 'Shadow Partner 4'],
   ['blank', 'Blank: nothing', 'Blank'],
 ];
 function ruDiceHtml() {
@@ -1307,13 +1317,13 @@ function ruDiceHtml() {
 function foeKw(sd) {
   const fa = sd ? foeAct(sd) : {}, out = [];
   if (fa.reach) out.push(fa.reach);
-  if (fa.attack && !fa.area && !fa.row && !fa.all) out.push(fa.heavy ? 'H' : 'L');
+  if (fa.attack && !fa.area && !fa.row && !fa.all && !fa.col) out.push(fa.heavy ? 'H' : 'L');
   else if (fa.heavy) out.push('H');
-  if (fa.area || fa.row || fa.all || sd.action === 'Gas' || sd.action === 'Poison') out.push('A');
+  if (fa.area || fa.row || fa.all || fa.col || sd.action === 'Gas' || sd.action === 'Poison') out.push('A');
   if (sd.action === 'Poison' || sd.action === 'Gas') out.push('P');
   if (fa.self) out.push('S');
   if (fa.any) out.push('T');
-  return out.concat(statusKw([fa.element && fa.element.toLowerCase(), fa.curse && 'curse', fa.lifesteal && 'lifesteal', fa.direct && 'direct'].filter(Boolean)));
+  return out.concat(statusKw([fa.element && fa.element.toLowerCase(), fa.curse && 'curse', fa.lifesteal && 'lifesteal', fa.direct && 'direct', fa.bleed && 'slice', fa.stun && 'stun', fa.tox && 'toxic', fa.wind && 'wind'].filter(Boolean)));
 }
 function heroKw(sd) {
   if (!sd) return [];
@@ -1384,7 +1394,7 @@ function smartPick(m, roll, pool) {
   const low = Math.min(...pool.map(eff));
   return pick(pool.filter(h => eff(h) === low));
 }
-const foeAct = roll => { const fa = FOE_ACTIONS[(roll && roll.action) || 'Hit'] || FOE_ACTIONS.Hit; return roll && roll.heavy && !fa.heavy ? { ...fa, heavy: true } : fa; }; // a side can be Heavy on its own (Vestia's Venom)
+const foeAct = roll => { let fa = FOE_ACTIONS[(roll && roll.action) || 'Hit'] || FOE_ACTIONS.Hit; if (roll && roll.heavy && !fa.heavy) fa = { ...fa, heavy: true }; if (roll && roll.stun && !fa.stun) fa = { ...fa, stun: true }; if (roll && roll.curse && !fa.curse) fa = { ...fa, curse: true }; if (roll && roll.bleed && !fa.bleed) fa = { ...fa, bleed: true }; return fa; }; // a side can be Heavy on its own (Vestia's Venom)
 const isFoeAttack = roll => foeAct(roll).attack;
 // Rally: other monsters' attacks this turn get +N (from every rallying monster still standing).
 // v136 (user): Empower/Rally is spent right after the roll like a heal or shield: its buff is on the others already, even
@@ -1398,7 +1408,7 @@ function hitsOf(m) {
   const roll = m.intent && m.intent.roll;
   if (!roll || !isFoeAttack(roll) || m.confused || m.stunned || willFlee(m) || m.intent.noCover || foeNoCover(m, roll)) return []; // v136: live, so killing its cover clears the arrow and the preview
   const t = meleeVictim(m, hero(m.intent.targetId)), fa0 = foeAct(roll);
-  if (t && t.untargetable && !(fa0.area || fa0.row || fa0.all)) return []; // untargetable dodges a single hit; an area just skips them
+  if (t && t.untargetable && !(fa0.area || fa0.row || fa0.all || fa0.col)) return []; // untargetable dodges a single hit; an area just skips them
   const dmg = Math.max(0, roll.value + rallyFor(m) + (m.strength || 0) - (m.soaked || 0)); // v139: Strengthen adds
   const el = foeAct(roll).element || m.element;
   const fa = foeAct(roll), open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
@@ -1406,6 +1416,7 @@ function hitsOf(m) {
   const who = arenaVs() && (fa.row || fa.all || big) ? open // Arena: an area hits both, unless it's 1x1
     : arenaVs() && fa.area ? (t && !t.dead ? [t] : [])
     : fa.row ? open.filter(h => h.row === (m.intent.row || (t ? t.row : 'front')))
+    : fa.col ? (() => { const at = areaAnchor(m); return at ? open.filter(h => h.pos === at.pos) : []; })() // v144 Slash: the whole column
     : fa.all ? open
     : fa.area ? (() => { const at = areaAnchor(m); return at ? open.filter(h => areaCells(at, fa.area).has(`${h.row}:${h.pos}`)) : []; })()
     : t && !t.dead ? [t] : [];
@@ -1584,6 +1595,10 @@ function startTurn() {
     m.hp += got; state.heals = { ...(state.heals || {}), [m.id]: got }; m.orcAura = performance.now(); { const id = m.id; setTimeout(() => flash(id, 'is-orcheal'), 80); }
     log(`${m.label} ${m.name} grunts and heals ${got} (orc blood).`);
   }
+  for (const m of livingMonsters().filter(x => passiveOf(x) === 'thornGrow')) { // v144 (user): Infinite gains 1 Thorns every turn, and flashes red
+    m.thorns = (m.thorns || 0) + 1; { const id = m.id; setTimeout(() => flash(id, 'is-thorngrow'), 80); }
+    log(`${m.label} ${m.name}'s passive: Thorns ${m.thorns}. Melee attackers take ${m.thorns} back.`);
+  }
   for (const m of livingMonsters()) {
     const roll = rollMonster(m);
     m.intent = makeIntent(m, roll);
@@ -1592,7 +1607,7 @@ function startTurn() {
     for (const m of livingMonsters()) {
       const i = (m.sides || []).findIndex(sd => sd.action === state.testOpen);
       if (i < 0) continue;
-      const sd = m.sides[i], roll = { thrown: [{ side: i + 1, kept: true }], side: i + 1, action: sd.action, value: sd.value, pink: sd.pink, neon: sd.neon, zaza: sd.zaza, heavy: sd.heavy, ult: sd.ult, face: sd.face, fstyle: sd.fstyle };
+      const sd = m.sides[i], roll = { thrown: [{ side: i + 1, kept: true }], side: i + 1, action: sd.action, value: sd.value, pink: sd.pink, neon: sd.neon, zaza: sd.zaza, heavy: sd.heavy, stun: sd.stun, curse: sd.curse, bleed: sd.bleed, ult: sd.ult, face: sd.face, fstyle: sd.fstyle };
       m.intent = makeIntent(m, roll);
     }
   }
@@ -1608,8 +1623,9 @@ function startTurn() {
       const to = foeShieldTarget(m), got = cutByDampen(to, m.intent.roll.value); to.shield = (to.shield || 0) + got; m.intent.allyId = to.id; m.intent.done = true; // its die is spent (user, v127)
       log(`${m.label} ${m.name} shields ${to === m ? 'itself' : to.label + ' ' + to.name} for ${got}.`);
     }
-    for (const m of livingMonsters().filter(x => ['Mend', 'Bless', 'Regrow'].includes(x.intent.roll.action) && !x.stunned && !x.silenced)) { // v139: self sides (a circle on the face)
+    for (const m of livingMonsters().filter(x => ['Mend', 'Bless', 'Regrow', 'Cleanse'].includes(x.intent.roll.action) && !x.stunned && !x.silenced)) { // v139: self sides (a circle on the face)
       const v = m.intent.roll.value, a = m.intent.roll.action; m.intent.allyId = m.id; m.intent.done = true;
+      if (a === 'Cleanse') cleanseUnit(m, cellKey(m), state.zones); // v144 Infinite
       if (a === 'Mend') { const healed = Math.min(cutByDampen(m, v), m.maxHp - m.hp); m.hp += healed; log(`${m.label} ${m.name} mends itself for ${healed}.`); cleanseUnit(m, cellKey(m), state.zones); }
       if (a === 'Bless') { m.strength = (m.strength || 0) + v; log(`${m.label} ${m.name} blesses itself: Strengthen ${m.strength} (+${m.strength} on every attack).`); }
       if (a === 'Regrow') { m.regen = (m.regen || 0) + v; log(`${m.label} ${m.name} regrows: Regen ${m.regen}.`); }
@@ -1914,10 +1930,10 @@ function outOfReach(h) {
 }
 // The monsters a hero's single attack may pick: Melee the front of each column, Ranged anyone; Heavy the most HP of those.
 // Hide (Luke): a monster showing Hide can't be picked by your heroes this turn.
-const foeHiding = m => !!(m && m.hp > 0 && m.intent && m.intent.roll && m.intent.roll.action === 'Hide' && !m.stunned && !m.confused);
+const foeHiding = m => !!(m && m.hp > 0 && ((m.intent && m.intent.roll && m.intent.roll.action === 'Hide' && !m.stunned && !m.confused) || (typeof foeVeiled === 'function' && foeVeiled(m)))); // v145: Yota Nua's passive
 function heroTargets(h) {
   let pool = (isRanged(h.roll) || arenaVs() || sideTags(h.roll).includes('targeted') ? livingMonsters() : livingMonsters().filter(foeIsFront)).filter(m => !foeHiding(m));
-  if (h.roll.heavy || h.roll.action === 'Colossus') { const top = Math.max(...pool.map(m => m.hp)); pool = pool.filter(m => m.hp === top); }
+  if ((h.roll.heavy || h.roll.action === 'Colossus') && !h.roll.light) { const top = Math.max(...pool.map(m => m.hp)); pool = pool.filter(m => m.hp === top); }
   return pool;
 }
 
@@ -2371,7 +2387,7 @@ function hitMonster(mid, viaLane) {
   const targets = areaFoes(m, h.roll) || (rage || column ? (arenaVs() ? livingMonsters() : columnOf(m)) : [m]); // Arena: an area hits them all (v141: 2x2, 3x3, Kraken)
   let dealtTotal = 0, overkill = 0; const roll0 = h.roll;
   if (roll0.ult && h.ultBonus) { log(`${h.name}'s Ult gets +${h.ultBonus} (Blood Scent).`); }
-  const ultPlus = roll0.ult && h.ultBonus ? h.ultBonus : 0; if (ultPlus) h.ultBonus = 0;
+  const ultPlus = roll0.ult && h.ultBonus && !roll0.scent ? h.ultBonus : 0; if (ultPlus || (roll0.ult && roll0.scent)) h.ultBonus = 0; // v143: the Blood Scent bonus is already on the die (roll.scent)
   h.used = true; h.rage = false;
   const hitOnce = k => { // v140 (user): x2 really hits twice, each with its own flight and flash
     state.hits = {};
@@ -2392,7 +2408,7 @@ function hitMonster(mid, viaLane) {
       if (sideTags(h.roll).includes('lifesteal') || (gearHas(h, 'meleeLifesteal') && !isRanged(h.roll))) lifeSteal(h, raw - blocked);
       heroHitEffects(h, t, roll0, raw - blocked);
       if (h.roll.action === 'Stun' && t.hp > 0) { t.stunned = true; log(`${t.label} ${t.name} is stunned and loses its turn.`); }
-      log(`${h.name} ${rage ? 'RAGES into' : 'hits'} ${t.label} ${t.name} for ${dmg}${el === 'Fire' && t.hp > 0 ? ` and sets it burning (${t.burn})` : ''}.`);
+      log(`${h.name} ${rage ? 'RAGES into' : 'hits'} ${t.label} ${t.name} for ${raw}${el === 'Fire' && t.hp > 0 ? ` and sets it burning (${t.burn})` : ''}.`);
       if (t.hp === 0) log(`${t.label} ${t.name} is down.`);
     }
   };
@@ -2724,6 +2740,7 @@ function applyOnce(h, t, v) { // v is let-like: Dampen may cut it
     t.hp += healed;
     state.heals = { [t.id]: healed };
     log(`${h.name} heals ${t === h ? 'themself' : t.name} for ${healed}.`);
+    if (sideTags(h.roll).includes('cleanse')) cleanseUnit(t, `${t.row}:${t.pos}`, state.pzones || {}); // v142 Holy Censer
   }
 }
 
@@ -2873,7 +2890,21 @@ async function endTurn() {
       continue;
     }
     if (roll.action === 'Heal' && m.intent.done) continue; // already healed right after the roll
-    if (['Mend', 'Bless', 'Regrow'].includes(roll.action)) continue; // v139: self sides work right after the roll
+    if (roll.action === 'Purify') { // v144 Catastrophe: heal the most hurt ally and cleanse it
+      const to = foeShieldTarget(m), healed = Math.min(cutByDampen(to, roll.value), to.maxHp - to.hp); to.hp += healed;
+      log(`${m.label} ${m.name} licks ${to === m ? 'itself' : to.label + ' ' + to.name} better: +${healed}.`); cleanseUnit(to, cellKey(to), state.zones);
+      if (!INSTANT) { flash(to.id, 'is-confused'); render(); await pause(500); }
+      continue;
+    }
+    if (roll.action === 'Bloodsuck') { // v144 Lancerion (arena): drinks from every bleeding hero
+      const bleeders = livingHeroes().filter(x => x.bleed > 0 && !x.charmed); let got = 0;
+      for (const t of bleeders) { const d = Math.min(t.hp, roll.value); t.hp -= d; got += d; state.hits = { ...(state.hits || {}), [t.id]: d }; if (t.hp === 0) { t.dead = true; t.killedBy = { who: m.name, how: 'Bloodsuck' }; log(`${t.name} died. Dead stays dead.`); } }
+      log(bleeders.length ? `${m.label} ${m.name} drinks from everyone bleeding: ${got} stolen.` : `${m.label} ${m.name} smells no blood.`); if (got) lifeSteal(m, got);
+      if (!INSTANT) { flash(m.id, 'is-attacking'); render(); await pause(550); }
+      if (wiped()) break;
+      continue;
+    }
+    if (['Mend', 'Bless', 'Regrow', 'Cleanse'].includes(roll.action)) continue; // v139: self sides work right after the roll
     if (roll.action === 'Heal') {
       const to = state.monsters.find(x => x.id === m.intent.allyId && x.hp > 0) || foeShieldTarget(m);
       const healed = Math.min(cutByDampen(to, roll.value), to.maxHp - to.hp); to.hp += healed;
@@ -2991,9 +3022,11 @@ async function endTurn() {
       if (t.hp > 0 && el === 'Fire') { t.burn = (t.burn || 0) + 1; log(`${t.name} catches fire (Burn ${t.burn}).`); } // v139 statuses
       if (t.hp > 0 && el === 'Water') addDampen(t, 1);
       if (act.curse && dmg > 0) addWeaken(t, dmg);
+      if (act.tox && t.hp > 0) { t.tox = (t.tox || 0) + roll.value; log(`${t.name} is poisoned: ${t.tox} a turn.`); } // v144 Penumbra's Venom
       if (act.lifesteal && dmg > 0) lifeSteal(m, dmg);
       if (act.steal && t.hp > 0) stealSide(m, t);
-      if (t.reflect > 0 && raw > 0) { // Retribution (v133): the attacker takes DOUBLE the hit back
+      if (act.bleed && t.hp > 0) addBleed(t, 1); // v144 Slice
+      if (t.reflect > 0 && raw > 0 && !zone) { // Retribution (v133): the attacker takes DOUBLE the hit back. v150 (user): never from area (AoE) attacks
         m.hp = Math.max(0, m.hp - raw * 2);
         state.hits[m.id] = raw * 2;
         log(`${t.name} reflects double, ${raw * 2}, back at ${m.label} ${m.name}.`);
@@ -3430,8 +3463,8 @@ function hearts(hp, max, o = {}) {
   const half = p => p > n ? 'e' : p > aBurn ? 'b' : p > aPois ? 'p' : p > after ? 't' : 'f'; // HP point p: empty, burning, poisoned, threatened, full
   // Shields: small shield icons after the hearts (user, v139; grey hearts on the left before). Hits take them first.
   let out = '';
-  const sh = Math.max(0, o.shield || 0), used = Math.min(sh, o.shieldThreat || 0);
-  const sHalf = p => p <= used ? 't' : 'f';
+  const sh = Math.max(0, o.shield || 0), used = Math.min(sh, o.shieldThreat || 0), sTox = Math.min(sh - used, o.shieldTox || 0);
+  const sHalf = p => p <= used ? 't' : p <= used + sTox ? 'p' : 'f'; // v143 (user): poison that a shield will soak shows as green shields
   // big pools on the board (more than 10 with shields): one heart icon, a segmented bar (1 segment per HP,
   // a tick every 5, the same colours as the hearts) and the number (user, v123)
   // big pools on the board (user, v125): "(+N)" on the left in heart red, then the top of the HP, then the
@@ -3502,8 +3535,10 @@ function hpBar(hp, max) {
   return `<div class="hp"><div class="hp-fill" style="width:${pct}%"></div><span class="hp-num">${hp}/${max}</span></div>`;
 }
 
-function aimVisible(m) { const t = m.intent && hero(m.intent.targetId); return m.hp > 0 && m.intent && !state.hidden.has(m.id) && !(m.intent.roll && isFoeAttack(m.intent.roll) && foeNoCover(m, m.intent.roll)) && state.phase !== 'formation' && !(t && t.untargetable); }
-function cancelled(m) { const t = m.intent && hero(m.intent.targetId); return !!(m.hp > 0 && t && t.untargetable && !state.hidden.has(m.id)); }
+// v143 (user): an area keeps its box when the hero it aimed at dodges: the area still hits the squares, it only skips the dodger
+const foeArea = m => { const fa = m.intent && m.intent.roll ? foeAct(m.intent.roll) : {}; return !!(fa.area || fa.row || fa.all || fa.col || (m.intent && m.intent.roll && (m.intent.roll.action === 'Gas' || (m.intent.roll.action === 'Poison' && m.intent.cell)))); };
+function aimVisible(m) { const t = m.intent && hero(m.intent.targetId); return m.hp > 0 && m.intent && !state.hidden.has(m.id) && !(m.intent.roll && isFoeAttack(m.intent.roll) && foeNoCover(m, m.intent.roll)) && state.phase !== 'formation' && !(t && t.untargetable && !foeArea(m)); }
+function cancelled(m) { const t = m.intent && hero(m.intent.targetId); return !!(m.hp > 0 && t && t.untargetable && !state.hidden.has(m.id) && !foeArea(m)); }
 
 function foeIntentText(m, target) {
   if (m.intent.noCover || foeNoCover(m, m.intent.roll)) return foeAct(m.intent.roll).reach === 'M' ? 'An ally in front: its <b>Melee</b> side is wasted' : 'No ally in front: its <b>Ranged</b> side is wasted';
@@ -3519,6 +3554,9 @@ function foeIntentText0(m, target) {
   if (a === 'Regenerate') return `Regenerate: her whole team gets Regen <b>${r.value}</b>`;
   if (a === 'Heal') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Heals <b>${to && to !== m ? to.label + ' ' + to.name : 'itself'}</b> for <b>${r.value}</b>`; }
   if (a === 'Stun' && target) return `Stuns <b>${target.name}</b> for <b>${v}</b>: no roll next turn`;
+  if (a === 'Cleanse') return '<b>Cleanses</b> itself: every status off'; // v144
+  if (a === 'Purify') return `Heals the most hurt ally for <b>${r.value}</b> and <b>cleanses</b> it`;
+  if (a === 'Bloodsuck') return `Drinks <b>${r.value}</b> from every <b>bleeding</b> hero`;
   if (a === 'Mend') return `Mends itself for <b>${r.value}</b> and <b>cleanses</b> every status`;
   if (a === 'Bless') return `Blesses itself: <b>+${r.value}</b> on every attack, for the fight`;
   if (a === 'Regrow') return `Regrows: Regen <b>${r.value}</b> on itself`;
@@ -3535,6 +3573,9 @@ function foeIntentText0(m, target) {
   if (a === 'Quake') return `Shakes your <b>whole board</b> for <b>${v}</b>`;
   if (!target) return 'No one to hit';
   if (a === 'Poison') return poisonTargeted(r) ? `Poisons <b>${target ? target.name : 'a hero'}</b>: <b>${r.value}</b> a turn` : `A poison cloud on <b>${target ? target.name + '\'s square' : 'a square'}</b>: +<b>${r.value}</b> poison each turn someone ends there`;
+  if (foeAct(r).col && target) return `Slashes the <b>whole column</b> at <b>${target.name}</b> for <b>${v}</b>${r.stun ? ' + <b>Stun</b>' : ''}${r.curse ? ` + Weaken ${v}` : ''}`; // v144
+  if (a === 'Daze') return `Stuns <b>${target.name}</b>: no roll next turn`;
+  if (a === 'Venom') return `Hits <b>${target.name}</b> for <b>${v}</b> + Poison <b>${r.value}</b>`;
   if (foeAct(r).area && target) return `${foeAct(r).verb} a <b>${foeAct(r).area.join('x')} block</b> at <b>${target.name}</b> for <b>${v}</b>`;
   if (a === 'Wave') return `Floods your <b>whole ${ROW_NAMES[target.row].toLowerCase()}</b> for <b>${v}</b>`;
   if (a === 'Hammer') return `Smashes <b>${target.name}</b> for <b>${v}</b>, through shields`;
@@ -3572,8 +3613,8 @@ function monsterHtml(m) {
     <button style="--nc:${MONSTER_COLORS[m.type] || '#ffb0a0'};${stoneOff(m.id)}" class="monster ${dead ? '' : slabCls(m, true)} ${dead ? 'is-dead' : ''} ${!dead && m.intent && m.intent.done && state.phase !== 'enemy' ? 'is-used' : ''} ${canHit ? 'is-target ' + (arenaVs() && colAttack(sel) ? 'is-aura-all' : 'is-aura-one') : !dead && state.phase === 'assign' && !state.rolling && sel && colAttack(sel) && !arenaVs() && !state.moving ? 'is-in-lane' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="${canHit ? 'hit' : 'foeCard'}" data-id="${m.id}" ${canHit || (!state.rolling && foeViewDef(m.name)) ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
-      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
-      ${hearts(m.hp, m.maxHp, { board: true, shield: dead ? 0 : m.shield || 0, burn: dead ? 0 : Math.min(m.hp, m.burn || 0), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0)), zoneAt(m) + (m.tox || 0)), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 })}
+      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${passiveOf(m) === 'thornGrow' ? `<i class="tk-passive" title="Passive: +1 Thorns every turn (now ${m.thorns || 0})">P</i>` : passiveOf(m) === 'tideVeil' ? `<i class="tk-passive is-tide" title="Passive: untargetable on turns 1, 4, 7...">P</i>` : ''}${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
+      ${(() => { const msh = dead ? 0 : m.shield || 0, bSh = Math.min(msh, m.burn || 0), pSh = Math.min(msh - bSh, zoneAt(m) + (m.tox || 0)); return hearts(m.hp, m.maxHp, { board: true, shield: msh, shieldThreat: bSh, shieldTox: pSh, burn: dead ? 0 : Math.min(m.hp, (m.burn || 0) - bSh), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0) + bSh), zoneAt(m) + (m.tox || 0) - pSh), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 }); })()}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
       ${foeHiding(m) && !dead && state.phase !== 'formation' ? '<div class="tk-tag is-hide">Hidden</div>' : m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
       ${dead ? '' : slabChips(m, true)}
@@ -3707,6 +3748,7 @@ function heroHtml(h) {
     laeBuffed(h) ? 'is-lae-buff' : '',
     h.hero === 'laedina' && state.screen === 'battle' && !h.dead && livingHeroes().some(x => isSGE(x) && !x.charmed && nextTo(x, h)) ? 'is-lae-aura' : '', // only while one of her girls stands next to her (user, v100)
     h.roll && h.roll.heavy && h.roll.passive > 0 && !h.dead ? 'is-edgar-aura' : '',
+    typeof v143Aura === 'function' ? v143Aura(h) : '', // v143: Rodrik's blue tide, Dundee's blood scent, Akuma's burn feast
     opPick(h),
     aimers.length ? 'is-aimed' : '',
     state.spot && state.spot.has(h.id) ? 'is-rolling-now' : '',
@@ -3727,13 +3769,13 @@ function heroHtml(h) {
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
         <div class="h-name">${h.nick || h.name}</div>
         ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}${h.undead ? undeadMark(h) : ''}${laeBuffed(h) ? '<i class="tk-lae" title="Next to Laedina: +2 to her skills">+2</i>' : ''}${h.tox ? `<i class="tk-tox" title="Poisoned: loses ${h.tox} every turn, plus the gas on their square">☠${h.tox}</i>` : ''}</div>`; })()}
-        ${(() => { const inc = incoming(h), px = toxNext(h); return hearts(h.hp, h.maxHp, { board: true, threat: inc.hp, poison: Math.min(Math.max(0, h.hp - inc.hp), px), shield: h.shield, shieldThreat: inc.shield, warded: (h.wards || []).length > 0, over: Math.max(0, inc.raw + px - h.hp) }); })()}
+        ${(() => { const inc = incoming(h), px = toxNext(h); const sTox = Math.min(Math.max(0, (h.shield || 0) - inc.shield), px); return hearts(h.hp, h.maxHp, { board: true, threat: inc.hp, poison: Math.min(Math.max(0, h.hp - inc.hp), px - sTox), shield: h.shield, shieldThreat: inc.shield, shieldTox: sTox, warded: (h.wards || []).length > 0, over: Math.max(0, inc.raw + px - sTox - h.hp) }); })()}
         ${slabChips(h, false)}
         ${h.charmed ? '<div class="h-charm" title="Seduced: this turn the die works for the enemy. Back next turn.">♥ Seduced</div>' : ''}
         ${h.untargetable || h.stunned || h.rage || h.reflect || h.regen || (h.wards || []).length ? `<div class="h-foot">
           ${h.rage ? '<span class="h-rage" title="Rage: next attack x3, hits the whole column">RAGE</span>' : ''}
           ${h.regen ? `<span class="h-regen" title="Regen: heals ${h.regen} at the start of next turn, then drops by 1">✚${h.regen}</span>` : ''}
-          ${h.reflect ? `<span class="h-reflect" title="Retribution: reflects damage for ${h.reflect} more turn(s)">⟲${h.reflect}</span>` : ''}
+          ${h.reflect ? `<span class="h-reflect" title="Retribution: reflects double damage for ${h.reflect} more turn(s). Not area (AoE) attacks">⟲${h.reflect}</span>` : ''}
           ${(h.wards || []).length ? `<span class="h-shield is-warded" title="Blocks all ${h.wards.join(' and ')} damage">${h.wards.join(' ')}</span>` : ''}
           ${h.untargetable ? '<span class="h-untarget" title="Can\'t be attacked this turn">⊘</span>' : ''}
           ${h.stunned ? '<span class="h-untarget is-stun" title="Stunned: no roll this turn">💫</span>' : ''}
@@ -3822,7 +3864,7 @@ function sideHelp(sd) {
   if (sd.action === 'Rage') return SIDE_HELP.Rage;
   if (sd.action === 'DivineHeal') return `Heal someone for ${sd.value} and give them Regen ${sd.regen || 3}: they heal ${sd.regen || 3}, then ${(sd.regen || 3) - 1}, then ... at the start of the next turns.`;
   if (sd.action === 'Colossus') return `A hammer blow for ${sd.value}. Melee and Heavy: it must take the enemy with the most HP among those first in their column.`;
-  if (sd.action === 'Retribution') return 'Tap twice: for 2 turns, any attacker takes DOUBLE the damage it deals him.';
+  if (sd.action === 'Retribution') return 'Tap twice: for 2 turns, any attacker takes DOUBLE the damage it deals him. Does NOT work on area (AoE) attacks.';
   if (sd.action === 'Taunt') return 'Tap a monster in any row: it must attack him this turn.';
   if (sd.action === 'Confuse') return 'Tap a monster in any row: its next attack hits itself instead.';
   if (sd.action === 'Empower' && sd.assist) return `Assist: tap ANOTHER ally with an unused attack die: +${sd.value} damage to it.`;
@@ -4206,7 +4248,7 @@ function controlsFor() {
         Confuse: 'Tap a monster: its next attack hits itself.',
         DivineHeal: `Tap someone: heal ${h.roll.value} and Regen ${h.roll.regen || 3}.`,
         Colossus: `${kwChips(heroKw(h.roll))} Tap the monster with the most HP among the first in each column: ${h.roll.value} damage.`,
-        Retribution: `Tap ${h.name} again: for 2 turns attackers take double back.`,
+        Retribution: `Tap ${h.name} again: for 2 turns attackers take double back (not from area attacks).`,
         Taunt: `Tap a monster: it must attack ${h.name}.`,
         Blank: 'Blank die: nothing to use, but they can Move.',
       };
@@ -4597,7 +4639,7 @@ const escA = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g
 const tipA = (title, body) => ` data-tip="${escA(title)}"${body ? ` data-tip-b="${escA(body)}"` : ''}`;
 function foeSideHelp(sd) {
   const v = sd.value;
-  return {
+  return ({
     Sword: `Slashes the first hero in a column for ${v}.`,
     Hammer: `A heavy blow for ${v}: the hero with the most HP among those first in their column.`,
     Bow: `Shoots any hero for ${v}, back row first. Needs an ally in front of the archer.`,
@@ -4632,10 +4674,19 @@ function foeSideHelp(sd) {
     Hide: 'Hides: your heroes can\'t pick this enemy while it shows this side.',
     Silence: `Ultimate. Silences a hero: their die is dead for ${v} turns.`,
     Regenerate: `Ultimate. Her whole team gets Regen ${v}: each heals ${v}, then ${Math.max(0, v - 1)}, then ... at the start of their turns. Stacks.`,
+    // v144 (user): the final boss and the arena recruits
+    Slash: `A 1x3 slash down a whole column of your board: ${v} to every hero in it${sd.stun ? ', and each is stunned (no roll next turn)' : ''}${sd.curse ? ', and each gets Weaken equal to the damage' : ''}. It starts on the first hero in a column.`,
+    Cleanse: 'Self: every status comes off it, and its square is cleaned.',
+    Purify: `Heals the most hurt ally for ${v} and cleanses it.`,
+    Venom: `Ranged: ${v} damage and Poison ${v} on the hero it hits. Needs an ally in front.`,
+    Daze: 'Ranged stun: no damage, but that hero doesn\'t roll next turn. Needs an ally in front.',
+    Sweep: `A melee 3x1 sweep across a whole row of your board: ${v} to every hero in it${sd.bleed ? ', and each starts Bleeding' : ''}.`,
+    Flame: `Melee fire: ${v} damage and 1 Burn on the first hero in a column.`,
+    Bloodsuck: `Ultimate. Steals ${v} HP from every hero who is Bleeding.`,
     Blank: 'Does nothing.',
-  }[sd.action] || '';
+  }[sd.action] || '') + (sd.bleed && sd.action !== 'Sweep' ? ' Slice: the hit leaves Bleeding (1 HP lost every time they act).' : '');
 }
-const foeSideName = sd => sd.action === 'Suit' ? 'Activate Stentor Suit' : sd.zaza && sd.action === 'Poison' ? `Venom Bolt ${sd.value}` : `${sd.action}${sd.value ? ' ' + sd.value : ''}`;
+const foeSideName = sd => sd.action === 'Suit' ? 'Activate Stentor Suit' : sd.zaza && sd.action === 'Poison' ? `Venom Bolt ${sd.value}` : `${sd.action}${sd.value ? ' ' + sd.value : ''}${sd.stun ? ' + Stun' : ''}${sd.curse ? ' + Curse' : ''}${sd.bleed ? ' (Slice)' : ''}`;
 // A die laid out flat, ultimate first. look = { face(sd), name(sd), help(sd) }.
 function diceRowHtml(sides, ult, look) {
   const order = ult >= 0 ? [ult, ...sides.map((_, i) => i).filter(i => i !== ult)] : sides.map((_, i) => i);
@@ -5058,7 +5109,7 @@ function titleHtml() {
       <div class="tt-grid">
         ${tile('collection', 'book', 'Collection', 'Heroes, pawns, enemies, items')}
         ${tile('rules', 'question', 'Rules', 'The board and keywords')}
-        ${tile('test', 'die', 'Test Mode', 'Set up any fight')}
+        ${tile('test', 'die', 'Test Lab', 'Fights, events, boards, items')}
         ${tile('settings', 'gear', 'Settings', 'Dice speed, sound, save')}
       </div>
     </nav>
@@ -5251,7 +5302,9 @@ function collectionHtml() {
   if (tab === 'teams') body = teamsHtml();
   if (tab === 'anims') body = animsHtml();
   if (tab === 'items') {
-    const all = [...Object.values(ITEMS).map(i => ({ ...i, kind: 'Equip' })), ...Object.values(CONSUMABLES).map(c => ({ ...c, kind: 'Consumable' }))];
+    // v142: an item that comes in several versions (one per side) shows once, as its family
+    const fams = typeof FAMILY_OF !== 'undefined' ? Object.values(FAMILY_OF).filter(f => f.keys.some(k => !NO_DROP.has(k))).map(f => f.keys.length > 1 ? { name: f.name, rarity: f.rarity, icon: f.icon, desc: f.text, kind: 'Equip' } : { ...ITEMS[f.keys[0]], kind: 'Equip' }) : Object.values(ITEMS).map(i => ({ ...i, kind: 'Equip' }));
+    const all = [...fams, ...Object.values(CONSUMABLES).map(c => ({ ...c, kind: 'Consumable' }))];
     body = Object.keys(RARITY).map(r => `<div class="bag-label" style="color:${RARITY[r].color}">${r} · ${RARITY[r].price} gold</div><ul class="bag">${all.filter(i => i.rarity === r).map(i => `<li class="bag-item rar" style="--rar:${RARITY[r].color}"><div class="bag-icon">${icon(i.icon)}</div><div class="bag-text"><b>${i.name}</b> <span class="muted">${i.kind}</span><br><span class="muted">${i.desc}</span></div></li>`).join('')}</ul>`).join('');
   }
   return `<div class="sub-screen col-screen"><h2 class="sub-title">Collection</h2><nav class="col-tabs drawers">${tabs}</nav><div class="drawer" data-tab="${tab}">${body}</div><button class="btn" data-action="back">Back</button></div>`;
@@ -5275,6 +5328,7 @@ function aoeCells(m) {
   if (!fa.attack) return null;
   const t = hero(m.intent.targetId);
   if (fa.row) { const row = m.intent.row || (t ? t.row : 'front'); return new Set(Array.from({ length: ROW_SIZE }, (_, p) => `${row}:${p}`)); }
+  if (fa.col) { const at = areaAnchor(m); return at ? new Set(ROWS.map(r => `${r}:${at.pos}`)) : null; } // v144 Slash 1x3
   if (fa.area) { const at = areaAnchor(m); return at ? areaCells(at, fa.area) : null; }
   return null;
 }
@@ -5520,6 +5574,8 @@ $app.addEventListener('click', e => {
     case 'evsNext': return evsNext();
     case 'evsYes': return evsYes();
     case 'jcSel': return jcSel(id);
+    case 'jcRevive': return jcRevive(id); // v145 Apple Door
+    case 'colGroup': state.colGroup = id || null; return render(); // v145: the fused Units drawer
     case 'jcDeal': return jcDeal();
     case 'jcBack': return jcBack();
     case 'jcSkip': return jcSkip();
@@ -5613,7 +5669,7 @@ function canonNewsHtml() {
     const t = TEAMS.find(x => x.id === n.team);
     const pic = `<div class="canon-pic is-small">${teamPicHtml(t, new Set(canonLoad().found[t.id] || []), new Set(n.fresh))}</div>`;
     return `<div class="canon-news"><div class="canon-stamp">Canon!</div>
-      <p><b>${andList(n.met.map(heroNick))}</b> really fought together, in <b>${t.name}</b>.</p>
+      <p><b>${andList(n.met.map(heroNick))}</b> really were members of the same team: <b>${t.name}</b>.</p>
       ${pic}
       <p class="muted">${n.fresh.length ? `${n.fresh.length} uncovered in the Collection's Teams drawer.` : 'You had already found them.'}</p></div>`;
   }).join('');
@@ -5803,20 +5859,20 @@ function slabStatus(u, foe) {
   if (!foe && (u.counters || []).includes('Fire')) st.push(['fireshield', 'F.Shield', 'Fire Shield: immune to Fire this turn, and attackers start burning']);
   if (!foe && (u.counters || []).includes('Water')) st.push(['watershield', 'W.Shield', 'Water Shield: immune to Water this turn, and attackers get soaked (-1 on their next attack)']);
   if (foe && u.soaked > 0) st.push(['watershield', `💧-${u.soaked}`, `Soaked: its next attack deals ${u.soaked} less`]);
-  if (!foe && u.reflect) st.push(['shield', `⟲${u.reflect}`, `Retribution: reflects damage for ${u.reflect} more turn(s)`]);
+  if (!foe && u.reflect) st.push(['shield', `⟲${u.reflect}`, `Retribution: reflects double damage for ${u.reflect} more turn(s). Not area (AoE) attacks`]);
   const plainWards = (u.wards || []).filter(w => !(u.counters || []).includes(w));
   if (!foe && plainWards.length) st.push(['shield', plainWards.join(' '), `Blocks all ${plainWards.join(' and ')} damage`]);
   if (!foe && u.untargetable) st.push(['hide', '⊘', "Can't be attacked this turn"]);
   // v141 (user, Dec 9): the new statuses, each with its own colour
   if (u.mark > 0) st.push(['mark', `◎+${u.mark}`, `Marked: the next hit on it deals +${u.mark}, then the mark is gone`]);
-  if (u.bleed > 0) st.push(['bleed', `🩸${u.bleed}`, `Bleeding: loses ${u.bleed} every time it acts or moves. Lasts the fight`]);
+  if (u.bleed > 0) st.push(['bleed', '🩸', 'Bleeding: loses 1 HP every time it acts. Does not stack. Lasts the fight']);
   if (u.frozen) st.push(['freeze', '❄', "Frozen: can't move, its next hit is halved. Fire shatters the ice for +3"]);
   if (u.doom > 0) st.push(['doom', `⏳${u.doom}`, `Doomed: in ${u.doom} turn${u.doom > 1 ? 's' : ''} it takes 10 damage, straight through shields`]);
   if (u.shock > 0) st.push(['shock', `⚡${u.shock}`, `Shocked: when it's hit, 1 damage jumps to ${u.shock} neighbour${u.shock > 1 ? 's' : ''}`]);
   if (u.fury) st.push(['fury', `Fury+${furyBonus(u)}`, 'Fury: +1 damage for every missing heart (max +3)']);
   if (!foe && u.guard) st.push(['guard', 'Guard', 'Guard: takes the hits meant for the ally standing right behind him this turn']);
-  if (!foe && u.riposte > 0) st.push(['guard', `↺${u.riposte}`, `Riposte: anyone who tries to hit him this turn takes ${u.riposte}`]);
-  const th = thornsOf(u); if (!foe && th > 0) st.push(['thorns', `🌵${th}`, `Thorns: melee attackers take ${th} back`]);
+  if (!foe && u.riposte > 0) st.push(['guard', `↺${u.riposte}`, `Riposte: dodging, its counter is spent`]);
+  const th = foe ? u.thorns || 0 : thornsOf(u); if (th > 0) st.push(['thorns', `🌵${th}`, `Thorns: melee attackers take ${th} back`]);
   if (!foe && u.ultBonus > 0) st.push(['x2', `Ult+${u.ultBonus}`, `Blood Scent: his next Ult deals +${u.ultBonus}`]);
   if (!foe && state.lastRites && !u.dead) st.push(['aegis', 'Rites', 'Last Rites: nobody on your side can drop below 1 HP this turn']);
   return st;

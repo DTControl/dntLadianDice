@@ -18,10 +18,10 @@ const LEVEL_PASSIVES = {
   balasar: [[1, 'holyReflex', 'Holy Reflex', 'After a heavy attack he gets a free Aegis, ready to use at once.']],
   baltus: [],
   edgar: [[1, 'undeadBoost'], [3, 'raven', 'The Raven', 'Every death on either side gives 1 charge. At 3 he raises the last fallen on your side. His heals on undead count double.']],
-  rodrik: [[1, 'tideRising', 'Rising Tide', 'His Ult deals +1 for every Dampen stack put on anyone this fight.'], [3, 'drowning', 'Drowning', 'Dampened foes take +1 from his hits.']],
+  rodrik: [[1, 'tideRising', 'Rising Tide', 'His Ult deals +1 for every Dampen stack on the field (anyone, either side). A blue aura shows when it is on.'], [3, 'drowning', 'Drowning', 'Dampened foes take +1 from his hits.']],
   kichiro: [[1, 'foresight', 'Foresight', 'Whenever an ally empowers or boosts, 1 damage hits a random enemy.'], [3, 'fateReroll', 'Second Look', '+1 party reroll on the first turn of every fight.']],
   kalius: [[1, 'alchemy', 'Alchemy', 'An enemy that is burning and poisoned at once gets Doom 2.'], [3, 'volatile', 'Volatile', 'Poison landing on a burning foe explodes: 2 damage to the 3x3 around it.']],
-  dundee: [[1, 'bloodScent', 'Blood Scent', 'Every enemy that dies gives +4 to his next Ult.'], [3, 'scales', 'Scales', 'Thorns 1, +1 for every 4 HP he is missing.']],
+  dundee: [[1, 'bloodScent', 'Blood Scent', 'Every enemy that dies gives +4 to his next Ult. A green aura shows while it is stored, and the Ult\'s number includes it.'], [3, 'scales', 'Scales', 'Thorns 1, +1 for every 4 HP he is missing.']],
 };
 // Every passive a hero has at their level (L1 ones come from HERO_LOOKS when only the id is listed).
 function passivesOf(key, level) {
@@ -35,8 +35,9 @@ const partyGear = type => livingHeroes().some(h => gearHas(h, type) && !h.charme
 const gearSum = (u, type) => typeof allMods === 'function' ? allMods(u).filter(m => m.type === type).reduce((a, m) => a + (m.value || 0), 0) : 0;
 
 // ---------- item tiers (user, Dec 9): L1 basic, L2 build-changers, L3 game-breaking ----------
-const TIER_OF = { Garbage: 1, Decent: 1, Good: 2, Legendary: 3 };
-const itemTier = it => (it && (it.tier || TIER_OF[it.rarity])) || 1;
+// v142: four tiers, 0..3 = Common, Uncommon, Rare, Super Rare (tierWeights is replaced in v142.js with the arc drop rates).
+const TIER_OF = { Common: 0, Uncommon: 1, Rare: 2, 'Super Rare': 3 };
+const itemTier = it => (it && TIER_OF[it.rarity]) ?? 0;
 // Where each tier drops: L1 from fight 1; L2 rare from the first encounter, common from the mid boss; L3 only after the mid boss.
 function tierWeights() {
   const step = state.step || 0, afterMid = step > 4 || (step === 4 && state.fightKind !== 'mid');
@@ -91,7 +92,7 @@ function heroAttackBonus(h, t, roll) {
   if (t.mark > 0) { b += t.mark; log(`The mark on ${unitName(t)} pays off: +${t.mark}.`); t.mark = 0; }
   if (hasPassive(h, 'burnFeast') && elementOf(roll) === 'Fire') b += Math.min(4, t.burn || 0);
   if (hasPassive(h, 'drowning') && t.dampen > 0) b += 1;
-  if (roll.ult && hasPassive(h, 'tideRising')) b += state.fightDamp || 0;
+  // v143 (user): Rising Tide is on the die itself now (roll.tide, v143.js): +1 per Dampen stack on the field when he rolls
   if (t.frozen && elementOf(roll) === 'Fire') { b += 3; t.frozen = false; log(`${unitName(t)}'s ice shatters: +3.`); }
   if (partyGear('banner')) b += 1;
   b += furyBonus(h);
@@ -282,7 +283,7 @@ const STATUS_INFO = {
   regen: { name: 'Regen', rule: 'Heals its stacks at the start of the turn, then drops by 1.' },
   stun: { name: 'Stun', rule: 'Skips its next die or action.' },
   mark: { name: 'Mark', rule: 'The next hit on it deals +N, then the Mark is gone.' },
-  bleed: { name: 'Bleed', rule: 'Loses N every time it acts or moves. Permanent.' },
+  bleed: { name: 'Bleeding', rule: 'From Slice. Loses 1 HP every time it acts (straight through shields). Does not stack. Lasts the fight.' },
   freeze: { name: 'Freeze', rule: "Can't move; its next hit is halved. Fire shatters it for +3." },
   shock: { name: 'Shock', rule: 'When hit, 1 damage jumps to N neighbours.' },
   thorns: { name: 'Thorns', rule: 'Melee attackers take N back.' },
@@ -369,19 +370,19 @@ function sideHelp141(sd) {
   if (sd.action === 'Confuse' && tg.includes('all')) return 'Every enemy is confused: their next attacks hit themselves.';
   if (sd.label && sd.label.startsWith('Heavy Curse')) return `Ranged, Heavy and Curse: ${v} to the enemy with the most HP, and Weaken for the damage dealt.`;
   if (sd.face === 'shieldbash') return `Melee: hit for ${v}, and Shield ${sd.selfShield} on himself.`;
-  if (sd.action === 'Retribution' && sd.forever) return 'Tap twice: for the rest of the fight, any attacker takes DOUBLE the damage it deals him.';
+  if (sd.action === 'Retribution' && sd.forever) return 'Tap twice: for the rest of the fight, any attacker takes DOUBLE the damage it deals him. Does NOT work on area (AoE) attacks.';
   if (sd.smite) return `Heavy hammer for ${v}. The most hurt ally heals what it dealt.`;
   if (sd.lastRites) return `Heal someone ${v} + Regen ${sd.regen}. This turn, nobody on your side can drop below 1 HP.`;
   if (sd.face === 'knife') return `Targeted (the knife): ${v} to any enemy, any row.`;
   if (sd.haste) return `Tap an ally with an unused attack: +${v}, and their die fires twice (Haste).`;
-  if (sd.riposte) return `Tap twice: he dodges, and anyone who tries to hit him takes ${sd.riposte}.`;
+  if (sd.riposte) return `Tap twice: dodge (attacks on this unit are cancelled), and every enemy attacking it takes ${sd.riposte} right away.`;
   if (sd.label === 'Necromancy' && sd.count > 1) return 'Tap twice: two things rise from the grave and join the party. They fall if Edgar falls.';
   if (sd.face === 'drain') return `Targeted, Lifesteal: ${v} to any enemy, and he heals what it dealt.`;
   if (sd.kraken) return `Pick a column: the Kraken slams it and the next one, ${v} to each, Dampen and Freeze.`;
   if (sd.face === 'card') return `Ranged: ${v} damage and Mark ${sd.mark} (the next hit on it +${sd.mark}).`;
   if (sd.action === 'Rewrite' && sd.times > 1) return 'Pick two allies with unused dice, one after the other, and set each die to any of its sides. He can\'t be targeted this turn.';
   if (sd.action === 'Poison' && sd.area) return `A 2x2 area: a ${v} poison cloud on four squares.`;
-  if (sd.face === 'bite') return `Melee: bite for ${v} and Bleed ${sd.bleed} (it loses ${sd.bleed} every time it acts).`;
+  if (sd.face === 'bite') return `Melee: bite for ${v} and Bleeding (it loses 1 HP every time it acts).`;
   if (sd.label && sd.label.startsWith('Death Roll')) return `Heavy bite for ${v} with Lifesteal, and the enemy is stunned.`;
   if (sd.label === "Lolar's Call") return 'Tap twice: two SGE girls join, each with Shield 1.';
   return '';

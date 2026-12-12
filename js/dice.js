@@ -80,7 +80,7 @@ function rollHero(hero) {
 function rollMonster(m) {
   const f = modFlags(m);
   const side = rollSide(m.die);
-  if (m.sides) { const sd = m.sides[side - 1] || { action: 'Blank', value: 0 }; return { thrown: [{ side, kept: true }], side, action: sd.action, value: sd.value, pink: sd.pink, neon: sd.neon, zaza: sd.zaza, heavy: sd.heavy, ult: sd.ult, face: sd.face, fstyle: sd.fstyle }; }
+  if (m.sides) { const sd = m.sides[side - 1] || { action: 'Blank', value: 0 }; return { thrown: [{ side, kept: true }], side, action: sd.action, value: sd.value, pink: sd.pink, neon: sd.neon, zaza: sd.zaza, heavy: sd.heavy, stun: sd.stun, curse: sd.curse, bleed: sd.bleed, ult: sd.ult, face: sd.face, fstyle: sd.fstyle }; } // v144: Stun/Curse/Bleed flags ride along
   return { thrown: [{ side, kept: true }], side, action: 'Hit', value: Math.max(0, side + f.bonus), fstyle: 'foe' };
 }
 
