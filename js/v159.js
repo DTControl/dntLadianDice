@@ -115,3 +115,27 @@ if (typeof LAB_EVENTS !== 'undefined') {
     return Cine.title(1, () => render());
   })(labRun);
 }
+
+// ---------- Coconia's reinforcement dock (v159f, user) ----------
+// The purple dialogue box sits just above the bottom bar: Coconia leans out from behind it (her cut-out pose),
+// her line is in the box, and the newcomer's stone sits on top of the box, ready to drag onto the board or the trash.
+const COCO_POSE = { 1: 'present', 2: 'info', 3: 'info' };
+coconiaSay = function (text) { // eslint-disable-line no-global-assign
+  const g = state.inv15; if (!g) return;
+  g.say = { text, pose: COCO_POSE[g.stage] || 'info', at: Date.now() };
+  Sfx.typeBlip && Sfx.typeBlip();
+};
+coconiaBye = function () { // eslint-disable-line no-global-assign
+  const g = state.inv15; if (g && g.say) { g.say = null; render(); }
+  const old = $('i15Coco'); old && old.remove();
+};
+lineupHtml = (base => function () { // eslint-disable-line no-global-assign
+  const html = base.apply(this, arguments), g = state.inv15;
+  if (!g || !g.say || state.fightKind !== 'inv15' || !placingOn()) return html;
+  const fresh = Date.now() - g.say.at < 500;
+  requestAnimationFrame(() => { const c = $('controls'); document.body.style.setProperty('--ctlH', (c ? c.offsetHeight : 0) + 'px'); });
+  return `<div class="coco-dock${fresh ? ' is-new' : ''}">
+    <img class="coco-cut" src="${art(`art/heroes/coconia/${g.say.pose}.png`)}" alt="">
+    <div class="coco-box" style="background-image:url(${art('art/battle/dialogue_purple.png')})"><b>Coconia</b><p>${g.say.text}</p></div>
+    ${html}</div>`;
+})(lineupHtml);

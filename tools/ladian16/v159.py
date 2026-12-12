@@ -15,3 +15,10 @@ for f in ('act1_tops', 'act15_aquitar'):
     p = Image.open(os.path.join(SRC, f + '.png')).convert('RGB')
     p.resize((720, int(720 * p.height / p.width)), Image.LANCZOS).save(os.path.join(ROOT, 'art/posters', f + '.jpg'), quality=84)
 print('v159 art')
+# v159f (user): the purple dialogue box (Coconia's reinforcement dock) and her two cut-out poses (already transparent).
+box = Image.open(os.path.join(SRC, 'dialogue_box.png')).convert('RGBA'); box = box.crop(box.split()[3].point(lambda v: 255 if v > 60 else 0).getbbox())
+box.resize((box.width // 2, box.height // 2), Image.LANCZOS).save(os.path.join(ROOT, 'art/battle/dialogue_purple.png'))
+for f in ('coconia_present', 'coconia_info'):
+    im = Image.open(os.path.join(SRC, f + '.png')).convert('RGBA'); im = im.crop(im.getbbox())
+    im.resize((int(im.width * 640 / im.height), 640), Image.LANCZOS).save(os.path.join(ROOT, 'art/heroes/coconia', f.split('_')[1] + '.png'))
+print('v159f art')
