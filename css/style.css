@@ -4674,3 +4674,10 @@ body.coco-on #trayBox .coco-dock { visibility: visible; }
 .c15-shout { left: 79%; top: 34.5%; width: 41%; }
 .c15-burst { left: 66%; top: 49%; width: 46%; }
 .c15-shout b { font: 400 clamp(15px, 4.8vmin, 30px)/1 'Bangers', 'Impact', sans-serif; letter-spacing: .04em; }
+/* v159h: Lucia's call with no district behind her; wave 1's veiled enemies before the opening ends */
+#snoopo.is-inv15 .sn-art img { display: none; }
+#snoopo.is-inv15 .sn-art { background: radial-gradient(ellipse at 50% 40%, #3a0a12 0%, #12040a 60%, #050205 100%); }
+#snoopo.is-inv15 .ty-char { inset: 0; }
+body.i15-veil #monsters .slot.monster > *, body.i15-veil #monsters .monster > * { visibility: hidden; }
+body.i15-veil #monsters .monster { background: var(--stone) 0 0 / 96px 96px repeat, #3f3a35 !important; image-rendering: pixelated; position: relative; }
+body.i15-veil #monsters .monster::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 700 34px/1 'Pixelify Sans', monospace; color: #c9b98f; text-shadow: 0 3px 0 #000; }

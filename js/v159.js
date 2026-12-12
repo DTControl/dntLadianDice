@@ -138,7 +138,8 @@ lineupHtml = (base => function () { // eslint-disable-line no-global-assign
   const html = base.apply(this, arguments), g = state.inv15;
   if (!g || !g.say || state.fightKind !== 'inv15' || !placingOn()) return html;
   const fresh = Date.now() - g.say.at < 500, cur = hero(state.placing);
-  const next = (g.queue || []).map(k => stoneHtml(makeMember(k, 1, 'front'), `" data-qk="${k}" data-drag="seat`)).join('');
+  const look = k => { const d = HEROES[k]; return { hero: k, name: d.name, level: 1, category: d.category, pawn: d.category !== 'Hero', portrait: Array.isArray(d.portrait) ? d.portrait[0] : d.portrait, hp: 1, maxHp: 1 }; }; // display only: makeMember would bump the pawn counters
+  const next = (g.queue || []).map(k => stoneHtml(look(k), `" data-qk="${k}" data-drag="seat`)).join('');
   requestAnimationFrame(() => {
     const c = $('controls'); document.body.style.setProperty('--ctlH', (c ? c.offsetHeight : 0) + 'px');
     if (!g.say || g.say.cam) return; g.say.cam = true;
@@ -251,3 +252,79 @@ function comic15(then) {
   at(12400, end);
 }
 inv15Intro = function (then) { comic15(then); }; // eslint-disable-line no-global-assign
+
+// ---------- v159h (user): Lucia's call on its own, then the opening of wave 1 ----------
+// Lucia's EMERGENCY call: no Red Light District behind her, only Lucia. The SGE girls answer "By the LADS!" with a
+// flash and a screen shake, and it goes straight into the battle.
+TYPHON.who.sge = { name: 'The SGE', color: '#2f6ad0' };
+TYPHON.inv15 = [
+  ['lu', 'Calling all SGE members. Gather all fighters and troops at the beach. Incoming army.', { art: 'art/heroes/lucianancia/art.jpg', fx: 'emergency' }],
+  ['sge', 'By the LADS!', { fx: 'sgeLads' }],
+];
+tyFx = (base => function (fx) { // eslint-disable-line no-global-assign
+  if (fx !== 'sgeLads') return base.apply(this, arguments);
+  base.call(this, 'sgeFaces');
+  const el = $('snoopo'); el.classList.remove('is-shake'); void el.offsetWidth; el.classList.add('is-shake');
+  Sfx.shock && Sfx.shock();
+  setTimeout(() => { el.classList.remove('is-flash'); void el.offsetWidth; el.classList.add('is-flash'); }, 260);
+})(tyFx);
+tyNext = (base => function () { // eslint-disable-line no-global-assign
+  const r = base.apply(this, arguments), s = state.tycine;
+  if (s && s.stage === 'inv15' && s.i === s.lines.length - 1 && !INSTANT) { clearTimeout(s.t2); s.t2 = setTimeout(() => state.tycine === s && tyLeave(), 1500); } // the shout, then into battle
+  return r;
+})(tyNext);
+
+// Wave 1 opens with no enemies on the field: Coconia speaks, the stones wait on her box, and the camera pans over
+// the 3 waves (the next two at the back, this one veiled), then down to our 3x3 right above the stones.
+// Once every stone is placed, the veil lifts and the enemies roll as usual.
+function inv15CamToStones(smooth = true) {
+  const party = $('party'), top = document.querySelector('.coco-stones');
+  if (!party || !top) return;
+  document.documentElement.style.scrollSnapType = 'none'; document.body.classList.add('coco-on');
+  const d = party.getBoundingClientRect().bottom - (top.getBoundingClientRect().top - 6);
+  if (Math.abs(d) > 4) window.scrollBy({ top: d, behavior: smooth ? 'smooth' : 'auto' });
+}
+animateRoll = (base => function (phases) { // eslint-disable-line no-global-assign
+  const g = state.inv15;
+  const foes = !state.ourRoll && (phases || []).some(p => p.units && p.units.some(u => state.monsters.includes(u)));
+  if (INSTANT || !foes || !g || state.fightKind !== 'inv15' || g.stage !== 1 || !g.openPending) return base.apply(this, arguments);
+  g.openPending = false; g.held = { args: arguments, intro: fs149.intro }; fs149.intro = false;
+  document.body.classList.add('i15-veil');
+  inv15Opening();
+})(animateRoll);
+function inv15Opening() {
+  const g = state.inv15, h = INV15_HELP[1], owned = ownedKeys();
+  g.queue = h.who.filter(k => !owned.has(k) && !g.offered.includes(k));
+  g.offered.push(...g.queue);
+  if (!g.queue.length) return inv15Release();
+  coconiaSay(h.text); g.say.cam = true; // the pan below does the camera
+  inv15PlaceNext();
+  const q = $('i15Queue'), mo = $('monsters');
+  document.documentElement.style.scrollSnapType = 'none'; document.body.classList.add('coco-on');
+  const T = g.panT = [];
+  if (q) T.push(setTimeout(() => window.scrollTo({ top: Math.max(0, docTop(q) - 50), behavior: 'smooth' }), 700));
+  if (mo) T.push(setTimeout(() => window.scrollTo({ top: Math.max(0, docTop(mo) - 60), behavior: 'smooth' }), 2600));
+  T.push(setTimeout(() => inv15CamToStones(), 4300));
+}
+function inv15Release() {
+  const g = state.inv15, held = g && g.held; if (!held) return;
+  g.held = null; (g.panT || []).forEach(clearTimeout);
+  document.body.classList.remove('i15-veil');
+  fs149.intro = held.intro;
+  animateRoll.apply(null, held.args);
+}
+coconiaBye = (base => function () { // eslint-disable-line no-global-assign
+  const r = base.apply(this, arguments), g = state.inv15;
+  if (g && g.held) setTimeout(inv15Release, 250);
+  return r;
+})(coconiaBye);
+// wave 1's usual call is replaced by the opening; waves 2 and 3 keep it
+inv15Help = (base => function (stage) { // eslint-disable-line no-global-assign
+  const g = state.inv15;
+  if (stage === 1 && g && (g.openPending || g.held || g.say)) return;
+  return base.apply(this, arguments);
+})(inv15Help);
+inv15Fight = (base => function (stage) { // eslint-disable-line no-global-assign
+  if (state.inv15 && stage === 1 && !INSTANT) state.inv15.openPending = true;
+  return base.apply(this, arguments);
+})(inv15Fight);
