@@ -4591,3 +4591,22 @@ body.i15-q.fs2.fight-on #i15Queue { scroll-snap-align: start; }
   font: 600 14px/1 'Pixelify Sans', monospace; letter-spacing: .3em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #000, 0 0 8px #000; }
 .pr.is-ready .pr-tap { animation: pr-blink 1.4s ease-in-out infinite; }
 @keyframes pr-blink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+/* v159c (user): retro, pixel lettering. Pixelify, hard colour bands (no smooth gradient), blocky outline + stepped drop shadow, no blur. */
+.pt-kick { font: 700 clamp(13px, 3.8cqw, 20px)/1 'Pixelify Sans', monospace; letter-spacing: .18em; padding: 6px 14px 5px; }
+.pt-l { font: 700 clamp(50px, 15cqw, 100px)/.95 'Pixelify Sans', monospace; letter-spacing: .01em; }
+.pt-ink { -webkit-text-stroke: 0; --o: .055em; --o2: .1em;
+  text-shadow:
+    var(--o) 0 0 var(--pt-ink), calc(var(--o) * -1) 0 0 var(--pt-ink), 0 var(--o) 0 var(--pt-ink), 0 calc(var(--o) * -1) 0 var(--pt-ink),
+    var(--o) var(--o) 0 var(--pt-ink), calc(var(--o) * -1) var(--o) 0 var(--pt-ink), var(--o) calc(var(--o) * -1) 0 var(--pt-ink), calc(var(--o) * -1) calc(var(--o) * -1) 0 var(--pt-ink),
+    var(--o2) 0 0 var(--pt-rim), calc(var(--o2) * -1) 0 0 var(--pt-rim), 0 var(--o2) 0 var(--pt-rim), 0 calc(var(--o2) * -1) 0 var(--pt-rim),
+    var(--o2) var(--o2) 0 var(--pt-rim), calc(var(--o2) * -1) var(--o2) 0 var(--pt-rim), var(--o2) calc(var(--o2) * -1) 0 var(--pt-rim), calc(var(--o2) * -1) calc(var(--o2) * -1) 0 var(--pt-rim),
+    .14em .14em 0 #000, .18em .18em 0 #000 !important; }
+.pt.is-aquitar { --pt-rim: #ff7a1e; }
+.pt.is-aquitar .pt-l1 { --pt-grad: linear-gradient(180deg, #fff6c8 0 24%, #ffd23e 24% 46%, #ff8f1e 46% 68%, #e5401a 68% 86%, #a51e1e 86%); }
+.pt.is-aquitar .pt-l2 { font-size: clamp(42px, 12.6cqw, 86px); --pt-rim: #3cb8ff; --pt-grad: linear-gradient(180deg, #f2fdff 0 24%, #9ce6ff 24% 46%, #3fa2f0 46% 68%, #2462d0 68% 86%, #1a3a9a 86%); }
+.pt.is-tops { --pt-rim: #b04ae8; }
+.pt.is-tops .pt-l1 { font-size: clamp(28px, 8.4cqw, 56px); --pt-grad: linear-gradient(180deg, #fff8dc 0 34%, #ffd86a 34% 68%, #d8962a 68%); }
+.pt.is-tops .pt-l2 { font-size: clamp(84px, 26cqw, 170px); line-height: .9; --pt-grad: linear-gradient(180deg, #fff6c8 0 20%, #ffd04a 20% 40%, #ff9a2e 40% 60%, #f0603a 60% 80%, #c8308a 80%); }
+.pr-head b, .pr-q { font-family: 'Pixelify Sans', monospace; font-weight: 700; }
+.pr-q { -webkit-text-stroke: 0; text-shadow: 6px 0 0 #6a46a8, -6px 0 0 #6a46a8, 0 6px 0 #6a46a8, 0 -6px 0 #6a46a8, 12px 12px 0 #000; }
+.pt-kick { font: 400 clamp(18px, 5.4cqw, 28px)/.9 'VT323', 'Pixelify Sans', monospace; letter-spacing: .16em; padding: 4px 14px 3px; }
