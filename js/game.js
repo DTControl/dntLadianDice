@@ -4568,7 +4568,7 @@ Tray.onTapEmpty = (x, y) => {
 function undeadOnField() {
   return (state.heroes || []).filter(h => !h.dead && h.undead).length + (state.monsters || []).filter(m => m.hp > 0 && (m.undead || /undead|skeleton/i.test(m.kind || m.name || ''))).length;
 }
-const isSGE = h => !!(h && HEROES[h.hero] && HEROES[h.hero].group === 'SGE');
+const isSGE = h => !!(h && HEROES[h.hero] && HEROES[h.hero].group === 'SGE' && !HEROES[h.hero].notMember); // v159i: Coconia's lieutenants (notMember) aren't SGE girls
 const laedinaOf = () => (state.heroes || []).find(x => x.hero === 'laedina' && !x.dead && !x.charmed);
 const nextTo = (a, b) => (a.row === b.row && Math.abs(a.pos - b.pos) === 1) || (a.pos === b.pos && Math.abs(ROW_IDX[a.row] - ROW_IDX[b.row]) === 1);
 function laeBuffed(h) { const L = state.screen === 'battle' && laedinaOf(); return !!(L && isSGE(h) && !h.dead && !h.charmed && nextTo(h, L)); }
@@ -4746,7 +4746,7 @@ function sgePageHtml() {
   const laeCard = bigCardHtml({ cls: 'is-navy', art: lae.card || lae.portrait, name: lae.fullName || lae.name, open: 'laedina', nameTip: 'Tap for her full card. Her Recruit side calls one SGE pawn.',
     tags: [tagHtml('Commander', 'When she dies, every SGE pawn she called dies with her.'), tagHtml(lae.role, (ROLES[String(lae.role).split(' / ')[0]] || '')), tagHtml(llv.hp + ' HP', 'Health at level 1.')],
     note: 'She calls them. Each Recruit roll: 90% a normal pawn, 10% a special one.', dice: diceOf(lae, llv) });
-  const specials = Object.entries(HEROES).filter(([, d]) => d.group === 'SGE' && d.category === 'Special pawn').map(([k, d]) => { const lv = d.levels[1], row = PAWN_ROWS.find(r => r[0] === d.name);
+  const specials = Object.entries(HEROES).filter(([, d]) => d.group === 'SGE' && d.category === 'Special pawn' && !d.notMember).map(([k, d]) => { const lv = d.levels[1], row = PAWN_ROWS.find(r => r[0] === d.name);
     return bigCardHtml({ cls: 'is-navy', art: d.card || d.portrait, name: d.fullName || d.name, open: k, nameTip: 'Tap for the full card: 3D die and every face.',
       tags: [tagHtml('Special pawn', `Rare: ${pct(k)}% of her Recruit rolls.`), tagHtml(d.role, ROLES[d.role] || ''), tagHtml(lv.hp + ' HP', 'Health.'), tagHtml(pct(k) + '%', 'Chance per Recruit roll.')],
       note: row ? row[7] : '', dice: diceOf(d, lv) }); }).join('');

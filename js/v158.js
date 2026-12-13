@@ -25,7 +25,7 @@ const LT_158 = [
 FACE_STYLES.sgelt = FACE_STYLES.sgelt || { border: '#e8e0c8', bg: '#14182a', ink: '#f2ecd8', thick: true };
 for (const [key, name, role, hp, sides, color, notes] of LT_158) {
   HEROES[key] = { name, role, fullName: name, ultimate: sides[0], category: 'Special pawn', pool: 'Event', tag: tagOf(name), color,
-    portrait: `art/heroes/${key}/face.jpg`, ...heroArt(key, { color, portrait: `art/heroes/${key}/face.jpg` }), dieStyle: 'sgelt', pics: null, group: 'SGE', start: false, items: [],
+    portrait: `art/heroes/${key}/face.jpg`, ...heroArt(key, { color, portrait: `art/heroes/${key}/face.jpg` }), dieStyle: 'sgelt', pics: null, group: 'SGE', notMember: true, start: false, items: [],
     levels: { 1: { hp, die: 'd6', mods: [], sides: sides.map(parseSide) }, 2: null, 3: null }, notes: { 1: notes } };
   HEROES[key].levels[1].sides[0].ult = true;
 }

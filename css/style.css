@@ -4681,3 +4681,15 @@ body.coco-on #trayBox .coco-dock { visibility: visible; }
 body.i15-veil #monsters .slot.monster > *, body.i15-veil #monsters .monster > * { visibility: hidden; }
 body.i15-veil #monsters .monster { background: var(--stone) 0 0 / 96px 96px repeat, #3f3a35 !important; image-rendering: pixelated; position: relative; }
 body.i15-veil #monsters .monster::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 700 34px/1 'Pixelify Sans', monospace; color: #c9b98f; text-shadow: 0 3px 0 #000; }
+/* v159i: Coconia slides in from the left; the dock dips away during the wave tour; the tour caption */
+.coco-dock.is-new .coco-cut { animation: coco-slide .75s .1s cubic-bezier(.2,.9,.25,1.08) both; }
+@keyframes coco-slide { 0% { transform: translateX(-110%) skewX(10deg); opacity: 0; } 15% { opacity: 1; } 70% { transform: translateX(5%) skewX(-3deg); } 100% { transform: none; opacity: 1; } }
+.coco-dock.is-new .coco-box { animation: coco-boxin .55s cubic-bezier(.2,.9,.3,1.05) both; }
+@keyframes coco-boxin { from { transform: translateX(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.coco-dock { transition: transform .6s cubic-bezier(.5,0,.3,1); }
+body.coco-away .coco-dock { transform: translateY(calc(var(--ctlH, 180px) + 60vh)); transition-timing-function: cubic-bezier(.6,0,.8,.4); }
+.i15-chip { position: fixed; z-index: 60; left: calc(var(--coll) + var(--colw) / 2); top: calc(env(safe-area-inset-top, 0px) + 86px); transform: translate(-50%, 0); max-width: calc(var(--colw) - 32px);
+  padding: 7px 14px 6px; border: 3px solid #e8cfe0; border-radius: 6px; background: #241238f0; box-shadow: 0 4px 0 #000; pointer-events: none;
+  font: 600 14px/1.25 'Pixelify Sans', monospace; color: #fff3c4; text-align: center; text-shadow: 0 2px 0 #000; transition: opacity .35s ease; }
+.i15-chip.is-out { opacity: 0; }
+body.i15-veil #foeCards { visibility: hidden; }

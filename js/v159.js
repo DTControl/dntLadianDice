@@ -216,7 +216,8 @@ function comic15(then) {
   const reveal = (i, ms = 650) => go(P[i], [{ opacity: 0, transform: c.p[i].from, filter: 'brightness(2.4)' }, { opacity: 1, transform: 'none', filter: 'brightness(1)' }], { duration: ms });
   const end = () => {
     if (over) return; over = true; T.forEach(clearTimeout);
-    root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, fill: 'forwards' }).finished.then(() => { root.remove(); then(); });
+    then(); // Lucia's scene builds under the comic while it fades: nothing else shows in between
+    root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, fill: 'forwards' }).finished.then(() => root.remove());
   };
   root.addEventListener('click', end);
   // 1: the ship rides the waves
@@ -251,7 +252,12 @@ function comic15(then) {
   });
   at(12400, end);
 }
-inv15Intro = function (then) { comic15(then); }; // eslint-disable-line no-global-assign
+inv15Intro = function (then) { // eslint-disable-line no-global-assign
+  // nothing from an earlier scene (Aelita's Typhoon in the Test Lab) may show under the comic or before Lucia
+  const sn = $('snoopo'); if (sn && !state.tycine) { sn.className = 'snoopo'; sn.innerHTML = ''; document.body.classList.remove('snoopo-on'); }
+  if (state.tycine) { state.tycine = null; sn.className = 'snoopo'; sn.innerHTML = ''; document.body.classList.remove('snoopo-on'); }
+  comic15(then);
+};
 
 // ---------- v159h (user): Lucia's call on its own, then the opening of wave 1 ----------
 // Lucia's EMERGENCY call: no Red Light District behind her, only Lucia. The SGE girls answer "By the LADS!" with a
@@ -292,23 +298,62 @@ animateRoll = (base => function (phases) { // eslint-disable-line no-global-assi
   document.body.classList.add('i15-veil');
   inv15Opening();
 })(animateRoll);
+// Paced for a first-time player (v159i, user: "too fast and confusing"): Coconia slides in and talks while the camera
+// sits on our 3x3. Then her box dips away, the camera glides slowly up to the waves at sea, holds, comes down to wave 1
+// (still veiled), holds, and settles back on our 3x3 as the box and stones return. A caption says what you're looking at.
+// Touching a stone at any time ends the tour.
 function inv15Opening() {
   const g = state.inv15, h = INV15_HELP[1], owned = ownedKeys();
   g.queue = h.who.filter(k => !owned.has(k) && !g.offered.includes(k));
   g.offered.push(...g.queue);
   if (!g.queue.length) return inv15Release();
-  coconiaSay(h.text); g.say.cam = true; // the pan below does the camera
+  coconiaSay(h.text); g.say.cam = true; // the tour below does the camera
   inv15PlaceNext();
-  const q = $('i15Queue'), mo = $('monsters');
   document.documentElement.style.scrollSnapType = 'none'; document.body.classList.add('coco-on');
-  const T = g.panT = [];
-  if (q) T.push(setTimeout(() => window.scrollTo({ top: Math.max(0, docTop(q) - 50), behavior: 'smooth' }), 700));
-  if (mo) T.push(setTimeout(() => window.scrollTo({ top: Math.max(0, docTop(mo) - 60), behavior: 'smooth' }), 2600));
-  T.push(setTimeout(() => inv15CamToStones(), 4300));
+  g.panCancel = false;
+  const T = g.panT = [], at = (ms, f) => T.push(setTimeout(() => { if (!g.panCancel && state.inv15 === g) f(); }, ms));
+  const names = g.queue.map(k => HEROES[k].name.replace(/^Lt\. /, '')).join(' and ');
+  const glide = (top, ms) => new Promise(r => {
+    const s0 = window.scrollY, d = Math.max(0, top) - s0, t0 = performance.now();
+    const step = t => { if (g.panCancel) return r(); const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; window.scrollTo(0, s0 + d * e); if (k < 1) requestAnimationFrame(step); else r(); };
+    requestAnimationFrame(step);
+  });
+  const home = () => { inv15CamToStones(false); g.homeY = window.scrollY; };
+  at(150, home); at(700, home); // after the dock has laid out
+  const q = $('i15Queue'), mo = $('monsters');
+  at(3800, async () => {
+    document.body.classList.add('coco-away'); inv15Chip('What\'s coming…');
+    await glide(q ? docTop(q) - 50 : 0, 2600); if (g.panCancel) return;
+    inv15Chip('Waves 2 and 3 wait at sea');
+    at(2200, async () => {
+      inv15Chip('Wave 1 · landing now');
+      await glide(mo ? docTop(mo) - 70 : g.homeY, 2000); if (g.panCancel) return;
+      at(2000, async () => {
+        await glide(g.homeY, 1800);
+        document.body.classList.remove('coco-away');
+        inv15Chip(`Drag ${names} onto the glowing squares`);
+      });
+    });
+  });
 }
+function inv15Chip(text) {
+  let c = $('i15Chip');
+  if (!text) { if (c) { c.classList.add('is-out'); setTimeout(() => c.remove(), 400); } return; }
+  if (!c) { c = document.createElement('div'); c.id = 'i15Chip'; c.className = 'i15-chip'; document.body.appendChild(c); }
+  c.classList.remove('is-out'); c.textContent = text;
+  c.animate([{ opacity: 0, transform: 'translate(-50%, -8px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 350, easing: 'ease-out' });
+}
+// touching a stone ends the tour: camera home, box back
+document.addEventListener('pointerdown', e => {
+  const g = state.inv15; if (!g || !g.panT || g.panCancel || !e.target.closest || !e.target.closest('.coco-stone, .coco-box')) return;
+  g.panCancel = true; g.panT.forEach(clearTimeout);
+  document.body.classList.remove('coco-away'); if (g.homeY != null) window.scrollTo({ top: g.homeY });
+  inv15Chip(null);
+}, true);
 function inv15Release() {
   const g = state.inv15, held = g && g.held; if (!held) return;
-  g.held = null; (g.panT || []).forEach(clearTimeout);
+  g.held = null; g.panCancel = true; (g.panT || []).forEach(clearTimeout); g.panT = null;
+  document.body.classList.remove('coco-away'); inv15Chip(null);
   document.body.classList.remove('i15-veil');
   fs149.intro = held.intro;
   animateRoll.apply(null, held.args);
