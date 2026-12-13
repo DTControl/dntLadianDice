@@ -417,3 +417,10 @@ controlsHtml = (base => function () { // eslint-disable-line no-global-assign
   return html;
 })(controlsHtml);
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-i15ready]'); if (!b) return; e.stopPropagation(); e.preventDefault(); inv15Ready(); }, true);
+// While arranging, our tokens are draggable (as on the formation screen).
+heroHtml = (base => function () { // eslint-disable-line no-global-assign
+  const g = state.inv15;
+  if (!g || !g.arrange || state.screen !== 'battle') return base.apply(this, arguments);
+  const ph = state.phase; state.phase = 'formation';
+  try { return base.apply(this, arguments); } finally { state.phase = ph; }
+})(heroHtml);
