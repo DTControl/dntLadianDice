@@ -298,43 +298,47 @@ animateRoll = (base => function (phases) { // eslint-disable-line no-global-assi
   document.body.classList.add('i15-veil');
   inv15Opening();
 })(animateRoll);
-// Paced for a first-time player (v159i, user: "too fast and confusing"): Coconia slides in and talks while the camera
-// sits on our 3x3. Then her box dips away, the camera glides slowly up to the waves at sea, holds, comes down to wave 1
-// (still veiled), holds, and settles back on our 3x3 as the box and stones return. A caption says what you're looking at.
-// Touching a stone at any time ends the tour.
+// Paced for a first-time player (v159i/j, user): the camera tours first, with nobody on screen: it glides slowly up to
+// the waves at sea, holds, comes down to wave 1 (still veiled), holds, and comes home to our 3x3. Only then Coconia
+// slides in from the left with the stones, and the camera settles our 3x3 right above them. A caption says what
+// you're looking at. A tap during the tour skips to Coconia.
 function inv15Opening() {
   const g = state.inv15, h = INV15_HELP[1], owned = ownedKeys();
   g.queue = h.who.filter(k => !owned.has(k) && !g.offered.includes(k));
   g.offered.push(...g.queue);
   if (!g.queue.length) return inv15Release();
-  coconiaSay(h.text); g.say.cam = true; // the tour below does the camera
-  inv15PlaceNext();
   document.documentElement.style.scrollSnapType = 'none'; document.body.classList.add('coco-on');
-  g.panCancel = false;
+  g.panCancel = false; g.touring = true; document.body.classList.add('i15-tour');
   const T = g.panT = [], at = (ms, f) => T.push(setTimeout(() => { if (!g.panCancel && state.inv15 === g) f(); }, ms));
-  const names = g.queue.map(k => HEROES[k].name.replace(/^Lt\. /, '')).join(' and ');
   const glide = (top, ms) => new Promise(r => {
     const s0 = window.scrollY, d = Math.max(0, top) - s0, t0 = performance.now();
     const step = t => { if (g.panCancel) return r(); const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; window.scrollTo(0, s0 + d * e); if (k < 1) requestAnimationFrame(step); else r(); };
     requestAnimationFrame(step);
   });
-  const home = () => { inv15CamToStones(false); g.homeY = window.scrollY; };
-  at(150, home); at(700, home); // after the dock has laid out
-  const q = $('i15Queue'), mo = $('monsters');
-  at(3800, async () => {
-    document.body.classList.add('coco-away'); inv15Chip('What\'s coming…');
+  const q = $('i15Queue'), mo = $('monsters'), party = $('party');
+  at(600, async () => {
+    inv15Chip('What\'s coming…');
     await glide(q ? docTop(q) - 50 : 0, 2600); if (g.panCancel) return;
     inv15Chip('Waves 2 and 3 wait at sea');
     at(2200, async () => {
       inv15Chip('Wave 1 · landing now');
-      await glide(mo ? docTop(mo) - 70 : g.homeY, 2000); if (g.panCancel) return;
+      await glide(mo ? docTop(mo) - 70 : 0, 2000); if (g.panCancel) return;
       at(2000, async () => {
-        await glide(g.homeY, 1800);
-        document.body.classList.remove('coco-away');
-        inv15Chip(`Drag ${names} onto the glowing squares`);
+        inv15Chip(null);
+        await glide(party ? docTop(party) + party.offsetHeight - window.innerHeight * .5 : window.scrollY, 1800); if (g.panCancel) return;
+        inv15CocoIn();
       });
     });
   });
+}
+function inv15CocoIn() {
+  const g = state.inv15; if (!g || !g.touring) return;
+  g.touring = false; g.panCancel = true; (g.panT || []).forEach(clearTimeout); document.body.classList.remove('i15-tour');
+  const names = g.queue.map(k => HEROES[k].name.replace(/^Lt\. /, '')).join(' and ');
+  coconiaSay(INV15_HELP[1].text); g.say.cam = true;
+  inv15PlaceNext();
+  setTimeout(() => { inv15CamToStones(true); g.homeY = window.scrollY; }, 150);
+  setTimeout(() => state.placing && inv15Chip(`Drag ${names} onto the glowing squares`), 1400);
 }
 function inv15Chip(text) {
   let c = $('i15Chip');
@@ -343,13 +347,8 @@ function inv15Chip(text) {
   c.classList.remove('is-out'); c.textContent = text;
   c.animate([{ opacity: 0, transform: 'translate(-50%, -8px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 350, easing: 'ease-out' });
 }
-// touching a stone ends the tour: camera home, box back
-document.addEventListener('pointerdown', e => {
-  const g = state.inv15; if (!g || !g.panT || g.panCancel || !e.target.closest || !e.target.closest('.coco-stone, .coco-box')) return;
-  g.panCancel = true; g.panT.forEach(clearTimeout);
-  document.body.classList.remove('coco-away'); if (g.homeY != null) window.scrollTo({ top: g.homeY });
-  inv15Chip(null);
-}, true);
+// a tap during the tour skips to Coconia
+document.addEventListener('pointerdown', () => { const g = state.inv15; if (g && g.touring) { inv15Chip(null); inv15CocoIn(); } }, true);
 function inv15Release() {
   const g = state.inv15, held = g && g.held; if (!held) return;
   g.held = null; g.panCancel = true; (g.panT || []).forEach(clearTimeout); g.panT = null;

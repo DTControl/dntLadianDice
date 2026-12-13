@@ -4693,3 +4693,5 @@ body.coco-away .coco-dock { transform: translateY(calc(var(--ctlH, 180px) + 60vh
   font: 600 14px/1.25 'Pixelify Sans', monospace; color: #fff3c4; text-align: center; text-shadow: 0 2px 0 #000; transition: opacity .35s ease; }
 .i15-chip.is-out { opacity: 0; }
 body.i15-veil #foeCards { visibility: hidden; }
+body.i15-veil #aims { visibility: hidden; }
+body.i15-tour #controls { visibility: hidden; }
