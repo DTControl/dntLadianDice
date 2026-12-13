@@ -4698,3 +4698,8 @@ body.i15-tour #controls { visibility: hidden; }
 .i15-ready-bar { display: flex; justify-content: center; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
 .i15-ready-bar .i15-ready { min-width: 60%; font-size: 20px; padding: 14px 22px; animation: coco-bob 1.6s ease-in-out infinite; }
 .place-btns .i15-ready { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+/* v159n: the "?" covers that flip off the foes, and the next wave's board gliding down */
+.i15-cover { position: fixed; z-index: 40; pointer-events: none; border-radius: 6px; background: var(--stone) 0 0 / 96px 96px repeat, #3f3a35; image-rendering: pixelated; box-shadow: inset 0 0 0 2px #0006; will-change: transform; }
+.i15-cover::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 700 34px/1 'Pixelify Sans', monospace; color: #c9b98f; text-shadow: 0 3px 0 #000; }
+.i15-fly { position: absolute; z-index: 40; pointer-events: none; transform-origin: 0 0; will-change: transform, opacity; margin: 0; }
+body.i15-revealing #aims, body.i15-revealing #foeCards, body.i15-revealing #monsters .monster .die { visibility: hidden; }

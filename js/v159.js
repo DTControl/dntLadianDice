@@ -443,3 +443,122 @@ heroHtml = (base => function (h) { // eslint-disable-line no-global-assign
   }
   if (sge) sge.pawns = sge.pawns.concat(['ltgoldendig', 'ltbruh', 'ltsmacker'].filter(k => HEROES[k] && !sge.pawns.includes(k))); // Coconia's lieutenants fight beside the SGE
 })();
+
+// ---------- v159n (user): the foes are revealed ON their "?" stones, smoothly; waves 2 and 3 come in smoothly ----------
+// Each "?" stone flips over edge-on and the foe flips in where it stood (staggered, with a knock). Only transforms
+// and opacity animate (no layout), and nothing re-renders mid-flip.
+function inv15Reveal(done) {
+  const mo = $('monsters');
+  const els = mo ? [...mo.querySelectorAll('.monster:not(.is-phasing)')] : [];
+  if (INSTANT || !els.length) { document.body.classList.remove('i15-veil', 'i15-revealing'); return done && done(); }
+  // the camera puts the foes in view first
+  const top = mo.getBoundingClientRect().top, ctl = ($('controls') || {}).offsetHeight || 0;
+  const inView = top > 30 && mo.getBoundingClientRect().bottom < innerHeight - ctl - 10;
+  if (!inView) window.scrollTo({ top: Math.max(0, scrollY + top - 96), behavior: 'smooth' });
+  setTimeout(() => {
+    const order = els.map(el => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => (b.r.top - a.r.top) || (a.r.left - b.r.left)); // front row first, left to right
+    const covers = order.map(({ el }) => {
+      const c = document.createElement('div'); c.className = 'i15-cover'; c._id = el.dataset.id;
+      document.body.appendChild(c); return c;
+    });
+    // fixed covers that follow their stones every frame (the page may still settle under them)
+    let live = true;
+    const follow = () => {
+      if (!live) return;
+      for (const c of covers) {
+        const el = document.querySelector(`#monsters .monster[data-id="${c._id}"]`); if (!el) continue;
+        const r = el.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight; // the centre holds while it flips; the size from layout
+        Object.assign(c.style, { left: (r.left + r.right - w) / 2 + 'px', top: (r.top + r.bottom - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
+      }
+      requestAnimationFrame(follow);
+    };
+    follow();
+    document.body.classList.add('i15-revealing'); document.body.classList.remove('i15-veil'); // the real stones are under the covers now
+    const step = 150, flip = 210;
+    order.forEach(({ el }, i) => {
+      const d = 120 + i * step;
+      covers[i].animate([{ transform: 'perspective(700px) rotateY(0)', filter: 'brightness(1)' }, { transform: 'perspective(700px) rotateY(90deg)', filter: 'brightness(1.8)' }],
+        { duration: flip, delay: d, easing: 'cubic-bezier(.5,0,.9,.5)', fill: 'forwards' });
+      el.animate([{ transform: 'perspective(700px) rotateY(-90deg)', filter: 'brightness(2.6)' }, { transform: 'perspective(700px) rotateY(8deg)', filter: 'brightness(1.4)', offset: .7 }, { transform: 'none', filter: 'none' }],
+        { duration: 340, delay: d + flip, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' });
+      setTimeout(() => { Sfx.knock && Sfx.knock(.7); }, d + flip);
+    });
+    const total = 120 + (order.length - 1) * step + flip + 340;
+    setTimeout(() => { live = false; covers.forEach(c => c.remove()); }, total + 30);
+    setTimeout(() => { document.body.classList.remove('i15-revealing'); done && done(); }, total + 260);
+  }, inView ? 60 : 650);
+}
+// wave 1: the roll waits for the reveal
+inv15Release = function () { // eslint-disable-line no-global-assign
+  const g = state.inv15, held = g && g.held; if (!held) return;
+  g.held = null; g.panCancel = true; (g.panT || []).forEach(clearTimeout); g.panT = null;
+  document.body.classList.remove('coco-away'); inv15Chip(null);
+  inv15Reveal(() => { fs149.intro = held.intro; animateRoll.apply(null, held.args); });
+};
+// waves 2 and 3: the waiting board glides down onto the field as "?" stones, then they flip like wave 1
+animateRoll = (base => function () { // eslint-disable-line no-global-assign
+  const g = state.inv15;
+  const foes = !state.ourRoll && state.monsters.length && arguments[0] && [].some.call(arguments[0], p => p.units && p.units.some(u => state.monsters.includes(u)));
+  if (!g || !g.revealNext || !foes || INSTANT) return base.apply(this, arguments);
+  const args = arguments, stage = g.revealNext; g.revealNext = 0;
+  inv15Reveal(() => { if (!document.body.classList.contains('coco-on')) document.documentElement.style.scrollSnapType = ''; base.apply(this, args); setTimeout(() => inv15Help(stage), 900); });
+})(animateRoll);
+inv15Next = function () { // eslint-disable-line no-global-assign
+  const g = state.inv15; g.moving = true;
+  state.selected = null; state.phase = 'wave'; state.anim = true;
+  const nextStage = g.stage + 1, heal = INV15.heal[g.stage] || 2;
+  log(`Wave ${g.stage} is down. The field is cleansed and everyone heals ${heal}.`);
+  const q = $('i15Queue'), b = q && q.querySelector('.i15-q[data-stage="' + nextStage + '"]'), mo = $('monsters');
+  const swap = (landY) => {
+    const landV = landY == null ? null : landY - scrollY; // where the board landed on screen
+    noteFallenFoes(); buryDead();
+    state.zones = {}; state.pzones = {}; state.charmSpots = {}; state.hits = {}; state.heals = {};
+    for (const h of state.heroes) {
+      h.roll = null; h.shield = 0; h.used = false; h.burn = 0; h.weaken = 0; h.dampen = 0; h.tox = 0; h.stun = 0; h.stunned = false; h.silence = 0; h.kitanT = null;
+      const got = Math.min(heal, h.maxHp - h.hp); h.hp += got; if (got) state.heals[h.id] = got;
+    }
+    g.stage = nextStage; state.monsters = []; inv15Monsters(nextStage);
+    state.turn = 1; g.moving = false; state.anim = false; Tray.clear();
+    if (!INSTANT) { g.revealNext = nextStage; document.body.classList.add('i15-veil'); }
+    render();
+    // the board above shrinks by one wave: keep the new stones exactly where the gliding board landed (no jump)
+    const hold = () => { const m2 = $('monsters'); if (m2 && landV != null) { const dy = m2.getBoundingClientRect().top - landV; if (Math.abs(dy) > 1) window.scrollBy({ top: dy, behavior: 'auto' }); } };
+    const tEnd = performance.now() + 900; hold(); const pin = () => { hold(); if (performance.now() < tEnd) requestAnimationFrame(pin); }; requestAnimationFrame(pin); // the queue above re-lays out over the next frames
+    $('i15Fly') && $('i15Fly').remove();
+    startTurn(); render();
+    if (INSTANT) inv15Help(nextStage);
+  };
+  if (INSTANT) return swap(null);
+  render();
+  if (!q || !b || !mo) return setTimeout(() => swap(null), 400);
+  // 1) the camera glides up to the waiting board (our own easing: the browser's smooth scroll whips over long distances)
+  i15Glide(Math.max(0, scrollY + b.getBoundingClientRect().top - 64), 900);
+  setTimeout(() => {
+    // 2) a copy of the board glides down onto the field (one uniform scale, no stretching) and the camera rides along
+    const a = b.getBoundingClientRect(), grid = b.querySelector('.i15-qgrid') || b, ga = grid.getBoundingClientRect();
+    const mo2 = $('monsters'), z = mo2.getBoundingClientRect(), y0 = scrollY;
+    const fly = b.cloneNode(true); fly.id = 'i15Fly'; fly.classList.add('i15-fly');
+    Object.assign(fly.style, { left: a.left + scrollX + 'px', top: a.top + y0 + 'px', width: a.width + 'px' });
+    document.body.appendChild(fly); b.style.visibility = 'hidden';
+    const k = z.width / ga.width, tx = z.left - a.left - (ga.left - a.left) * k, ty = z.top - a.top - (ga.top - a.top) * k;
+    const landPage = z.top + y0, y1 = Math.max(0, landPage - 96); // the camera ends with the new wave near the top, our team below
+    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, dur = 1250, t0 = performance.now();
+    document.documentElement.style.scrollSnapType = 'none';
+    Sfx.whoosh && Sfx.whoosh();
+    const tick = now => {
+      const t = Math.min(1, (now - t0) / dur), e = ease(t);
+      fly.style.transform = `translate(${tx * e}px, ${ty * e}px) scale(${1 + (k - 1) * e})`;
+      window.scrollTo(0, y0 + (y1 - y0) * e);
+      if (t < 1) return requestAnimationFrame(tick);
+      Sfx.knock && Sfx.knock(1);
+      swap(landPage); // snap stays off until the stones have flipped (a snap here would yank the camera)
+    };
+    requestAnimationFrame(tick);
+  }, 1050);
+};
+function i15Glide(y1, dur) {
+  const y0 = scrollY, t0 = performance.now(), ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  document.documentElement.style.scrollSnapType = 'none';
+  const tick = now => { const t = Math.min(1, (now - t0) / dur); window.scrollTo(0, y0 + (y1 - y0) * ease(t)); if (t < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
