@@ -334,11 +334,9 @@ function inv15Opening() {
 function inv15CocoIn() {
   const g = state.inv15; if (!g || !g.touring) return;
   g.touring = false; g.panCancel = true; (g.panT || []).forEach(clearTimeout); document.body.classList.remove('i15-tour');
-  const names = g.queue.map(k => HEROES[k].name.replace(/^Lt\. /, '')).join(' and ');
   coconiaSay(INV15_HELP[1].text); g.say.cam = true;
   inv15PlaceNext();
   setTimeout(() => { inv15CamToStones(true); g.homeY = window.scrollY; }, 150);
-  setTimeout(() => state.placing && inv15Chip(`Drag ${names} onto the glowing squares`), 1400);
 }
 function inv15Chip(text) {
   let c = $('i15Chip');
@@ -373,25 +371,21 @@ inv15Fight = (base => function (stage) { // eslint-disable-line no-global-assign
   return base.apply(this, arguments);
 })(inv15Fight);
 
-// ---------- v159k (user): arrange, then Ready ----------
-// Once the stones are down, Coconia stays and you may move your team freely (any square, no one-step rule).
-// The bottom bar has a single "Ready" button (it replaces "Auto" while stones wait too: Ready drops the rest where
-// Auto would have). Ready ends Coconia's call; in wave 1 the enemies then roll in.
-const I15_ARRANGE = 'Good! Now set your formation, hero. Tell me when you are ready.';
+// ---------- v159k/m (user): drop, shuffle, Ready ----------
+// v159m (user): no separate arrange step. While Coconia's call is up, the same 3x3 stays on screen: you drop the
+// stones and move anyone anywhere (no one-step rule), before and after the last stone. She says nothing new, no
+// chips. The bar is one "Ready" button the whole time (Ready drops any stones left, checks the formation, starts).
+const i15Free = () => { const g = state.inv15; return !!(g && g.say && state.fightKind === 'inv15' && state.screen === 'battle' && !state.auto && !INSTANT); };
 coconiaBye = (base => function () { // eslint-disable-line no-global-assign
   const g = state.inv15;
-  if (g && g.say && !g.arrange && !g.byeOk && !state.auto && state.fightKind === 'inv15' && state.screen === 'battle' && !INSTANT) {
-    g.arrange = true; g.readyNow = false; g.say.text = I15_ARRANGE;
-    inv15Chip('Move your team, then press Ready');
-    return render();
-  }
+  if (g && !g.byeOk && i15Free()) { g.arrange = true; inv15Chip(null); return render(); } // last stone down: nothing changes on screen
   return base.apply(this, arguments);
 })(coconiaBye);
 function inv15Ready() {
   const g = state.inv15; if (!g) return;
   if (state.placing) { g.readyNow = true; return placeKeep(); } // stones still waiting: drop them all, then go
   if (formationProblem()) { state.warn = formationProblem(); Sfx.cancel && Sfx.cancel(); return render(); }
-  g.arrange = false; g.readyNow = false; g.byeOk = true;
+  g.arrange = false; g.readyNow = false; g.byeOk = true; state.warn = null;
   state.heroes.forEach(h => { h.moved = false; });
   inv15Chip(null); Sfx.select && Sfx.select();
   coconiaBye(); g.byeOk = false;
@@ -401,26 +395,51 @@ inv15PlaceNext = (base => function () { // eslint-disable-line no-global-assign
   if (g && g.readyNow) { if (state.placing) setTimeout(() => state.placing && placeKeep(), 60); else if (g.arrange) setTimeout(inv15Ready, 60); }
   return r;
 })(inv15PlaceNext);
-// free moves while arranging
-moveTo = (base => function () { // eslint-disable-line no-global-assign
-  const g = state.inv15;
-  if (!g || !g.arrange || state.screen !== 'battle') return base.apply(this, arguments);
-  const ph = state.phase; state.phase = 'formation';
-  try { return base.apply(this, arguments); } finally { state.phase = ph; }
+// free moves for the whole call: any square, swaps allowed, no one-step rule; Ready checks the formation.
+// (Not by faking the 'formation' phase: its render throws the camera to the top.)
+function i15Move(id, row, pos) {
+  const h = hero(id); if (!h) return render();
+  if (pos === 'any') { if (h.row === row) return render(); pos = freePos(row); if (pos == null) return render(); }
+  if (h.row === row && h.pos === pos) return render();
+  const other = memberAt(row, pos);
+  if (other) { other.row = h.row; other.pos = h.pos; }
+  h.row = row; h.pos = pos; state.warn = null;
+  render(); flash(h.id, 'is-placed');
+}
+moveTo = (base => function (id, row, pos) { // eslint-disable-line no-global-assign
+  if (!i15Free() || state.placing) return base.apply(this, arguments);
+  return i15Move(id, row, pos);
 })(moveTo);
+// the game holds everyone still while a newcomer waits; here you may shuffle the others between drops
+window.addEventListener('pointerup', () => {
+  const d = drag;
+  if (!d || !d.ghost || !i15Free() || !placingOn() || d.id === 'seat' || /^(it|tm|slot):/.test(d.id) || !hero(d.id)) return;
+  drag = null; dropGhosts(); dragEndAt = performance.now();
+  if (!d.cell || d.cell === 'trash') return render();
+  const [row, pos] = d.cell.split(':'); i15Move(d.id, row, pos === 'any' ? 'any' : Number(pos));
+}, true);
 const i15ReadyBtn = () => `<div class="btns place-btns i15-ready-bar"><button class="btn primary i15-ready" data-i15ready="1">${icon('swords')}<span class="sh-l">Ready</span></button></div>`;
 controlsHtml = (base => function () { // eslint-disable-line no-global-assign
-  const g = state.inv15, html = base.apply(this, arguments);
-  if (!g || state.fightKind !== 'inv15' || state.screen !== 'battle' || !g.say) return html;
-  if (placingOn()) return html.replace(/<button class="btn primary place-auto"[\s\S]*?<\/button>/, `<button class="btn primary place-auto i15-ready" data-i15ready="1">${icon('swords')}<span class="sh-l">Ready</span></button>`);
-  if (g.arrange) return `${state.warn ? `<p class="hint"><span class="warn">${state.warn}</span></p>` : ''}${i15ReadyBtn()}`;
-  return html;
+  const html = base.apply(this, arguments);
+  if (!i15Free()) return html;
+  return `${state.warn ? `<p class="hint"><span class="warn">${state.warn}</span></p>` : ''}${i15ReadyBtn()}`; // the same bar while dropping and after
 })(controlsHtml);
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-i15ready]'); if (!b) return; e.stopPropagation(); e.preventDefault(); inv15Ready(); }, true);
-// While arranging, our tokens are draggable (as on the formation screen).
-heroHtml = (base => function () { // eslint-disable-line no-global-assign
-  const g = state.inv15;
-  if (!g || !g.arrange || state.screen !== 'battle') return base.apply(this, arguments);
-  const ph = state.phase; state.phase = 'formation';
-  try { return base.apply(this, arguments); } finally { state.phase = ph; }
+// our tokens are draggable for the whole call; only the drag handle is added, the tokens look exactly as they do
+heroHtml = (base => function (h) { // eslint-disable-line no-global-assign
+  const html = base.apply(this, arguments);
+  if (!i15Free() || !h || h.dead || /data-drag=/.test(html.slice(0, 400))) return html;
+  return html.replace(/^(\s*<div )/, `$1data-drag="${h.id}" data-cell="${h.row}:${h.pos}" `);
 })(heroHtml);
+
+// ---------- v159m (user): the Collection's Aquitar group was missing people ----------
+(() => {
+  const aq = COLLECTIVES.find(c => c.id === 'aquitar'), sge = COLLECTIVES.find(c => c.id === 'sge');
+  if (aq) {
+    aq.sub = 'Spies, the landing, the invasion';
+    aq.note = 'Karibo and the spies in Act 1, the beach landing, and the Act 1.5 invasion: Kitan, Katara and Yota\'s fleet. Karibo can join you if you beat the spies.';
+    aq.foes = ['Yota Nua', 'Kitan', 'Katara', 'Lala Langie', 'Karibo', 'Karibo II', 'Aquitar Warrior', 'Aquitar Archer'];
+    aq.pawns = ['lalalangie', 'karibo'];
+  }
+  if (sge) sge.pawns = sge.pawns.concat(['ltgoldendig', 'ltbruh', 'ltsmacker'].filter(k => HEROES[k] && !sge.pawns.includes(k))); // Coconia's lieutenants fight beside the SGE
+})();
