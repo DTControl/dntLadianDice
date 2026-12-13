@@ -4695,3 +4695,6 @@ body.coco-away .coco-dock { transform: translateY(calc(var(--ctlH, 180px) + 60vh
 body.i15-veil #foeCards { visibility: hidden; }
 body.i15-veil #aims { visibility: hidden; }
 body.i15-tour #controls { visibility: hidden; }
+.i15-ready-bar { display: flex; justify-content: center; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
+.i15-ready-bar .i15-ready { min-width: 60%; font-size: 20px; padding: 14px 22px; animation: coco-bob 1.6s ease-in-out infinite; }
+.place-btns .i15-ready { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }

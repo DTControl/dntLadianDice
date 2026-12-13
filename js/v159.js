@@ -136,7 +136,7 @@ coconiaBye = function () { // eslint-disable-line no-global-assign
 const stoneHtml = (h, extra) => `<div class="coco-stone${extra}"><b>${h.nick || h.name}</b><div class="pf-wrap">${portraitHtml(h)}</div></div>`;
 lineupHtml = (base => function () { // eslint-disable-line no-global-assign
   const html = base.apply(this, arguments), g = state.inv15;
-  if (!g || !g.say || state.fightKind !== 'inv15' || !placingOn()) return html;
+  if (!g || !g.say || state.fightKind !== 'inv15' || !(placingOn() || g.arrange || (g.queue || []).length)) return html; // v159k: the box stays up between two stones (no flicker) and while you arrange
   const fresh = Date.now() - g.say.at < 500, cur = hero(state.placing);
   const look = k => { const d = HEROES[k]; return { hero: k, name: d.name, level: 1, category: d.category, pawn: d.category !== 'Hero', portrait: Array.isArray(d.portrait) ? d.portrait[0] : d.portrait, hp: 1, maxHp: 1 }; }; // display only: makeMember would bump the pawn counters
   const next = (g.queue || []).map(k => stoneHtml(look(k), `" data-qk="${k}" data-drag="seat`)).join('');
@@ -154,7 +154,7 @@ lineupHtml = (base => function () { // eslint-disable-line no-global-assign
   return `<div class="coco-dock${fresh ? ' is-new' : ''}">
     <img class="coco-cut" src="${art(`art/heroes/coconia/${g.say.pose}.png`)}" alt="">
     <div class="coco-box" style="background-image:url(${art('art/battle/dialogue_purple.png')})"><b>Coconia</b><p>${g.say.text}</p></div>
-    <div class="coco-stones"><div class="place-seat coco-stone is-active" data-drag="seat"><i>Drop me</i><b>${cur.nick || cur.name}</b><div class="pf-wrap">${portraitHtml(cur)}</div></div>${next}</div>
+    <div class="coco-stones">${cur && placingOn() ? `<div class="place-seat coco-stone is-active" data-drag="seat"><i>Drop me</i><b>${cur.nick || cur.name}</b><div class="pf-wrap">${portraitHtml(cur)}</div></div>` : ''}${next}</div>
     </div>`;
 })(lineupHtml);
 // Grabbing a waiting stone: it becomes the one being placed, the current one steps back in line (before the drag starts).
@@ -372,3 +372,48 @@ inv15Fight = (base => function (stage) { // eslint-disable-line no-global-assign
   if (state.inv15 && stage === 1 && !INSTANT) state.inv15.openPending = true;
   return base.apply(this, arguments);
 })(inv15Fight);
+
+// ---------- v159k (user): arrange, then Ready ----------
+// Once the stones are down, Coconia stays and you may move your team freely (any square, no one-step rule).
+// The bottom bar has a single "Ready" button (it replaces "Auto" while stones wait too: Ready drops the rest where
+// Auto would have). Ready ends Coconia's call; in wave 1 the enemies then roll in.
+const I15_ARRANGE = 'Good! Now set your formation, hero. Tell me when you are ready.';
+coconiaBye = (base => function () { // eslint-disable-line no-global-assign
+  const g = state.inv15;
+  if (g && g.say && !g.arrange && !g.byeOk && !state.auto && state.fightKind === 'inv15' && state.screen === 'battle' && !INSTANT) {
+    g.arrange = true; g.readyNow = false; g.say.text = I15_ARRANGE;
+    inv15Chip('Move your team, then press Ready');
+    return render();
+  }
+  return base.apply(this, arguments);
+})(coconiaBye);
+function inv15Ready() {
+  const g = state.inv15; if (!g) return;
+  if (state.placing) { g.readyNow = true; return placeKeep(); } // stones still waiting: drop them all, then go
+  if (formationProblem()) { state.warn = formationProblem(); Sfx.cancel && Sfx.cancel(); return render(); }
+  g.arrange = false; g.readyNow = false; g.byeOk = true;
+  state.heroes.forEach(h => { h.moved = false; });
+  inv15Chip(null); Sfx.select && Sfx.select();
+  coconiaBye(); g.byeOk = false;
+}
+inv15PlaceNext = (base => function () { // eslint-disable-line no-global-assign
+  const r = base.apply(this, arguments), g = state.inv15;
+  if (g && g.readyNow) { if (state.placing) setTimeout(() => state.placing && placeKeep(), 60); else if (g.arrange) setTimeout(inv15Ready, 60); }
+  return r;
+})(inv15PlaceNext);
+// free moves while arranging
+moveTo = (base => function () { // eslint-disable-line no-global-assign
+  const g = state.inv15;
+  if (!g || !g.arrange || state.screen !== 'battle') return base.apply(this, arguments);
+  const ph = state.phase; state.phase = 'formation';
+  try { return base.apply(this, arguments); } finally { state.phase = ph; }
+})(moveTo);
+const i15ReadyBtn = () => `<div class="btns place-btns i15-ready-bar"><button class="btn primary i15-ready" data-i15ready="1">${icon('swords')}<span class="sh-l">Ready</span></button></div>`;
+controlsHtml = (base => function () { // eslint-disable-line no-global-assign
+  const g = state.inv15, html = base.apply(this, arguments);
+  if (!g || state.fightKind !== 'inv15' || state.screen !== 'battle' || !g.say) return html;
+  if (placingOn()) return html.replace(/<button class="btn primary place-auto"[\s\S]*?<\/button>/, `<button class="btn primary place-auto i15-ready" data-i15ready="1">${icon('swords')}<span class="sh-l">Ready</span></button>`);
+  if (g.arrange) return `${state.warn ? `<p class="hint"><span class="warn">${state.warn}</span></p>` : ''}${i15ReadyBtn()}`;
+  return html;
+})(controlsHtml);
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-i15ready]'); if (!b) return; e.stopPropagation(); e.preventDefault(); inv15Ready(); }, true);

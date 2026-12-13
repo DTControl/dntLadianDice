@@ -351,7 +351,7 @@ function inv15PlaceNext() {
   if (INSTANT) return inv15PlaceNext();
   state.placing = m.id; state.warn = null; render();
   const el = document.querySelector('.place-seat') || document.querySelector(`[data-unit="${m.id}"]`);
-  if (el) el.animate([{ transform: 'translateX(-60%) rotate(-6deg)', opacity: 0 }, { transform: 'translateX(8px) rotate(1deg)', opacity: 1, offset: .8 }, { transform: 'none', opacity: 1 }], { duration: 650, easing: 'cubic-bezier(.2,.9,.3,1.1)' }); // stays inside the phone column on a PC
+  if (el && !(state.inv15 && state.inv15.say)) el.animate([{ transform: 'translateX(-60%) rotate(-6deg)', opacity: 0 }, { transform: 'translateX(8px) rotate(1deg)', opacity: 1, offset: .8 }, { transform: 'none', opacity: 1 }], { duration: 650, easing: 'cubic-bezier(.2,.9,.3,1.1)' }); // stays inside the phone column on a PC
   Sfx.knock && Sfx.knock(1);
 }
 const placeHook158 = base => function () {
