@@ -54,7 +54,7 @@ function heroColourSym157(sd, old) {
     case 'Remedy': return 'c_heartx';
     case 'Antidote': case 'Cleanse': return 'c_cleanse'; // v158 (user): cleanse = the white cross
     case 'Empower': return sd.haste ? null : 'bless';    // v158 (user): Empower = the muscle
-    case 'Poison': return 'c_vial';                      // v158 (user): AoE poison = the poison vial
+    case 'Poison': return C_HAS_157('c_vial_poison') ? 'c_vial_poison' : 'c_vial'; // v159n: the vial is green now                      // v158 (user): AoE poison = the poison vial
     case 'Dodge': return sd.riposte || f === 'stealth' ? null : 'c_dodge';
     case 'Move': return 'c_move';
     case 'Bless': return 'c_bless';
@@ -77,6 +77,7 @@ function foeColourSym157(sd) {
   const e = FOE_C_157[sd.action]; if (!e) return null;
   const [base, kw0] = Array.isArray(e) ? e : [e, ''];
   if (base[0] === '=') return base.slice(1); // a plain old mask (Rally = the Empower muscle)
+  if (base === 'vial' && C_HAS_157('c_vial_poison')) return 'c_vial_poison'; // v159n
   if (['heal', 'shield', 'heartx', 'bless', 'regen', 'vial', 'cleanse', 'dodge'].includes(base)) return C_HAS_157(`c_${base}`) ? `c_${base}` : null;
   let b = base;
   if (sd.heavy && b === 'sword') b = 'hammer';

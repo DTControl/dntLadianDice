@@ -1267,7 +1267,7 @@ const RU_STATUS = [
   ['shield', '✧', 'Cleanse', 'The unit wipes itself and its square clean: burn, poison, clouds, dampen, weaken.'],
   ['shield', '➚', 'Direct', 'Ignores shields: the damage goes straight to HP.'],
   ['hide', '◎', 'Targeted', 'Can pick any unit, front or back. Only Untargetable stops it.'],
-  ['hide', '⊘', 'Untargetable', 'Can\'t be picked by a single attack. An area still hits it.'],
+  ['hide', '⊘', 'Untargetable', 'Can\'t be picked by a single attack. Areas and poison can be aimed at its square but skip it that turn.'],
   // v141 (user, Dec 9): the new statuses
   ['stun', '✦✦', 'Stun', 'Skips its next die or action.'],
   ['mark', '◎+', 'Mark', 'The next hit on it deals +N, then the Mark is gone. Laedina, Baltus.'],

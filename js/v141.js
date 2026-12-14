@@ -294,7 +294,7 @@ const STATUS_INFO = {
   silence: { name: 'Silence', rule: 'No die next turn.' },
   aegis: { name: 'Aegis', rule: 'Blocks whole attacks this turn; statuses still land.' },
   confuse: { name: 'Confuse', rule: 'Its next attack hits itself.' },
-  hide: { name: 'Untargetable', rule: "Can't be picked by single attacks. Areas still hit it." },
+  hide: { name: 'Untargetable', rule: "Can't be picked by single attacks. Areas and poison can still be aimed at its square, but skip it that turn." },
   shield: { name: 'Shield', rule: 'Blocks damage until your next turn. Burn and poison ticks hit it first.' },
   fireshield: { name: 'Fire Shield', rule: 'Immune to Fire this turn; attackers start burning.' },
   watershield: { name: 'Water Shield', rule: 'Immune to Water this turn; attackers get soaked.' },

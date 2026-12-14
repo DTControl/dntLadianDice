@@ -33,7 +33,7 @@ const GLOSSARY_ROWS = [
   [['Doom'], '#8a6aff', 'Counts down when your turn ends. At 0: 10 damage, straight through shields.'],
   [['Freeze', 'Frozen'], '#9ae8ff', "Can't move, and its next hit is halved. Fire shatters it for +3."],
   [['Thorns'], '#7ac85a', 'Melee attackers take N back.'],
-  [['Untargetable', 'Hidden'], '#c9a6ff', "Can't be picked by a single attack. An Area still hits it."],
+  [['Untargetable', 'Hidden'], '#c9a6ff', "Can't be picked by a single attack. Areas and poison can still be aimed at its square, but skip it that turn."],
   [['Dodge'], '#c9a6ff', 'Self: Untargetable this turn.'],
   [['Shield', 'shields'], '#9fc8ff', 'Blocks damage until your next turn. Burn and Poison ticks hit it first.'],
   [['Self'], '#2ed3b7', 'Only works on the user. A symbol inside a circle always means self.'],

@@ -562,3 +562,53 @@ function i15Glide(y1, dur) {
   const tick = now => { const t = Math.min(1, (now - t0) / dur); window.scrollTo(0, y0 + (y1 - y0) * ease(t)); if (t < 1) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
+
+// ---------- v159o (user): areas and poison can be aimed at an Untargetable square; they just skip whoever hides there ----------
+// "Poison and AOE should work on untargetable squares. They just won't hit whoever is standing on it that turn."
+const heroAreaRoll = r => !!r && (r.action === 'Poison' || !!r.area || !!r.kraken || sideTags(r).includes('all') || sideTags(r).includes('column'));
+canReach = (base => function (h, m) { // eslint-disable-line no-global-assign
+  if (h && m && m.hp > 0 && h.roll && foeHiding(m) && heroAreaRoll(h.roll) && !outOfReach(h)) {
+    if (h.roll.action === 'Poison') return true; // a vial goes anywhere
+    return isRanged(h.roll) || arenaVs() || sideTags(h.roll).includes('targeted') || foeIsFront(m); // a melee area still needs an open square
+  }
+  return base.apply(this, arguments);
+})(canReach);
+areaFoes = (base => function () { // eslint-disable-line no-global-assign
+  const r = base.apply(this, arguments);
+  return r ? r.filter(x => !foeHiding(x)) : r; // the hidden one is skipped this turn
+})(areaFoes);
+// a column (spear) skips the hidden one too
+columnOf = (base => function () { return base.apply(this, arguments).filter(x => !foeHiding(x)); })(columnOf); // eslint-disable-line no-global-assign
+// a plain single hit never lands on a hidden foe, even if it was tapped as an area's anchor
+hitMonster = (base => function (mid, viaLane) { // eslint-disable-line no-global-assign
+  const m = state.monsters.find(x => x.id === mid), h = hero(state.selected);
+  if (m && h && h.roll && foeHiding(m) && h.roll.action !== 'Poison' && !areaFoes(m, h.roll) && !(colAttack(h) || sideTags(h.roll).includes('column') || h.rage)) return;
+  return base.apply(this, arguments);
+})(hitMonster);
+// end-of-turn clouds skip whoever is hidden / untargetable that turn (the cloud stays for next turn)
+cloudMonsters = (base => function () { // eslint-disable-line no-global-assign
+  const z = state.zones || {}, keep = {};
+  for (const m of livingMonsters().filter(foeHiding)) { const k = cellKey(m); if (z[k]) { keep[k] = z[k]; z[k] = 0; } }
+  try { return base.apply(this, arguments); } finally { Object.assign(z, keep); }
+})(cloudMonsters);
+pzoneTick = (base => async function () { // eslint-disable-line no-global-assign
+  const z = state.pzones || {}, keep = {};
+  for (const h of livingHeroes().filter(x => x.untargetable)) { const k = `${h.row}:${h.pos}`; if (z[k]) { keep[k] = z[k]; z[k] = 0; } }
+  try { return await base.apply(this, arguments); } finally { Object.assign(z, keep); }
+})(pzoneTick);
+
+// ---------- v159o (user): a hero who hits the Stentor button (Steve, Regicide, Thermodynamics) really suits up ----------
+// The cinematic only knew monster cards, so a hero's ult skipped it, and the token never changed.
+// Now: the full cinematic from their own card art, and the Stentor L2 suit on their token until the suit comes off.
+const heroSuitLook = u => !!u && !!u.hero && !u.foe && !!u.hsuit && u.hsuit.fight === state.fight && (state.turn || 0) <= u.hsuit.to;
+heroSuit = (base => function (h) { // eslint-disable-line no-global-assign
+  const k = h && h.name ? h.name.toLowerCase() : '', had = k in MONSTER_CARDS, d = h && HEROES[h.hero];
+  if (h && !had && d && d.card) MONSTER_CARDS[k] = d.card; // the cinematic starts from their own card art
+  const r = base.apply(this, arguments);
+  if (h && !had) setTimeout(() => { delete MONSTER_CARDS[k]; }, 8000);
+  return r;
+})(heroSuit);
+portraitHtml = (base => function (u) { // eslint-disable-line no-global-assign
+  if (!heroSuitLook(u)) return base.apply(this, arguments);
+  return base.apply(this, [{ ...u, portrait: STENTOR_SUIT.portrait }, ...[].slice.call(arguments, 1)]);
+})(portraitHtml);
