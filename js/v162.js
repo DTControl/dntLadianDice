@@ -77,7 +77,7 @@ function delOfRoll(r) {
   const t = (typeof sideTags === 'function' ? sideTags(r) : r.tags) || [];
   if (r.area || r.action === 'Poison' || r.action === 'Wave' || t.some(x => ['area', 'column', 'all', 'row'].includes(x))) return 'area';
   if (r.heavy || r.action === 'Hammer' || r.action === 'Colossus') return 'heavy';
-  if (t.includes('targeted') || r.face === 'knife' || r.action === 'Backstab') return 'targeted';
+  if (t.includes('targeted') || r.face === 'knife' || r.action === 'Backstab') return ['slash', 'heavy'].includes(kindOfRoll(r)) ? 'targeted' : 'orb'; // v162d: a spell (the orb)
   if (t.includes('ranged') || r.action === 'Bow' || r.action === 'Fire') return 'ranged';
   return 'melee';
 }
@@ -87,9 +87,18 @@ for (const k of ['Damage', 'Poison', 'Colossus']) {
   ACTION_FX[k] = r => { setNext(r); return f(r); };
 }
 // Enemy throws read FOE_FX[action] just before flying (one read for all the heroes an area hits).
-for (const k of Object.keys(FOE_FX)) {
-  const v = FOE_FX[k];
-  Object.defineProperty(FOE_FX, k, { get() { setNext({ action: k, tags: [] }); return v; }, enumerable: true });
+// v162d: every enemy action gets its delivery and element from its dice symbol (FOE_C_157: base + keyword).
+const FOE_DEL = { sword: 'melee', hammer: 'heavy', axe: 'heavy', bow: 'ranged', crossbow: 'ranged', knife: 'targeted', orb: 'orb', fist: 'area' };
+const FOE_EL = { fire: 'fire', water: 'water', curse: 'curse', poison: 'poison', wind: 'air', lifesteal: 'claw' };
+function foeNext(k) {
+  const c = typeof FOE_C_157 !== 'undefined' ? FOE_C_157[k] : null, [base, kw] = Array.isArray(c) ? c : [c, null];
+  if (!base || !FOE_DEL[base]) return setNext({ action: k, tags: [] });
+  const del = FOE_DEL[base], kind = FOE_EL[kw] || (del === 'heavy' ? 'heavy' : del === 'ranged' ? 'ranged' : del === 'orb' ? 'curse' : 'slash');
+  FX162.next = { kind, del, t: performance.now() };
+}
+for (const k of new Set([...Object.keys(FOE_FX), ...Object.keys(typeof FOE_C_157 !== 'undefined' ? FOE_C_157 : {})])) {
+  const v = FOE_FX[k]; // undefined for most: the game then throws its claw, but the flight and hit still follow the symbol
+  Object.defineProperty(FOE_FX, k, { get() { foeNext(k); return v; }, enumerable: true, configurable: true });
 }
 
 // ---------- the throw: same path and timing as before, plus a lunge, a glow and an afterimage trail ----------
@@ -120,9 +129,15 @@ fly = function (fromEl, toEl, img, { size = 44, spin = 0, aim = false } = {}) { 
   }
   Sfx.whoosh();
   const T = (x, y, r, sc) => `translate(${x}px, ${y}px) rotate(${r}deg) scale(${sc})`;
-  const frames = !ATTACK_KINDS.has(kind) && !use ? [ // heals, shields, support: the old gentle arc
-    { transform: T(a.x, a.y, rot0, .6) }, { transform: T(mx, my, (rot0 + rot1) / 2, 1.25), offset: .5 }, { transform: T(b.x, b.y, rot1, 1) },
-  ] : del === 'ranged' ? [ // a straight, flat shot that speeds up
+  const soft = !ATTACK_KINDS.has(kind) && !use;
+  const wob = (f, k) => Math.sin(f * Math.PI * 3) * 18 * (1 - f) * k;
+  const frames = soft ? [ // v162d (user): heals, shields and support float over softly: no spin, a slow bob
+    { transform: T(a.x, a.y, 0, .5), opacity: 0 }, { transform: T(a.x, a.y - 16, 0, 1), opacity: 1, offset: .18 },
+    { transform: T(mx, my - 10, 0, 1.15), offset: .6 }, { transform: T(b.x, b.y, 0, 1), opacity: 1 },
+  ] : del === 'orb' ? [0, .2, .4, .6, .8, 1].map(f => { // a spell: the orb swims along a wavy path, pulsing
+    const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, w = wob(f, 1);
+    return { transform: T(a.x + dx * f - dy / L * w, a.y + dy * f + dx / L * w - Math.sin(f * Math.PI) * 40, f * 200, f === 0 ? .4 : 1 + .25 * Math.sin(f * Math.PI * 4)), offset: f };
+  }) : del === 'ranged' ? [ // a straight, flat shot that speeds up
     { transform: T(a.x, a.y, ang, .8), easing: 'cubic-bezier(.5,0,1,1)' }, { transform: T(b.x, b.y, ang, 1.05) },
   ] : del === 'heavy' ? [ // up high, a pause at the top, then it drops like a rock
     { transform: T(a.x, a.y, rot0, .7), easing: 'cubic-bezier(.2,.8,.4,1)' },
@@ -137,6 +152,8 @@ fly = function (fromEl, toEl, img, { size = 44, spin = 0, aim = false } = {}) { 
   ] : [ // light melee: a quick low dash
     { transform: T(a.x, a.y, rot0, .7) }, { transform: T(mx, Math.min(a.y, b.y) - 22, rot1, 1.2), offset: .45 }, { transform: T(b.x, b.y, rot1, 1) },
   ];
+  if (use && del === 'orb') fxCharge(fromEl, col); // the caster draws a magic circle first
+  if (soft) fxCharge(fromEl, col, true);
   if (use && del === 'ranged') { // the shot leaves a streak along its line
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     const st = fxNode('fx-streak', { left: a.x + 'px', top: a.y + 'px', width: len + 'px', background: `linear-gradient(90deg, transparent, ${col})`, transform: `rotate(${ang - 45}deg)` });
@@ -152,8 +169,17 @@ fly = function (fromEl, toEl, img, { size = 44, spin = 0, aim = false } = {}) { 
     const g = mk('fly-fx fly-ghost', op);
     g.animate(frames, { duration: dur, delay: (i + 1) * 28, easing: del === 'ranged' || del === 'heavy' ? 'linear' : 'cubic-bezier(.4,0,.6,1)', fill: 'backwards' }).finished.then(() => g.remove(), () => g.remove());
   });
-  const el = mk('fly-fx fly-main', 1);
-  return el.animate(frames, { duration: dur, easing: del === 'ranged' || del === 'heavy' ? 'linear' : 'cubic-bezier(.4,0,.6,1)' }).finished.then(() => el.remove(), () => el.remove());
+  if (del === 'orb' || soft) { // a soft glowing ball rides under the symbol
+    const ball = document.createElement('div'); ball.className = 'fx fx-orbball' + (soft ? ' is-soft' : '');
+    ball.style.setProperty('--fxc', col); fxLayer().appendChild(ball);
+    ball.animate(frames, { duration: dur * (soft ? 1.25 : 1.1), easing: 'ease-in-out' }).finished.then(() => ball.remove(), () => ball.remove());
+    for (let i = 0; i < 5; i++) { // sparkles shed along the way
+      const sp = document.createElement('div'); sp.className = 'fx fx-mote'; sp.style.setProperty('--fxc', col); fxLayer().appendChild(sp);
+      sp.animate(frames.map(f => ({ ...f, opacity: .9 })), { duration: dur * (soft ? 1.25 : 1.1), delay: 40 + i * 45, easing: 'ease-in-out', fill: 'backwards' }).finished.then(() => sp.remove(), () => sp.remove());
+    }
+  }
+  const el = mk('fly-fx fly-main' + (del === 'orb' ? ' is-orb' : '') + (soft ? ' is-soft' : ''), 1);
+  return el.animate(frames, { duration: soft ? dur * 1.25 : del === 'orb' ? dur * 1.1 : dur, easing: del === 'ranged' || del === 'heavy' ? 'linear' : soft ? 'ease-in-out' : 'cubic-bezier(.4,0,.6,1)' }).finished.then(() => el.remove(), () => el.remove());
 };
 
 // ---------- impact ----------
@@ -337,7 +363,7 @@ function fxShatter(id) {
 // ---------- the watcher ----------
 function fxSnap() {
   const out = {};
-  for (const u of [...(state.heroes || []), ...(state.monsters || [])]) if (u && u.id != null) out[u.id] = { hp: u.hp, sh: u.shield || 0, max: u.maxHp || 10, dead: !!u.dead || u.hp <= 0 };
+  for (const u of [...(state.heroes || []), ...(state.monsters || [])]) if (u && u.id != null) out[u.id] = { hp: u.hp, sh: u.shield || 0, max: u.maxHp || 10, dead: !!u.dead || u.hp <= 0, st: fxStatusSnap(u) };
   return out;
 }
 function fxStatusKind(u) {
@@ -360,6 +386,7 @@ function fxWatch() {
     const lost = p.hp - c.hp, shDrop = p.sh - c.sh;
     const h = FX162.hint[u.id], fresh = h && t - h.t < 1500;
     if (lost > 0 && !p.dead) {
+      if (fresh && h.del === 'orb') fxRune(u.id, (FX_COLORS[h.kind] || FX_COLORS.curse)[1]);
       fxImpact(u.id, lost, { kind: fresh && h.kind !== 'heal' && h.kind !== 'shield' && h.kind !== 'support' ? h.kind : fxStatusKind(u), soaked: shDrop > 0 ? shDrop : 0, ko: c.dead, maxHp: c.max });
       if (p.sh > 0 && c.sh === 0) fxShatter(u.id);
     } else if (lost === 0 && shDrop > 0 && !c.dead) { // the shield ate the whole hit
@@ -370,6 +397,7 @@ function fxWatch() {
     if (lost < 0 && !c.dead && !p.dead) fxHeal(u.id, -lost);
     if (shDrop < 0 && !c.dead) fxShield(u.id, -shDrop);
     if (fresh && (lost || shDrop)) delete FX162.hint[u.id];
+    if (!c.dead) fxStatusDiff(u.id, p.st, c.st);
   }
 }
 const _render162 = render;
@@ -379,3 +407,128 @@ render = function () { // eslint-disable-line no-global-assign
   return r;
 };
 document.body.classList.add('fx162');
+
+// ================= v162d (user, Dec 14): soft animations for every shared skill and status =================
+// "Watches" read as buffs/statuses. Each one, when it lands on a unit, plays a small soft effect on its stone.
+// Spells (the orb) get a magic circle on the caster, a wavy glowing flight and a spinning rune on the target.
+
+// A magic circle under the caster as the spell (or a heal/buff) leaves.
+function fxCharge(fromEl, col, soft) {
+  const slab = fromEl && fromEl.closest && fromEl.closest('[data-unit], .monster'); if (!slab) return;
+  const r = pageRect(slab), cx = r.left + r.width / 2, cy = r.top + r.height / 2, s = Math.min(r.width, r.height) * (soft ? .8 : 1.05);
+  const c = fxNode('fx-circle' + (soft ? ' is-soft' : ''), { left: cx + 'px', top: cy + 'px', width: s + 'px', height: s + 'px', '--fxc': col }, '<i></i>');
+  fxPlay(c, [{ transform: 'translate(-50%,-50%) scale(.3) rotate(0deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1) rotate(60deg)', opacity: 1, offset: .35 }, { transform: 'translate(-50%,-50%) scale(1.1) rotate(160deg)', opacity: 0 }], { duration: soft ? 700 : 620, easing: 'ease-out' });
+}
+// A rune that turns on the target as a spell lands.
+function fxRune(id, col) {
+  const slab = slabOf(id); if (!slab) return;
+  const r = pageRect(slab), s = Math.min(r.width, r.height) * 1.1;
+  const c = fxNode('fx-circle is-rune', { left: r.left + r.width / 2 + 'px', top: r.top + r.height / 2 + 'px', width: s + 'px', height: s + 'px', '--fxc': col }, '<i></i>');
+  fxPlay(c, [{ transform: 'translate(-50%,-50%) scale(1.5) rotate(0deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-90deg)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-50%) scale(.8) rotate(-200deg)', opacity: 0 }], { duration: 760, easing: 'ease-out' });
+}
+
+// What's on a unit, for the diff: buffs and statuses.
+function fxStatusSnap(u) {
+  const r = u.roll && !u.used ? u.roll : null;
+  return {
+    aegis: u.aegis || 0, untargetable: !!u.untargetable, fireW: (u.counters || []).includes('Fire'), waterW: (u.counters || []).includes('Water'),
+    regen: u.regen || 0, strength: u.strength || 0, weaken: u.weaken || 0, mark: u.mark || 0, doom: u.doom || 0, confused: !!u.confused,
+    stunned: !!u.stunned, x2: u.double || null, guard: !!u.guard, riposte: u.riposte || 0, reflect: u.reflect || 0, frozen: !!u.frozen,
+    burn: u.burn || 0, tox: u.tox || 0, dampen: u.dampen || 0, bleed: u.bleed || 0, silenced: !!(u.silenced || u.silence > 0),
+    rollA: r ? r.action : null, rollV: r ? r.value || 0 : null, target: u.intent ? u.intent.targetId : null,
+  };
+}
+function fxStatusDiff(id, p, c) {
+  if (!p || !c) return;
+  const up = k => (c[k] || 0) > (p[k] || 0), on = k => !!c[k] && !p[k];
+  if (p.rollA && c.rollA === p.rollA && c.rollV > p.rollV) fxBuff(id, 'empower', c.rollV - p.rollV);
+  if (up('aegis')) fxBuff(id, 'aegis');
+  if (on('untargetable')) fxBuff(id, 'vanish');
+  if (on('fireW')) fxBuff(id, 'fireward'); if (on('waterW')) fxBuff(id, 'waterward');
+  if (up('regen') && c.regen - p.regen > 1) fxBuff(id, 'regen'); // a new Regen, not the turn's tick
+  if (up('strength')) fxBuff(id, 'bless'); if (up('weaken')) fxBuff(id, 'curse');
+  if (up('mark')) fxBuff(id, 'mark'); if (on('doom') || (c.doom && p.doom === 0)) fxBuff(id, 'doom');
+  if (on('confused')) fxBuff(id, 'confuse'); if (on('stunned')) fxBuff(id, 'stun'); if (on('silenced')) fxBuff(id, 'silence');
+  if (c.x2 && c.x2 !== p.x2) fxBuff(id, 'x2');
+  if (on('guard')) fxBuff(id, 'guard'); if (up('riposte')) fxBuff(id, 'riposte'); if (up('reflect')) fxBuff(id, 'reflect');
+  if (on('frozen')) fxBuff(id, 'freeze');
+  if (up('dampen')) fxBuff(id, 'drip'); if (up('bleed')) fxBuff(id, 'blood');
+  if (c.target && p.target && c.target !== p.target && state.phase === 'assign') fxBuff(id, 'taunt');
+  const bad = ['burn', 'tox', 'weaken', 'dampen'];
+  if (state.phase === 'assign' && bad.filter(k => p[k] > 0 && !c[k]).length >= 1 && bad.every(k => !c[k]) && bad.filter(k => p[k] > 0).length >= 1 && (p.burn || p.tox)) fxBuff(id, 'cleanse');
+}
+
+// Little floating glyphs: rise, drift, orbit. All soft: ease-in-out, ~0.8-1.2 s.
+function glyph(r, ch, cls, frames, opts, css = {}) {
+  const n = fxNode('fx-glyph ' + (cls || ''), { left: r.x + 'px', top: r.y + 'px', ...css }, ch);
+  return fxPlay(n, frames, { easing: 'ease-in-out', fill: 'backwards', ...opts });
+}
+const rise = (dy, s0 = .4, s1 = 1) => [{ transform: `translate(-50%,-50%) scale(${s0})`, opacity: 0 }, { transform: `translate(-50%,-80%) scale(${s1})`, opacity: 1, offset: .3 }, { transform: `translate(-50%, calc(-50% - ${dy}px)) scale(${s1 * .9})`, opacity: 0 }];
+function orbitRing(r, ch, cls, n, { rad, dur = 1200, tilt = .35, css = {} } = {}) { // glyphs circling the stone
+  for (let i = 0; i < n; i++) {
+    const wrap = fxNode('fx-orbit', { left: r.cx + 'px', top: r.cy + 'px' });
+    const g = document.createElement('div'); g.className = 'fx-glyph ' + (cls || ''); g.textContent = ch; Object.assign(g.style, { left: rad + 'px', ...css }); wrap.appendChild(g);
+    const a0 = i / n * 360;
+    wrap.animate([{ transform: `scaleY(${tilt}) rotate(${a0}deg)` }, { transform: `scaleY(${tilt}) rotate(${a0 + 360}deg)` }], { duration: dur, easing: 'linear' });
+    g.animate([{ transform: `translate(-50%,-50%) rotate(${-a0}deg) scaleY(${1 / tilt})` }, { transform: `translate(-50%,-50%) rotate(${-a0 - 360}deg) scaleY(${1 / tilt})` }], { duration: dur, easing: 'linear' });
+    fxPlay(wrap, [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: dur });
+  }
+}
+function fxBuff(id, type, n) {
+  const slab = slabOf(id); if (!slab) return;
+  const R = pageRect(slab), r = { ...R, cx: R.left + R.width / 2, cy: R.top + R.height / 2, x: R.left + R.width / 2, y: R.top + R.height / 2 };
+  const at = (fx, fy) => ({ x: R.left + R.width * fx, y: R.top + R.height * fy });
+  const glow = (col, d = 800) => fxPlay(fxNode('fx-aura', { left: R.left + 'px', top: R.top + 'px', width: R.width + 'px', height: R.height + 'px', '--fxc': col }), [{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: d, easing: 'ease-in-out' });
+  switch (type) {
+    case 'empower': { // gold chevrons climb out of the die, the die glows
+      glow('#ffd34a', 700);
+      for (let i = 0; i < 3; i++) glyph(at(.74, .62), '︽', 'is-gold', rise(46), { duration: 900, delay: i * 130 });
+      fxNumber(R, `+${n}`, { color: '#ffe27a', glow: '#c08a10', small: true, dx: R.width * .22 });
+      return Sfx.pop && Sfx.pop();
+    }
+    case 'aegis': { // a golden dome settles over the stone
+      const d = fxNode('fx-dome', { left: R.left - 6 + 'px', top: R.top - 10 + 'px', width: R.width + 12 + 'px', height: R.height + 14 + 'px' });
+      fxPlay(d, [{ transform: 'scale(1.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .3 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: 1100, easing: 'ease-out' });
+      return glyph(at(.5, .1), '✦', 'is-gold', rise(10, .2, 1.4), { duration: 800, delay: 250 });
+    }
+    case 'vanish': { // the unit thins out and wisps drift off it
+      slab.animate([{ opacity: 1 }, { opacity: .35 }, { opacity: .75 }, { opacity: .5 }, { opacity: 1 }], { duration: 900, easing: 'ease-in-out' });
+      for (let i = 0; i < 6; i++) { const p0 = at(rnd(.2, .8), rnd(.3, .8)); glyph(p0, '', 'fx-wisp', [{ transform: 'translate(-50%,-50%) scale(.5)', opacity: .8 }, { transform: `translate(calc(-50% + ${rnd(-40, 40)}px), calc(-50% - ${rnd(10, 30)}px)) scale(1.6)`, opacity: 0 }], { duration: rnd(700, 1000), delay: i * 60 }); }
+      return;
+    }
+    case 'fireward': return orbitRing(r, '🔥', 'is-small', 5, { rad: R.width * .52, dur: 1300 });
+    case 'waterward': return orbitRing(r, '', 'fx-bubble is-ring', 6, { rad: R.width * .52, dur: 1400, css: { width: '9px', height: '9px' } });
+    case 'regen': { glow('#5fe08a', 900); for (let i = 0; i < 6; i++) glyph(at(rnd(.2, .8), rnd(.6, .9)), '❋', 'is-leaf', rise(rnd(40, 70)), { duration: rnd(900, 1200), delay: i * 90 }); return; }
+    case 'bless': { glow('#ffd34a', 900); for (let i = 0; i < 4; i++) glyph(at(.2 + i * .2, .8), '▲', 'is-gold', rise(55), { duration: 1000, delay: i * 90 }); return; }
+    case 'curse': { glow('#a040ff', 900); for (let i = 0; i < 4; i++) glyph(at(.2 + i * .2, .15), '▼', 'is-purple', [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-30%) scale(1)', opacity: 1, offset: .3 }, { transform: 'translate(-50%, 120%) scale(.9)', opacity: 0 }], { duration: 1000, delay: i * 90 }); return; }
+    case 'mark': { // a reticle closes in and locks
+      const s = Math.min(R.width, R.height) * .9;
+      const m = fxNode('fx-reticle', { left: r.cx + 'px', top: r.cy + 'px', width: s + 'px', height: s + 'px' });
+      return fxPlay(m, [{ transform: 'translate(-50%,-50%) scale(2) rotate(-90deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 1, offset: .4 }, { transform: 'translate(-50%,-50%) scale(.9) rotate(0deg)', opacity: 1, offset: .55 }, { transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 0 }], { duration: 1100, easing: 'ease-out' });
+    }
+    case 'doom': { glow('#7a20c0', 1200); return glyph(r, '⏳', 'is-big', [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.3)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-50%) scale(1) rotate(180deg)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-60%) scale(.8) rotate(180deg)', opacity: 0 }], { duration: 1300 }); }
+    case 'confuse': { for (let i = 0; i < 3; i++) glyph(at(.3 + i * .2, .2), '?', 'is-purple is-mid', [{ transform: 'translate(-50%,-50%) scale(.3) rotate(0deg)', opacity: 0 }, { transform: 'translate(-50%,-80%) scale(1) rotate(-20deg)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-160%) scale(.9) rotate(25deg)', opacity: 0 }], { duration: 1100, delay: i * 120 }); return orbitRing({ ...r, cy: R.top + R.height * .2 }, '◌', 'is-purple', 3, { rad: R.width * .3, dur: 1100 }); }
+    case 'stun': return orbitRing({ ...r, cy: R.top + R.height * .15 }, '★', 'is-gold', 3, { rad: R.width * .3, dur: 1300 });
+    case 'silence': return glyph(at(.5, .2), '…', 'is-big is-grey', rise(20, .4, 1.2), { duration: 1100 });
+    case 'x2': { glow('#ff5a1a', 800); return glyph(r, 'x2', 'is-big is-red', [{ transform: 'translate(-50%,-50%) scale(2.2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-70%) scale(1)', opacity: 0 }], { duration: 1000 }); }
+    case 'guard': { // steel brackets snap onto the corners
+      const g = fxNode('fx-brackets', { left: R.left - 4 + 'px', top: R.top - 4 + 'px', width: R.width + 8 + 'px', height: R.height + 8 + 'px' });
+      return fxPlay(g, [{ transform: 'scale(1.25)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .3 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: 1000, easing: 'ease-out' });
+    }
+    case 'riposte': return glyph(r, '⚔', 'is-big is-gold', rise(16, .3, 1.3), { duration: 900 });
+    case 'reflect': { const p0 = fxNode('fx-shield is-mirror', { left: R.left - 3 + 'px', top: R.top - 3 + 'px', width: R.width + 6 + 'px', height: R.height + 6 + 'px' }, '<i></i>'); fxPlay(p0, [{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 900 }); p0.firstChild.animate([{ transform: 'translateX(-120%) skewX(-20deg)' }, { transform: 'translateX(220%) skewX(-20deg)' }], { duration: 600, delay: 150, fill: 'backwards' }); return; }
+    case 'freeze': { glow('#a8e8ff', 1000); for (let i = 0; i < 6; i++) glyph(at(rnd(.15, .85), rnd(.2, .85)), '❄', 'is-ice', [{ transform: 'translate(-50%,-50%) scale(0) rotate(0deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1) rotate(60deg)', opacity: 1, offset: .4 }, { transform: 'translate(-50%,-50%) scale(.6) rotate(90deg)', opacity: 0 }], { duration: 1000, delay: i * 60 }); return; }
+    case 'drip': { for (let i = 0; i < 5; i++) glyph(at(rnd(.2, .8), .15), '', 'fx-drop', [{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .2 }, { transform: `translate(-50%, ${rnd(400, 700)}%) scale(.7)`, opacity: 0 }], { duration: 900, delay: i * 80 }, { width: '6px', height: '8px' }); return; }
+    case 'blood': { for (let i = 0; i < 5; i++) glyph(at(rnd(.2, .8), .4), '', 'fx-drop is-blood', [{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .2 }, { transform: `translate(-50%, ${rnd(300, 500)}%) scale(.7)`, opacity: 0 }], { duration: 900, delay: i * 70 }, { width: '6px', height: '8px' }); return; }
+    case 'taunt': { glow('#ff3b2a', 700); return glyph(at(.82, .12), '💢', 'is-big', [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.3)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .4 }, { transform: 'translate(-50%,-50%) scale(1.15)', opacity: 1, offset: .55 }, { transform: 'translate(-50%,-70%) scale(1)', opacity: 0 }], { duration: 1100 }); }
+    case 'cleanse': { glow('#ffffff', 800); const s = Math.max(R.width, R.height); fxPlay(fxNode('fx-ring', { left: r.cx + 'px', top: r.cy + 'px', width: s + 'px', height: s + 'px', borderColor: '#fff', boxShadow: '0 0 14px #bff' }), [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.2)', opacity: 0 }], { duration: 700, easing: 'ease-out' }); for (let i = 0; i < 6; i++) glyph(at(rnd(.15, .85), rnd(.2, .8)), '✧', 'is-white', rise(30, .3, 1), { duration: 800, delay: i * 70 }); return; }
+  }
+}
+// Heals got a softer bloom too: a ring of light breathes out from the stone.
+const _fxHeal162 = fxHeal;
+fxHeal = function (id, n) { // eslint-disable-line no-func-assign
+  _fxHeal162(id, n);
+  const slab = slabOf(id); if (!slab) return;
+  const R = pageRect(slab), s = Math.max(R.width, R.height);
+  fxPlay(fxNode('fx-ring is-heal', { left: R.left + R.width / 2 + 'px', top: R.top + R.height / 2 + 'px', width: s + 'px', height: s + 'px' }), [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: .9 }, { transform: 'translate(-50%,-50%) scale(1.15)', opacity: 0 }], { duration: 900, easing: 'ease-out' });
+};

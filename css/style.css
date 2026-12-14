@@ -4791,3 +4791,33 @@ body.look-field #monsters .monster:not(.is-dead)::before { content: ''; position
 .fx-streak { height: 5px; margin-top: -2.5px; transform-origin: 0 50%; border-radius: 3px; box-shadow: 0 0 8px #fff8, 0 0 14px #9fd6ffaa; }
 .fx-zone { border: 3px solid #fff; border-radius: 12px; mix-blend-mode: screen; }
 .fx-ring.is-area { border-width: 5px; }
+/* v162d: soft skill and status effects */
+.fly-fx.fly-main.is-orb { filter: drop-shadow(0 0 8px var(--fxc)) drop-shadow(0 0 16px var(--fxc)); }
+.fly-fx.fly-main.is-soft { filter: drop-shadow(0 0 8px var(--fxc)) brightness(1.1); }
+.fx-orbball { left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff 0 18%, var(--fxc) 45%, transparent 70%); box-shadow: 0 0 18px var(--fxc); mix-blend-mode: screen; z-index: 44; }
+.fx-orbball.is-soft { left: -18px; top: -18px; width: 36px; height: 36px; opacity: .8; }
+.fx-mote { left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px var(--fxc), 0 0 3px #fff; }
+.fx-circle { border-radius: 50%; border: 2px solid var(--fxc); box-shadow: 0 0 12px var(--fxc), inset 0 0 12px var(--fxc); }
+.fx-circle i { position: absolute; inset: 14%; border-radius: 50%; border: 2px dashed var(--fxc); }
+.fx-circle i::before, .fx-circle i::after { content: ''; position: absolute; inset: 18%; border: 2px solid var(--fxc); transform: rotate(45deg); opacity: .8; }
+.fx-circle i::after { transform: rotate(0deg); }
+.fx-circle.is-soft { border-width: 1px; opacity: .8; }
+.fx-glyph { position: absolute; font: 700 16px/1 'Pixelify Sans', sans-serif; color: #fff; text-shadow: 0 0 6px #000a; white-space: nowrap; }
+.fx-glyph.is-small { font-size: 13px; } .fx-glyph.is-mid { font-size: 20px; } .fx-glyph.is-big { font-size: 26px; }
+.fx-glyph.is-gold { color: #ffe27a; text-shadow: 0 0 8px #ffb000, 1px 1px 0 #6a4200; }
+.fx-glyph.is-purple { color: #e2b8ff; text-shadow: 0 0 8px #a040ff, 1px 1px 0 #2a0a4a; }
+.fx-glyph.is-leaf { color: #a8ffb8; text-shadow: 0 0 8px #2fd060; }
+.fx-glyph.is-ice { color: #e8faff; text-shadow: 0 0 8px #5ec8f0; }
+.fx-glyph.is-red { color: #fff36a; text-shadow: 0 0 10px #ff3a10, 2px 2px 0 #000; }
+.fx-glyph.is-grey { color: #d8dce8; }
+.fx-glyph.is-white { color: #fff; text-shadow: 0 0 8px #bff; }
+.fx-glyph.fx-wisp { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, rgba(220, 210, 255, .7), transparent 70%); }
+.fx-glyph.fx-drop.is-blood { background: radial-gradient(circle at 35% 30%, #ffb0b0, #c4101c 60%, #6a0008); box-shadow: 0 0 6px #c4101c; }
+.fx-glyph.fx-bubble.is-ring { position: absolute; }
+.fx-orbit { width: 0; height: 0; }
+.fx-aura { border-radius: 10px; box-shadow: 0 0 16px 3px var(--fxc), inset 0 0 18px var(--fxc); }
+.fx-dome { border-radius: 50% 50% 12px 12px / 60% 60% 12px 12px; border: 3px solid #ffe27a; border-bottom: none; background: linear-gradient(180deg, rgba(255, 226, 122, .35), rgba(255, 226, 122, 0) 70%); box-shadow: 0 -4px 16px #ffc84a; }
+.fx-reticle { border-radius: 50%; border: 3px solid #ff3a8a; box-shadow: 0 0 10px #ff3a8a; background: linear-gradient(#ff3a8a, #ff3a8a) 50% 0 / 3px 22% no-repeat, linear-gradient(#ff3a8a, #ff3a8a) 50% 100% / 3px 22% no-repeat, linear-gradient(#ff3a8a, #ff3a8a) 0 50% / 22% 3px no-repeat, linear-gradient(#ff3a8a, #ff3a8a) 100% 50% / 22% 3px no-repeat; }
+.fx-brackets { background: linear-gradient(#dfe6f0, #dfe6f0) 0 0 / 18px 4px no-repeat, linear-gradient(#dfe6f0, #dfe6f0) 0 0 / 4px 18px no-repeat, linear-gradient(#dfe6f0, #dfe6f0) 100% 0 / 18px 4px no-repeat, linear-gradient(#dfe6f0, #dfe6f0) 100% 0 / 4px 18px no-repeat, linear-gradient(#dfe6f0, #dfe6f0) 0 100% / 18px 4px no-repeat, linear-gradient(#dfe6f0, #dfe6f0) 0 100% / 4px 18px no-repeat, linear-gradient(#dfe6f0, #dfe6f0) 100% 100% / 18px 4px no-repeat, linear-gradient(#dfe6f0, #dfe6f0) 100% 100% / 4px 18px no-repeat; filter: drop-shadow(0 0 6px #9cb4d8); }
+.fx-shield.is-mirror { border-color: #ffd0c8; background: linear-gradient(160deg, rgba(255, 220, 210, .3), rgba(200, 60, 40, .12)); box-shadow: 0 0 14px #ff7a5a, inset 0 0 14px rgba(255, 200, 190, .5); }
+.fx-ring.is-heal { border: 3px solid #9dffb0; box-shadow: 0 0 14px #2fd060; }
