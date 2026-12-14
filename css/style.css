@@ -4787,3 +4787,7 @@ body.look-field #monsters .monster:not(.is-dead)::before { content: ''; position
 .fx-cross { width: 70px; height: 70px; background: linear-gradient(90deg, transparent 42%, #fff6c0 42% 58%, transparent 58%), linear-gradient(0deg, transparent 42%, #fff6c0 42% 58%, transparent 58%); filter: drop-shadow(0 0 10px #ffd23a); }
 .fx-slash { height: 6px; border-radius: 50%; background: linear-gradient(90deg, transparent, #fff 30%, #fff 70%, transparent); box-shadow: 0 0 10px #ffe8a0, 0 0 20px #ffd98a; }
 .fx-slash.is-pierce { height: 4px; box-shadow: 0 0 10px #9fd6ff; }
+/* v162c: delivery effects */
+.fx-streak { height: 5px; margin-top: -2.5px; transform-origin: 0 50%; border-radius: 3px; box-shadow: 0 0 8px #fff8, 0 0 14px #9fd6ffaa; }
+.fx-zone { border: 3px solid #fff; border-radius: 12px; mix-blend-mode: screen; }
+.fx-ring.is-area { border-width: 5px; }

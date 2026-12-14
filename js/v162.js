@@ -72,17 +72,33 @@ function kindOfRoll(r) {
   return 'slash';
 }
 // The attack paths ask ACTION_FX / FOE_FX for the picture just before they throw it: that's where the roll is known.
+// v162c (user): each way of attacking also travels its own way. Delivery: melee | heavy | ranged | targeted | area.
+function delOfRoll(r) {
+  const t = (typeof sideTags === 'function' ? sideTags(r) : r.tags) || [];
+  if (r.area || r.action === 'Poison' || r.action === 'Wave' || t.some(x => ['area', 'column', 'all', 'row'].includes(x))) return 'area';
+  if (r.heavy || r.action === 'Hammer' || r.action === 'Colossus') return 'heavy';
+  if (t.includes('targeted') || r.face === 'knife' || r.action === 'Backstab') return 'targeted';
+  if (t.includes('ranged') || r.action === 'Bow' || r.action === 'Fire') return 'ranged';
+  return 'melee';
+}
+const setNext = r => { FX162.next = { kind: kindOfRoll(r), del: delOfRoll(r), t: performance.now() }; };
 for (const k of ['Damage', 'Poison', 'Colossus']) {
   const f = ACTION_FX[k]; if (!f) continue;
-  ACTION_FX[k] = r => { FX162.next = kindOfRoll(r); return f(r); };
+  ACTION_FX[k] = r => { setNext(r); return f(r); };
+}
+// Enemy throws read FOE_FX[action] just before flying (one read for all the heroes an area hits).
+for (const k of Object.keys(FOE_FX)) {
+  const v = FOE_FX[k];
+  Object.defineProperty(FOE_FX, k, { get() { setNext({ action: k, tags: [] }); return v; }, enumerable: true });
 }
 
 // ---------- the throw: same path and timing as before, plus a lunge, a glow and an afterimage trail ----------
 fly = function (fromEl, toEl, img, { size = 44, spin = 0, aim = false } = {}) { // eslint-disable-line no-global-assign
   if (INSTANT || reduced() || !fromEl || !toEl) return Promise.resolve();
-  const k0 = kindOfImg(img), kind = FX162.next && ATTACK_KINDS.has(k0) || FX162.next && k0 === 'hit' ? FX162.next : k0, to = unitIdOf(toEl);
-  FX162.next = null;
-  if (to) FX162.hint[to] = { kind, t: performance.now() };
+  const k0 = kindOfImg(img), nx = FX162.next && performance.now() - FX162.next.t < 120 ? FX162.next : null;
+  const use = nx && (ATTACK_KINDS.has(k0) || k0 === 'hit');
+  const kind = use ? nx.kind : k0, del = use ? nx.del : 'melee', to = unitIdOf(toEl);
+  if (to) FX162.hint[to] = { kind, del, t: performance.now() };
   const a0 = centre(fromEl), b0 = centre(toEl), a = { x: a0.x + scrollX, y: a0.y + scrollY }, b = { x: b0.x + scrollX, y: b0.y + scrollY };
   const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 45; // kit swords point up-right
   const rot0 = aim ? ang : 0, rot1 = aim ? ang : spin;
@@ -92,16 +108,40 @@ fly = function (fromEl, toEl, img, { size = 44, spin = 0, aim = false } = {}) { 
   // the attacker throws its weight into it (melee lunges in, ranged kicks back a touch)
   const src = fromEl.closest && fromEl.closest('[data-unit], .monster');
   if (src && ATTACK_KINDS.has(kind)) {
-    const d = Math.hypot(b.x - a.x, b.y - a.y) || 1, push = ['ranged', 'curse', 'air', 'holy', 'poison'].includes(kind) ? -5 : kind === 'heavy' ? 16 : 12;
-    src.animate([{ translate: '0 0' }, { translate: `${(b.x - a.x) / d * push}px ${(b.y - a.y) / d * push}px`, offset: 0.35 }, { translate: '0 0' }],
-      { duration: Math.max(260, dur * 0.8), easing: 'cubic-bezier(.3,.0,.3,1)' });
+    const d = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
+    if (del === 'heavy') // wind up: rear back, then throw everything in
+      src.animate([{ translate: '0 0' }, { translate: `${-ux * 8}px ${-uy * 8 - 6}px`, offset: 0.3 }, { translate: `${ux * 20}px ${uy * 20}px`, offset: 0.6 }, { translate: '0 0' }], { duration: Math.max(380, dur), easing: 'ease-in-out' });
+    else if (del === 'targeted') // a blink: the attacker flickers out for a moment
+      src.animate([{ opacity: 1 }, { opacity: .25, offset: .2 }, { opacity: .25, offset: .7 }, { opacity: 1 }], { duration: dur });
+    else {
+      const push = del === 'ranged' || del === 'area' ? -6 : 12;
+      src.animate([{ translate: '0 0' }, { translate: `${ux * push}px ${uy * push}px`, offset: 0.35 }, { translate: '0 0' }], { duration: Math.max(260, dur * 0.8), easing: 'cubic-bezier(.3,.0,.3,1)' });
+    }
   }
   Sfx.whoosh();
-  const frames = [
-    { transform: `translate(${a.x}px, ${a.y}px) rotate(${rot0}deg) scale(0.6)` },
-    { transform: `translate(${mx}px, ${my}px) rotate(${(rot0 + rot1) / 2}deg) scale(1.25)`, offset: 0.5 },
-    { transform: `translate(${b.x}px, ${b.y}px) rotate(${rot1}deg) scale(1)` },
+  const T = (x, y, r, sc) => `translate(${x}px, ${y}px) rotate(${r}deg) scale(${sc})`;
+  const frames = !ATTACK_KINDS.has(kind) && !use ? [ // heals, shields, support: the old gentle arc
+    { transform: T(a.x, a.y, rot0, .6) }, { transform: T(mx, my, (rot0 + rot1) / 2, 1.25), offset: .5 }, { transform: T(b.x, b.y, rot1, 1) },
+  ] : del === 'ranged' ? [ // a straight, flat shot that speeds up
+    { transform: T(a.x, a.y, ang, .8), easing: 'cubic-bezier(.5,0,1,1)' }, { transform: T(b.x, b.y, ang, 1.05) },
+  ] : del === 'heavy' ? [ // up high, a pause at the top, then it drops like a rock
+    { transform: T(a.x, a.y, rot0, .7), easing: 'cubic-bezier(.2,.8,.4,1)' },
+    { transform: T(b.x, b.y - 110, rot0 - 40, 1.7), offset: .62, easing: 'cubic-bezier(.7,0,1,1)' },
+    { transform: T(b.x, b.y, rot0 + (spin || 20), 1.15) },
+  ] : del === 'targeted' ? [ // vanishes, reappears right on the target
+    { transform: T(a.x, a.y, ang, 1), opacity: 1 }, { transform: T(a.x, a.y, ang, .3), opacity: 0, offset: .3 },
+    { transform: T(b.x - 30, b.y - 20, ang, 1.4), opacity: 0, offset: .55 }, { transform: T(b.x - 14, b.y - 8, ang, 1.3), opacity: 1, offset: .75 },
+    { transform: T(b.x, b.y, ang, 1), opacity: 1 },
+  ] : del === 'area' ? [ // a high lob that grows as it falls
+    { transform: T(a.x, a.y, 0, .6) }, { transform: T(mx, Math.min(a.y, b.y) - 120, 180, 1.4), offset: .5 }, { transform: T(b.x, b.y, 360, 1.7) },
+  ] : [ // light melee: a quick low dash
+    { transform: T(a.x, a.y, rot0, .7) }, { transform: T(mx, Math.min(a.y, b.y) - 22, rot1, 1.2), offset: .45 }, { transform: T(b.x, b.y, rot1, 1) },
   ];
+  if (use && del === 'ranged') { // the shot leaves a streak along its line
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const st = fxNode('fx-streak', { left: a.x + 'px', top: a.y + 'px', width: len + 'px', background: `linear-gradient(90deg, transparent, ${col})`, transform: `rotate(${ang - 45}deg)` });
+    fxPlay(st, [{ clipPath: 'inset(0 100% 0 0)', opacity: .9 }, { clipPath: 'inset(0 0 0 0)', opacity: .9, offset: .85 }, { clipPath: 'inset(0 0 0 100%)', opacity: 0 }], { duration: dur * 1.25, easing: 'cubic-bezier(.5,0,1,1)' });
+  }
   const mk = (cls, op) => {
     const el = document.createElement('img'); el.className = cls; el.src = img;
     Object.assign(el.style, { width: size + 'px', height: size + 'px', left: -size / 2 + 'px', top: -size / 2 + 'px', opacity: op, '--fxc': col });
@@ -110,10 +150,10 @@ fly = function (fromEl, toEl, img, { size = 44, spin = 0, aim = false } = {}) { 
   // afterimages: the same flight a few frames late, fainter, so the throw leaves a streak
   [0.42, 0.26, 0.14].forEach((op, i) => {
     const g = mk('fly-fx fly-ghost', op);
-    g.animate(frames, { duration: dur, delay: (i + 1) * 28, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'backwards' }).finished.then(() => g.remove(), () => g.remove());
+    g.animate(frames, { duration: dur, delay: (i + 1) * 28, easing: del === 'ranged' || del === 'heavy' ? 'linear' : 'cubic-bezier(.4,0,.6,1)', fill: 'backwards' }).finished.then(() => g.remove(), () => g.remove());
   });
   const el = mk('fly-fx fly-main', 1);
-  return el.animate(frames, { duration: dur, easing: 'cubic-bezier(.4,0,.6,1)' }).finished.then(() => el.remove(), () => el.remove());
+  return el.animate(frames, { duration: dur, easing: del === 'ranged' || del === 'heavy' ? 'linear' : 'cubic-bezier(.4,0,.6,1)' }).finished.then(() => el.remove(), () => el.remove());
 };
 
 // ---------- impact ----------
@@ -180,6 +220,25 @@ function boardShake(_, k = 1) {
   const f = document.querySelector('.field') || document.body;
   const a = 5 * k;
   f.animate([{ translate: '0 0' }, { translate: `${a}px ${-a / 2}px` }, { translate: `${-a}px ${a / 3}px` }, { translate: `${a / 2}px 0` }, { translate: '0 0' }], { duration: 280, easing: 'ease-out' });
+}
+
+// ---------- area blast: a shockwave over every stone the area covers ----------
+function fxAreaBlast(slabs, kind) {
+  if (!slabs.length) return;
+  const rs = slabs.map(pageRect), L = Math.min(...rs.map(r => r.left)), T = Math.min(...rs.map(r => r.top));
+  const R = Math.max(...rs.map(r => r.left + r.width)), B = Math.max(...rs.map(r => r.top + r.height));
+  const [c1, c2] = FX_COLORS[kind] || FX_COLORS.heavy, cx = (L + R) / 2, cy = (T + B) / 2;
+  fxPlay(fxNode('fx-zone', { left: L - 6 + 'px', top: T - 6 + 'px', width: R - L + 12 + 'px', height: B - T + 12 + 'px', borderColor: c1, boxShadow: `0 0 18px ${c2}, inset 0 0 26px ${c2}`, background: `radial-gradient(ellipse at center, ${c1}66, ${c2}22 70%)` }),
+    [{ transform: 'scale(.85)', opacity: 0 }, { transform: 'scale(1.03)', opacity: 1, offset: .2 }, { transform: 'scale(1.1)', opacity: 0 }], { duration: 600, easing: 'ease-out' });
+  const size = Math.max(R - L, B - T);
+  fxPlay(fxNode('fx-ring is-area', { left: cx + 'px', top: cy + 'px', width: size + 'px', height: size + 'px', borderColor: c1, boxShadow: `0 0 20px ${c2}` }),
+    [{ transform: 'translate(-50%,-50%) scale(.1)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.3)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  for (let i = 0; i < 16; i++) {
+    const ang = i / 16 * Math.PI * 2, d = size * rnd(.45, .7);
+    const dot = fxNode('fx-spark', { left: cx + 'px', top: cy + 'px', width: '6px', height: '6px', background: c1, boxShadow: `0 0 8px ${c2}` });
+    fxPlay(dot, [{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(ang) * d}px), calc(-50% + ${Math.sin(ang) * d}px)) scale(.4)`, opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.15,.7,.3,1)' });
+  }
+  if (slabs.length > 1) boardShake(null, 1.2);
 }
 
 // ---------- what the element adds on top ----------
@@ -293,6 +352,9 @@ function fxWatch() {
   if (key !== FX162.key || !prev || !fxOn() || state.phase === 'formation') { FX162.key = key; return; }
   const all = [...(state.heroes || []), ...(state.monsters || [])];
   const t = performance.now();
+  // v162c: an area attack blasts the whole block it covers, once, before each unit's own hit
+  const areaHit = all.filter(u => prev[u.id] && now[u.id] && prev[u.id].hp > now[u.id].hp && FX162.hint[u.id] && t - FX162.hint[u.id].t < 1500 && FX162.hint[u.id].del === 'area');
+  if (areaHit.length) fxAreaBlast(areaHit.map(u => slabOf(u.id)).filter(Boolean), FX162.hint[areaHit[0].id].kind);
   for (const u of all) {
     const p = prev[u.id], c = now[u.id]; if (!p || !c) continue;
     const lost = p.hp - c.hp, shDrop = p.sh - c.sh;
