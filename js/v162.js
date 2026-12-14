@@ -16,11 +16,16 @@
 
 const FX162 = { prev: null, key: '', hint: {}, layer: null, live: 0 };
 const fxOn = () => !INSTANT && !reduced() && state.screen === 'battle';
+// v162b (user): the layer sits on the page, not the screen, so when the camera pans the effects stay on their stones.
 function fxLayer() {
-  if (FX162.layer && FX162.layer.isConnected) return FX162.layer;
-  const d = document.createElement('div'); d.id = 'fx162'; document.body.appendChild(d);
-  return (FX162.layer = d);
+  let d = FX162.layer;
+  if (!d || !d.isConnected) { d = document.createElement('div'); d.id = 'fx162'; document.body.appendChild(d); FX162.layer = d; }
+  const H = Math.max(document.documentElement.scrollHeight, innerHeight);
+  if (d._h !== H) { d.style.height = H + 'px'; d._h = H; }
+  return d;
 }
+// A unit's box in page coordinates (what the layer uses).
+function pageRect(el) { const r = el.getBoundingClientRect(); return { left: r.left + scrollX, top: r.top + scrollY, width: r.width, height: r.height }; }
 const slabOf = id => document.querySelector(`.monster[data-id="${id}"]`) || document.querySelector(`[data-unit="${id}"]`);
 const unitIdOf = el => { const s = el && el.closest && el.closest('[data-unit], .monster[data-id]'); return s ? (s.dataset.unit || s.dataset.id) : null; };
 function fxNode(cls, css, html) {
@@ -35,7 +40,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const FX_COLORS = {
   hit: ['#fff6c8', '#ffb43a'], fire: ['#ffe08a', '#ff5a14'], ranged: ['#f4fbff', '#9fd6ff'], water: ['#d8f2ff', '#2a8aff'],
   curse: ['#f2d6ff', '#a040ff'], poison: ['#e2ffb8', '#58c81e'], bleed: ['#ffc0c0', '#c4101c'], doom: ['#f0c8ff', '#7a20c0'],
-  claw: ['#ffe0d8', '#ff3b2a'], heavy: ['#ffffff', '#ffcf3a'],
+  claw: ['#ffe0d8', '#ff3b2a'], heavy: ['#ffffff', '#ffcf3a'], slash: ['#ffffff', '#ffd98a'], air: ['#ffffff', '#f4f070'], holy: ['#fffbe0', '#ffd23a'],
 };
 function kindOfImg(src) {
   const is = p => { try { return src === art(p) || (src || '').endsWith(p); } catch (e) { return false; } };
@@ -51,23 +56,43 @@ function kindOfImg(src) {
   if (/empower|boost|rewrite|confuse|taunt|untargetable/.test(src || '')) return 'support';
   return 'hit';
 }
-const ATTACK_KINDS = new Set(['hit', 'fire', 'ranged', 'water', 'curse', 'heavy', 'claw']);
+const ATTACK_KINDS = new Set(['hit', 'slash', 'fire', 'ranged', 'water', 'curse', 'heavy', 'claw', 'air', 'holy', 'poison']);
+// v162b (user): the hit looks like the attack: Rodrik's Water Sword splashes, fire burns, curses smoke...
+function kindOfRoll(r) {
+  if (!r) return null;
+  const t = (typeof sideTags === 'function' ? sideTags(r) : r.tags) || [], el = elementOf(r);
+  if (r.action === 'Poison' || el === 'Poison') return 'poison';
+  if (el === 'Fire' || r.action === 'Fire') return 'fire';
+  if (el === 'Water' || r.action === 'Wave') return 'water';
+  if (el === 'Air') return 'air';
+  if (el === 'Heavenly') return 'holy';
+  if (el === 'Evil' || t.includes('curse')) return 'curse';
+  if (r.heavy || r.action === 'Hammer' || r.action === 'Colossus') return 'heavy';
+  if (t.includes('ranged') || r.action === 'Bow') return 'ranged';
+  return 'slash';
+}
+// The attack paths ask ACTION_FX / FOE_FX for the picture just before they throw it: that's where the roll is known.
+for (const k of ['Damage', 'Poison', 'Colossus']) {
+  const f = ACTION_FX[k]; if (!f) continue;
+  ACTION_FX[k] = r => { FX162.next = kindOfRoll(r); return f(r); };
+}
 
 // ---------- the throw: same path and timing as before, plus a lunge, a glow and an afterimage trail ----------
 fly = function (fromEl, toEl, img, { size = 44, spin = 0, aim = false } = {}) { // eslint-disable-line no-global-assign
   if (INSTANT || reduced() || !fromEl || !toEl) return Promise.resolve();
-  const kind = kindOfImg(img), to = unitIdOf(toEl);
+  const k0 = kindOfImg(img), kind = FX162.next && ATTACK_KINDS.has(k0) || FX162.next && k0 === 'hit' ? FX162.next : k0, to = unitIdOf(toEl);
+  FX162.next = null;
   if (to) FX162.hint[to] = { kind, t: performance.now() };
-  const a = centre(fromEl), b = centre(toEl);
+  const a0 = centre(fromEl), b0 = centre(toEl), a = { x: a0.x + scrollX, y: a0.y + scrollY }, b = { x: b0.x + scrollX, y: b0.y + scrollY };
   const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 45; // kit swords point up-right
   const rot0 = aim ? ang : 0, rot1 = aim ? ang : spin;
   const mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - 50;
   const dur = 420 / Math.sqrt(Tray.speed || 1);
-  const col = (FX_COLORS[kind] || (kind === 'heal' ? ['#d8ffd0', '#3ce070'] : kind === 'shield' ? ['#e8f2ff', '#8fb8ff'] : ['#fff3c0', '#ffd34a']))[1];
+  const col = ((FX_COLORS[kind] || [])[1] && FX_COLORS[kind] || (kind === 'heal' ? ['#d8ffd0', '#3ce070'] : kind === 'shield' ? ['#e8f2ff', '#8fb8ff'] : ['#fff3c0', '#ffd34a']))[1];
   // the attacker throws its weight into it (melee lunges in, ranged kicks back a touch)
   const src = fromEl.closest && fromEl.closest('[data-unit], .monster');
   if (src && ATTACK_KINDS.has(kind)) {
-    const d = Math.hypot(b.x - a.x, b.y - a.y) || 1, push = kind === 'ranged' || kind === 'curse' ? -5 : 12;
+    const d = Math.hypot(b.x - a.x, b.y - a.y) || 1, push = ['ranged', 'curse', 'air', 'holy', 'poison'].includes(kind) ? -5 : kind === 'heavy' ? 16 : 12;
     src.animate([{ translate: '0 0' }, { translate: `${(b.x - a.x) / d * push}px ${(b.y - a.y) / d * push}px`, offset: 0.35 }, { translate: '0 0' }],
       { duration: Math.max(260, dur * 0.8), easing: 'cubic-bezier(.3,.0,.3,1)' });
   }
@@ -80,7 +105,7 @@ fly = function (fromEl, toEl, img, { size = 44, spin = 0, aim = false } = {}) { 
   const mk = (cls, op) => {
     const el = document.createElement('img'); el.className = cls; el.src = img;
     Object.assign(el.style, { width: size + 'px', height: size + 'px', left: -size / 2 + 'px', top: -size / 2 + 'px', opacity: op, '--fxc': col });
-    document.body.appendChild(el); return el;
+    fxLayer().appendChild(el); return el;
   };
   // afterimages: the same flight a few frames late, fainter, so the throw leaves a streak
   [0.42, 0.26, 0.14].forEach((op, i) => {
@@ -94,7 +119,7 @@ fly = function (fromEl, toEl, img, { size = 44, spin = 0, aim = false } = {}) { 
 // ---------- impact ----------
 function fxImpact(id, dmg, { kind = 'hit', soaked = 0, ko = false, maxHp = 10 } = {}) {
   const slab = slabOf(id); if (!slab) return;
-  const r = slab.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * 0.42;
+  const r = pageRect(slab), cx = r.left + r.width / 2, cy = r.top + r.height * 0.42;
   const tick = kind === 'tick' || ['poison', 'bleed', 'doom'].includes(kind) && !FX162.hint[id];
   const [c1, c2] = FX_COLORS[kind] || FX_COLORS.hit;
   const big = !tick && (dmg >= 5 || dmg >= maxHp / 3 || kind === 'heavy');
@@ -123,6 +148,7 @@ function fxImpact(id, dmg, { kind = 'hit', soaked = 0, ko = false, maxHp = 10 } 
     const fall = kind === 'fire' ? -24 : kind === 'poison' ? -14 : 18;
     fxPlay(dot, [{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(ang) * d}px), calc(-50% + ${Math.sin(ang) * d + fall}px)) rotate(${rnd(90, 270)}deg) scale(.4)`, opacity: 0 }], { duration: rnd(380, 620), easing: 'cubic-bezier(.15,.7,.3,1)' });
   }
+  if (!tick || kind === 'fire' || kind === 'poison') fxElement(kind, r, cx, cy, big, tick);
   // the number
   fxNumber(r, `-${dmg}`, { color: tick ? c2 : '#ff3b2a', glow: c2, big, small: tick });
   if (soaked > 0) fxNumber(r, `⛨-${soaked}`, { color: '#c8d4e6', glow: '#6a7a90', small: true, dx: -26, dy: 14 });
@@ -156,10 +182,60 @@ function boardShake(_, k = 1) {
   f.animate([{ translate: '0 0' }, { translate: `${a}px ${-a / 2}px` }, { translate: `${-a}px ${a / 3}px` }, { translate: `${a / 2}px 0` }, { translate: '0 0' }], { duration: 280, easing: 'ease-out' });
 }
 
+// ---------- what the element adds on top ----------
+function fxElement(kind, r, cx, cy, big, tick) {
+  const n = tick ? 3 : big ? 1.5 : 1;
+  if (kind === 'water') { // a splash: droplets thrown up that fall back, and a flat ripple
+    fxPlay(fxNode('fx-ripple', { left: cx + 'px', top: r.top + r.height * 0.8 + 'px' }), [{ transform: 'translate(-50%,-50%) scale(.2, .07)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.6, .45)', opacity: 0 }], { duration: 600, easing: 'ease-out' });
+    fxPlay(fxNode('fx-flash', { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', background: '#3aa0ff' }), [{ opacity: .55 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
+    for (let i = 0; i < 12 * n; i++) {
+      const dx = rnd(-55, 55), up = rnd(30, 70), s = rnd(4, 8);
+      const d = fxNode('fx-drop', { left: cx + 'px', top: cy + 'px', width: s + 'px', height: s * 1.3 + 'px' });
+      fxPlay(d, [{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * .6}px), calc(-50% - ${up}px))`, opacity: 1, offset: .4 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${rnd(10, 40)}px)) scale(.6)`, opacity: 0 }], { duration: rnd(550, 800), easing: 'cubic-bezier(.2,.6,.5,1)' });
+    }
+  } else if (kind === 'fire') { // flames lick up the stone, embers drift off
+    for (let i = 0; i < (tick ? 3 : 7 * n); i++) {
+      const x = r.left + rnd(.15, .85) * r.width, w = rnd(12, 22);
+      const f = fxNode('fx-flame', { left: x + 'px', top: r.top + r.height * rnd(.55, .85) + 'px', width: w + 'px', height: w * 1.6 + 'px' });
+      fxPlay(f, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-70%) scale(1)', opacity: 1, offset: .3 }, { transform: `translate(-50%, -${rnd(150, 230)}%) scale(.4, .8)`, opacity: 0 }], { duration: rnd(500, 750), delay: i * 30, easing: 'ease-out', fill: 'backwards' });
+    }
+    for (let i = 0; i < (tick ? 3 : 8 * n); i++) {
+      const e = fxNode('fx-ember', { left: r.left + rnd(.2, .8) * r.width + 'px', top: r.top + r.height * .6 + 'px' });
+      fxPlay(e, [{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${rnd(-25, 25)}px, -${rnd(50, 90)}px)`, opacity: 0 }], { duration: rnd(700, 1100), delay: rnd(0, 200), easing: 'ease-out', fill: 'backwards' });
+    }
+  } else if (kind === 'curse') { // dark smoke rolls out of it
+    for (let i = 0; i < 6 * n; i++) {
+      const p = fxNode('fx-smoke', { left: cx + rnd(-20, 20) + 'px', top: cy + rnd(-10, 15) + 'px' });
+      fxPlay(p, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: .9 }, { transform: `translate(calc(-50% + ${rnd(-40, 40)}px), calc(-50% - ${rnd(10, 45)}px)) scale(${rnd(1.4, 2.2)})`, opacity: 0 }], { duration: rnd(700, 1000), delay: i * 40, easing: 'ease-out', fill: 'backwards' });
+    }
+  } else if (kind === 'poison') { // green bubbles
+    for (let i = 0; i < (tick ? 4 : 8 * n); i++) {
+      const s = rnd(6, 12), b = fxNode('fx-bubble', { left: r.left + rnd(.2, .8) * r.width + 'px', top: r.top + r.height * rnd(.5, .9) + 'px', width: s + 'px', height: s + 'px' });
+      fxPlay(b, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-80%) scale(1)', opacity: 1, offset: .3 }, { transform: `translate(calc(-50% + ${rnd(-10, 10)}px), -${rnd(300, 500)}%) scale(1.2)`, opacity: 0 }], { duration: rnd(700, 1000), delay: i * 50, easing: 'ease-out', fill: 'backwards' });
+    }
+  } else if (kind === 'air') { // a lightning crack across the stone
+    const z = fxNode('fx-bolt', { left: cx + 'px', top: r.top - 10 + 'px', height: r.height + 20 + 'px' });
+    fxPlay(z, [{ opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: .3, offset: .3 }, { opacity: 1, offset: .45 }, { opacity: 0 }], { duration: 420 });
+  } else if (kind === 'holy') { // a gold cross of light
+    fxPlay(fxNode('fx-cross', { left: cx + 'px', top: cy + 'px' }), [{ transform: 'translate(-50%,-50%) scale(.2) rotate(0deg)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.4) rotate(45deg)', opacity: 0 }], { duration: 600, easing: 'ease-out' });
+  } else if (kind === 'slash' || kind === 'claw' || kind === 'hit') { // a blade streak across the stone
+    const ang = kind === 'claw' ? 70 : rnd(-35, -20);
+    for (let i = 0; i < (kind === 'claw' ? 3 : 1); i++) {
+      const sl = fxNode('fx-slash', { left: cx + (i - 1) * 14 + 'px', top: cy + 'px', width: r.width * 1.1 + 'px' });
+      fxPlay(sl, [{ transform: `translate(-50%,-50%) rotate(${ang}deg) scaleX(0)`, opacity: 1 }, { transform: `translate(-50%,-50%) rotate(${ang}deg) scaleX(1)`, opacity: 1, offset: .35 }, { transform: `translate(-50%,-50%) rotate(${ang}deg) scaleX(1) scaleY(.2)`, opacity: 0 }], { duration: 380, delay: i * 50, easing: 'ease-out', fill: 'backwards' });
+    }
+  } else if (kind === 'heavy') { // a ground slam
+    fxPlay(fxNode('fx-ripple is-slam', { left: cx + 'px', top: r.top + r.height * .9 + 'px' }), [{ transform: 'translate(-50%,-50%) scale(.2, .1)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(2.2, .55)', opacity: 0 }], { duration: 520, easing: 'ease-out' });
+  } else if (kind === 'ranged') { // the shot punches through
+    const sl = fxNode('fx-slash is-pierce', { left: cx + 'px', top: cy + 'px', width: r.width * .9 + 'px' });
+    fxPlay(sl, [{ transform: 'translate(-50%,-50%) scaleX(0)', opacity: 1 }, { transform: 'translate(-50%,-50%) scaleX(1)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-50%) scaleX(1.2) scaleY(.2)', opacity: 0 }], { duration: 320, easing: 'ease-out' });
+  }
+}
+
 // ---------- heal ----------
 function fxHeal(id, n) {
   const slab = slabOf(id); if (!slab) return;
-  const r = slab.getBoundingClientRect(), cx = r.left + r.width / 2;
+  const r = pageRect(slab), cx = r.left + r.width / 2;
   fxPlay(fxNode('fx-pillar', { left: r.left + r.width * 0.15 + 'px', top: r.top - 20 + 'px', width: r.width * 0.7 + 'px', height: r.height + 20 + 'px' }),
     [{ transform: 'scaleY(0)', opacity: 0 }, { transform: 'scaleY(1)', opacity: .85, offset: 0.25 }, { transform: 'scaleY(1)', opacity: 0 }], { duration: 750, easing: 'ease-out' });
   fxPlay(fxNode('fx-flash', { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', background: '#7dff9a' }), [{ opacity: 0.5 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' });
@@ -176,7 +252,7 @@ function fxHeal(id, n) {
 // ---------- shield ----------
 function fxShield(id, n) {
   const slab = slabOf(id); if (!slab) return;
-  const r = slab.getBoundingClientRect();
+  const r = pageRect(slab);
   const plate = fxNode('fx-shield', { left: r.left - 3 + 'px', top: r.top - 3 + 'px', width: r.width + 6 + 'px', height: r.height + 6 + 'px' }, '<i></i>');
   fxPlay(plate, [{ transform: 'scale(1.25)', opacity: 0 }, { transform: 'scale(.97)', opacity: 1, offset: 0.25 }, { transform: 'scale(1)', opacity: 1, offset: 0.55 }, { transform: 'scale(1)', opacity: 0 }], { duration: 900, easing: 'ease-out' });
   plate.firstChild.animate([{ transform: 'translateX(-120%) skewX(-20deg)' }, { transform: 'translateX(220%) skewX(-20deg)' }], { duration: 560, delay: 160, easing: 'ease-in-out', fill: 'backwards' });
@@ -190,7 +266,7 @@ function fxShield(id, n) {
 }
 function fxShatter(id) {
   const slab = slabOf(id); if (!slab) return;
-  const r = slab.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const r = pageRect(slab), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   for (let i = 0; i < 10; i++) {
     const ang = rnd(0, Math.PI * 2), d = rnd(30, 70);
     const s = fxNode('fx-shard', { left: cx + rnd(-r.width / 3, r.width / 3) + 'px', top: cy + rnd(-r.height / 3, r.height / 3) + 'px' });
@@ -225,7 +301,7 @@ function fxWatch() {
       fxImpact(u.id, lost, { kind: fresh && h.kind !== 'heal' && h.kind !== 'shield' && h.kind !== 'support' ? h.kind : fxStatusKind(u), soaked: shDrop > 0 ? shDrop : 0, ko: c.dead, maxHp: c.max });
       if (p.sh > 0 && c.sh === 0) fxShatter(u.id);
     } else if (lost === 0 && shDrop > 0 && !c.dead) { // the shield ate the whole hit
-      const r = slabOf(u.id) && slabOf(u.id).getBoundingClientRect();
+      const r = slabOf(u.id) && pageRect(slabOf(u.id));
       if (r && fresh && ATTACK_KINDS.has(h.kind)) { fxNumber(r, `⛨-${shDrop}`, { color: '#c8d4e6', glow: '#6a7a90' }); slabOf(u.id).animate([{ translate: '0 0' }, { translate: '3px 0' }, { translate: '-2px 0' }, { translate: '0 0' }], { duration: 220 }); Sfx.block(); }
       if (c.sh === 0 && fresh && ATTACK_KINDS.has(h.kind)) fxShatter(u.id);
     }

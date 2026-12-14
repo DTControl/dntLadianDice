@@ -4753,8 +4753,9 @@ body.look-field #monsters .monster:not(.is-dead) { outline: 2px solid #c0281c; o
 body.look-field #monsters .monster:not(.is-dead)::before { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 4px #5a0c0880, inset 0 0 10px #ff30200f; z-index: 0; }
 
 /* ===== v162 (user, Dec 14): attack, heal and shield effects (js/v162.js) ===== */
-#fx162 { position: fixed; inset: 0; z-index: 46; pointer-events: none; overflow: hidden; }
-#fx162 .fx { position: fixed; pointer-events: none; will-change: transform, opacity; }
+#fx162 { position: absolute; left: 0; top: 0; width: 100%; z-index: 46; pointer-events: none; overflow: hidden; } /* v162b: on the page, so effects ride with the camera */
+#fx162 .fly-fx { position: absolute; }
+#fx162 .fx { position: absolute; pointer-events: none; will-change: transform, opacity; }
 @media (prefers-reduced-motion: no-preference) { body.fx162 .monster .float, body.fx162 [data-unit] .float { display: none; } }
 .fly-fx.fly-main { filter: drop-shadow(0 4px 6px #000) drop-shadow(0 0 10px var(--fxc, #ffe6a0)); }
 .fly-fx.fly-ghost { filter: drop-shadow(0 0 8px var(--fxc, #ffe6a0)) blur(1px); z-index: 44; }
@@ -4773,3 +4774,16 @@ body.look-field #monsters .monster:not(.is-dead)::before { content: ''; position
 .fx-shield i { position: absolute; top: -10%; bottom: -10%; left: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent); }
 .fx-glint { width: 10px; height: 10px; background: radial-gradient(circle, #fff 0 25%, transparent 30%), linear-gradient(0deg, transparent 45%, #fff 45% 55%, transparent 55%), linear-gradient(90deg, transparent 45%, #fff 45% 55%, transparent 55%); filter: drop-shadow(0 0 4px #9cc4ff); }
 .fx-shard { width: 10px; height: 8px; background: linear-gradient(135deg, #f0f6ff, #7a96c8); clip-path: polygon(50% 0, 100% 100%, 0 80%); filter: drop-shadow(0 0 3px #8fb8ff); }
+
+/* v162b: element effects */
+.fx-drop { border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: radial-gradient(circle at 35% 30%, #e8f8ff, #3aa0ff 60%, #1a5ad0); box-shadow: 0 0 6px #3aa0ff; }
+.fx-ripple { width: 90px; height: 90px; border-radius: 50%; border: 4px solid #9fdcff; box-shadow: 0 0 10px #3aa0ff; }
+.fx-ripple.is-slam { border-color: #fff3c0; box-shadow: 0 0 14px #ffcf3a; }
+.fx-flame { border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: radial-gradient(ellipse at 50% 75%, #fff6b0 0 20%, #ffb22a 45%, #ff4a10 75%, transparent 80%); filter: blur(.5px); mix-blend-mode: screen; }
+.fx-ember { width: 4px; height: 4px; background: #ffd25a; box-shadow: 0 0 6px #ff6a14; border-radius: 1px; }
+.fx-smoke { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle, rgba(150, 60, 220, .85), rgba(60, 10, 100, .4) 60%, transparent 72%); filter: blur(1px); }
+.fx-bubble { border-radius: 50%; border: 2px solid #a8ff6a; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.7) 0 15%, rgba(90, 200, 40, .35) 40%); box-shadow: 0 0 6px #58c81e; }
+.fx-bolt { width: 22px; margin-left: -11px; background: #fffbe0; clip-path: polygon(55% 0, 20% 48%, 48% 48%, 30% 100%, 82% 40%, 54% 40%, 75% 0); filter: drop-shadow(0 0 6px #f4f070) drop-shadow(0 0 12px #ffe040); }
+.fx-cross { width: 70px; height: 70px; background: linear-gradient(90deg, transparent 42%, #fff6c0 42% 58%, transparent 58%), linear-gradient(0deg, transparent 42%, #fff6c0 42% 58%, transparent 58%); filter: drop-shadow(0 0 10px #ffd23a); }
+.fx-slash { height: 6px; border-radius: 50%; background: linear-gradient(90deg, transparent, #fff 30%, #fff 70%, transparent); box-shadow: 0 0 10px #ffe8a0, 0 0 20px #ffd98a; }
+.fx-slash.is-pierce { height: 4px; box-shadow: 0 0 10px #9fd6ff; }
