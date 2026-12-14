@@ -4703,3 +4703,9 @@ body.i15-tour #controls { visibility: hidden; }
 .i15-cover::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 700 34px/1 'Pixelify Sans', monospace; color: #c9b98f; text-shadow: 0 3px 0 #000; }
 .i15-fly { position: absolute; z-index: 40; pointer-events: none; transform-origin: 0 0; will-change: transform, opacity; margin: 0; }
 body.i15-revealing #aims, body.i15-revealing #foeCards, body.i15-revealing #monsters .monster .die { visibility: hidden; }
+/* v160 gear auras: Bulwark Spikes (steel), Encore Medal (gold), Spite (violet) */
+.slot.hero.is-bulwark-aura .pf-wrap::before, .slot.hero.is-encore-aura .pf-wrap::before, .slot.hero.is-spite-aura .pf-wrap::before { content: ''; position: absolute; inset: -5px; border-radius: 7px; z-index: 0; pointer-events: none; animation: lae-aura 2.4s ease-in-out infinite; will-change: opacity; }
+.slot.hero.is-bulwark-aura .pf-wrap::before { box-shadow: 0 0 0 2px #d8e4f0, 0 0 14px 4px #8aa4c0; }
+.slot.hero.is-encore-aura .pf-wrap::before { box-shadow: 0 0 0 2px #ffe08a, 0 0 14px 4px #e8b923; }
+.slot.hero.is-spite-aura .pf-wrap::before { box-shadow: 0 0 0 2px #d6a0ff, 0 0 14px 4px #8a3ae0; }
+.slot.hero.is-bulwark-aura .portrait, .slot.hero.is-encore-aura .portrait, .slot.hero.is-spite-aura .portrait { position: relative; z-index: 1; }
