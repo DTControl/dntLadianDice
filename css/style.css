@@ -4709,3 +4709,45 @@ body.i15-revealing #aims, body.i15-revealing #foeCards, body.i15-revealing #mons
 .slot.hero.is-encore-aura .pf-wrap::before { box-shadow: 0 0 0 2px #ffe08a, 0 0 14px 4px #e8b923; }
 .slot.hero.is-spite-aura .pf-wrap::before { box-shadow: 0 0 0 2px #d6a0ff, 0 0 14px 4px #8a3ae0; }
 .slot.hero.is-bulwark-aura .portrait, .slot.hero.is-encore-aura .portrait, .slot.hero.is-spite-aura .portrait { position: relative; z-index: 1; }
+/* v161 (user): intent arrows are darker, wider and see-through. Before the roll they breathe; after it they only show
+   for the enemy you hover or tap. Only opacity animates (cheap, keeps the frame rate). */
+#aims .aim-lines path { stroke: #7a140e !important; stroke-width: 9 !important; stroke-dasharray: none !important; stroke-linecap: butt !important; filter: none !important; animation: none !important; }
+#aims .aim-lines path.is-aoe { stroke: #8a6206 !important; }
+#aims .aim-lines path.is-tox { stroke: #1f6a12 !important; }
+#aims .aim-lines path.is-seduce { stroke: #8a2058 !important; }
+#aims #aim-head path { fill: #7a140e; stroke: none; }
+#aims #aim-head-aoe path { fill: #8a6206; stroke: none; }
+#aims #aim-head-tox path { fill: #1f6a12; stroke: none; }
+#aims .aim-zones rect[data-foe] { fill: rgba(138, 98, 6, .22) !important; stroke: #8a6206 !important; stroke-width: 6 !important; stroke-dasharray: none !important; filter: none !important; animation: none !important; }
+#aims .aim-zones rect[data-foe].is-tox { fill: rgba(31, 106, 18, .24) !important; stroke: #1f6a12 !important; }
+#aims [data-foe] { opacity: .62; }
+#aims.aims-pre { animation: aim-breathe 2.6s ease-in-out infinite; will-change: opacity; }
+@keyframes aim-breathe { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+#aims.aims-focus [data-foe] { opacity: 0; }
+#aims.aims-focus [data-foe].is-focus { opacity: .72; animation: aim-in .35s ease-out both; }
+#aims.aims-focus [data-foe].is-leaving { animation: aim-out .4s ease-in both; }
+@keyframes aim-in { from { opacity: 0; } to { opacity: .72; } }
+@keyframes aim-out { from { opacity: .72; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #aims.aims-pre { animation: none; opacity: .6; } }
+
+/* v161 (user): the hearts row is a number panel: heart + HP/max, ▸ what it drops to, shield chip */
+body .hearts.is-num { display: inline-flex !important; flex-wrap: nowrap !important; align-items: center; justify-content: center; gap: .35em; width: auto !important; max-width: 100% !important;
+  padding: 2px 6px !important; background: #0a0406d9; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #ffffff1a;
+  font: 700 clamp(9px, min(12.5cqw, calc(var(--left, 40px) * .44)), 20px)/1 'Pixelify Sans', var(--font-display); color: #fff; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+.hearts.is-num .ht { flex: none; width: .9em !important; height: .82em !important; }
+.hearts.is-num > span { display: inline-flex; align-items: baseline; gap: .12em; white-space: nowrap; }
+.hearts.is-num .hn-hp .ht { align-self: center; margin-right: .12em; }
+.hearts.is-num small { font-size: .8em; color: #c9ced8; }
+.hearts.is-num.is-low .hn-v { color: #ff6a5a; animation: heart-beat .9s ease-in-out infinite; display: inline-block; }
+.hearts.is-num .hn-to { color: #ff5040; }
+.hearts.is-num .hn-to.is-b { color: #ffa040; }
+.hearts.is-num .hn-to.is-p { color: #8af05a; }
+.hearts.is-num .hn-to small { color: #ff8a7a; margin-left: .1em; }
+.hearts.is-num .hn-sh { color: #dfe5ee; padding-left: .3em; border-left: 1px solid #ffffff30; }
+.hearts.is-num .hn-sh .ht { align-self: center; margin-right: .1em; }
+.hearts.is-num .hn-sh .hn-to { color: #9aa4b2; }
+.hearts.is-num .hn-sh.is-p .hn-to { color: #8af05a; }
+
+/* v161 (user): enemy slabs get a red rim */
+body.look-field #monsters .monster:not(.is-dead) { outline: 2px solid #c0281c; outline-offset: -2px; }
+body.look-field #monsters .monster:not(.is-dead)::before { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 4px #5a0c0880, inset 0 0 10px #ff30200f; z-index: 0; }

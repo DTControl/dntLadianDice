@@ -5366,7 +5366,7 @@ function drawAims() {
       for (const id of ids) {
         const to = document.querySelector(`[data-unit="${id}"] .portrait`); if (!from || !to) continue;
         const cls = tox ? 'is-tox' : area ? 'is-aoe' : m.intent.roll.action === 'Seduce' ? 'is-seduce' : '';
-        paths.push(`<path${cls ? ` class="${cls}"` : ''} d="${sideStep(from.getBoundingClientRect(), to.getBoundingClientRect(), true)}" />`);
+        paths.push(`<path data-foe="${m.id}"${cls ? ` class="${cls}"` : ''} d="${sideStep(from.getBoundingClientRect(), to.getBoundingClientRect(), true)}" />`);
       }
     }
   }
@@ -5379,10 +5379,10 @@ function drawAims() {
       if (!from || !rs.length) continue;
       const L = Math.min(...rs.map(r => r.left)) - box.left, T = Math.min(...rs.map(r => r.top)) - box.top, R = Math.max(...rs.map(r => r.right)) - box.left, B = Math.max(...rs.map(r => r.bottom)) - box.top;
       const tox = ['Poison', 'Gas'].includes(m.intent.roll.action); // poison is green, other areas yellow
-      zones.push(`<rect${tox ? ' class="is-tox"' : ''} x="${L + 2}" y="${T + 2}" width="${R - L - 4}" height="${B - T - 4}" rx="6" />`);
+      zones.push(`<rect data-foe="${m.id}"${tox ? ' class="is-tox"' : ''} x="${L + 2}" y="${T + 2}" width="${R - L - 4}" height="${B - T - 4}" rx="6" />`);
       const a = from.getBoundingClientRect(), x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top, x2 = (L + R) / 2, y2 = T;
       const bend = (x2 - x1) * 0.25;
-      paths.push(`<path class="${tox ? 'is-tox' : 'is-aoe'}" d="${aimStep(x1, y1, x2, y2 - 8)}" />`);
+      paths.push(`<path data-foe="${m.id}" class="${tox ? 'is-tox' : 'is-aoe'}" d="${aimStep(x1, y1, x2, y2 - 8)}" />`);
       continue;
     }
     if (!(isFoeAttack(m.intent.roll) || foeAct(m.intent.roll).aims)) continue;
@@ -5391,11 +5391,11 @@ function drawAims() {
     for (const id of ids) {
     const to = document.querySelector(`[data-unit="${id}"] .portrait`);
     if (!from || !to) continue;
-    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), slab = (to.closest('[data-unit]') || to).getBoundingClientRect();
     const x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top;
-    const x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top;
+    const x2 = b.left + b.width / 2 - box.left, y2 = slab.top + 8 - box.top; // v161: the head stops on the slab's top edge, clear of the name
     const bend = (x2 - x1) * 0.25;
-    paths.push(`<path${m.intent.roll.action === 'Seduce' ? ' class="is-seduce"' : m.intent.roll.action === 'Poison' ? ' class="is-tox"' : ''} d="${aimStep(x1, y1, x2, y2 - 6)}" />`);
+    paths.push(`<path data-foe="${m.id}"${m.intent.roll.action === 'Seduce' ? ' class="is-seduce"' : m.intent.roll.action === 'Poison' ? ' class="is-tox"' : ''} d="${aimStep(x1, y1, x2, y2 - 6)}" />`);
     }
   }
   for (const h of livingHeroes().filter(x => x.charmed && !x.stunned && x.charmTarget && x.roll && !state.hidden.has(x.id))) {
