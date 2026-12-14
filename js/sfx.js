@@ -81,6 +81,11 @@ const Sfx = (() => {
     pop(i = 0) { const f = 420 * Math.pow(1.122, i); tone(f, 0.13, 0.14, 'sine', f * 1.7); thump(f * 0.5, f * 0.3, 0.06, 0.12); noise(0.05, 2600, 2, 0.05); },
     poison() { noise(0.12, 4200, 6, 0.12); for (let i = 0; i < 5; i++) tone(220 + Math.random() * 180, 0.09, 0.06, 'sine', 520 + Math.random() * 200, 0.08 + i * 0.07); noise(0.7, 500, 0.7, 0.12, 'lowpass', 160); },
     chomp() { thump(180, 60, 0.12, 0.6); noise(0.08, 1800, 1.5, 0.3); setTimeout(() => { thump(150, 50, 0.1, 0.5); noise(0.06, 1400, 1.5, 0.25); }, 110); buzz([30, 60, 40]); },
+    // v162 (user, Dec 14): sounds for the new heal / shield / big-hit effects
+    heal() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.32, 0.07, 'sine', f * 1.01, i * 0.06)); },
+    shield() { tone(880, 0.22, 0.06, 'triangle', 1320); thump(420, 260, 0.1, 0.18); noise(0.1, 5200, 4, 0.08); },
+    shatter() { noise(0.25, 4200, 3, 0.25); [1760, 1320, 990].forEach((f, i) => tone(f, 0.12, 0.05, 'square', f * 0.7, i * 0.04)); },
+    crit() { boom(70, 0.45, 0.6); noise(0.18, 900, 0.8, 0.35); buzz([20, 30, 60]); },
     reveal(special) { const fs = special ? [784, 988, 1175, 1568] : [659, 988]; fs.forEach((f, i) => setTimeout(() => thump(f, f, special ? 0.9 : 0.6, 0.18), i * 90)); thump(110, 40, 0.4, 0.5); buzz(special ? [40, 50, 40, 50, 120] : [30, 40, 60]); },
   };
 })();
