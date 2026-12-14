@@ -4963,3 +4963,24 @@ body.look-field .st-chip.gem163.c-guard { background: #5a6a80; } body.look-field
 body.look-field .sx163.st-mark::after { display: none; }
 body.look-field .sx163.st-freeze { filter: none; outline: none; }
 body.look-field .monster.sx163.st-freeze, body.look-field .slot.hero.sx163.st-freeze .h-body { filter: saturate(.75); }
+
+/* ===================== v164 (user, Dec 14) ===================== */
+/* seduced heroes on the enemy board: a normal stone, pink, the walk-over plays once */
+.monster.is-charmed-hero { animation: none; }
+.monster.is-charmed-hero.is-new { animation: charm-in .5s cubic-bezier(.2,.9,.3,1.2) both; }
+body.look-field .monster.is-charmed-hero { --stone-hi: #ffb0d8; --stone-lo: #4a1030; background-color: #5a3a48 !important; }
+.sx-charm { box-shadow: inset 0 0 0 2px #ff5fb4, inset 0 0 16px #ff5fb488; animation: sx-breath 1.2s ease-in-out var(--t0) infinite alternate; }
+.sx-charm b { bottom: 4px; color: #ff8ccc; font: 700 11px/1 sans-serif; text-shadow: 0 0 4px #c23a86, 1px 1px 0 #000; animation: sx-up 2s ease-out var(--t0) infinite; }
+.sx-charm b:nth-child(1) { left: 10%; } .sx-charm b:nth-child(2) { left: 48%; animation-delay: calc(var(--t0) - .7s); } .sx-charm b:nth-child(3) { right: 10%; animation-delay: calc(var(--t0) - 1.3s); }
+body.look-field .st-chip.gem163.c-charm { background: #c23a86; }
+/* the enemy-turn caption (screen HUD, so fixed) */
+.step164 { position: fixed; left: 50%; top: 52px; z-index: 120; translate: -50% 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  min-width: min(300px, 86vw); max-width: 92vw; padding: 7px 14px 8px; background: #0b0d16f0; border: 2px solid #ffd34a; border-radius: 4px; box-shadow: 0 0 0 2px #000, 0 8px 22px #000c; text-align: center; opacity: 0; }
+.step164.is-in { animation: step-in .3s cubic-bezier(.2,1.3,.4,1) both; }
+.step164.is-out { animation: step-out .25s ease-in both; }
+.step164 small { font: 700 10px/1 'Pixelify Sans', monospace; letter-spacing: .2em; color: #ffd34a; text-transform: uppercase; }
+.step164 b { font: 700 16px/1.1 'Pixelify Sans', var(--font-display); color: #fff; }
+.step164 span { font: 500 13px/1.25 var(--font-body); color: #e8ecf6; }
+.step164 span b { font-size: 13px; color: #ffe27a; }
+@keyframes step-in { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes step-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-6px); } }
