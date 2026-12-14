@@ -8,7 +8,7 @@
 // ---------- 1. arrows ----------
 const aimFocus = { hover: null, tap: null, out: null, outT: 0 };
 const aimPreRoll = () => state.screen === 'battle' && state.phase === 'intent' && !state.ourRoll;
-function aimFocusId() { return (state.phase === 'enemy' && state.actingFoe) || aimFocus.hover || aimFocus.tap || (state.ui && state.ui.foe) || null; }
+function aimFocusId() { return aimFocus.hover || aimFocus.tap || (state.ui && state.ui.foe) || null; }
 const _drawAims160 = drawAims;
 let aimLast = null, aimLastT = 0;
 drawAims = function () { // eslint-disable-line no-global-assign
@@ -56,7 +56,7 @@ window.addEventListener('pointerdown', e => {
 }, { passive: true });
 // a new turn starts clean
 const _startTurn161 = startTurn;
-startTurn = function () { aimFocus.tap = null; aimFocus.hover = null; state.actingFoe = null; return _startTurn161.apply(this, arguments); }; // eslint-disable-line no-global-assign
+startTurn = function () { aimFocus.tap = null; aimFocus.hover = null; return _startTurn161.apply(this, arguments); }; // eslint-disable-line no-global-assign
 
 // ---------- 2. the HP number panel on the board ----------
 const _hearts160 = hearts;
