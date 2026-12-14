@@ -86,6 +86,44 @@ const Sfx = (() => {
     shield() { tone(880, 0.22, 0.06, 'triangle', 1320); thump(420, 260, 0.1, 0.18); noise(0.1, 5200, 4, 0.08); },
     shatter() { noise(0.25, 4200, 3, 0.25); [1760, 1320, 990].forEach((f, i) => tone(f, 0.12, 0.05, 'square', f * 0.7, i * 0.04)); },
     crit() { boom(70, 0.45, 0.6); noise(0.18, 900, 0.8, 0.35); buzz([20, 30, 60]); },
+    // v163 (user, Dec 14: "poppier, more dynamic, know exactly what's happening"): every hit sounds like what it is.
+    // The pitch drops and the body grows with the damage, so a 1 and a 6 never sound the same.
+    impact(kind = 'hit', dmg = 1) {
+      const k = Math.min(1, dmg / 6), v = 0.5 + k * 0.5;
+      const body = (f = 150) => { thump(f * (1.15 - k * 0.3), 45, 0.14 + k * 0.12, 0.5 * v); };
+      switch (kind) {
+        case 'slash': case 'hit': noise(0.09, 5200, 1.4, 0.32 * v, 'highpass'); noise(0.16, 2600, 1.2, 0.22 * v, 'bandpass', 900); body(170); break;
+        case 'claw': noise(0.2, 3400, 2.2, 0.3 * v, 'bandpass', 800); setTimeout(() => noise(0.12, 3000, 2.2, 0.22 * v, 'bandpass', 900), 50); body(140); break;
+        case 'heavy': boom(58 - k * 10, 0.5 + k * 0.3, 0.75 * v); noise(0.22, 420, 0.7, 0.4 * v, 'lowpass', 120); noise(0.07, 2200, 1, 0.18); break;
+        case 'ranged': noise(0.05, 6400, 3, 0.2); thump(420, 160, 0.06, 0.3 * v); body(190); break;
+        case 'fire': noise(0.45, 900, 0.6, 0.35 * v, 'bandpass', 3400); noise(0.3, 300, 0.6, 0.25 * v, 'lowpass', 90); for (let i = 0; i < 4; i++) setTimeout(() => noise(0.03, 4000 + Math.random() * 2000, 3, 0.08), 60 + i * 70 + Math.random() * 40); break;
+        case 'water': noise(0.4, 1800, 0.7, 0.32 * v, 'lowpass', 260); for (let i = 0; i < 4; i++) tone(500 + Math.random() * 400, 0.08, 0.06, 'sine', 1200 + Math.random() * 400, 0.05 + i * 0.06); body(120); break;
+        case 'curse': tone(220, 0.5, 0.1 * v, 'sawtooth', 70); tone(233, 0.5, 0.08 * v, 'sawtooth', 74); noise(0.4, 600, 0.8, 0.18, 'lowpass', 120); body(100); break;
+        case 'air': tone(1600, 0.16, 0.08 * v, 'square', 200); noise(0.12, 5000, 2, 0.2); thump(300, 60, 0.1, 0.3 * v); break;
+        case 'holy': [784, 1175, 1568].forEach((f, i) => tone(f, 0.35, 0.06, 'sine', null, i * 0.03)); body(200); break;
+        case 'poison': noise(0.12, 3000, 4, 0.14); for (let i = 0; i < 4; i++) tone(260 + Math.random() * 160, 0.1, 0.06, 'sine', 600, 0.04 + i * 0.06); break;
+        case 'bleed': noise(0.14, 1200, 3, 0.16, 'bandpass', 500); break;
+        case 'doom': boom(44, 0.9, 0.7); tone(98, 0.8, 0.08, 'sawtooth', 49); break;
+        default: noise(0.1, 2000, 1, 0.2 * v); body();
+      }
+      if (dmg >= 5) { thump(90, 35, 0.35, 0.5); buzz([25, 25, 50]); } else buzz(20 + dmg * 6);
+    },
+    // the throw leaving the hand, by how it travels
+    launch(del = 'melee') {
+      if (del === 'ranged') { thump(900, 300, 0.05, 0.12); noise(0.16, 3400, 1.4, 0.16, 'bandpass', 6000); }
+      else if (del === 'heavy') noise(0.45, 220, 0.7, 0.3, 'bandpass', 900);
+      else if (del === 'orb') { [660, 880, 990].forEach((f, i) => tone(f, 0.4, 0.04, 'sine', f * 1.5, i * 0.05)); noise(0.35, 2400, 3, 0.06, 'bandpass', 5000); }
+      else if (del === 'soft') [523, 784].forEach((f, i) => tone(f, 0.3, 0.04, 'sine', null, i * 0.07));
+      else if (del === 'area') noise(0.5, 300, 0.6, 0.25, 'bandpass', 1600);
+      else noise(0.18, 900, 0.8, 0.22, 'bandpass', 3600);
+    },
+    // an Ult cut-in: a rising rush, a hit, a bright chord
+    ult(foe) {
+      noise(0.5, 400, 0.6, 0.25, 'bandpass', 5200);
+      setTimeout(() => { boom(foe ? 46 : 62, 0.9, 0.85); (foe ? [196, 233, 277] : [523, 659, 784, 1047]).forEach((f, i) => tone(f, 0.7, 0.06, foe ? 'sawtooth' : 'triangle', null, i * 0.04)); buzz([40, 40, 90]); }, 260);
+    },
+    clang() { tone(1250, 0.25, 0.08, 'triangle', 1180); tone(1870, 0.2, 0.05, 'square', 1700); thump(500, 300, 0.08, 0.2); },
+    ko() { boom(50, 1.1, 0.9); noise(0.6, 500, 0.7, 0.3, 'lowpass', 80); setTimeout(() => tone(196, 0.5, 0.06, 'square', 98), 120); buzz([60, 40, 120]); },
     reveal(special) { const fs = special ? [784, 988, 1175, 1568] : [659, 988]; fs.forEach((f, i) => setTimeout(() => thump(f, f, special ? 0.9 : 0.6, 0.18), i * 90)); thump(110, 40, 0.4, 0.5); buzz(special ? [40, 50, 40, 50, 120] : [30, 40, 60]); },
   };
 })();
