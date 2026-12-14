@@ -2858,6 +2858,7 @@ async function endTurn() {
   }
   for (const m of livingMonsters()) {
     if (!m.intent) continue; // joined this turn: rolls next turn
+    state.actingFoe = m.id; if (!INSTANT && typeof drawAims === 'function') drawAims(); // v161 (user): its arrow lights up while it acts
     if (fleeing.has(m.id) && zoneAt(m) && fleeCell(m) != null) {
       const c = fleeCell(m);
       if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(300); }

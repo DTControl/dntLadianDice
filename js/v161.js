@@ -8,27 +8,32 @@
 // ---------- 1. arrows ----------
 const aimFocus = { hover: null, tap: null, out: null, outT: 0 };
 const aimPreRoll = () => state.screen === 'battle' && state.phase === 'intent' && !state.ourRoll;
-function aimFocusId() { return aimFocus.hover || aimFocus.tap || (state.ui && state.ui.foe) || null; }
+function aimFocusId() { return (state.phase === 'enemy' && state.actingFoe) || aimFocus.hover || aimFocus.tap || (state.ui && state.ui.foe) || null; }
 const _drawAims160 = drawAims;
+let aimLast = null, aimLastT = 0;
 drawAims = function () { // eslint-disable-line no-global-assign
   _drawAims160.apply(this, arguments);
   const svg = $('aims'); if (!svg) return;
-  const pre = aimPreRoll(), id = aimFocusId();
+  const pre = aimPreRoll(), id = aimFocusId(), now = performance.now();
+  if (id !== aimLast) { // the focus moved: the old arrow fades out, the new one fades in
+    if (aimLast) { aimFocus.out = aimLast; aimFocus.outT = now; setTimeout(() => state.screen === 'battle' && drawAims(), 420); }
+    aimLast = id; aimLastT = now;
+  }
   svg.classList.toggle('aims-pre', pre && !id);
   svg.classList.toggle('aims-focus', !pre || !!id);
-  const leaving = !id && aimFocus.out && performance.now() - aimFocus.outT < 400 ? aimFocus.out : null;
-  for (const el of svg.querySelectorAll('[data-foe]')) {
-    el.classList.toggle('is-focus', !!id && el.dataset.foe === id);
-    el.classList.toggle('is-leaving', !!leaving && el.dataset.foe === leaving);
+  const inAge = now - aimLastT, outAge = now - aimFocus.outT;
+  const leaving = aimFocus.out && aimFocus.out !== id && outAge < 400 ? aimFocus.out : null;
+  for (const el of svg.querySelectorAll('[data-foe]')) { // redraws keep the fade where it was (negative delay), so renders never restart it
+    const f = !!id && el.dataset.foe === id, l = !!leaving && el.dataset.foe === leaving;
+    el.classList.toggle('is-focus', f); el.classList.toggle('is-leaving', l);
+    el.style.animationDelay = f && inAge < 350 ? `-${Math.round(inAge)}ms` : l ? `-${Math.round(outAge)}ms` : '';
+    if (f && inAge >= 350) el.style.animation = 'none';
   }
 };
 function setAimFocus(kind, id) {
   const before = aimFocusId();
   aimFocus[kind] = id;
-  const now = aimFocusId();
-  if (before === now) return;
-  if (before && !now) { aimFocus.out = before; aimFocus.outT = performance.now(); setTimeout(() => state.screen === 'battle' && drawAims(), 420); }
-  if (state.screen === 'battle') drawAims();
+  if (before !== aimFocusId() && state.screen === 'battle') drawAims();
 }
 // Which enemy is under the pointer (disabled slab buttons included, so hit-test by position).
 function foeAt(x, y) {
@@ -51,13 +56,15 @@ window.addEventListener('pointerdown', e => {
 }, { passive: true });
 // a new turn starts clean
 const _startTurn161 = startTurn;
-startTurn = function () { aimFocus.tap = null; aimFocus.hover = null; return _startTurn161.apply(this, arguments); }; // eslint-disable-line no-global-assign
+startTurn = function () { aimFocus.tap = null; aimFocus.hover = null; state.actingFoe = null; return _startTurn161.apply(this, arguments); }; // eslint-disable-line no-global-assign
 
 // ---------- 2. the HP number panel on the board ----------
 const _hearts160 = hearts;
 hearts = function (hp, max, o = {}) { // eslint-disable-line no-global-assign
   if (!o.board) return _hearts160.apply(this, arguments);
   const n = Math.max(0, hp), sh = Math.max(0, o.shield || 0);
+  // user (Dec 15): at 5 HP or less with no shield, back to heart symbols (one per HP left, no empty ones); above 5 or with a shield, the number
+  if (n <= 5 && !sh) return _hearts160.call(this, n, n, o).replace('class="hearts', 'class="hearts is-few');
   const burn = Math.min(n, o.burn || 0), pois = Math.min(n - burn, o.poison || 0), threat = Math.min(n - burn - pois, o.threat || 0);
   const after = n - burn - pois - threat, loss = n - after;
   const shUsed = Math.min(sh, (o.shieldThreat || 0) + (o.shieldTox || 0)), shAfter = sh - shUsed;
