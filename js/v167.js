@@ -56,10 +56,10 @@ function passiveLit(u, id) {
   } catch (e) { /* not on the board */ }
   return false;
 }
-const GEM_SVG = `<svg viewBox="0 0 16 16" aria-hidden="true"><path class="g-body" d="M5 1h6l4 4v6l-4 4H5l-4-4V5z"/><path class="g-hi" d="M5 1h6l-2 4H7zM1 5l4-4 2 4-2 3z"/><path class="g-lo" d="M15 11l-4 4-2-4 2-3zM5 15h6l-2-4H7z"/><path class="g-mid" d="M7 5h2l2 3-2 3H7L5 8z"/><rect class="g-spark" x="5" y="3" width="2" height="2"/></svg>`;
+// v167b (user: "square, retro, part of the stone, glow only when the passive is active"): a square stone set in a socket.
 function gemHtml(p, o = {}) {
   const cls = ['pgem', o.size ? 'is-' + o.size : '', o.lit ? 'is-lit' : ''].filter(Boolean).join(' ');
-  return `<span class="${cls}" tabindex="0" role="button" style="--gc:${p.color}${o.i ? `;--gi:${o.i}` : ''}" data-pu="${o.uid || ''}" data-pid="${escA(p.id || '')}" data-gt="${escA(p.name || '')}" data-gx="${escA(p.text || '')}" data-gl="${p.lv || 1}" aria-label="Passive: ${escA(p.name || '')}">${GEM_SVG}<i class="g-glow"></i></span>`;
+  return `<span class="${cls}" tabindex="0" role="button" style="--gc:${p.color}" data-pu="${o.uid || ''}" data-pid="${escA(p.id || '')}" data-gt="${escA(p.name || '')}" data-gx="${escA(p.text || '')}" data-gl="${p.lv || 1}" aria-label="Passive: ${escA(p.name || '')}"><i class="g-core"></i></span>`;
 }
 function gemsFor(u) {
   const ps = unitPassives(u); if (!ps.length) return '';
@@ -68,7 +68,7 @@ function gemsFor(u) {
 // Tap or hover: the rule, in the game's keyword pop-up.
 function gemPopHtml(el) {
   const lv = Number(el.dataset.gl || 1), c = el.style.getPropertyValue('--gc') || '#ffd34a';
-  return `<div class="gem-pop" style="--gc:${c}">${gemHtml({ id: '', name: el.dataset.gt, text: '', color: c }, { size: 'md' })}<div><b class="gl-t">${lv > 1 ? `L${lv} · ` : ''}Passive · ${escA(el.dataset.gt || '')}</b><span>${typeof glossHtml === 'function' ? glossHtml(el.dataset.gx || '') : escA(el.dataset.gx || '')}</span></div></div>`;
+  return `<div class="gem-pop" style="--gc:${c}">${gemHtml({ id: '', name: el.dataset.gt, text: '', color: c }, { size: 'md', lit: true })}<div><b class="gl-t">${lv > 1 ? `L${lv} · ` : ''}Passive · ${escA(el.dataset.gt || '')}</b><span>${typeof glossHtml === 'function' ? glossHtml(el.dataset.gx || '') : escA(el.dataset.gx || '')}</span></div></div>`;
 }
 document.addEventListener('click', e => {
   const g = e.target instanceof Element && e.target.closest('.pgem'); if (!g || g.closest('.gem-pop')) return;
@@ -126,7 +126,7 @@ cardHtml = function () { // eslint-disable-line no-global-assign
     if (!ps.length && u && !m) ps = passivesByName(u.name, u.hero, u.level);
     out = out.replace(/<div class="hc-passive">[\s\S]*?<\/div>(?=\s*(<div class="hc-passive">|<div class="hc-caption">))/g, '');
     if (!ps.length) return out;
-    const html = ps.map(p => `<div class="hc-passive pv167" style="--gc:${p.color}">${gemHtml(p, { size: 'lg', uid: u && u.id })}<div class="pv-txt"><b>${p.lv > 1 ? `<span class="hc-lv">L${p.lv}</span>` : ''}<small>Passive</small>${escA(p.name)}</b><span>${typeof glossHtml === 'function' ? glossHtml(p.text || '') : escA(p.text || '')}${state.ui && state.ui.card && p.id === 'undeadBoost' ? ` <i>Now: +${Math.min(14, undeadOnField())}</i>` : ''}</span></div></div>`).join('');
+    const html = ps.map(p => `<div class="hc-passive pv167" style="--gc:${p.color}">${gemHtml(p, { size: 'lg', uid: u && u.id, lit: true })}<div class="pv-txt"><b>${p.lv > 1 ? `<span class="hc-lv">L${p.lv}</span>` : ''}<small>Passive</small>${escA(p.name)}</b><span>${typeof glossHtml === 'function' ? glossHtml(p.text || '') : escA(p.text || '')}${state.ui && state.ui.card && p.id === 'undeadBoost' ? ` <i>Now: +${Math.min(14, undeadOnField())}</i>` : ''}</span></div></div>`).join('');
     const at = out.indexOf('<div class="hc-caption">');
     return at < 0 ? out : out.slice(0, at) + html + out.slice(at);
   } catch (e) { console.warn('v167 card', e); return out; }
@@ -134,7 +134,7 @@ cardHtml = function () { // eslint-disable-line no-global-assign
 // The Arena: the plaque on the fighter's art, for every passive, both sides.
 arenaPassiveHtml = function (u, foe) { // eslint-disable-line no-global-assign
   const ps = unitPassives(u); if (!ps.length) return '';
-  return ps.map(p => `<div class="vs-passive pv167" style="--gc:${p.color}">${gemHtml(p, { size: 'lg', uid: u.id })}<span><b>${escA(p.name)}</b><small>${p.lv > 1 ? `L${p.lv} · ` : ''}passive</small></span></div>`).join('');
+  return ps.map(p => `<div class="vs-passive pv167" style="--gc:${p.color}">${gemHtml(p, { size: 'lg', uid: u.id, lit: true })}<span><b>${escA(p.name)}</b><small>${p.lv > 1 ? `L${p.lv} · ` : ''}passive</small></span></div>`).join('');
 };
 
 // ---------- the flare when it fires ----------
@@ -146,7 +146,8 @@ passivePing = function (id, pid) { // eslint-disable-line no-global-assign
   const u = unitById167(id), p = u && unitPassives(u).find(x => x.id === pid);
   const c = (p && p.color) || (g && g.style.getPropertyValue('--gc')) || '#ffd34a', name = (p && p.name) || pid || '';
   if (g) {
-    g.animate([{ transform: 'scale(1) rotate(0)', filter: 'brightness(1)' }, { transform: 'scale(2.1) rotate(-12deg)', filter: 'brightness(1.9)', offset: .3 }, { transform: 'scale(1.3) rotate(4deg)', filter: 'brightness(1.4)', offset: .6 }, { transform: 'scale(1) rotate(0)', filter: 'brightness(1)' }], { duration: 760, easing: 'cubic-bezier(.2,.9,.3,1)' });
+    g.classList.add('is-firing'); setTimeout(() => g.isConnected && g.classList.remove('is-firing'), 900);
+    g.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: .25 }, { transform: 'scale(1)' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1)' });
     const gr = pageRect(g), gx = gr.left + gr.width / 2, gy = gr.top + gr.height / 2;
     fxPlay(fxNode('fx-gemglow', { left: gx + 'px', top: gy + 'px', '--gc': c }), [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.6)', opacity: .9, offset: .35 }, { transform: 'translate(-50%,-50%) scale(2.4)', opacity: 0 }], { duration: 700, easing: 'ease-out' });
     for (let j = 0; j < 8; j++) {
@@ -161,7 +162,7 @@ passivePing = function (id, pid) { // eslint-disable-line no-global-assign
   }
   const p2 = slab.querySelector('.portrait') || slab;
   p2.animate([{ filter: 'none' }, { filter: `brightness(1.6) drop-shadow(0 0 10px ${c})` }, { filter: 'none' }], { duration: 600, easing: 'ease-out' });
-  const r = pageRect(slab), el = fxNode('fx-pas167', { left: (r.left + r.width / 2) + 'px', top: (r.top + 2) + 'px', '--gc': c }, `${gemHtml({ id: pid, name, color: c }, { size: 'sm' })}<b>${escA(name)}!</b>`);
+  const r = pageRect(slab), el = fxNode('fx-pas167', { left: (r.left + r.width / 2) + 'px', top: (r.top + 2) + 'px', '--gc': c }, `${gemHtml({ id: pid, name, color: c }, { size: 'sm', lit: true })}<b>${escA(name)}!</b>`);
   fxPlay(el, [{ transform: 'translate(-50%,6px) scale(.5)', opacity: 0 }, { transform: 'translate(-50%,-14px) scale(1.12)', opacity: 1, offset: .18 }, { transform: 'translate(-50%,-16px) scale(1)', opacity: 1, offset: .78 }, { transform: 'translate(-50%,-30px) scale(.96)', opacity: 0 }], { duration: 1100, easing: 'ease-out' });
   Sfx.reveal && Sfx.reveal(false);
 };

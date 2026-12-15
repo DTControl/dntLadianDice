@@ -30,7 +30,7 @@ function thunderNear(u) {
 }
 function addThunder(u) {
   if (!u || u.dead || u.hp <= 0 || u.thunderProof) return false;
-  if (!u.thunder) { u.thunder = true; log(`${unitName(u)} is charged with Thunder.`); thunderFx(u); }
+  if (!u.thunder) { u.thunder = true; log(`${unitName(u)} gets Thunder.`); thunderFx(u); }
   stormCheck(u);
   return true;
 }
@@ -60,13 +60,20 @@ v141FightStart = function () { for (const u of [...(state.heroes || []), ...(sta
 
 // Rules: Thunder replaces the old Shock (nothing gives Shock out anymore).
 if (typeof STATUS_INFO !== 'undefined') STATUS_INFO.thunder = { name: 'Thunder', rule: 'From Electric. Spreads to the 4 neighbours when it lands (not onward). Doesn\'t stack, stays all fight. Thunder + Water (Dampen), either order: stunned next turn, then immune to Thunder for the fight.' };
-if (typeof RU_STATUS !== 'undefined') { const i = RU_STATUS.findIndex(r => r[0] === 'shock'); const row = ['shock', '⚡', 'Thunder', STATUS_INFO.thunder.rule]; if (i >= 0) RU_STATUS[i] = row; else RU_STATUS.push(row); }
+// v166b (user): after the Storm stun the unit is Charged: immune to Thunder for the rest of the fight, shown on the stone.
+if (typeof STATUS_INFO !== 'undefined') {
+  STATUS_INFO.shock = STATUS_INFO.thunder; // the Thunder chip uses the old Shock slot
+  STATUS_INFO.charged = { name: 'Charged', rule: 'Immune to Thunder for the rest of the fight. It already took a Storm (Water + Thunder) stun.' };
+}
+if (typeof SX163 !== 'undefined') SX163.charged = { ic: 'ϟ', fx: '<b></b><b></b><b></b>' };
+if (typeof RU_STATUS !== 'undefined') { const i = RU_STATUS.findIndex(r => r[0] === 'shock'); const row = ['shock', '⚡', 'Thunder', STATUS_INFO.thunder.rule]; if (i >= 0) RU_STATUS.splice(i, 1, row, ['charged', 'ϟ', 'Charged', STATUS_INFO.charged.rule]); else RU_STATUS.push(row, ['charged', 'ϟ', 'Charged', STATUS_INFO.charged.rule]); }
 
 const _slabStatus166 = slabStatus;
 slabStatus = function (u, foe) { // eslint-disable-line no-global-assign
   const st = _slabStatus166.apply(this, arguments);
   if (!u || u.dead || u.hp <= 0) return st;
   if (u.thunder) st.push(['shock', '⚡', 'Thunder: Water (Dampen) on it = Stunned next turn']);
+  if (u.thunderProof) st.push(['charged', 'ϟ', 'Charged: immune to Thunder for the rest of the fight']);
   return st;
 };
 
