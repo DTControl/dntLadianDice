@@ -14,8 +14,8 @@
   };
   add(['Boost', 'Boosts', 'Boosted'], '#d4ff3a', '+N on an ally\'s unused die: attack, shield OR heal. Wider than Empower (attacks only). Kichiro throws a card for every Boost used.');
   add(['Electric', 'Spark', 'Storm'], '#ffe23a', 'Electric damage adds Thunder to the target, and it jumps once to the 4 units next to it.');
-  add(['Thunder'], '#ffd000', 'Stays for the fight, does not stack. Thunder + Dampen (either order) = Stunned, then the unit is Charged.');
-  add(['Charged'], '#4aa8ff', 'Immune to Thunder for the rest of the fight. It already took a Water + Thunder stun.');
+  add(['Thunder'], '#ffd000', 'Stays for the fight, does not stack. Thunder + Dampen (either order) = Stunned, then the unit is Shocked.');
+  add(['Shocked'], '#4aa8ff', 'Immune to Thunder for the rest of the fight. It already took a Thunder + Dampen stun.');
   GLOSSARY_ROWS.forEach(([words, color, text]) => { const e = { title: words[0], color, text }; for (const w of words) GLOSSARY[w.toLowerCase()] = e; });
   const re = new RegExp(`\\b(${Object.keys(GLOSSARY).sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`, 'gi');
   glossHtml = function (html, skip) { // eslint-disable-line no-global-assign

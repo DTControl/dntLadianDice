@@ -49,7 +49,7 @@ function windPush(u) {
     if (o) { o.row = u.row; o.sub = u.sub || 0; o.col = u.col; }
     u.row = bands[b][0]; u.sub = bands[b][1]; u.col = c;
     log(`The wind throws ${unitName(u)} to the ${u.row} row${o ? `, swapping with ${unitName(o)}` : ''}.`);
-    if (zoneAt(u) > 0) { poisonOne(u, true); log('Straight into the gas.'); }
+    if (zoneAt(u) > 0) { poisonOne(u, true); log('Thrown into a poison cloud.'); }
   }
   if (!INSTANT) { const id = u.id; setTimeout(() => flash(id, 'is-blown'), 60); Sfx.whoosh && Sfx.whoosh(); }
   return true;

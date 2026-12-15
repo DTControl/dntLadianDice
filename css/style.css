@@ -5236,3 +5236,5 @@ body.look-field .board .slot .pgems.in-corner, body.look-field .board .monster .
 .mx-txt { display: flex; flex-direction: column; gap: 2px; }
 .mx-txt b { font: 700 13px/1.15 'Pixelify Sans', monospace; color: #fff2d6; }
 .mx-txt span { font-size: 12.5px; line-height: 1.35; color: #cbbba3; }
+/* v171: Electric chip (user, Dec 15) */
+.kw-E { background: #ffe23a; color: #2a2000; } .kw-t-E { color: #ffe23a; }

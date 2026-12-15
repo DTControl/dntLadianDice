@@ -12,15 +12,15 @@
 // ---------- passives per hero and level (user, Dec 9) ----------
 const LEVEL_PASSIVES = {
   laedina: [[1, 'herGirls'], [2, 'lolarLuck', "Lolar's Luck", 'Her Recruit pulls the rarer SGE girls 30% more often.']],
-  akuma: [[1, 'fireproof'], [3, 'burnFeast', 'Burn Feast', 'His punches deal +1 for every Burn on the target (max +4).']],
-  gideon: [[1, 'hexEcho', 'Hex Echo', 'The statuses of his ranged attacks land twice (three times from L3).']],
+  akuma: [[1, 'fireproof'], [3, 'burnFeast', 'Burn Feast', 'His Fire hits deal +1 for every Burn on the target (max +4).']],
+  gideon: [[1, 'hexEcho', 'Hex Echo', 'The statuses of his spells (his Ranged and Targeted attacks) land twice (three times from L3).']],
   stinger: [[1, 'ironHide', 'Iron Hide', 'Every turn he starts with Shield 2.'], [3, 'thorns', 'Thorns', 'Thorns 1: melee attackers take 1 back.']],
   balasar: [[1, 'holyReflex', 'Holy Reflex', 'After a heavy attack he gets a free Aegis, ready to use at once.']],
   baltus: [],
   edgar: [[1, 'undeadBoost'], [3, 'raven', 'The Raven', 'Every death on either side gives 1 charge. At 3 he raises the last fallen on your side. His heals on undead count double.']],
   rodrik: [[1, 'tideRising', 'Rising Tide', 'His Ult deals +1 for every Dampen stack on the field (anyone, either side). A blue aura shows when it is on.'], [3, 'drowning', 'Drowning', 'Dampened foes take +1 from his hits.']],
   kichiro: [[1, 'foresight', 'Foresight', 'Whenever an ally empowers or boosts, 1 damage hits a random enemy.'], [3, 'fateReroll', 'Second Look', '+1 party reroll on the first turn of every fight.']],
-  kalius: [[1, 'alchemy', 'Alchemy', 'An enemy that is burning and poisoned at once gets Doom 2.'], [3, 'volatile', 'Volatile', 'Poison landing on a burning foe explodes: 2 damage to the 3x3 around it.']],
+  kalius: [[1, 'alchemy', 'Alchemy', 'An enemy that is burning and poisoned at once gets Doom 2.'], [3, 'volatile', 'Volatile', 'His poison (a vial or a dart) landing on a burning enemy explodes: 2 damage to every enemy around it (the 3x3).']],
   dundee: [[1, 'bloodScent', 'Blood Scent', 'Every enemy that dies gives +4 to his next Ult. A green aura shows while it is stored, and the Ult\'s number includes it.'], [3, 'scales', 'Scales', 'Thorns 1, +1 for every 4 HP he is missing.']],
 };
 // Every passive a hero has at their level (L1 ones come from HERO_LOOKS when only the id is listed).
@@ -54,7 +54,7 @@ function v141FightStart() {
   for (const m of state.monsters || []) v141Reset(m);
 }
 // Gideon's Hex Echo: his ranged statuses land 2x (3x at L3).
-const procMult = (h, roll) => hasPassive(h, 'hexEcho') && sideTags(roll).includes('ranged') ? (h.level >= 3 ? 3 : 2) : 1;
+const procMult = (h, roll) => hasPassive(h, 'hexEcho') && (sideTags(roll).includes('ranged') || sideTags(roll).includes('targeted')) ? (h.level >= 3 ? 3 : 2) : 1; // Dec 15: his orbs became Targeted in v157, they count
 function addMark(u, n) { if (!u || n <= 0 || u.hp <= 0) return; u.mark = (u.mark || 0) + n; log(`${unitName(u)} is marked: the next hit on it deals +${u.mark}.`); }
 function addBleed(u, n) { if (!u || n <= 0 || u.hp <= 0) return; u.bleed = (u.bleed || 0) + n; log(`${unitName(u)} bleeds (${u.bleed}): it loses ${u.bleed} every time it acts or moves.`); }
 function addDoom(u, n) { if (!u || u.hp <= 0) return; u.doom = u.doom > 0 ? Math.min(u.doom, n) : n; log(`${unitName(u)} is doomed: in ${u.doom} turn${u.doom > 1 ? 's' : ''} it takes 10.`); }
@@ -287,7 +287,7 @@ const STATUS_INFO = {
   freeze: { name: 'Freeze', rule: "Can't move; its next hit is halved. Fire shatters it for +3." },
   shock: { name: 'Shock', rule: 'When hit, 1 damage jumps to N neighbours.' },
   thorns: { name: 'Thorns', rule: 'Melee attackers take N back.' },
-  haste: { name: 'Haste / x2', rule: 'This die fires twice (or more) this turn.' },
+  haste: { name: 'x2', rule: 'This die fires twice (or more) this turn.' },
   doom: { name: 'Doom', rule: 'Counts down when your turn ends. At 0: 10 damage, through shields.' },
   guard: { name: 'Guard', rule: 'Takes the hits meant for the ally right behind it this turn.' },
   fury: { name: 'Fury', rule: '+1 damage per missing heart (max +3).' },
@@ -374,7 +374,7 @@ function sideHelp141(sd) {
   if (sd.smite) return `Heavy hammer for ${v}. The most hurt ally heals what it dealt.`;
   if (sd.lastRites) return `Heal someone ${v} + Regen ${sd.regen}. This turn, nobody on your side can drop below 1 HP.`;
   if (sd.face === 'knife') return `Targeted (the knife): ${v} to any enemy, any row.`;
-  if (sd.haste) return `Tap an ally with an unused attack: +${v}, and their die fires twice (Haste).`;
+  if (sd.haste) return `Tap an ally with an unused attack: +${v}, and their die gets x2 (fires twice).`;
   if (sd.riposte) return `Tap twice: dodge (attacks on this unit are cancelled), and every enemy attacking it takes ${sd.riposte} right away.`;
   if (sd.label === 'Necromancy' && sd.count > 1) return 'Tap twice: two things rise from the grave and join the party. They fall if Edgar falls.';
   if (sd.face === 'drain') return `Targeted, Lifesteal: ${v} to any enemy, and he heals what it dealt.`;

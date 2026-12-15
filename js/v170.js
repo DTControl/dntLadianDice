@@ -14,7 +14,7 @@ const V170_WORDS = {
   Targeted: 'Picks any unit, front or back, with no cover rules at all. Only Untargetable stops it. The knife symbol = Targeted + Light.',
   Light: 'You choose the target freely, whatever its HP.',
   Heavy: 'Must hit the target with the most HP among the ones it can reach.',
-  Area: 'Hits every unit on a block of squares (its size is printed top left: 2x2, 3x1, 3x3). The block locks in place once shown: step out of it to dodge.',
+  Area: 'Its own attack type (never also Melee, Ranged, Light or Heavy): hits every unit on a block of squares (size printed top left: 2x2, 3x1, 3x3). Usable from any row. The block locks in place once shown: step out of it to dodge.',
   Ultimate: 'The back side of the die, with a gold ring. A hero\'s signature move; for pawns and enemies, their best side. It is rolled like any other side.',
   Burn: 'Stacks and stays all fight. At the end of every turn it deals 1 damage per stack. Water (Dampen) puts it out.',
   Dampen: 'For one turn: heals, shields and Regen on this unit are N smaller (N = its stacks). Puts out all Burn when it lands. Fire dries it.',
@@ -25,8 +25,8 @@ const V170_WORDS = {
   Freeze: 'Can\'t move, and its next attack deals half. Thaws once it acts. Fire on a frozen unit shatters the ice for +3.',
   Untargetable: 'Can\'t be picked by a single attack this turn. Areas and clouds aimed at its square skip it too.',
   Stun: 'Loses its next die (a hero doesn\'t roll next turn) or its next action (an enemy).',
-  Thunder: 'From Electric hits. Jumps once to the 4 units next to the target. Stays all fight, does not stack. Thunder + Dampen, in either order = Stunned, then Charged.',
-  Charged: 'Immune to Thunder for the rest of the fight. It already took a Thunder + Dampen stun.',
+  Thunder: 'From Electric hits. Jumps once to the 4 units next to the target. Stays all fight, does not stack. Thunder + Dampen, in either order = Stunned, then Shocked.',
+  Shocked: 'Immune to Thunder for the rest of the fight. It already took a Thunder + Dampen stun.',
   Shield: 'Blocks that much damage until the start of your next turn. Burn and Poison ticks hit it first; Direct, Bleeding and Doom go straight through.',
   Empower: '+N damage on an ally\'s unused attack die this turn. Attacks only: Boost also works on shields and heals.',
   Cleanse: 'Wipes the unit clean of Burn, Poison, Dampen and Weaken, and removes the poison cloud under it.',
@@ -71,7 +71,7 @@ const RU170_STATUS = [
   ]],
   ['Good for whoever has it', [
     ['strength', '💪', 'Strengthen', 'From Bless. ' + V170_WORDS.Strengthen],
-    ['charged', 'ϟ', 'Charged', V170_WORDS.Charged],
+    ['charged', 'ϟ', 'Shocked', V170_WORDS.Shocked],
     ['hide', '⊘', 'Untargetable', V170_WORDS.Untargetable + ' Dodge sides give it.'],
     ['thorns', '🌵', 'Thorns', 'Melee attackers take N back. Stinger L3, Dundee L3, Spiked Pauldron, Thorn Mail.'],
     ['guard', 'Guard', 'Guard', 'Takes the hits meant for the ally standing right behind it this turn. Stinger L3.'],
@@ -88,7 +88,7 @@ function ru170Status() {
 const RU170_MIX = [
   [['burn', '🔥3'], ['dampen', '💧1'], [['dampen', '💧1']], 'Water puts out Burn', 'Dampen landing on a burning unit removes <b>all</b> its Burn. The Dampen stays.'],
   [['dampen', '💧2'], ['burn', '🔥1'], [['burn', '🔥1']], 'Fire dries Dampen', 'Fire on a dampened unit burns the water away: Dampen is gone, the Burn stays.'],
-  [['shock', '⚡'], ['dampen', '💧'], [['stun', '✦✦'], ['charged', 'ϟ']], 'Thunder + Dampen = Stun', 'In <b>either order</b>. The unit is Stunned (an enemy loses its action, a hero doesn\'t roll next turn), then Charged: no more Thunder on it this fight.'],
+  [['shock', '⚡'], ['dampen', '💧'], [['stun', '✦✦'], ['charged', 'ϟ']], 'Thunder + Dampen = Stun', 'In <b>either order</b>. The unit is Stunned (an enemy loses its action, a hero doesn\'t roll next turn), then Shocked: no more Thunder on it this fight.'],
   [['strength', '💪3'], ['weaken', 'Curse 2'], [['strength', '💪1']], 'Curse eats Strengthen first', 'Curse 2 on a unit with Strengthen 3: Strengthen drops to 1 and no Weaken lands. Only what is left over becomes Weaken.'],
   [['freeze', '❄'], ['burn', 'Fire'], [['hit', '+3']], 'Fire shatters Freeze', 'A Fire hit on a frozen unit deals <b>+3</b>, and the ice is gone.'],
   [['dampen', '💧2'], ['regen', 'Heal 3'], [['regen', 'Heal 1']], 'Dampen shrinks heals and shields', 'Heals, shields and Regen on a dampened unit are cut by its stacks: Heal 3 on Dampen 2 heals 1.'],
@@ -161,15 +161,15 @@ rulesHtml = function () { // eslint-disable-line no-global-assign
     ['board', 'The board and moving <small class="ru-na">(not applicable in arena)</small>', ru170Board()],
     ['attacks', 'Who an attack can hit', `<p>Every attack side has an <b>attack type</b> (who it can reach) and, for single hits, a <b>weight</b> (how it picks). The chips on a side tell you which.</p>
       ${[grab('M'), grab('R'), fix(grab('T')), grab('L'), grab('A')].map(s => s.replace('<section class="ru-sec"', '<section class="ru-sec ru-sub"')).join('')}
-      <section class="ru-sec ru-sub" id="rules-U"><h3>Untargetable and Dodge</h3><p>${glossHtml(V170_WORDS.Untargetable)} A <b>Dodge</b> side makes its user Untargetable for the turn.</p></section>`],
+      <section class="ru-sec ru-sub" id="rules-U"><h3>Untargetable and Dodge</h3><p>${glossHtml(V170_WORDS.Untargetable)} ${glossHtml('A Dodge side makes its user Untargetable for the turn. Grey\'s Dodge and the enemies\' Hide sides work exactly this way.')}</p></section>`],
     ['support', 'Support dice', ruSupportHtml()],
     ['damage', 'Damage types', glossHtml(`<p>Some attacks carry a damage type. It sits on the die as a second symbol or colour, and as a chip in the side's text.</p>
       <ul class="ru-status ru-dmg">
         <li><b class="kw kw-F">F</b><b>Fire</b><span>Adds 1 Burn per hit.</span></li>
         <li><b class="kw kw-W">W</b><b>Water</b><span>Adds 1 Dampen per hit.</span></li>
         <li><b class="kw kw-C">C</b><b>Curse</b><span>Adds Weaken equal to the damage dealt (Strengthen goes first).</span></li>
-        <li><i class="st-chip c-shock">⚡</i><b>Electric</b><span>Adds Thunder, which jumps once to the 4 units next to the target.</span></li>
-        <li><b class="kw kw-P">P</b><b>Toxic</b><span>A targeted poison hit poisons the one it hits. A vial (1x1 area) leaves a cloud instead (below).</span></li>
+        <li><b class="kw kw-E">E</b><b>Electric</b><span>Adds Thunder, which jumps once to the 4 units next to the target.</span></li>
+        <li><b class="kw kw-P">P</b><b>Toxic</b><span>A single-target poison hit poisons the one it hits at once. A vial or any poison area leaves a cloud instead (below).</span></li>
         <li><b class="kw kw-B">B</b><b>Slice</b><span>Leaves Bleeding.</span></li>
         <li><b class="kw kw-G">G</b><b>Wind</b><span>Shoves the target one square in a random direction.</span></li>
         <li><b class="kw kw-V">V</b><b>Lifesteal</b><span>Heals the attacker 1 for every 1 of damage that reaches HP. Shielded damage, Burn and Poison ticks give nothing.</span></li>

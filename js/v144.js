@@ -154,7 +154,7 @@ const _sideHelp144 = sideHelp;
 sideHelp = function (sd) { // eslint-disable-line no-global-assign
   if (!sd || sd.foe) return _sideHelp144.apply(this, arguments);
   const v = sd.value, l = sd.label || '';
-  if (sd.action === 'Suit') return 'Ultimate. Tap twice: the Stentor Suit. The next 2 turns this unit rolls the Stentor L2 die: Quake 1 (every enemy), three 2x2 gas clouds, two 2x2 smashes.';
+  if (sd.action === 'Suit') return 'Ultimate. Tap twice: the Stentor Suit. The next 2 turns this unit rolls the Stentor L2 die: Quake 1 (every enemy), three 2x2 poison clouds, two 2x2 smashes.';
   if (sd.action === 'Bloodsuck') return `Ultimate. Tap twice: steals ${v} HP from every enemy that is Bleeding.`;
   if (l.startsWith('Bleeding Slash')) return `Melee 3x1: ${v} to every enemy in the row, and each starts Bleeding (1 HP every time it acts).`;
   if (l.startsWith('Knife Slice')) return `Targeted (the knife): ${v} to anyone, and it starts Bleeding.`;

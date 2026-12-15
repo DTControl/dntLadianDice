@@ -1185,8 +1185,9 @@ const KW = {
   D: { name: 'Direct', tip: 'Goes straight through shields.' },
   T: { name: 'Targeted', tip: 'An attack type like Melee and Ranged: total freedom. Picks any unit, front or back, no cover needed. Only Untargetable stops it. Light targeted = the knife.' },
   S: { name: 'Self', tip: 'Only works on the user. A symbol inside a circle always means self.' },
+  E: { name: 'Electric', tip: 'Electric damage adds Thunder to the target, and it jumps once to the 4 units next to it. Thunder + Dampen = Stunned, then Shocked.' }, // user, Dec 15
 };
-const statusKw = tags => (tags || []).map(t => ({ fire: 'F', water: 'W', curse: 'C', lifesteal: 'V', direct: 'D', slice: 'B', toxic: 'P', wind: 'G' })[t]).filter(Boolean); // v144: Slice = B (Bleeding)
+const statusKw = tags => [...new Set((tags || []).map(t => ({ fire: 'F', water: 'W', curse: 'C', lifesteal: 'V', direct: 'D', slice: 'B', toxic: 'P', wind: 'G', electric: 'E' })[t]).filter(Boolean))]; // v144: Slice = B (Bleeding)
 const kwChips = (list, small) => (list || []).map(k => `<b class="kw kw-${k}${small ? ' is-sm' : ''}" title="${KW[k].name}: ${escA(KW[k].tip)}"${small ? '' : ` data-action="rules" data-id="${k}" role="button"`}>${k}</b>`).join('');
 const kwName = k => `<b class="kw kw-${k}">${k}</b><b class="kw-name kw-t-${k}">${KW[k].name}</b>`;
 
@@ -1241,11 +1242,11 @@ function rulesHtml() {
     ${sec('T', 'Targeted', kwChips(['T']), `<p>Targeted is an attack type, like Melee, Ranged and Area: <b>total freedom</b>. It can pick <b>any unit</b>, front or back, covered or not, and it needs no ally in front. Only <b>Untargetable</b> stops it (an area still hits an Untargetable unit). A light Targeted attack wears the <b>knife</b> (the Thief's Backstab).</p>`)}
     ${sec('L', 'Light and Heavy', kwChips(['L', 'H']), `<p><b class="kw-t-L">Light</b>: pick any target you can reach, whatever its HP. <b class="kw-t-H">Heavy</b>: you <b>must</b> hit the target with the <b>most HP</b> among the ones you can reach.</p>
       ${miniBoard(['back', 'front'], { 'back:1': { who: 'm:Stratosphere', hp: 13, cls: 'is-safe' }, 'front:0': { who: 'm:Rogues', hp: 7, cls: 'is-light' }, 'front:1': { who: 'm:Geopolitical', hp: 16, cls: 'is-heavy' } }, 'A Melee Heavy blow must take Geopolitical (16). A Melee Light one can pick him or the Rogue. Stratosphere is covered either way.', true)}`)}
-    ${sec('A', 'Area attacks <small class="ru-na">(not applicable in arena)</small>', kwChips(['A']), `<p>An Area attack covers a block of squares: <b>1x2</b>, <b>2x2</b>, a whole row or the whole <b>3x3</b>. The block is drawn on your board (yellow) as soon as the enemy rolls, and it <b>never moves</b>. Step out of it before the turn ends to dodge.</p>
-      <p>A <b>Melee</b> area has to start on a square that nobody stands in front of. From there it spreads. A <b>Ranged</b> area (like a poison vial) can go anywhere.</p>
-      ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'mid:1': { who: 'gideon' }, 'back:1': { who: 'laedina', cls: 'is-area' }, 'back:2': { cls: 'is-area is-anchor', mark: '★' } }, 'Laedina is covered in her column, but the right column is open all the way back. A Melee 1x2 can start on the empty square ★ and reach her.')}`)}
+    ${sec('A', 'Area attacks <small class="ru-na">(not applicable in arena)</small>', kwChips(['A']), `<p><b>Area is its own attack type</b>, like Melee, Ranged and Targeted: an Area side never also says Melee, Ranged, Light or Heavy. It covers a block of squares: <b>1x2</b>, <b>2x2</b>, a whole row or the whole <b>3x3</b>. The block is drawn on your board (yellow) as soon as the enemy rolls, and it <b>never moves</b>. Step out of it before the turn ends to dodge.</p>
+      <p>Your own Area sides work from <b>any row</b>. Close-range areas (fists, sweeps, slashes, spears) have to start on a square that nobody stands in front of; from there they spread. Thrown areas (vials, waves, volleys, storms) can go anywhere.</p>
+      ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'mid:1': { who: 'gideon' }, 'back:1': { who: 'laedina', cls: 'is-area' }, 'back:2': { cls: 'is-area is-anchor', mark: '★' } }, 'Laedina is covered in her column, but the right column is open all the way back. A 1x2 fist can start on the empty square ★ and reach her.')}`)}
     ${sec('P', 'Poison <small class="ru-na">(squares not applicable in arena)</small>', kwChips(['P']), `<p>A <b>poison vial</b> is a 1x1 <b>area</b> (green box). It leaves a <b>poison cloud</b> on its square, and the cloud stays for the fight (vials on the same square stack). Nobody is poisoned when it lands: whoever is <b>standing in a cloud when the turn ends</b> gains that much poison, <b>every turn they stay</b>. Stand in a 1 cloud: 1 damage, then 2, then 3. Step out and it stops growing.</p>
-      <p>Once poisoned, it <b>stays on you</b> (☠N): you lose that much at the end of every turn, then it <b>drops by 1</b> (only while you're out of a cloud; standing in one keeps stacking it). A <b>targeted</b> poison (a Ranged or Melee poison hit, like Vestia's Venom Bolt) skips the cloud and poisons the one it hits. The green hearts show what poison will take this turn.</p>
+      <p>Once poisoned, it <b>stays on you</b> (☠N): you lose that much at the end of every turn, then it <b>drops by 1</b> (only while you're out of a cloud; standing in one keeps stacking it). A <b>single-target</b> poison hit (Ranged, Melee or Targeted, like a Toxic Dart or Vestia's Venom Bolt) skips the cloud and poisons the one it hits at once. The green hearts show what poison will take this turn.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'front:2': { who: 'gideon', cls: 'is-tox', mark: '☠3' } }, 'A Poison 3 cloud on Gideon\'s square: each turn he ends there adds 3 to his poison.')}`)}
     ${sec('status', 'Statuses', kwChips(['F', 'W', 'C', 'V', 'D', 'T', 'S']), ruStatusHtml())}
     ${sec('X', 'Moving <small class="ru-na">(not applicable in arena)</small>', kwChips(['X']), `<p>Anyone can move, unless they're <b>Rooted</b>. In a fight a unit moves <b>one square</b>: up, down, left or right (swapping with whoever is there), once a turn. Do it before the roll by dragging, or after the roll by skipping its die. Before a fight, place your team freely on the Team screen. Just remember: whoever has nobody in front can get hit by Melee.</p>`)}
@@ -1275,7 +1276,7 @@ const RU_STATUS = [
   ['freeze', '❄', 'Freeze', 'Can\'t move, and its next hit is halved. <b>Fire shatters it</b> for +3. Rodrik\'s Kraken. Thaws after its turn.'],
   ['shock', '⚡', 'Shock', 'When it\'s hit, 1 damage jumps to N neighbours.'],
   ['thorns', '🌵', 'Thorns', 'Melee attackers take N back. Stinger L3, Dundee L3, Spiked Pauldron, Thorn Mail.'],
-  ['haste', 'x2', 'Haste / x2', 'This die fires twice (Rage x2, Inferno x4, Shadow Partner).'],
+  ['haste', 'x2', 'x2', 'This die fires twice (Rage x2, Inferno x4, Shadow Partner).'],
   ['echo', '♪', 'Echo', 'A side that becomes the last die your team used this turn.'],
   ['fury', 'Fury', 'Fury', '+1 damage for every missing heart (max +3).'],
   ['doom', '⏳', 'Doom', 'Counts down when your turn ends. At 0: <b>10 damage</b>, straight through shields. Gideon, Kalius\'s Alchemy.'],
@@ -1313,26 +1314,38 @@ function ruDiceHtml() {
     <div class="ru-frames">${frame('std|dundee|sword||2|', 'Hero')}${frame('std|sgexs|sword||2|', 'Special pawn')}${frame('std|ladian|sword||2|', 'Pawn')}${frame('std|foe|sword||2|', 'Small enemy')}${frame('std|neon|sword||4|', 'Boss')}${frame('std|dundee|chomp||7|u', 'Ultimate')}</div>
     <ul class="ru-syms">${syms}</ul>`;
 }
-// The keywords of a side, for the chips: ['M'|'R', 'L'|'H', 'A'?]
+// The keywords of a side, for the chips (user, Dec 15): ONE attack type per side, never two.
+//   A (Area) | T (Targeted) | R (Ranged) | M (Melee). An area never also shows M/R or L/H; a Targeted side never shows R/M.
+//   Then the weight for single hits (L/H; Targeted only shows H), then the effects (statuses, Self).
+const AREA_TAGS = ['area', 'column', 'all', 'row'];
+function heroSideType(sd) {
+  const t = sd.tags || [];
+  if (sd.action === 'Poison' || sd.area || sd.kraken || AREA_TAGS.some(x => t.includes(x))) return 'A';
+  if (t.includes('targeted')) return 'T';
+  return t.includes('ranged') ? 'R' : 'M';
+}
+function foeSideType(sd, fa = foeAct(sd)) {
+  if (fa.area || fa.row || fa.all || fa.col || sd.action === 'Gas' || (sd.action === 'Poison' && !poisonTargeted(sd))) return 'A';
+  if (fa.any) return 'T';
+  return fa.reach || null;
+}
 function foeKw(sd) {
-  const fa = sd ? foeAct(sd) : {}, out = [];
-  if (fa.reach) out.push(fa.reach);
-  if (fa.attack && !fa.area && !fa.row && !fa.all && !fa.col) out.push(fa.heavy ? 'H' : 'L');
-  else if (fa.heavy) out.push('H');
-  if (fa.area || fa.row || fa.all || fa.col || sd.action === 'Gas' || sd.action === 'Poison') out.push('A');
+  if (!sd) return [];
+  const fa = foeAct(sd), out = [], type = foeSideType(sd, fa);
+  const hits = fa.attack || sd.action === 'Poison';
+  if (type && (hits || fa.aims || ['Seduce', 'Silence'].includes(sd.action))) out.push(type);
+  if (hits && type !== 'A') { if (fa.heavy) out.push('H'); else if (type !== 'T') out.push('L'); }
   if (sd.action === 'Poison' || sd.action === 'Gas') out.push('P');
-  if (fa.self) out.push('S');
-  if (fa.any) out.push('T');
-  return out.concat(statusKw([fa.element && fa.element.toLowerCase(), fa.curse && 'curse', fa.lifesteal && 'lifesteal', fa.direct && 'direct', fa.bleed && 'slice', fa.stun && 'stun', fa.tox && 'toxic', fa.wind && 'wind'].filter(Boolean)));
+  if (fa.self || sd.selfHeal || sd.action === 'Hide') out.push('S');
+  return out.concat(statusKw([fa.element && fa.element.toLowerCase(), fa.curse && 'curse', (fa.lifesteal || sd.lifesteal) && 'lifesteal', fa.direct && 'direct', fa.bleed && 'slice', fa.tox && 'toxic', (fa.wind || sd.wind) && 'wind', fa.electric && 'electric'].filter(Boolean)));
 }
 function heroKw(sd) {
   if (!sd) return [];
-  const atk = ['Damage', 'Colossus', 'Stun'].includes(sd.action), out = [];
-  if (!atk) return sd.action === 'Poison' ? ['R', 'A', 'P'] : SELF_HERO.has(sd.action) ? ['S'] : []; // v137: every poison vial is a 1x1 area
-  const t = sd.tags || [];
-  if (!t.includes('area')) out.push(t.includes('ranged') ? 'R' : 'M'); // v139: the spear area needs no reach
-  if (t.includes('column') || t.includes('area') || sd.action === 'Rage') out.push('A');
-  else out.push(sd.heavy || sd.action === 'Colossus' ? 'H' : 'L');
+  const t = sd.tags || [], atk = ['Damage', 'Colossus', 'Stun'].includes(sd.action);
+  if (!atk && sd.action !== 'Poison' && !t.includes('targeted')) return SELF_HERO.has(sd.action) ? ['S'] : [];
+  const type = heroSideType(sd), out = [type];
+  if (atk && type !== 'A') { if (sd.heavy || sd.action === 'Colossus') out.push('H'); else if (type !== 'T') out.push('L'); }
+  if (sd.action === 'Poison') out.push('P');
   return out.concat(statusKw(t));
 }
 // Single-target attacks a monster can make right now: Melee only the front of each column.
@@ -1449,7 +1462,7 @@ async function pzoneTick() {
     const dd = tickHit(h, d); state.hits = { [h.id]: dd };
     log(`${h.name} chokes on the poison: ${dd} damage${dd < d ? ` (shield took ${d - dd})` : ''}.`);
     if (!pzoneAt(h.row, h.pos)) h.tox = Math.max(0, d - 1); // v139: out of the clouds, poison fades by 1 a turn
-    if (h.hp === 0) { h.dead = true; h.killedBy = h.killedBy || { who: 'Poison', how: 'gas' }; log(`${h.name} died. Dead stays dead.`); }
+    if (h.hp === 0) { h.dead = true; h.killedBy = h.killedBy || { who: 'Poison', how: 'poison cloud' }; log(`${h.name} died. Dead stays dead.`); }
     if (!INSTANT) { flash(h.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); render(); await pause(500); }
   }
   for (const h of livingHeroes().filter(x => !x.charmed && x.burn > 0)) { // v139: Fire damage burns heroes too
@@ -1925,7 +1938,7 @@ function isRanged(r) { return sideTags(r).includes('ranged'); }
 const heroAttack = r => !!r && ['Damage', 'Colossus', 'Stun'].includes(r.action);
 function outOfReach(h) {
   if (!h.roll || !heroAttack(h.roll) || arenaVs()) return false;
-  if (sideTags(h.roll).includes('area')) return false; // v139: Rodrik's spear is a 1x3 area, from any row
+  if (heroSideType(h.roll) === 'A') return false; // Area is its own attack type (user, Dec 15): usable from any row, like Rodrik's spear
   if (sideTags(h.roll).includes('targeted') || sideTags(h.roll).includes('all')) return false; // v141: Targeted = total freedom
   if (isRanged(h.roll)) return !colAttack(h) && !heroCovered(h);
   return heroCovered(h); // melee: someone stands in front of them
@@ -2163,7 +2176,8 @@ function lifeSteal(u, n) {
   if (got) { log(`${unitName(u)} drinks ${got} back.`); state.heals = { ...(state.heals || {}), [u.id]: got }; }
 }
 function cleanseUnit(u, zoneKey, zones) {
-  u.burn = 0; u.tox = 0; u.weaken = 0; u.dampen = 0;
+  // Cleanse (user, Dec 15): EVERY bad status comes off, not only the four elemental ones. Good ones (Regen, Strengthen, shields) stay.
+  Object.assign(u, { burn: 0, tox: 0, weaken: 0, dampen: 0, bleed: 0, mark: 0, doom: 0, frozen: false, thunder: false, stun: 0, stunned: false, silence: 0, silenced: false, soaked: 0, confused: false, kaliusDoomed: false });
   if (zoneKey && zones && zones[zoneKey]) delete zones[zoneKey];
   log(`${unitName(u)} is cleansed: no statuses, and the ground under them is clean.`);
 }
@@ -2207,7 +2221,7 @@ function poisonOne(m, gasOnly) {
   const z = m.tox || 0, d = tickHit(m, z);
   state.hits = { [m.id]: d };
   log(`${m.label} ${m.name} chokes on the poison for ${d}${d < z ? ` (${z - d} on the shield)` : ''}.`);
-  if (m.hp === 0) log(`${m.label} ${m.name} drops in the gas.`);
+  if (m.hp === 0) log(`${m.label} ${m.name} drops from the poison.`);
   if (!zoneAt(m)) m.tox = Math.max(0, z - 1); // v139: out of the clouds, poison fades by 1 a turn
 }
 
@@ -2608,7 +2622,7 @@ function operate(h, t) {
 }
 // A Move die on an enemy: pick it, then a free square up to N steps away on their board.
 function pickFoeToMove(h, m) {
-  state.moveFoe = { by: h.id, id: m.id }; state.warn = `Tap a free square for ${m.label} ${m.name} (up to ${h.roll.value}). Gas squares hurt it at once.`;
+  state.moveFoe = { by: h.id, id: m.id }; state.warn = `Tap a free square for ${m.label} ${m.name} (up to ${h.roll.value}). A poison cloud poisons it if it ends the turn there.`;
   Sfx.select(); render();
 }
 function foeBands() {
@@ -2636,7 +2650,7 @@ function foeMoveHere(cell) {
   m.row = row; m.sub = sub; m.col = col;
   by.used = true; state.moveFoe = null; state.warn = null; state.selected = null;
   log(`${by.name} shoves ${m.label} ${m.name} to the ${row} row.`);
-  if (zoneAt(m) > 0) { poisonOne(m, true); log('Straight into the gas.'); if (!INSTANT) { flash(m.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); } } // the gas bites on the way in, and again at turn end
+  if (zoneAt(m) > 0) { poisonOne(m, true); log('Shoved into a poison cloud.'); if (!INSTANT) { flash(m.id, 'is-poisoned'); Sfx.poison && Sfx.poison(); } } // the gas bites on the way in, and again at turn end
   else if (!INSTANT) Sfx.select();
   afterUse();
 }
@@ -2867,7 +2881,7 @@ async function endTurn() {
       const c = fleeCell(m);
       if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(300); }
       m.col = c;
-      log(`${m.label} ${m.name} staggers out of the gas instead of attacking.`);
+      log(`${m.label} ${m.name} staggers out of the poison cloud instead of attacking.`);
       if (!INSTANT) { Sfx.select(); render(); await pause(500); }
       continue;
     }
@@ -2886,7 +2900,7 @@ async function endTurn() {
     const roll = m.intent.roll, act = foeAct(roll);
     if (m.stunned) { log(`${m.label} ${m.name} is stunned and loses its turn.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
     if (m.intent.noCover || foeNoCover(m, roll)) { log(foeAct(roll).reach === 'M' ? `${m.label} ${m.name} has an ally in front of it: its Melee side can't be used.` : `${m.label} ${m.name} has nobody in front of it: its Ranged side can't be used.`); if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(450); } continue; }
-    if (roll.action === 'Hide') { log(`${m.label} ${m.name} slips back into the shadows.`); continue; } // it already worked: nobody could pick it this turn
+    if (roll.action === 'Hide') { log(`${m.label} ${m.name} dodges: Untargetable this turn.`); continue; } // it already worked: nobody could pick it this turn
     if (roll.action !== 'Blank' && m.bleed > 0) { bleedTick(m, 'acts'); if (!INSTANT) { flash(m.id, 'is-bleed'); render(); await pause(350); } if (m.hp <= 0) continue; } // v141 Bleed
     if (roll.action === 'Regenerate') {
       for (const x of livingMonsters()) x.regen = (x.regen || 0) + roll.value; // her whole team (user, v107)
@@ -2928,9 +2942,9 @@ async function endTurn() {
       else if (roll.action === 'Suit') { if (!m.suit) await suitUp(m); }
       else if (roll.action === 'Gas') {
         if (!arenaVs()) ROWS.forEach(r => { for (let p = 0; p < ROW_SIZE; p++) addPzone(`${r}:${p}`, roll.value); });
-        log(`${m.label} ${m.name} floods your whole board with gas: +${roll.value} on every square.`);
+        log(`${m.label} ${m.name} poisons your whole board: a ${roll.value} cloud on every square. Whoever ends the turn in one is poisoned.`);
         if (!INSTANT) { flash(m.id, 'is-attacking'); Sfx.poison && Sfx.poison(); render(); await pause(600); }
-        await poisonLands(livingHeroes().filter(x => !x.charmed), roll.value);
+        // an area poison only leaves clouds (user, Dec 15): nobody is poisoned when it lands, only at the end of the turn
       } else if (roll.action === 'Poison') { // it aims at a SQUARE: step out and it lands on empty grass (user, v101)
         let cell = m.intent.cell;
         if (!cell || arenaVs()) { const t0 = arenaVs() ? hero(m.intent.targetId) || aimFor(m, roll) : aimFor(m, roll); if (!t0) continue; cell = `${t0.row}:${t0.pos}`; }
@@ -3494,7 +3508,7 @@ function hearts(hp, max, o = {}) {
     for (let p = sh; p >= 1; p--) out += `<i class="ht sh l-${sHalf(p)} r-${sHalf(p)}${o.warded ? ' is-warded' : ''}"></i>`; // v139 (user): shields on the right
   }
   const low = n > 0 && n <= Math.max(2, Math.ceil(max / 4));
-  const tip = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.burn ? `, ${o.burn} will burn away` : ''}${o.poison ? `, ${o.poison} to the gas` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
+  const tip = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${o.burn ? `, ${o.burn} will burn away` : ''}${o.poison ? `, ${o.poison} to poison` : ''}${o.threat ? `, about to take ${o.threat}` : ''}`;
   const all = o.board ? Math.max(max, n + sh) : max + sh, width = all <= 10 ? all + (sh ? 0.3 : 0) : Math.ceil(all / Math.ceil(all / 10)); // rows of 10 at most, evenly split // in hearts, so the row can size its hearts to fit the token
   return `<div class="hearts${low ? ' is-low' : ''}${n === 0 ? ' is-zero' : ''}${o.threat ? ' is-threat' : ''}" style="--hn:${Math.max(3, width).toFixed(1)}" title="${tip}${o.over ? `, dies with ${o.over} to spare` : ''}" aria-label="${tip}">${overKill(o.over)}${out}</div>`;
 }
@@ -3511,7 +3525,7 @@ function toxNext(h) {
   for (const m of state.monsters) {
     if (!aimVisible(m) || m.confused || m.stunned || willFlee(m)) continue;
     const r = m.intent.roll;
-    if (r.action === 'Gas') { tox += r.value; gas += r.value; }
+    if (r.action === 'Gas') gas += r.value; // clouds only: they poison at the end of the turn
     else if (r.action === 'Poison' && !h.untargetable) { if (poisonTargeted(r)) { if (m.intent.targetId === h.id) tox += r.value; } else if (m.intent.cell === key) gas += r.value; }
   }
   return tox + gas; // v138 (user): each turn you end in a cloud adds the cloud to your poison, then you lose it all
@@ -3556,7 +3570,7 @@ function foeIntentText0(m, target) {
   const a = r.action || 'Hit';
   if (a === 'Shield') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Shields <b>${to && to !== m ? to.label + ' ' + to.name : 'itself'}</b> for <b>${r.value}</b>`; }
   if (a === 'Rally') return `Rallies: the others hit <b>+${r.value}</b>`;
-  if (a === 'Hide') return 'Hides: <b>can\'t be targeted</b> this turn';
+  if (a === 'Hide') return 'Dodges: <b>Untargetable</b> this turn';
   if (a === 'Silence') return target ? `Silences <b>${target.name}</b>: no die for <b>${r.value}</b> turns` : 'No one to silence';
   if (a === 'Regenerate') return `Regenerate: her whole team gets Regen <b>${r.value}</b>`;
   if (a === 'Heal') { const to = state.monsters.find(x => x.id === m.intent.allyId); return `Heals <b>${to && to !== m ? to.label + ' ' + to.name : 'itself'}</b> for <b>${r.value}</b>`; }
@@ -3576,7 +3590,7 @@ function foeIntentText0(m, target) {
   if (a === 'Seduce') return target ? `Seduces <b>${target.name}</b>: fights for them next turn` : 'No one to charm';
   if (a === 'Blank') return 'Does nothing';
   if (a === 'Suit') return m.suit ? 'Already suited up' : `<b>Activates the Stentor Suit</b> for ${STENTOR_SUIT.turns} turns`;
-  if (a === 'Gas') return `Gasses your <b>whole board</b>: everyone poisoned <b>+${r.value}</b>, every square +${r.value}`;
+  if (a === 'Gas') return `Poison clouds on your <b>whole board</b>: <b>+${r.value}</b> on every square`;
   if (a === 'Quake') return `Shakes your <b>whole board</b> for <b>${v}</b>`;
   if (!target) return 'No one to hit';
   if (a === 'Poison') return poisonTargeted(r) ? `Poisons <b>${target ? target.name : 'a hero'}</b>: <b>${r.value}</b> a turn` : `A poison cloud on <b>${target ? target.name + '\'s square' : 'a square'}</b>: +<b>${r.value}</b> poison each turn someone ends there`;
@@ -3605,7 +3619,7 @@ function monsterHtml(m) {
   else if (m.confused && m.intent) intent = isFoeAttack(m.intent.roll) ? `<b class="m-confused">Confused!</b> Hits itself for <b>${m.intent.roll.value}</b>` : '<b class="m-confused">Confused!</b> Fumbles its turn';
   else if (m.silenced) intent = '<b class="m-confused">Silenced!</b> Loses its turn';
   else if (m.stunned) intent = '<b class="m-confused">Stunned!</b> Loses its turn';
-  else if (willFlee(m)) intent = `<b>Flees the gas</b> instead of attacking`;
+  else if (willFlee(m)) intent = `<b>Flees the poison cloud</b> instead of attacking`;
   else if (cancelled(m)) intent = `<s>Hits ${hero(m.intent.targetId).name}</s> <b>Cancelled</b>`;
   else if (!shown) intent = 'Rolling…';
   else intent = foeIntentText(m, target);
@@ -3620,10 +3634,10 @@ function monsterHtml(m) {
     <button style="--nc:${MONSTER_COLORS[m.type] || '#ffb0a0'};${stoneOff(m.id)}" class="monster ${dead ? '' : slabCls(m, true)} ${dead ? 'is-dead' : ''} ${!dead && m.intent && m.intent.done && state.phase !== 'enemy' ? 'is-used' : ''} ${canHit ? 'is-target ' + (arenaVs() && colAttack(sel) ? 'is-aura-all' : 'is-aura-one') : !dead && state.phase === 'assign' && !state.rolling && sel && colAttack(sel) && !arenaVs() && !state.moving ? 'is-in-lane' : ''} ${hit ? 'is-hit' : ''} ${state.spot && state.spot.has(m.id) ? 'is-rolling-now' : ''} ${cancelled(m) ? 'is-cancelled' : ''}"
             data-action="${canHit ? 'hit' : 'foeCard'}" data-id="${m.id}" ${canHit || (!state.rolling && foeViewDef(m.name)) ? '' : 'disabled'} aria-label="${m.label} ${m.name}: ${intent.replace(/<[^>]+>/g, '')}" title="${m.label} ${m.name} · ${m.type || 'Grunt'} · ${m.row === 'back' ? 'back' : 'front'} row. ${intent.replace(/<[^>]+>/g, '')}">
       <div class="tk-name">${m.name}</div>
-      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${passiveOf(m) === 'thornGrow' ? `<i class="tk-passive" title="Passive: +1 Thorns every turn (now ${m.thorns || 0})">P</i>` : passiveOf(m) === 'tideVeil' ? `<i class="tk-passive is-tide" title="Passive: untargetable on turns 1, 4, 7...">P</i>` : ''}${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the gas on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
+      ${(() => { const t = tokenShift(m.id, !(shown || cancelled(m))); return `<div class="pf-wrap tk is-${(m.type || 'Grunt').toLowerCase()}${t.cls}"${t.style}>`; })()}${portraitHtml({ name: m.name, color: MONSTER_COLORS[m.type] || MONSTER_COLORS.Grunt, kind: 'is-monster', portrait: m.portrait || MONSTER_ART[m.name.toLowerCase()] || null })}${die}<span class="tk-label">${m.label}</span>${passiveOf(m) === 'thornGrow' ? `<i class="tk-passive" title="Passive: +1 Thorns every turn (now ${m.thorns || 0})">P</i>` : passiveOf(m) === 'tideVeil' ? `<i class="tk-passive is-tide" title="Passive: untargetable on turns 1, 4, 7...">P</i>` : ''}${m.regen > 0 && m.hp > 0 ? `<i class="tk-regen" title="Regen: heals ${m.regen} at the start of their turn, then drops by 1">✚${m.regen}</i>` : ''}${m.tox && m.hp > 0 ? `<i class="tk-tox" title="Poisoned: loses ${m.tox} every turn, plus the poison cloud on its square">☠${m.tox}</i>` : ''}${(m.rank || 1) > 1 ? `<span class="tk-rank" title="Rank ${m.rank}: you've met this kind before">${'▲'.repeat(m.rank - 1)}</span>` : ''}</div>
       ${(() => { const msh = dead ? 0 : m.shield || 0, bSh = Math.min(msh, m.burn || 0), pSh = Math.min(msh - bSh, zoneAt(m) + (m.tox || 0)); return hearts(m.hp, m.maxHp, { board: true, shield: msh, shieldThreat: bSh, shieldTox: pSh, burn: dead ? 0 : Math.min(m.hp, (m.burn || 0) - bSh), poison: dead ? 0 : Math.min(Math.max(0, m.hp - (m.burn || 0) + bSh), zoneAt(m) + (m.tox || 0) - pSh), threat: m.confused && m.intent && !dead ? Math.min(Math.max(0, m.hp - (m.burn || 0) - zoneAt(m) - (m.tox || 0)), m.intent.roll.value || 0) : 0 }); })()}
       ${m.burn > 0 && !dead ? `<div class="m-burn" title="Burning: takes ${m.burn} damage every turn"><img src="${art('art/icons/burn.png')}" alt="Burn">${m.burn}</div>` : ''}
-      ${foeHiding(m) && !dead && state.phase !== 'formation' ? '<div class="tk-tag is-hide">Hidden</div>' : m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees gas</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
+      ${foeHiding(m) && !dead && state.phase !== 'formation' ? '<div class="tk-tag is-hide">Dodge</div>' : m.stunned && !dead ? '<div class="tk-tag is-confused">Stunned</div>' : m.confused && m.intent && !dead ? '<div class="tk-tag is-confused">Confused</div>' : willFlee(m) && state.phase !== 'formation' ? '<div class="tk-tag is-flee">Flees cloud</div>' : cancelled(m) ? '<div class="tk-tag">Cancelled</div>' : ''}
       ${dead ? '' : slabChips(m, true)}
       ${hit ? `<div class="float">-${hit}</div>` : ''}
     </button>`;
@@ -3775,7 +3789,7 @@ function heroHtml(h) {
       <button class="h-body" data-action="${action}" data-id="${action === 'moveHere' ? `${h.row}:${h.pos}` : h.id}" ${enabled ? '' : 'disabled'}
               aria-label="${h.name}${showRoll ? `, ${r.action} ${r.value}` : ''}">
         <div class="h-name">${h.nick || h.name}</div>
-        ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}${h.undead ? undeadMark(h) : ''}${laeBuffed(h) ? '<i class="tk-lae" title="Next to Laedina: +2 to her skills">+2</i>' : ''}${h.tox ? `<i class="tk-tox" title="Poisoned: loses ${h.tox} every turn, plus the gas on their square">☠${h.tox}</i>` : ''}</div>`; })()}
+        ${(() => { const t = tokenShift(h.id, !showRoll); return `<div class="pf-wrap${t.cls}"${t.style}>${portraitHtml(h)}${dieBadge(h)}${h.undead ? undeadMark(h) : ''}${laeBuffed(h) ? '<i class="tk-lae" title="Next to Laedina: +2 to her skills">+2</i>' : ''}${h.tox ? `<i class="tk-tox" title="Poisoned: loses ${h.tox} every turn, plus the poison cloud on their square">☠${h.tox}</i>` : ''}</div>`; })()}
         ${(() => { const inc = incoming(h), px = toxNext(h); const sTox = Math.min(Math.max(0, (h.shield || 0) - inc.shield), px); return hearts(h.hp, h.maxHp, { board: true, threat: inc.hp, poison: Math.min(Math.max(0, h.hp - inc.hp), px - sTox), shield: h.shield, shieldThreat: inc.shield, shieldTox: sTox, warded: (h.wards || []).length > 0, over: Math.max(0, inc.raw + px - sTox - h.hp) }); })()}
         ${slabChips(h, false)}
         ${h.charmed ? '<div class="h-charm" title="Seduced: this turn the die works for the enemy. Back next turn.">♥ Seduced</div>' : ''}
@@ -3838,6 +3852,14 @@ function sideName(sd) {
   const el = elementOf(sd);
   return `${(sd.tags || []).includes('ranged') ? 'Ranged ' : ''}${el ? el + ' ' : ''}${sd.action === 'Damage' && el === 'Fire' ? 'Punch' : sd.action} ${sd.value}`;
 }
+// The one sentence that says who a side can reach (user, Dec 15): it follows the side's single attack type.
+function typeLine(sd) {
+  const t = heroSideType(sd);
+  if (t === 'A') return 'Area: every enemy on the block, usable from any row.';
+  if (t === 'T') return 'Targeted: any enemy, any row, no cover needed.';
+  if (t === 'R') return 'Ranged: any enemy, but you need an ally standing in front of you.';
+  return 'Melee: only the first enemy in a column, and only with nobody of yours in front of you.';
+}
 function sideHelp(sd) {
   if (sd.foe) return foeSideHelp(sd);
   if (sd.action === 'Blank') return 'Does nothing.';
@@ -3845,40 +3867,39 @@ function sideHelp(sd) {
   const tg = sd.tags || [];
   if (tg.includes('pull')) return `Hit any monster, even in the back row, for ${sd.value}. Then drag it into the front row: whoever stood there is shoved back.`;
   if (sd.recoil) return `Charge down a column: ${sd.value} damage to every enemy in it, and ${sd.recoil} to itself.`;
-  if (sd.face === 'chomp') return `Crocodile bite for ${sd.value}. Melee and Heavy: it must take the enemy with the most HP among those first in their column.`;
-  if (sd.heavy) return `A heavy hammer blow for ${sd.value}. Melee and Heavy: it must take the enemy with the most HP among those first in their column.`;
+  if (sd.face === 'chomp') return `Crocodile bite for ${sd.value}. ${typeLine(sd)} Heavy: it must take the enemy with the most HP it can reach.`;
+  if (sd.heavy && sd.action === 'Damage') return `A heavy blow for ${sd.value}. ${typeLine(sd)} Heavy: it must take the enemy with the most HP it can reach.`;
   if (sd.face === 'tentacle') return `Pick a column: a tentacle slams down the whole lane, ${sd.value} damage to every monster in it.`;
   if (sd.action === 'Damage' && tg.includes('column')) return `Pick a column: a spear thrust through the whole lane, ${sd.value} damage to every monster in it.`;
 
   if (sd.action === 'Poison') return `A 1x1 area: throw a poison vial at any monster's square. It leaves a ${sd.value} poison cloud there for the fight (vials stack). Every turn a monster ends in the cloud adds ${sd.value} to its poison. Monsters may step out of the cloud instead of attacking.`;
   if (sd.action === 'ThickSkin') return `Tap twice: he hardens up, shield ${sd.value} on himself, and cleanses himself and his square.`;
-  if (sd.action === 'Stun') return `Hit the first monster in any column for ${sd.value} and stun it: it loses its turn.`;
-  if (sd.action === 'Damage' && tg.includes('ranged') && elementOf(sd) === 'Fire') return `Throw a firebolt at any monster: ${sd.value} damage and +1 Burn. Needs an ally standing in front of the thrower.`;
-  if (sd.label === 'Necromancy') return 'Tap twice: something rises from the grave and joins the party: an Undead Rogue, Knight, Caster or the rare Horse, or one of the fallen. It falls if Edgar falls.';
-  if (sd.face === 'stealth') return 'Tap twice: she slips into the shadows. Attacks on her this turn are cancelled.';
-  if (sd.face && sd.face.startsWith('stab_')) return `Stab: ${sd.value} damage to any monster, back row included.`;
+  if (sd.action === 'Stun') return `${sd.value ? `Hit for ${sd.value} and stun` : 'Stun'} an enemy: it loses its next action. ${typeLine(sd)}`;
+  if (sd.action === 'Damage' && heroSideType(sd) === 'R' && elementOf(sd) === 'Fire') return `Throw a firebolt for ${sd.value} and +1 Burn. ${typeLine(sd)}`;
+  if (sd.label === 'Necromancy') return 'Tap twice: something rises from the grave and joins the party: an Undead Rogue, Knight, Caster or the rare Horse, or one of the fallen. It falls when the one who raised it falls.';
+  if (sd.face && sd.face.startsWith('stab_')) return `Stab for ${sd.value}. ${typeLine(sd)}`;
   if (sd.action === 'Silence') return 'Trash: tap any monster. It is silenced and loses its action this turn.';
-  if (sd.action === 'Move') return `Tap any unit, yours or theirs, then a square up to ${sd.value} away. Use it to pull an ally out of a row that is about to get hit, or shove an enemy onto a poison square (it takes the gas at once, and again at turn end).`;
+  if (sd.action === 'Move') return `Tap any unit, yours or theirs, then a square up to ${sd.value} away. Use it to pull an ally out of a row that is about to get hit, or shove an enemy into a poison cloud (it is poisoned if it ends the turn there).`;
   if (sd.action === 'Encore') return 'Tap an ally who already used their die this turn: they use it again.';
   if (sd.action === 'Remedy') return `Tap twice: the whole party gets Regen ${sd.value} (heals ${sd.value} next turn, then ${sd.value - 1}...).`;
   if (sd.action === 'Operate') return 'Surgery, for good. Tap an ally whose die is rolled: that face is cut out of their die (it becomes a Blank). Then tap another ally with a rolled die: their rolled face is replaced by the cut one, for the rest of the run, and they can use it right now.';
-  if (sd.action === 'Dodge') return 'Tap twice: he dodges. Attacks on him this turn are cancelled.';
+  if (sd.action === 'Dodge') return 'Self. Tap twice: Dodge. Untargetable this turn: single attacks can\'t pick this unit, and areas skip it.';
   if (sd.action === 'Boost') return `Tap an ally with an unused attack, shield or heal die: +${sd.value} to it.`;
-  if (sd.action === 'Rewrite') return 'Tap an ally with an unused die, then pick any side of their die. Their die becomes that side. He also can\'t be targeted this turn.';
+  if (sd.action === 'Rewrite') return 'Tap an ally with an unused die, then pick any side of their die. Their die becomes that side. Kichiro is also Untargetable this turn.';
   if (sd.action === 'Untargetable') return SIDE_HELP.Untargetable;
   if (sd.action === 'Recruit') return SIDE_HELP.Recruit;
-  if (sd.action === 'Damage') return `Hit a monster for ${sd.value}.${(sd.tags || []).includes('ranged') ? ' Any monster, back row included, but an ally has to stand in front of the attacker.' : ' Only the first monster in a column.'}`;
+  if (sd.action === 'Damage') return `Hit for ${sd.value}. ${typeLine(sd)}`;
   if (sd.action === 'Rage') return SIDE_HELP.Rage;
   if (sd.action === 'DivineHeal') return `Heal someone for ${sd.value} and give them Regen ${sd.regen || 3}: they heal ${sd.regen || 3}, then ${(sd.regen || 3) - 1}, then ... at the start of the next turns.`;
-  if (sd.action === 'Colossus') return `A hammer blow for ${sd.value}. Melee and Heavy: it must take the enemy with the most HP among those first in their column.`;
+  if (sd.action === 'Colossus') return `A hammer blow for ${sd.value}. ${typeLine(sd)} Heavy: it must take the enemy with the most HP it can reach.`;
   if (sd.action === 'Retribution') return 'Tap twice: for 2 turns, any attacker takes DOUBLE the damage it deals him. Does NOT work on area (AoE) attacks.';
-  if (sd.action === 'Taunt') return 'Tap a monster in any row: it must attack him this turn.';
+  if (sd.action === 'Taunt') return 'Tap an enemy in any row: it must attack this unit this turn.';
   if (sd.action === 'Confuse') return 'Tap a monster in any row: its next attack hits itself instead.';
   if (sd.action === 'Empower' && sd.assist) return `Assist: tap ANOTHER ally with an unused attack die: +${sd.value} damage to it.`;
   if (sd.action === 'Aegis') return `Give someone Aegis ${sd.value}: the next ${sd.value > 1 ? sd.value + ' attacks' : 'attack'} on them this turn ${sd.value > 1 ? 'are' : 'is'} blocked completely, however big. Effects like Burn, poison or stun still land.`;
   if (sd.action === 'Empower') return `Tap an ally with an unused attack die: +${sd.value} damage to it.`;
   if (sd.action === 'Damage' && elementOf(sd) && (sd.tags || []).includes('ranged')) return `A ${elementOf(sd)} magic attack: hit a monster for ${sd.value}. Ranged: works from any row and reaches the back row.`;
-  if (sd.action === 'Damage' && elementOf(sd) === 'Fire') return `Hit a monster for ${sd.value}, and it Burns: +1 Burn per hit. Burn deals its number as damage every turn and stacks. Front row only, and only from the frontline.`;
+  if (sd.action === 'Damage' && elementOf(sd) === 'Fire') return `Hit for ${sd.value} and +1 Burn. ${typeLine(sd)}`;
   if (sd.action === 'Shield' && (elementOf(sd) === 'Fire' || elementOf(sd) === 'Water')) return `${elementOf(sd)} Shield: give someone (or yourself) ${sd.value} shield. This turn they are immune to ${elementOf(sd)} attacks, and whoever attacks them gets ${elementOf(sd) === 'Fire' ? '1 Burn' : 'Soaked (-1 on its next attack)'}. A double attack triggers it twice.`;
   if (sd.action === 'Shield' && elementOf(sd)) return `Give someone ${sd.value} shield until your next turn. It also blocks all ${elementOf(sd)} damage.`;
   if (sd.action === 'Shield') return `Give someone ${sd.value} shield until your next turn.`;
@@ -4652,11 +4673,11 @@ function foeSideHelp(sd) {
     Bow: `Shoots any hero for ${v}, back row first. Needs an ally in front of the archer.`,
     Fire: `Fire magic: ${v} damage to any hero. Needs an ally in front of the caster.`,
     Wave: `Floods a whole row of your party: ${v} damage to every hero in it. The row is locked when the intent shows, so Move someone out to dodge it.`,
-    Backstab: `Targeted (the knife): stabs the weakest hero, anywhere, for ${v}.`,
+    Backstab: `Targeted (the knife): stabs any hero, any row, for ${v}. It goes for the weakest.`,
     Stun: `Hits the first hero in a column for ${v}. They don't roll next turn.`,
     Heal: `Heals a hurt ally for ${v}.`,
     Shield: `Shields an ally: blocks ${v} damage this turn.`,
-    Rally: `Rallies the others: +${v} to all their attacks this turn.`,
+    Rally: `Rally: +${v} to every other enemy's attack this turn (the enemies' Empower).`,
     Steal: `Melee: hits for ${v} and steals the side the hero rolled. The hero gets a Blank there and the Thief gets that side, for the rest of the fight.`,
     Curse: `Ranged Curse: ${v} damage, and the hero gets Weaken equal to the damage (+1 taken per stack this turn).`,
     Hex: `Melee Curse: ${v} damage and that much Weaken.`,
@@ -4668,17 +4689,17 @@ function foeSideHelp(sd) {
     Regrow: `Self: Regen ${v}.`,
     Seduce: 'Charms one of your heroes: they fight on her side next turn, then come back. You can hit your own charmed hero.',
     Summon: `Calls one more District Worker: ${Math.round(AELITA.specialChance * 100)}% a special one (Owa, Kaho or Mano), else a normal worker.`,
-    Katana: `Slices any hero for ${v}, backline included. Needs an ally in front of the wielder.`,
+    Katana: `Targeted: slices any hero, any row, for ${v}. No cover needed.`,
     Bash: `A fist on a 1x2 strip of your board: ${v} to every hero in it. It has to start on a square nobody stands in front of.`,
     Crush: `A cracking fist on a 2x2 block of your board: ${v} to every hero in it. It has to start on a square nobody stands in front of.`,
     Smash: `The Stentor fist on a 2x2 block of your board: ${v} to every hero in it. It has to start on a square nobody stands in front of.`,
     Quake: `Ultimate: ${v} damage to every hero on your board.`,
-    Poison: `${sd.heavy ? 'Ultimate. Heavy: aims at the hero with the most HP. ' : ''}${sd.zaza ? `Targeted: poisons the hero it hits for ${v} a turn, wherever they go.` : `A 1x1 vial: leaves a ${v} poison cloud on that square. Every turn a hero ends in the cloud adds ${v} to their poison. Move out to stop it.`}`,
-    Gas: `Gasses your whole 3x3 board: every hero is poisoned for ${v} more a turn, and every square deals +${v} a turn, for the rest of the fight.`,
-    Suit: `Ultimate. The blue button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (${Object.entries(MONSTER_DICE[STENTOR_SUIT.name].reduce((o, f) => (o[f] = (o[f] || 0) + 1, o), {})).map(([f, n]) => n > 1 ? `${f} ×${n}` : f).join(', ')}), then the suit comes off.`,
+    Poison: `${sd.heavy ? 'Ultimate. Heavy: aims at the hero with the most HP. ' : ''}${sd.zaza ? `Ranged: Poison ${v} straight onto the hero it hits, no cloud. Needs an ally in front.` : `A 1x1 vial: leaves a ${v} poison cloud on that square. Every turn a hero ends in the cloud adds ${v} to their poison. Move out to stop it.`}`,
+    Gas: `Poison ${v} over your whole 3x3: a ${v} poison cloud on every square. Whoever ends the turn in a cloud gains its Poison.`,
+    Suit: `Ultimate. The blue button: for the next ${STENTOR_SUIT.turns} turns they roll the Stentor L2 die (${Object.entries(MONSTER_DICE[STENTOR_SUIT.name].reduce((o, f) => (o[f] = (o[f] || 0) + 1, o), {})).map(([f, n]) => [f.replace(/^Gas (\d+)/, 'Poison cloud $1 (3x3)'), n]).map(([f, n]) => n > 1 ? `${f} ×${n}` : f).join(', ')}), then the suit comes off.`,
     Bolt: `A Heavy crossbow bolt for ${v}: the hero with the most HP, any row. Needs an ally in front of the shooter.`,
     Cleave: `Ultimate. A sweeping blade over a 2x2 block of your board: ${v} to every hero in it. It has to start on a square nobody stands in front of.`,
-    Hide: 'Hides: your heroes can\'t pick this enemy while it shows this side.',
+    Hide: 'Self. Dodge: Untargetable this turn. Your heroes can\'t pick it with a single attack, and areas skip it.',
     Silence: `Ultimate. Silences a hero: their die is dead for ${v} turns.`,
     Regenerate: `Ultimate. Her whole team gets Regen ${v}: each heals ${v}, then ${Math.max(0, v - 1)}, then ... at the start of their turns. Stacks.`,
     // v144 (user): the final boss and the arena recruits
@@ -5857,8 +5878,8 @@ function slabStatus(u, foe) {
   if (u.stunned) st.push(['stun', '✦✦', 'Stunned: loses its turn']);
   if (u.silenced || (!foe && u.silence > 0)) st.push(['stun', 'Mute', 'Silenced']);
   if (foe && u.confused && u.intent) st.push(['confuse', '?!', 'Confused: its attack hits itself']);
-  if (foe && foeHiding(u) && state.phase !== 'formation') st.push(['hide', 'Hidden', 'Hidden: cannot be picked this turn']);
-  if (foe && willFlee(u) && state.phase !== 'formation') st.push(['poison', 'Flee', 'Steps out of the gas instead of attacking']);
+  if (foe && foeHiding(u) && state.phase !== 'formation') st.push(['hide', 'Dodge', 'Dodge: Untargetable this turn. Single attacks can\'t pick it and areas skip it.']);
+  if (foe && willFlee(u) && state.phase !== 'formation') st.push(['poison', 'Flee', 'Steps out of the poison cloud instead of attacking']);
   if (foe && cancelled(u)) st.push(['hide', 'X', 'Its attack is cancelled']);
   if (!foe && u.double === 'armed') st.push(['x2', `x${u.dblN || 2} next`, `Rage: next turn his die is used ${u.dblN > 2 ? u.dblN + ' times' : 'twice'}`]);
   if (!foe && u.double === 'ready') st.push(['x2', `x${u.dblN || 2}`, `x${u.dblN || 2}: this die is used ${u.dblN > 2 ? u.dblN + ' times' : 'twice'} in a row`]);

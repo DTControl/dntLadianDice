@@ -41,7 +41,7 @@ fieldBarHtml = function () { // eslint-disable-line no-global-assign
 // ---------- 2. mini cards: the die unfolded, HP, items / passives ----------
 const NET147 = NET6; // v148 (user): the standard net, same as the hero card: Ult | Left | Middle | Right, Top/Bottom over Middle
 const FOE_PASSIVE_TEXT = {
-  orcHeal: ['Orc blood', 'Regen 1 every turn, forever.'],
+  orcHeal: ['Orc blood', 'Heals 1 at the start of every turn, all fight (a Regen 1 that never runs out).'],
   noCurse: ['Vampire', 'Immune to Curse.'],
   thornGrow: ['Growing thorns', '+1 Thorns every turn. Melee attackers take that much back.'],
   tideVeil: ['Tide veil', 'Untargetable on turns 1, 4, 7...'],
