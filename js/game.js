@@ -2421,7 +2421,7 @@ function hitMonster(mid, viaLane) {
       const pm = procMult(h, roll0); // v141 Gideon's Hex Echo
       if (el === 'Fire' && t.hp > 0) t.burn = (t.burn || 0) + pm * (1 + (gearHas(h, 'alchemist') ? 1 : 0));
       if (el === 'Water' && t.hp > 0) { addDampen(t, pm); state.fightDamp = (state.fightDamp || 0) + pm; }
-      if (sideTags(h.roll).includes('curse') && raw - blocked > 0 && t.hp > 0) addWeaken(t, (raw - blocked) * pm);
+      if (sideTags(h.roll).includes('curse') && raw - blocked > 0 && t.hp > 0) addWeaken(t, (raw - blocked) * pm * (typeof heroWeakenMult === 'function' ? heroWeakenMult(h) : 1), h); // v173: Twin Hex
       if (sideTags(h.roll).includes('lifesteal') || (gearHas(h, 'meleeLifesteal') && !isRanged(h.roll))) lifeSteal(h, raw - blocked);
       heroHitEffects(h, t, roll0, raw - blocked);
       if ((wk0 || mk0) && raw - blocked > 0 && typeof comboPop === 'function') comboPop(t, wk0, mk0, k); // v165 (user): the setup paid off
