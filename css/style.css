@@ -5258,3 +5258,27 @@ body.look-field .board .slot .isocks { right: 5px; bottom: 5px; }
 /* the pop-up shows the same token, bigger */
 .item-pop .isock.is-big { --is: 34px; margin-top: 2px; background: radial-gradient(circle at 62% 66%, #3b3630, #1c1915 70%); pointer-events: none; }
 .item-pop .gl-t { color: color-mix(in srgb, var(--gc) 70%, #fff); }
+
+/* ---- v173 (user): Doom = a pentagram curse seal; Cursed Thunder = purple chain lightning ---- */
+#fx162 .fx-seal173 { z-index: 6; }
+.fx-seal173 svg { overflow: visible; display: block; }
+.fx-seal173 .sl-glow { fill: none; stroke: #c98aff; stroke-linecap: square; stroke-linejoin: miter; filter: drop-shadow(0 0 3px #a040ff) drop-shadow(0 0 8px #6a10c0); }
+.fx-seal173 .sl-ring { stroke-width: 2.6; stroke-dasharray: 100; stroke-dashoffset: 100; animation: seal-draw .5s cubic-bezier(.4,.1,.3,1) forwards; }
+.fx-seal173 .sl-ring2 { stroke-width: 1.2; stroke: #8a4ad0; stroke-dasharray: 100; stroke-dashoffset: -100; animation: seal-draw .45s .12s cubic-bezier(.4,.1,.3,1) forwards; }
+.fx-seal173 .sl-star { stroke-width: 2.4; stroke: #e6c4ff; stroke-dasharray: 100; stroke-dashoffset: 100; animation: seal-draw .6s .2s cubic-bezier(.5,0,.3,1) forwards; }
+.fx-seal173 .sl-runes rect { fill: #f2dcff; opacity: 0; animation: seal-rune .9s .45s ease-in-out infinite alternate; }
+.fx-seal173 .sl-runes rect:nth-child(odd) { animation-delay: .6s; }
+.fx-seal173.is-fall .sl-glow { stroke: #ff9af0; filter: drop-shadow(0 0 4px #ff40d0) drop-shadow(0 0 14px #7a10ff); }
+.fx-seal173.is-fall .sl-ring, .fx-seal173.is-fall .sl-star, .fx-seal173.is-fall .sl-ring2 { animation-duration: .3s; }
+@keyframes seal-draw { to { stroke-dashoffset: 0; } }
+@keyframes seal-rune { from { opacity: .2; } to { opacity: 1; } }
+#fx162 .fx-vig173 { z-index: 5; border-radius: 4px; background: radial-gradient(ellipse at 50% 45%, transparent 30%, rgba(40,0,70,.55) 75%, rgba(10,0,20,.8)); mix-blend-mode: multiply; }
+#fx162 .fx-beam173 { z-index: 5; width: 34px; transform-origin: 50% 100%; background: linear-gradient(90deg, transparent, rgba(160,64,255,.55) 25%, #f4e0ff 50%, rgba(160,64,255,.55) 75%, transparent);
+  box-shadow: 0 0 24px #8a20ff; }
+#fx162 .fx-ct173 { z-index: 6; }
+.fx-ct173 svg { overflow: visible; display: block; }
+.fx-ct173 path { fill: none; stroke-linejoin: miter; stroke-linecap: square; }
+.fx-ct173 .ct-glow { stroke: #8a2aff; stroke-width: 9; opacity: .55; filter: blur(2px); }
+.fx-ct173 .ct-core { stroke: #f2deff; stroke-width: 3; }
+.fx-ct173 .ct-fork { stroke: #b46aff; stroke-width: 2; opacity: .8; }
+#fx162 .fx-ctflash { z-index: 6; width: 70px; height: 70px; border-radius: 50%; background: radial-gradient(circle, #f4e4ff 0, #b46aff 35%, rgba(120,30,220,0) 70%); }
