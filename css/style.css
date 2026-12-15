@@ -5302,3 +5302,8 @@ body.look-field .board .slot .pf-wrap > .isocks { right: 2px; bottom: auto; }
 body.look-field .board .party .h-body.has-isocks .hearts { margin-top: calc(var(--is) + 9px) !important; }
 /* v172c: keep the HP row clear of the corner gem (centred in the space right of it) */
 body.look-field .board .party .h-body.has-isocks .hearts { margin-left: 17px !important; margin-right: 2px !important; }
+/* v174: level peek on a hero's card */
+.lvl-tab.is-now { position: relative; }
+.lvl-tab.is-now::after { content: ''; position: absolute; left: 50%; bottom: .4cqw; width: 1.4cqw; height: 1.4cqw; margin-left: -.7cqw; background: #7dff8a; box-shadow: 0 0 1cqw #7dff8a; }
+.hc-peek { margin-top: 1.5cqw; padding: 1.6cqw 2.4cqw; background: rgba(20, 30, 60, .85); border: .4cqw solid #ffd77a; color: #f3e6c8; font-size: 3.4cqw; display: flex; gap: 2cqw; align-items: center; flex-wrap: wrap; }
+.hc-peek button { margin-left: auto; font: 700 3.2cqw/1 var(--font-display); padding: 1.2cqw 2cqw; background: linear-gradient(180deg, #ffd77a, #d79a32); color: #2a1606; border: 0; cursor: pointer; }

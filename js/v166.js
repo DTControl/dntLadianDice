@@ -115,7 +115,7 @@ function stormFx(u) {
 
 // ======================= 2. Kichiro's passive: Foresight =======================
 if (typeof LEVEL_PASSIVES !== 'undefined') LEVEL_PASSIVES.kichiro = [
-  [1, 'foresight', 'Foresight', 'Whenever Kichiro or an ally uses a Boost, he throws a card at a random enemy: 1 damage. One card per Boost used (x2 = two). Empower does not count.'],
+  [1, 'foresight', 'Foresight', 'Whenever Kichiro or an ally Boosts, he throws one card per Boost point at random enemies: 1 damage each (Boost 3 = 3 cards; on 3 allies = 9). Cards ignore Weaken. Empower does not count.'],
   [3, 'foresight3', 'Foresight III', 'His cards deal Direct damage (straight through shields).'],
 ];
 const CARDS166 = { q: 0, mute: 0 };
@@ -142,17 +142,22 @@ foresight = function (n) { // eslint-disable-line no-global-assign
 };
 // The cards fly one by one from Kichiro's stone, each lands its 1 damage, then the action finishes.
 async function playCards166() {
+  // v174: a card per Boost point can mean 20+ cards. They leave Kichiro's stone ~90ms apart and land on their own
+  // (a machine gun, not a queue), each picking a living enemy as it leaves.
+  const flights = [];
   while (CARDS166.q > 0 && livingMonsters().length) {
     CARDS166.q--;
     const k = seer166(); if (!k) break;
-    const t = pick(livingMonsters());
+    const t = pick(livingMonsters().filter(m => m.hp > 0)); if (!t) break;
     passivePing(k.id, 'foresight');
     const from = portraitOf(k.id), to = portraitOf(t.id);
-    if (from && to) { try { await fly(from, to, cardImg166(), { size: 38, spin: 720 }); } catch (e) { /* nothing to fly */ } }
-    cardHit166(k, t); if (Sfx.hit) Sfx.hit();
-    render(); await pause(140);
+    const land = () => { cardHit166(k, t); if (Sfx.hit) Sfx.hit(); render(); };
+    flights.push(from && to ? fly(from, to, cardImg166(), { size: 38, spin: 720 }).then(land, land) : Promise.resolve(land()));
+    await pause(flights.length > 6 ? 60 : 110);
   }
+  await Promise.all(flights);
   CARDS166.q = 0;
+  await pause(140);
 }
 const _afterUse166 = afterUse;
 afterUse = function () { // eslint-disable-line no-global-assign
@@ -195,7 +200,7 @@ function aoeSupport166(h, list) {
   const once = () => {
     CARDS166.mute++;
     try { for (const t of list) if (!t.dead) applyOnce(h, t, v); } finally { CARDS166.mute--; }
-    if (roll.action === 'Boost') foresight(1); // a Boost is one use; Empower never counts (user, v168)
+    if (roll.action === 'Boost') foresight(v * list.filter(t => !t.dead).length); // v174 (user): a card per Boost point, per ally; Empower never counts (v168)
   };
   const done = () => { h.used = true; afterUse(); };
   if (INSTANT || !ACTION_FX[roll.action]) { for (let k = 0; k < times; k++) once(); return done(); }
@@ -211,15 +216,15 @@ function aoeSupport166(h, list) {
 
 // ======================= 4. The items =======================
 const V166_ITEMS = [
-  ['Echo Deck', 'Rare', 'scroll', 'When your die lands on a Boost, it gets x2: you use it twice, on the same ally or on two different ones. For Kichiro that is two Boosts, so two cards.', [{ type: 'boostTwice' }],
+  ['Echo Deck', 'Rare', 'scroll', 'When your die lands on a Boost, it gets x2: you use it twice, on the same ally or on two different ones. For Kichiro that is two Boosts, so twice the cards.', [{ type: 'boostTwice' }],
     'x2 on a Boost = the Boost again (+2-3) on its 1-3 Boost faces, about 3, plus a Foresight card: Rare.'],
   ['Rally Banner', 'Rare', 'star', 'Your Empower (not Boost) hits a whole row: every ally in the row you tap with an attack die gets it (3x1). Empower is not a Boost, so it throws no Kichiro cards.', [{ type: 'empowerRow' }],
     'Empower N on up to 3 allies instead of 1 = +2N, on 1-2 faces: about 4 with Empower 1-2. Rare (user: the AoE items are Rare).'],
-  ['Grand Boost', 'Rare', 'crown', 'Your Boosts hit every ally (3x3). For Kichiro it still counts as one use.', [{ type: 'boostAll' }],
+  ['Grand Boost', 'Rare', 'crown', 'Your Boosts hit every ally (3x3). Kichiro throws a card per Boost point on every ally.', [{ type: 'boostAll' }],
     'Boost on ~4 allies instead of 1 = +3x the Boost, on 1-3 faces: 6+, capped to one Foresight card so it isn\'t a boss one-shot. Rare (user).'],
-  ['Booster', 'Uncommon', 'feather', 'Your Empowers become Boosts: they also work on shields and heals, and each one throws a Kichiro card.', [{ type: 'booster' }],
+  ['Booster', 'Uncommon', 'feather', 'Your Empowers become Boosts: they also work on shields and heals, and each Boost point throws a Kichiro card.', [{ type: 'booster' }],
     'Same number, wider targets (+1 pip) on 1-2 faces, and it unlocks the Boost items: 2. Uncommon.'],
-  ['Grudge Spring', 'Uncommon', 'ring', 'Boost yourself: if you took damage in the enemy turn, your next attack, shield or heal die is Boosted +2. It is a real Boost, so Kichiro throws a card.', [{ type: 'grudgeBoost' }],
+  ['Grudge Spring', 'Uncommon', 'ring', 'Boost yourself: if you took damage in the enemy turn, your next attack, shield or heal die is Boosted +2. It is a real Boost, so Kichiro throws 2 cards.', [{ type: 'grudgeBoost' }],
     '+2 on most turns you get hit (half the turns or so) = about 1-2, plus a card: Uncommon.'],
 ];
 for (const [name, rarity, icon, desc, mods, why] of V166_ITEMS) {
@@ -259,7 +264,7 @@ rollHero = function (u) { // eslint-disable-line no-global-assign
   const r = _rollHero166.apply(this, arguments);
   if (u && r && u.grudge && BOOSTABLE166.includes(r.action)) {
     r.value += 2; r.grudge = 2; r.text = `${r.text || r.value - 2}+2`;
-    if (!u.grudgeCard) { u.grudgeCard = true; log(`Grudge Spring: ${u.name} was hurt, so ${u.name} Boosts their own die +2.`); foresight(1); setTimeout(kickCards166, 50); }
+    if (!u.grudgeCard) { u.grudgeCard = true; log(`Grudge Spring: ${u.name} was hurt, so ${u.name} Boosts their own die +2.`); foresight(2); setTimeout(kickCards166, 50); }
   }
   return r;
 };
@@ -277,8 +282,8 @@ sideHelp = function (sd) { // eslint-disable-line no-global-assign
   const t = _sideHelp166.apply(this, arguments) || '';
   if (!sd) return t;
   const v = sd.value;
-  if (sd.boostArea === 'col') return `Boost +${v} on a 1x3 COLUMN: tap any ally, every ally in that column with an unused attack, shield or heal die gets +${v}. One use for Foresight.`;
-  if (sd.boostArea === 'all') return `Boost +${v} on EVERY ally with an unused attack, shield or heal die (Grand Boost). One use for Foresight.`;
+  if (sd.boostArea === 'col') return `Boost +${v} on a 1x3 COLUMN: tap any ally, every ally in that column with an unused attack, shield or heal die gets +${v}. Kichiro throws ${v} cards per ally.`;
+  if (sd.boostArea === 'all') return `Boost +${v} on EVERY ally with an unused attack, shield or heal die (Grand Boost). Kichiro throws ${v} cards per ally.`;
   if (sd.boostArea === 'row') return `Empower +${v} on a ROW of 3: tap an ally, every ally in that row with an unused attack die gets +${v} (Rally Banner).`;
   const THUNDER_DAMPEN = 'Thunder + Dampen, in either order = Stunned, then Shocked.';
   if (sd.action === 'Damage' && elementOf(sd) === 'Electric') return `${sd.area ? `${v} to every enemy in a 2x2` : `Hit for ${v}`} + Thunder (it jumps once to the 4 units next to the target). ${typeLine(sd)} ${THUNDER_DAMPEN}`;
