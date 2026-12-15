@@ -139,7 +139,7 @@ async function playCards166() {
     CARDS166.q--;
     const k = seer166(); if (!k) break;
     const t = pick(livingMonsters());
-    passivePing(k.id, 'Foresight');
+    passivePing(k.id, 'foresight');
     const from = portraitOf(k.id), to = portraitOf(t.id);
     if (from && to) { try { await fly(from, to, cardImg166(), { size: 38, spin: 720 }); } catch (e) { /* nothing to fly */ } }
     cardHit166(k, t); if (Sfx.hit) Sfx.hit();
@@ -204,15 +204,15 @@ function aoeSupport166(h, list) {
 
 // ======================= 4. The items =======================
 const V166_ITEMS = [
-  ['Echo Deck', 'Rare', 'scroll', 'Every Boost you roll fires twice (x2). For Kichiro, that\'s two uses: two cards.', [{ type: 'boostTwice' }],
+  ['Echo Deck', 'Rare', 'scroll', 'When your die lands on a Boost, it gets x2: you use it twice, on the same ally or on two different ones. For Kichiro that is two Boosts, so two cards.', [{ type: 'boostTwice' }],
     'x2 on a Boost = the Boost again (+2-3) on its 1-3 Boost faces, about 3, plus a Foresight card: Rare.'],
-  ['Rally Banner', 'Rare', 'star', 'Your Empowers hit a whole row of 3 allies (3x1). For Kichiro, each ally empowered counts as one use.', [{ type: 'empowerRow' }],
+  ['Rally Banner', 'Rare', 'star', 'Your Empower (not Boost) hits a whole row: every ally in the row you tap with an attack die gets it (3x1). For Kichiro, each ally empowered counts as one Empower: one card each.', [{ type: 'empowerRow' }],
     'Empower N on up to 3 allies instead of 1 = +2N, on 1-2 faces: about 4 with Empower 1-2. Rare (user: the AoE items are Rare).'],
   ['Grand Boost', 'Rare', 'crown', 'Your Boosts hit every ally (3x3). For Kichiro it still counts as one use.', [{ type: 'boostAll' }],
     'Boost on ~4 allies instead of 1 = +3x the Boost, on 1-3 faces: 6+, capped to one Foresight card so it isn\'t a boss one-shot. Rare (user).'],
   ['Booster', 'Uncommon', 'feather', 'Your Empowers become Boosts: they also work on shields and heals.', [{ type: 'booster' }],
     'Same number, wider targets (+1 pip) on 1-2 faces, and it unlocks the Boost items: 2. Uncommon.'],
-  ['Grudge Spring', 'Uncommon', 'ring', 'After you take damage, your next die gets Boost +2 (attack, shield or heal). It counts as a Boost for Kichiro.', [{ type: 'grudgeBoost' }],
+  ['Grudge Spring', 'Uncommon', 'ring', 'Boost yourself: if you took damage in the enemy turn, your next attack, shield or heal die is Boosted +2. It is a real Boost, so Kichiro throws a card.', [{ type: 'grudgeBoost' }],
     '+2 on most turns you get hit (half the turns or so) = about 1-2, plus a card: Uncommon.'],
 ];
 for (const [name, rarity, icon, desc, mods, why] of V166_ITEMS) {
@@ -252,7 +252,7 @@ rollHero = function (u) { // eslint-disable-line no-global-assign
   const r = _rollHero166.apply(this, arguments);
   if (u && r && u.grudge && BOOSTABLE166.includes(r.action)) {
     r.value += 2; r.grudge = 2; r.text = `${r.text || r.value - 2}+2`;
-    if (!u.grudgeCard) { u.grudgeCard = true; log(`Grudge Spring: ${u.name} got hurt, so the die gets Boost +2.`); foresight(1); setTimeout(kickCards166, 50); }
+    if (!u.grudgeCard) { u.grudgeCard = true; log(`Grudge Spring: ${u.name} was hurt, so ${u.name} Boosts their own die +2.`); foresight(1); setTimeout(kickCards166, 50); }
   }
   return r;
 };
@@ -278,35 +278,7 @@ sideHelp = function (sd) { // eslint-disable-line no-global-assign
   return t;
 };
 
-// ======================= 6. Passives on the stone =======================
-function passivesOfUnit166(h) {
-  if (!h || h.dead) return [];
-  try {
-    if (h.hero && !h.pawn && typeof passivesOf === 'function') return passivesOf(h.hero, h.level);
-    const d = HEROES[h.hero];
-    return d && d.passive ? [d.passive] : [];
-  } catch (e) { return []; }
-}
-const _heroHtml166 = heroHtml;
-heroHtml = function (h) { // eslint-disable-line no-global-assign
-  const out = _heroHtml166.apply(this, arguments);
-  if (!h || h.dead || state.screen !== 'battle') return out;
-  const ps = passivesOfUnit166(h); if (!ps.length) return out;
-  const tip = ps.map(p => `<b>${p.lv > 1 ? `L${p.lv} ` : ''}${escA(p.name)}</b>${escA(p.text || '')}`).join('');
-  const gem = `<span class="pas-gem" tabindex="0" data-pas="${h.id}" aria-label="Passive: ${escA(ps.map(p => p.name).join(', '))}"><i>✦</i><span class="tip">${tip}</span></span>`;
-  const i = out.lastIndexOf('</div>');
-  return i < 0 ? out : out.slice(0, i) + gem + out.slice(i);
-};
-// Flash the gem and pop the passive's name over the stone.
-function passivePing(id, name) {
-  if (!fx166On()) return;
-  const slab = slabOf(id); if (!slab) return;
-  const g = slab.querySelector('.pas-gem');
-  if (g) g.animate([{ transform: 'scale(1)', filter: 'none' }, { transform: 'scale(1.9)', filter: 'brightness(2.2) drop-shadow(0 0 6px #ffd34a)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 520, easing: 'ease-out' });
-  glowStone166(id, '#ffd34a');
-  const r = pageRect(slab), el = fxNode('fx-pas166', { left: (r.left + r.width / 2) + 'px', top: (r.top + 4) + 'px' }, `${escA(name)}!`);
-  fxPlay(el, [{ transform: 'translate(-50%,0) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-14px) scale(1.1)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,-18px) scale(1)', opacity: 1, offset: .75 }, { transform: 'translate(-50%,-30px) scale(1)', opacity: 0 }], { duration: 900, easing: 'ease-out' });
-}
+// ======================= 6. Passives on the stone: see v167 (passive gems v2) =======================
 function glowStone166(id, c) {
   if (!fx166On()) return;
   const slab = slabOf(id); if (!slab) return;
