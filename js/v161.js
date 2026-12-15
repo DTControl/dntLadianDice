@@ -72,7 +72,7 @@ hearts = function (hp, max, o = {}) { // eslint-disable-line no-global-assign
   const low = n > 0 && n <= Math.max(2, Math.ceil(max / 4));
   const dead = loss > 0 && after <= 0;
   const tip = `${n}/${max} HP${sh ? `, ${sh} shield` : ''}${burn ? `, ${burn} will burn away` : ''}${pois ? `, ${pois} to poison` : ''}${threat ? `, about to take ${threat}` : ''}${o.over ? `, dies with ${o.over} to spare` : ''}`;
-  const hpPart = `<span class="hn-hp"><i class="ht l-f r-f"></i><b class="hn-v">${n}</b>${loss || shUsed ? '' : `<small>/${max}</small>`}</span>`; // the max steps aside when a prediction needs the room
+  const hpPart = `<span class="hn-hp"><i class="ht l-f r-f"></i><b class="hn-v">${n}</b>${loss || shUsed || sh ? '' : `<small>/${max}</small>`}</span>`; // v172b (user): no /max with a shield either; the max steps aside when a prediction needs the room
   const drop = loss > 0 ? `<span class="hn-to ${tone}">▸${dead ? `KO${o.over > 0 ? `<small>-${o.over}</small>` : ''}` : after}</span>` : '';
   const shPart = sh ? `<span class="hn-sh${o.warded ? ' is-warded' : ''}${o.shieldTox && !o.shieldThreat ? ' is-p' : ''}"><i class="ht sh l-f r-f"></i><b>${sh}</b>${shUsed ? `<span class="hn-to">▸${shAfter}</span>` : ''}</span>` : '';
   return `<div class="hearts is-num${low ? ' is-low' : ''}${n === 0 ? ' is-zero' : ''}${loss ? ' is-threat' : ''}" title="${tip}" aria-label="${tip}">${hpPart}${drop}${shPart}</div>`;
