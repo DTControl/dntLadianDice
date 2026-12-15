@@ -22,7 +22,7 @@ const HERO_ROWS = [
   ['Gideon', 1, 7, 'd6', ['Confuse', 'Empower 1', 'Ranged 2 damage +Curse', 'Blank', 'Ranged 2 damage +Curse', 'Empower 1'], 'Caster', 'No', null, 'Full name Gideon Starlight. Ultimate: Confuse. Evil orb = ranged magic attack. Empower = +1 to an ally\'s attack die. HP 7 is a placeholder.'],
   ['Gideon', 2, 7, 'd6', ['Confuse 2x1', 'Empower 3', 'Ranged 3 damage +Curse', 'Doom 6', 'Heavy Curse 4', 'Empower 1'], 'Caster', null, null, 'L2 (user, Dec 9): Curse 3, one Empower 3, Confuse hits a 2x1 area, one side is Heavy Curse 4, the Blank is Doom 6.'],
   ['Gideon', 3, 7, 'd6', ['Mass Confusion', 'Empower 3', 'Ranged 3 damage +Curse', 'Doom 3', 'Heavy Curse 4', 'Empower 1'], 'Caster', null, null, 'L3 (user, Dec 9): Ult Mass Confusion confuses every enemy. Doom 3 (10 damage in 3 turns). His ranged statuses land three times.'],
-  ['Stinger', 1, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 3', 'Damage 3'], 'Barbarian / Knight', 'No', null, 'Ultimate: Retribution (for 2 turns, the attacker takes double the damage Stinger takes). Taunt: a monster must attack him. Sides placed to match the user\'s die layout.'],
+  ['Stinger', 1, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt', 'Damage 3', 'Damage 3'], 'Barbarian / Knight', 'No', null, 'Ultimate: Retribution (for 2 turns, the attacker takes double the damage Stinger takes; not from area attacks). Taunt: a monster must attack him. Sides placed to match the user\'s die layout.'],
   ['Stinger', 2, 12, 'd6', ['Retribution', 'Shield 3', 'Shield 3', 'Taunt 3', 'Shield Bash 3', 'Damage 3'], 'Barbarian / Knight', null, null, 'L2 (user, Dec 9): one Damage 3 becomes Shield Bash 3 (hit 3 and shield himself 3). Taunt also gives him Shield 3.'],
   ['Stinger', 3, 12, 'd6', ['Retribution Forever', 'Guard 3', 'Shield 3', 'Taunt 3', 'Shield Bash 3', 'Damage 3'], 'Barbarian / Knight', null, null, 'L3 (user, Dec 9): Retribution lasts the whole fight. Passive Thorns 1. One Shield 3 becomes Guard 3 (he takes the hits meant for the ally behind him, with Shield 3).'],
   ['Balasar', 1, 10, 'd6', ['Divine Heal 4', 'Aegis 1', 'Heavy 3', 'Blank', 'Heal 2', 'Heal 2'], 'Healer / Knight', 'No', null, 'Ultimate: Divine Heal (heal 4 + Regen 4: heals 4, 3, 2, 1 at the start of the next turns). Heavy 3 = hammer attack that can only hit the enemy with the most HP. Aegis 1: the next attack on that ally is blocked completely this turn. HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
@@ -30,7 +30,7 @@ const HERO_ROWS = [
   ['Balasar', 3, 10, 'd6', ['Last Rites 4', 'Aegis 2', 'Smite 3', 'Prayer 1', 'Heal 2', 'Heal 2'], 'Healer / Knight', null, null, "L3 (user, Dec 9): Ult Last Rites: this turn no ally can drop below 1 HP (it keeps Divine Heal 4: Claude's call). Aegis 2."],
   ['Baltus', 1, 10, 'd6', ['Assist 4', 'Damage 2', 'Dodge', 'Blank', 'Damage 2', 'Dodge'], 'Knight / Rogue', 'No', null, 'Full name Baltus Silvermoon. Ultimate: Assist (+4 to another ally\'s unused attack die). Hood = Dodge (he can\'t be attacked this turn). HP 10 is a placeholder. Sides placed to match the user\'s die layout.'],
   ['Baltus', 2, 10, 'd6', ['Assist 4', 'Backstab 4', 'Dodge', 'Mark 2', 'Shield Bash 2', 'Aegis 1'], 'Knight / Rogue', null, null, 'L2 (user, Dec 9): one Damage 2 becomes Backstab 4 (the knife: targeted), the Blank Mark 2, one side Aegis 1, one side Shield Bash 2.'],
-  ['Baltus', 3, 10, 'd6', ['Shadow Partner 4', 'Backstab 4', 'Riposte 2', 'Mark 2', 'Shield Bash 2', 'Aegis 1'], 'Knight / Rogue', null, null, 'L3 (user, Dec 9): Ult Shadow Partner: Assist 4 and that ally gets Haste (the die fires twice). Dodge becomes Riposte 2 (dodge, and hit back 2 if attacked).'],
+  ['Baltus', 3, 10, 'd6', ['Shadow Partner 4', 'Backstab 4', 'Riposte 2', 'Mark 2', 'Shield Bash 2', 'Aegis 1'], 'Knight / Rogue', null, null, 'L3 (user, Dec 9): Ult Shadow Partner: Assist 4 and that ally gets Haste (the die fires twice). Dodge becomes Riposte 2 (dodge, and every enemy attacking him takes 2 the moment he uses it).'],
   ['Edgar', 1, 7, 'd6', ['Necromancy', 'Heal 2', 'Heal 2', 'Blank', 'Heavy 2', 'Heal 2'], 'Cleric / Commander', 'No', null, 'Full name Edgar Poe. Ultimate: Necromancy (summons an undead from pool Undead). HP 7 is a placeholder.'],
   ['Edgar', 2, 7, 'd6', ['Necromancy 2', 'Heal 2', 'Heal 2', 'Blank', 'Drain 2', 'Heal 2'], 'Cleric / Commander', null, null, 'L2 (user, Dec 9): Necromancy raises 2 undead. Heavy 2 becomes Drain 2 (targeted, lifesteal).'],
   ['Edgar', 3, 7, 'd6', ['Necromancy 2', 'Heal 2', 'Heal 2', 'Blank', 'Drain 2', 'Heal 2'], 'Cleric / Commander', null, null, 'L3 (user, Dec 9): passive The Raven (every death on either side = 1 charge; at 3 he raises the fallen on your side). Heals on undead count double.'],
@@ -129,7 +129,7 @@ const MONSTER_ROWS = [
   ['Thief',               'Grunt', 'Front',  4,  6, 'd6',  0, 1, 'Rogue',     null, 'Quick hands, quick knife.'],
   ['Luke Simitar',        'Elite', 'Front', 12, 12, 'd6',  0, 1, 'Fighter',   null, 'Unique to Act 1. Fight him and he brings 4 LadTown criminals. Some shops will hire him out once he is beaten.'],
   ['Jet Set',             'Elite', 'Back',   9, 11, 'd8', -1, 1, 'Ranger',    null, 'Unique to Act 1.'],
-  ['Penumbra',            'Elite', 'Back',  11, 13, 'd8', -1, 1, 'Caster',    null, 'Unique to Act 1.'],
+  ['Penumbra',            'Elite', 'Back',   5,  5, 'd6',  0, 1, 'Rogue',     'Act 1 boss', 'The contortionist. Stands behind Catastrophe: poison, stun and curse from range (user, v144).'],
   // Aelita Braum's District: her fight is fixed (AELITA in game.js). The workers below only come with her.
   ['Aelita Braum',        'Elite', 'Back',   7,  8, 'd6',  0, 1, 'Commander', 'Aelita', 'Glass cannon. Starts behind two District Workers and calls more. Hit the backline early.'],
   ['Owa Betsy',           'Elite', 'Front',  6,  6, 'd6',  0, 1, 'Cleric',    'Aelita', 'Special District Worker. The furry barmaid: keeps the others standing.'],
@@ -143,9 +143,9 @@ const MONSTER_ROWS = [
   ['Stratosphere',        'Mid boss', 'Back',  11, 13, 'd6', -1, 1, 'Rogue', 'Act 1 mid boss', 'Stentor. Mid boss duo with Geopolitical. Her katana reaches the backline; her button suits her up as Stentor L2 for 2 turns.'],
   ['Rogues',              'Grunt',    'Front',  7,  9, 'd6', -2, '-', 'Rogue', null, 'Was the duo\'s crew. Out of the mid boss fight since v96: the user\'s layout is the duo alone.'],
   // --- Act 1 final boss fight ---
-  ['Infinite',            'Boss',  'Back',  22, 26, 'd8', -1, 1, 'Commander', 'Act 1 boss', 'Final boss of Act 1. A Commander.'],
+  ['Infinite',            'Boss',  'Front',  9,  9, 'd6',  0, 1, 'Commander', 'Act 1 boss', 'Will I AM. Final boss of Act 1, front and center. Passive: +1 Thorns every turn (user, v144).'],
   // Route v2 (user, Dec 6): the final boss is Infinite, Stratosphere and Catastrophe (the dog). Regicide and the Stentor Dog left the boss group (Arena only).
-  ['Catastrophe',         'Elite', 'Front', 12, 14, 'd6',  0, 1, 'Fighter',   'Act 1 boss', 'The dog. Fights beside Infinite and Stratosphere. Dice and HP are placeholders.'],
+  ['Catastrophe',         'Elite', 'Back',   3,  3, 'd6',  0, 1, 'Cleric',    'Act 1 boss', 'The dog. Stands behind Infinite: heals, empowers, spits fire (user, v144).'],
   ['Regicide',            'Elite', 'Front', 12, 14, 'd6',  0, '-', 'Blade',   null, 'Arena challenger (was in the Act 1 boss fight).'],
   ['Stentor Dog',         'Elite', 'Front', 10, 12, 'd6', -1, '-', 'Fighter', null, 'Arena challenger (was in the Act 1 boss fight).'],
   // Arena special pawns (user, Dec 6): art and dice to come, everything here is a placeholder.
@@ -208,18 +208,21 @@ const MONSTER_DICE = {
   'Transmogar':        ['Drain 3', 'Mend 2', 'Drain 1', 'Blank', 'Bless 2', 'Hex 1'],
   'Ricardo Eduardo':   ['Blast 2', 'Jinx 2', 'Sword 1', 'Blank', 'Jinx 2', 'Sword 1'], // v140 (user): U 3x3 fire 2, L/T targeted curse 2, M/B melee 1, R empty
   'Criminal (Assassin)': ['Poison 2', 'Shield 2', 'Poison 2', 'Blank', 'Heal 2', 'Shield 2'],
-  'Catastrophe':       ['Hammer 6', 'Sword 3', 'Sword 4', 'Blank', 'Sword 3', 'Stun 2'],
+  // v144 (user): the final boss. [Ult, Left, Middle, Right, Top, Bottom]
+  'Infinite':          ['Suit', 'Slash 2 Stun', 'Cleanse', 'Sword 2', 'Slash 2 Curse', 'Sword 2'],
+  'Catastrophe':       ['Suit', 'Purify 2', 'Rally 2', 'Fire 1', 'Rally 2', 'Fire 1'],
+  'Penumbra':          ['Suit', 'Venom 1', 'Daze', 'Blank', 'Venom 1', 'Curse 1'],
   'Vod Blod':          ['Cleave 2', 'Sword 3', 'Sword 4', 'Blank', 'Sword 3', 'Shield 2'],
   'Vestia':            ['Poison 5 Heavy', 'Bolt 2', 'Bolt 3', 'Blank', 'Bolt 3', 'Bolt 2'],
   'Bianca':            ['Regenerate 3', 'Fire 2', 'Regenerate 3', 'Rally 1', 'Heal 3', 'Shield 2'],
 };
 const ZAZA = new Set(['Vod Blod', 'Vestia', 'Bianca']);
-const FOE_ULT_FIRST = new Set(['Rogart', 'Riegar', 'Transmogar', 'Ricardo Eduardo']);
+const FOE_ULT_FIRST = new Set(['Rogart', 'Riegar', 'Transmogar', 'Ricardo Eduardo', 'Infinite', 'Catastrophe', 'Penumbra']);
 // v139 (user) passives: the orcs heal 1 at the start of every turn; Transmogar shrugs off curses.
-const FOE_PASSIVE = { Rogart: 'orcHeal', Riegar: 'orcHeal', Transmogar: 'noCurse' };
+const FOE_PASSIVE = { Rogart: 'orcHeal', Riegar: 'orcHeal', Transmogar: 'noCurse', Infinite: 'thornGrow' }; // v144: Infinite gains Thorns 1 every turn
 const ZAZA_ULT = { 'Vod Blod': 'Cleave', 'Vestia': 'Poison', 'Bianca': 'Regenerate' };
 const ZAZA_FACE = { Sword: 'sword', Bolt: 'bolt', Cleave: 'cleave', Poison: 'venom', Regenerate: 'regenerate', Heal: 'heal', Shield: 'shield', Rally: 'rally', Fire: 'fire' };
-const STENTOR = new Set(['Geopolitical', 'Stratosphere', 'Stentor L2']);
+const STENTOR = new Set(['Geopolitical', 'Stratosphere', 'Stentor L2', 'Infinite', 'Catastrophe', 'Penumbra']);
 const STENTOR_SUIT = { name: 'Stentor L2', turns: 2, portrait: 'art/monsters/stentor_l2.jpg' };
 // Aelita's District Workers. The three kinds of normal worker each have 4 faces, and each face has its own name.
 // [Kind, portrait key (art/monsters/district_<key>.jpg and art/dice/pink/seduce_<key>.png), Name]
@@ -280,13 +283,25 @@ const FOE_ACTIONS = {
   Mend:     { attack: false, verb: 'Mends', self: true },                                // self heal + cleanse
   Bless:    { attack: false, verb: 'Blesses', self: true },                              // self Strengthen
   Regrow:   { attack: false, verb: 'Regrows', self: true },                              // self Regen
+  // v144 (user): the final boss
+  Slash:    { attack: true,  verb: 'Slashes', reach: 'M', col: true },                  // a 1x3 slash down a whole column of your board
+  Cleanse:  { attack: false, verb: 'Cleanses', self: true },                           // self: every status off, and its square
+  Purify:   { attack: false, verb: 'Purifies' },                                      // heal an ally N and cleanse them
+  Venom:    { attack: true,  verb: 'Poisons', reach: 'R', ranged: true, tox: true },     // ranged: N damage and Poison N on the target
+  Daze:     { attack: true,  verb: 'Dazes',   reach: 'R', ranged: true, stun: true },    // ranged stun, no damage
+  Sweep:    { attack: true,  verb: 'Sweeps',  reach: 'M', row: true },                  // v144 arena Lancerion: a melee 3x1 row
+  Flame:    { attack: true,  verb: 'Burns',   reach: 'M', element: 'Fire' },             // melee fire (Mercurius)
+  Bloodsuck:{ attack: false, verb: 'Drinks' },                                          // steals N from every bleeding hero
   Blank:    { attack: false, verb: 'Does nothing' },
 };
 function parseFoeSide(str) {
-  const m = String(str).trim().match(/^(\w+)(?:\s+(\d+))?(\s+Heavy)?$/);
+  const m = String(str).trim().match(/^(\w+)(?:\s+(\d+))?((?:\s+(?:Heavy|Stun|Curse|Bleed))*)$/);
   const action = m && FOE_ACTIONS[m[1]] ? m[1] : 'Blank';
   const sd = { action, value: m && m[2] ? Number(m[2]) : 0 };
-  if (m && m[3]) sd.heavy = true; // e.g. Vestia's 'Poison 5 Heavy'
+  if (m && /Heavy/.test(m[3])) sd.heavy = true; // e.g. Vestia's 'Poison 5 Heavy'
+  if (m && /Stun/.test(m[3])) sd.stun = true;   // v144: Infinite's 'Slash 2 Stun'
+  if (m && /Curse/.test(m[3])) sd.curse = true;
+  if (m && /Bleed/.test(m[3])) sd.bleed = true;  // v144 Slice: the hit leaves Bleeding
   return sd;
 }
 const HERO_FOE_FACES = {}; // Test Mode: a hero on the enemy side keeps their own face art, side by side

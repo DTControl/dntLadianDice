@@ -39,6 +39,17 @@ const Bot = (() => {
   function planAttack() {
     const atk = livingHeroes().filter(h => usable(h) && ['Damage', 'Colossus', 'Stun'].includes(h.roll.action));
     if (!atk.length) return null;
+    // v165 (user): Curse first. Its Weaken makes every hit after it on that foe land harder, so put it where the most other attacks can follow
+    const cursers = atk.filter(h => sideTags(h.roll).includes('curse')), rest = atk.filter(h => !cursers.includes(h));
+    if (cursers.length && rest.length) {
+      let pick = null;
+      for (const c of cursers) for (const m of livingMonsters()) {
+        if (!canReach(c, m) || ehp(m) <= dmgOf(c)) continue; // a foe the curse kills by itself is no setup
+        const s = rest.filter(h => canReach(h, m)).length * (1 + value(m));
+        if (s > 0 && (!pick || s > pick.s)) pick = { h: c, m, s };
+      }
+      if (pick) return pick;
+    }
     const targets = livingMonsters().slice().sort((a, b) => value(b) - value(a));
     for (const m of targets) {
       const can = atk.filter(h => canReach(h, m)).sort((a, b) => dmgOf(a) - dmgOf(b));
@@ -124,7 +135,7 @@ const Bot = (() => {
     for (const h of A('Mark')) { const t = tough(); if (t) { tapHero(h.id); hitMonster(t.id); return true; } }
     for (const h of A('Doom')) { const t = livingMonsters().filter(m => !foeHiding(m) && !(m.doom > 0)).sort((a, b) => ehp(b) - ehp(a))[0]; if (t) { tapHero(h.id); hitMonster(t.id); return true; } }
     for (const h of A('Undertow')) { const t = livingMonsters().filter(m => !foeHiding(m)).sort((a, b) => (b.row === 'back') - (a.row === 'back') || threat(b) - threat(a))[0]; if (t) { tapHero(h.id); hitMonster(t.id); return true; } }
-    for (const h of [...A('Guard'), ...A('Prayer')]) { tapHero(h.id); tapHero(h.id); return true; }
+    for (const h of [...A('Guard'), ...A('Prayer'), ...A('Suit'), ...A('Bloodsuck')]) { tapHero(h.id); tapHero(h.id); return true; } // v144: the recruits' instants
     for (const h of A('Antidote')) { const t = livingHeroes().find(x => x.burn > 0 || x.tox > 0 || x.weaken > 0) || h; tapHero(h.id); tapHero(t.id); return true; }
     // chip damage
     if (plan) { tapHero(plan.h.id); hitMonster(plan.m.id); return true; }

@@ -363,9 +363,9 @@ function evsAfterPlace() {
 // Euler's gifts (afterTown, user v109): 3 items on the table, common to rare, as round discs like N. Jacha's.
 // One bag item of each lower rarity and one piece of gear, sorted common first.
 function eulerItems() {
-  const order = ['Garbage', 'Decent', 'Good', 'Legendary'];
+  const order = ['Common', 'Uncommon', 'Rare', 'Super Rare'];
   const out = [];
-  for (const r of ['Decent', 'Good', 'Good']) { // gear, common to rare (v110: items are mostly equipment)
+  for (const r of ['Common', 'Uncommon', 'Rare']) { // gear, common to rare (v110: items are mostly equipment)
     const keys = Object.keys(ITEMS).filter(k => ITEMS[k].rarity === r && !NO_DROP.has(k) && itemTier(ITEMS[k]) < 3 && !out.some(o => o.key === k));
     if (keys.length) out.push({ kind: 'gear', key: pick(keys) });
   }

@@ -9,6 +9,7 @@ const TYPHON = {
     i: { name: 'Infinite', color: '#151018' },
     g: { name: 'Geopolitical', color: '#c0392b' },
     s: { name: 'Stratosphere', color: '#3a6ad0' },
+    c: { name: 'Catastrophe', color: '#8a1d2a' },
   },
   bg: 'art/cards/district_bar.jpg',
   intro: [
@@ -19,8 +20,11 @@ const TYPHON = {
   handover: [
     ['a', 'Hah...', { art: 'art/cards/aelita.jpg', fx: 'beaten' }],
     ['a', 'Take care of her.'],
-    ['t', '...', { fx: 'tops' }],
-    ['i', 'Give me that.', { fx: 'dark' }],
+    ['t', '...', { art: 'art/monsters/full/tops.jpg', fx: 'tops' }],
+    // v144 (user): Infinite, Catastrophe (the dog) and Penumbra (the contortionist) walk in. The lines are the user's.
+    ['i', 'Give us the girl. Now.', { art: 'art/monsters/full/final_trio.jpg', fx: 'dark' }],
+    ['c', 'WOOF!', { fx: 'flash' }],
+    ['i', "Yeah, exactly. It's do or die."],
   ],
   // v139 (user): the Stentor meet you on the street, in full portraits, after Euler sends you out (their lines are the user's)
   stentor: [
