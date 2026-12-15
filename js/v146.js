@@ -116,7 +116,7 @@ function teamDiceHtml() {
       : sides.map((sd, i) => `<button class="td-face" data-td="${h.id}:${i}">${faceHtml(sd, 'net', '', style)}</button>`).join('');
     return `<div class="td-panel" style="--pc:${d.color || '#6a6a7a'}">
       <div class="td-head"><i class="td-lvl">${h.pawn ? 'P' : h.level}</i><b>${h.nick || h.name}</b>${pic ? `<img class="td-pic" src="${art(pic)}" alt="">` : ''}</div>
-      <div class="td-net">${faces}${sides.length === 6 ? (h.items || []).slice(0, 2).map((k, i) => ITEMS[k] ? `<i class="td-item mc-slot" data-tdi="${k}" title="${escA(ITEMS[k].name)}" style="grid-row:${i ? 3 : 1};grid-column:4">${icon(ITEMS[k].icon)}</i>` : '').join('') : ''}</div>
+      <div class="td-net">${faces}${sides.length === 6 ? (h.items || []).slice(0, ITEM_SLOTS).map((k, i) => ITEMS[k] ? `<i class="td-item mc-slot" data-tdi="${k}" title="${escA(ITEMS[k].name)}" style="grid-row:${SLOT_CELLS[i][0]};grid-column:${SLOT_CELLS[i][1]}">${icon(ITEMS[k].icon)}</i>` : '').join('') : ''}</div>
       <div class="td-foot"><span class="td-hp">${icon('heart', 'tiny')} ${h.hp}/${h.maxHp}</span>${(sides.length === 6 ? [] : h.items || []).map(k => ITEMS[k] ? `<i class="td-item" data-tdi="${k}" title="${escA(ITEMS[k].name)}">${icon(ITEMS[k].icon)}</i>` : '').join('')}</div>
     </div>`;
   };

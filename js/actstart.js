@@ -11,7 +11,9 @@
 // Team screen: its own pop-up, opened from a Team button. Tabs Team / Items / Graveyard. The playing field on top
 // (where everyone stands: fights start from it, there is no formation step). 2 items per member.
 
-const ITEM_SLOTS = 2;
+const ITEM_SLOTS = 3; // user, Dec 15 (v172): 3 gear slots per unit
+// Where each slot sits in a die net's free corners: [row, column]. 1 top right, 2 bottom right, 3 bottom left.
+const SLOT_CELLS = [[1, 4], [3, 4], [3, 1]];
 const EVS = { typing: 0, auto: 0, line: '', shown: 0 };
 
 // ---------- scenes ----------
@@ -569,7 +571,7 @@ function teamHtml() {
     // the screen, every stone carries 2 big gear sockets, an info bar says what you hold, and the armory sits below.
     const hk = holding && ITEMS[holding];
     const info = hk ? `<div class="ts-info is-item" style="--rar:${RARITY[hk.rarity].color}"><span class="ts-info-ic">${icon(hk.icon)}</span><div><b>${hk.name}</b><small>${hk.rarity} · ${hk.desc}</small></div></div>`
-      : `<div class="ts-info"><div><b>Gear up</b><small>Drag gear into a stone's sockets (slot 1 works before slot 2), or tap gear then a socket. Drag a stone to move it.</small></div></div>`;
+      : `<div class="ts-info"><div><b>Gear up</b><small>Drag gear into a stone's sockets (slots work in order: 1, then 2, then 3), or tap gear then a socket. Drag a stone to move it.</small></div></div>`;
     const spare = (state.stash || []).map((k, i) => tsGem(k, `stash:${i}`, sel && sel.id === 'stash' && sel.i === i, i)).join('');
     const armory = `<div class="ts-armory" data-cell="stash"><div class="ts-lab">Armory <small>${(state.stash || []).length} spare</small></div>${spare ? `<div class="ts-gems">${spare}</div>` : '<p class="ts-empty">Nothing spare. Drag gear here to take it off.</p>'}</div>`;
     const newbie = (state.dock || [])[0];
@@ -599,7 +601,7 @@ function tmUnit(h, pick, where) {
   const dock = where === 'dock', sel = state.teamSel, holding = !!selItem(sel);
   const sock = i => { const k = h.items[i], it = k && ITEMS[k], on = sel && sel.id === h.id && sel.i === i;
     return `<i class="ts-sock${it ? ' is-full' : ''}${on ? ' is-sel' : ''}${!it && holding ? ' is-open' : ''}" data-cell="slot:${h.id}:${i}"${it ? ` data-action="teamItem" data-id="${h.id}:${i}" style="--rar:${RARITY[it.rarity].color}" title="${escA(it.name + ': ' + it.desc)}"` : holding ? ` data-action="teamSlot" data-id="${h.id}"` : ''}><small>${i + 1}</small>${it ? `<span class="ts-sock-ic" data-drag="it:${h.id}:${i}">${icon(it.icon)}</span>` : ''}</i>`; };
-  const socks = dock ? '' : `<span class="ts-socks">${sock(0)}${sock(1)}</span>`;
+  const socks = dock ? '' : `<span class="ts-socks">${Array.from({ length: ITEM_SLOTS }, (_, i) => sock(i)).join('')}</span>`;
   return `<button class="tb-cell has-unit tb-stone ts-slab${pick === h ? ' is-pick' : ''}${pick && pick !== h ? ' is-target' : ''}${dock ? ' tb-new' : ''}" style="${typeof stoneOff === 'function' ? stoneOff(h.id) : ''};--nc:${(HEROES[h.hero] || {}).color || '#e8dcc0'}" data-action="${dock ? 'teamPos' : 'teamOpen'}" data-id="${dock ? where : h.id}" data-drag="tm:${h.id}"${dock ? '' : ` data-cell="tm:${where}"`}><b class="ts-name">${h.nick || h.name}</b><span class="ts-mid"><span class="ts-face">${portraitHtml(h)}</span>${socks}</span>${dock ? '' : `<span class="ts-hp">${setupHearts(h)}</span>`}</button>`;
 }
 function teamBoardHtml() {

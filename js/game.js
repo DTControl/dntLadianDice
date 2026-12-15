@@ -3803,7 +3803,7 @@ function heroHtml(h) {
         </div>` : ''}
       </button>
       ${info}
-      ${(h.items || []).map((it, k) => `<span class="item-gem" style="--k:${k}" tabindex="0" aria-label="${ITEMS[it].name}: ${ITEMS[it].desc}">${icon(ITEMS[it].icon)}<span class="tip"><b>${ITEMS[it].name}</b>${ITEMS[it].desc}</span></span>`).join('')}
+      ${'' /* v172: gear sits in round sockets on the stone (itemSocketsHtml) */}
       ${aimers.length ? `<div class="aim-tag">${aimers.map(m => `<b>${m.label}</b>`).join('')}</div>` : ''}
       ${state.hits[h.id] != null ? `<div class="float">-${state.hits[h.id]}</div>` : ''}
       ${state.heals[h.id] != null ? `<div class="float heal">+${state.heals[h.id]}</div>` : ''}
@@ -4027,7 +4027,7 @@ function cardHtml() {
         </div>
       </div>
     </div>
-    ${(h.hero && !h.pawn ? passivesOf(h.hero, h.level) : def.passive ? [def.passive] : []).map(p => `<div class="hc-passive"><b>${p.lv > 1 ? `<span class="hc-lv">L${p.lv}</span>` : ''}Passive · ${p.name}</b> ${p.text}${state.ui.card && p.id === 'undeadBoost' ? ` <i>Now: +${Math.min(14, undeadOnField())}</i>` : ''}</div>`).join('')}
+    ${(typeof cardPassives172 === 'function' ? cardPassives172(h, def) : h.hero && !h.pawn ? passivesOf(h.hero, h.level) : def.passive ? [def.passive] : []).map(p => `<div class="hc-passive"><b>${p.lv > 1 ? `<span class="hc-lv">L${p.lv}</span>` : ''}Passive · ${p.name}</b> ${p.text}${state.ui.card && p.id === 'undeadBoost' ? ` <i>Now: +${Math.min(14, undeadOnField())}</i>` : ''}</div>`).join('')}
     <div class="hc-caption">${caption}</div>
     ${gearStripHtml(h)}
   </div></div>`;
@@ -4037,8 +4037,8 @@ function cardHtml() {
 const gearEditable = h => !!h && !h.foe && state.ui && state.ui.card && !(typeof AS !== 'undefined' && AS) && (state.team || state.screen !== 'battle') && state.heroes.includes(h) && !h.dead;
 function gearSlotsHtml(h) {
   if (!gearEditable(h)) return '';
-  return [0, 1].map(i => { const key = h.items[i], r = i ? 3 : 1;
-    return `<div class="hc-slot" data-cell="slot:${h.id}:${i}" style="grid-row:${r};grid-column:4"><small>${i + 1}</small>${key ? teamItemGem(key, `${h.id}:${i}`, false) : ''}</div>`; }).join('');
+  return Array.from({ length: ITEM_SLOTS }, (_, i) => i).map(i => { const key = h.items[i], [r, col] = SLOT_CELLS[i];
+    return `<div class="hc-slot" data-cell="slot:${h.id}:${i}" style="grid-row:${r};grid-column:${col}"><small>${i + 1}</small>${key ? teamItemGem(key, `${h.id}:${i}`, false) : ''}</div>`; }).join('');
 }
 function gearStripHtml(h) {
   if (!gearEditable(h)) return '';
@@ -5444,7 +5444,7 @@ window.addEventListener('resize', () => drawAims());
 var drag = null, dragEndAt = 0; // var: render() reads it and can run before this line
 $app.addEventListener('pointerdown', e => {
   const canMove = !!state.team || state.screen === 'test' || placingOn() || state.phase === 'formation' || state.screen === 'map' || (state.phase === 'intent' && !state.rolling && !state.using);
-  if (!canMove || e.target.closest('.info-btn, .item-gem')) return;
+  if (!canMove || e.target.closest('.info-btn, .item-gem, .isock')) return;
   const el = e.target.closest('[data-drag]');
   if (el) { dropGhosts(); drag = { id: el.dataset.drag, el: el.dataset.drag === 'seat' ? el.querySelector('.pf-wrap') || el : el, x: e.clientX, y: e.clientY, ghost: null }; } // the seat: carry just the portrait
 });

@@ -136,7 +136,7 @@ function ru170Passive() {
 }
 function ru170Items() {
   const rar = ['Common', 'Uncommon', 'Rare', 'Super Rare'].map(r => `<b class="ru-rar" style="--rc:${(RARITY[r] || {}).color || '#aaa'}">${r}</b>`).join(' ');
-  return glossHtml(`<p>Every unit has <b>2 gear slots</b>. Items come in four tiers: ${rar}.</p>
+  return glossHtml(`<p>Every unit has <b>3 gear slots</b>. Items come in four tiers: ${rar}.</p>
     <p>Some items change a die side by its <b>position</b> (chapter 3): <i>+1 to your Middle</i>, <i>copy your Top onto your Middle</i>, <i>your Right becomes Shield 2</i>. Others add a rule, like the Boost items (Echo Deck, Grand Boost, Booster, Grudge Spring) or Rally Banner. Changed sides keep the owner's colours.</p>`);
 }
 // The old sections, reused as they are.
