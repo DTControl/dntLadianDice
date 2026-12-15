@@ -65,8 +65,6 @@ heroHtml = function (h) { // eslint-disable-line no-global-assign
   const pf = tpl.content.querySelector('.h-body .pf-wrap'); if (!pf) return out;
   pf.insertAdjacentHTML('beforeend', s);
   const body = tpl.content.querySelector('.h-body'); if (body) body.classList.add('has-isocks');
-  // the passive gem moves up onto the same row, under the portrait: gem left, sockets right, and the HP row gets the full width
-  const gems = tpl.content.querySelector('.h-body .pgems'); if (gems) { gems.classList.add('by-socks'); pf.appendChild(gems); }
   return tpl.innerHTML;
 };
 // Tap = the item's pop-up (like the gem). Mouse hover opens it too.

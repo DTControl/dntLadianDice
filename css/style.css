@@ -5283,28 +5283,22 @@ body.look-field .board .slot .isocks { right: 5px; bottom: 5px; }
 .fx-ct173 .ct-fork { stroke: #b46aff; stroke-width: 2; opacity: .8; }
 #fx162 .fx-ctflash { z-index: 6; width: 70px; height: 70px; border-radius: 50%; background: radial-gradient(circle, #f4e4ff 0, #b46aff 35%, rgba(120,30,220,0) 70%); }
 
-/* ---- v172b (user picked C): bigger sockets under the die, each with a raised carved lip, clear gaps, HP below ---- */
-.board .party .pf-wrap { overflow: visible; }
-.board .party .pf-wrap > .isocks { position: absolute; right: -1px; left: auto; bottom: auto; top: calc(100% + 5px); gap: 4px; z-index: 3; }
-body.look-field .board .slot .pf-wrap > .isocks { right: -1px; bottom: auto; }
-.board .party .isock { --is: 19px; background: none; box-shadow: none; border-radius: 50%; }
-/* the lip: a ring raised out of the stone (lit top left, shaded bottom right) */
-.board .party .isock::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
-  background: radial-gradient(circle at 38% 34%, rgba(255,255,255,.16), rgba(255,255,255,.05) 55%, rgba(0,0,0,.10) 100%);
-  box-shadow: -1px -1px 0 rgba(255,255,255,.16), 1px 1px 0 rgba(0,0,0,.55), 1px 2px 2px rgba(0,0,0,.35); }
-/* the bowl cut inside the lip */
-.board .party .isock .ibowl { position: absolute; inset: 3px; border-radius: 50%;
-  background: radial-gradient(circle at 62% 66%, rgba(255,255,255,.05), rgba(0,0,0,.32) 55%, rgba(0,0,0,.58) 100%);
-  box-shadow: inset 2px 2px 2px rgba(0,0,0,.72), inset -1px -1px 0 rgba(255,255,255,.10); }
+/* ---- v172b (user picked mockup C): sockets under the die, carved INTO the stone with a raised lip around the
+   hole, clear gaps, sizes scale with the stone (phone and PC), HP below, the gem stays in its bottom-left corner ---- */
+.board .party .h-body.has-isocks, .board .party .h-body.has-isocks .isock { --is: clamp(18px, 16.5cqw, 28px); }
+.board .party .h-body.has-isocks .pf-wrap { overflow: visible; --pw: min(calc(50cqw - 8px), calc(100cqh - max(34px, 30cqh) - var(--is) - 10px)) !important; }
+.board .party .pf-wrap > .isocks { position: absolute; right: 2px; left: auto; bottom: auto; top: calc(100% + 5px); gap: calc(var(--is) * .3 + 4px); z-index: 3; }
+body.look-field .board .slot .pf-wrap > .isocks { right: 2px; bottom: auto; }
+/* the hole: dark, shaded from the top left (light comes from there), and a raised lip ringing it */
+.board .party .isock { width: var(--is); height: var(--is); border-radius: 50%;
+  background: radial-gradient(circle at 62% 66%, rgba(255,255,255,.05), rgba(0,0,0,.34) 55%, rgba(0,0,0,.6) 100%);
+  box-shadow: inset 2px 2px 3px rgba(0,0,0,.75), inset -1px -1px 0 rgba(255,255,255,.10),
+    0 0 0 2px rgba(255,255,255,.07), 1px 1px 0 2px rgba(255,255,255,.14), -1px -1px 0 2px rgba(0,0,0,.4); }
+.board .party .isock .ibowl { display: none; }
 .board .party .isock.is-empty::after { display: none; }
-.board .party .isock .itok { position: relative; z-index: 1; width: calc(var(--is) - 6px); height: calc(var(--is) - 6px); }
+.board .party .isock .itok { width: calc(var(--is) - 3px); height: calc(var(--is) - 3px); }
 .item-pop .isock .ibowl { display: none; }
-/* the HP row drops below the sockets and keeps clear of the gem corner */
-body.look-field .board .party .h-body.has-isocks .hearts { margin-top: 30px !important; }
-body.look-field .board .party .pf-wrap > .pgems.by-socks, .board .party .pf-wrap > .pgems.by-socks { position: absolute; left: 1px; right: auto; bottom: auto; top: calc(100% + 8px); }
-@media (max-width: 380px) {
-  .board .party .isock { --is: 17px; }
-  .board .party .pf-wrap > .isocks { top: calc(100% + 4px); gap: 4px; }
-  body.look-field .board .party .pf-wrap > .pgems.by-socks, .board .party .pf-wrap > .pgems.by-socks { top: calc(100% + 6px); }
-  body.look-field .board .party .h-body.has-isocks .hearts { margin-top: 26px !important; }
-}
+/* the HP row sits below the sockets */
+body.look-field .board .party .h-body.has-isocks .hearts { margin-top: calc(var(--is) + 9px) !important; }
+/* v172c: keep the HP row clear of the corner gem (centred in the space right of it) */
+body.look-field .board .party .h-body.has-isocks .hearts { margin-left: 17px !important; margin-right: 2px !important; }
