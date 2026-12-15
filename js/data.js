@@ -716,7 +716,7 @@ const TAGS = {
 const ELEMENTS = {
   Fire:     'Burns. Each Fire hit adds 1 Burn; a burning target takes its Burn as damage every turn, and it stacks.',
   Air:      'Wind and lightning: fast strikes that push and knock things around.',
-  Electric: 'Thunder: an Electric hit puts Thunder on the target and its 4 neighbours (no stacking, it stays all fight). Thunder + Water (Dampen), in either order = Stunned next turn, then immune to Thunder for the rest of the fight.',
+  Electric: 'Thunder: an Electric hit puts Thunder on the target and its 4 neighbours (no stacking, it stays all fight). Thunder + Dampen, in either order = Stunned, then Shocked (immune to Thunder for the rest of the fight).',
   Water:    'Waves and ice: soaks, slows and washes effects away.',
   Poison:   'Lingers and weakens, eating at the target over time.',
   Heavenly: 'Holy light: strong against evil, and it can protect and restore.',
@@ -762,7 +762,7 @@ const HERO_LOOKS = {
   // fullName: shown on the card. ultimate: the side shown in the emblem next to the name (her signature move).
   'Laedina': { color: '#1f5a32', fullName: 'Laedina Lolar', portrait: 'art/laedina.png', dieStyle: 'laedina', ultimate: 'Recruit SGE member',
     passive: { id: 'herGirls', name: 'Her Girls', text: 'When she is hit, a random SGE member takes the hit instead. SGE members standing right next to her (left, right, in front or behind) get +2 on their rolled side.' } },
-  'Akuma':   { color: '#8a2412', fullName: 'Akuma', portrait: 'art/akuma.png', dieStyle: 'akuma', ultimate: 'Rage', passive: { id: 'fireproof', name: 'Fireproof', text: 'Immune to Fire damage of every kind: ranged, melee and area.' } },
+  'Akuma':   { color: '#8a2412', fullName: 'Akuma', portrait: 'art/akuma.png', dieStyle: 'akuma', ultimate: 'Rage', passive: { id: 'fireproof', name: 'Fireproof', text: 'Immune to Fire damage, whatever the attack type.' } },
   'Gideon':  { color: '#5b2a86', fullName: 'Gideon Starlight', portrait: 'art/gideon.png', dieStyle: 'gideon', ultimate: 'Confuse' },
   'Stinger': { color: '#5f5c57', fullName: 'Stinger', portrait: 'art/stinger.png', dieStyle: 'stinger', ultimate: 'Retribution' },
   'Baltus':  { color: '#2f6a22', fullName: 'Baltus Silvermoon', portrait: 'art/baltus.png', dieStyle: 'baltus', ultimate: 'Assist 4' },

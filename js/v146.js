@@ -33,8 +33,8 @@ const GLOSSARY_ROWS = [
   [['Doom'], '#8a6aff', 'Counts down when your turn ends. At 0: 10 damage, straight through shields.'],
   [['Freeze', 'Frozen'], '#9ae8ff', "Can't move, and its next hit is halved. Fire shatters it for +3."],
   [['Thorns'], '#7ac85a', 'Melee attackers take N back.'],
-  [['Untargetable', 'Hidden'], '#c9a6ff', "Can't be picked by a single attack. Areas and poison can still be aimed at its square, but skip it that turn."],
-  [['Dodge'], '#c9a6ff', 'Self: Untargetable this turn.'],
+  [['Untargetable'], '#c9a6ff', "Can't be picked by a single attack. Areas and poison can still be aimed at its square, but skip it that turn."],
+  [['Dodge'], '#c9a6ff', 'A keyword on Self sides: the user is Untargetable this turn. Single attacks can\'t pick it, and areas skip it.'],
   [['Shield', 'shields'], '#9fc8ff', 'Blocks damage until your next turn. Burn and Poison ticks hit it first.'],
   [['Self'], '#2ed3b7', 'Only works on the user. A symbol inside a circle always means self.'],
   [['Rooted'], '#a07850', "Can't move."],
@@ -44,7 +44,7 @@ const GLOSSARY_ROWS = [
 ];
 const GLOSSARY = {}; // lower-case word -> entry
 GLOSSARY_ROWS.forEach(([words, color, text]) => { const e = { title: words[0], color, text }; for (const w of words) GLOSSARY[w.toLowerCase()] = e; });
-const KW_TO_GLOSS = { M: 'melee', R: 'ranged', L: 'light', H: 'heavy', A: 'area', P: 'poison', X: 'rooted', F: 'fire', W: 'water', C: 'curse', V: 'lifesteal', D: 'direct', T: 'targeted', S: 'self', B: 'slice', G: 'wind' };
+const KW_TO_GLOSS = { M: 'melee', R: 'ranged', L: 'light', H: 'heavy', A: 'area', P: 'poison', X: 'rooted', F: 'fire', W: 'water', C: 'curse', V: 'lifesteal', D: 'direct', T: 'targeted', S: 'self', B: 'slice', G: 'wind', E: 'electric' };
 const GLOSS_RE = new RegExp(`\\b(${Object.keys(GLOSSARY).sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`, 'gi');
 // Colour the keywords in a piece of HTML (text only, never inside a tag or an already coloured word).
 function glossHtml(html, skip) {

@@ -39,7 +39,7 @@ function stormCheck(u) {
   if (!u || !u.thunder || !(u.dampen > 0) || u.thunderProof || u.hp <= 0) return;
   u.thunder = false; u.thunderProof = true;
   if (isFoe166(u)) u.stunned = true; else u.stun = 1;
-  log(`Storm! Water and Thunder meet on ${unitName(u)}: stunned${isFoe166(u) ? ', it loses its turn' : ', no roll next turn'}. Immune to Thunder for the rest of the fight.`);
+  log(`Storm! Water and Thunder meet on ${unitName(u)}: stunned${isFoe166(u) ? ', it loses its turn' : ', no roll next turn'}. Shocked: immune to Thunder for the rest of the fight.`);
   stormFx(u);
 }
 function electricHit(t) {
@@ -59,11 +59,11 @@ const _v141FightStart166 = v141FightStart;
 v141FightStart = function () { for (const u of [...(state.heroes || []), ...(state.monsters || [])]) { u.thunder = false; u.thunderProof = false; } CARDS166.q = 0; return _v141FightStart166.apply(this, arguments); }; // eslint-disable-line no-global-assign
 
 // Rules: Thunder replaces the old Shock (nothing gives Shock out anymore).
-if (typeof STATUS_INFO !== 'undefined') STATUS_INFO.thunder = { name: 'Thunder', rule: 'From Electric. Spreads to the 4 neighbours when it lands (not onward). Doesn\'t stack, stays all fight. Thunder + Water (Dampen), either order: stunned next turn, then immune to Thunder for the fight.' };
-// v166b (user): after the Storm stun the unit is Charged: immune to Thunder for the rest of the fight, shown on the stone.
+if (typeof STATUS_INFO !== 'undefined') STATUS_INFO.thunder = { name: 'Thunder', rule: 'From Electric hits. Jumps once to the 4 units next to the target. Stays all fight, does not stack. Thunder + Dampen, in either order = Stunned, then Shocked.' };
+// v166b (user): after the Storm stun the unit is Shocked (was 'Charged' until Dec 15): immune to Thunder for the rest of the fight, shown on the stone.
 if (typeof STATUS_INFO !== 'undefined') {
   STATUS_INFO.shock = STATUS_INFO.thunder; // the Thunder chip uses the old Shock slot
-  STATUS_INFO.charged = { name: 'Charged', rule: 'Immune to Thunder for the rest of the fight. It already took a Storm (Water + Thunder) stun.' };
+  STATUS_INFO.charged = { name: 'Shocked', rule: 'Immune to Thunder for the rest of the fight. It already took a Thunder + Dampen stun.' };
 }
 if (typeof SX163 !== 'undefined') SX163.charged = { ic: 'ϟ', fx: '<b></b><b></b><b></b>' };
 if (typeof RU_STATUS !== 'undefined') { const i = RU_STATUS.findIndex(r => r[0] === 'shock'); const row = ['shock', '⚡', 'Thunder', STATUS_INFO.thunder.rule]; if (i >= 0) RU_STATUS.splice(i, 1, row, ['charged', 'ϟ', 'Charged', STATUS_INFO.charged.rule]); else RU_STATUS.push(row, ['charged', 'ϟ', 'Charged', STATUS_INFO.charged.rule]); }
@@ -73,7 +73,7 @@ slabStatus = function (u, foe) { // eslint-disable-line no-global-assign
   const st = _slabStatus166.apply(this, arguments);
   if (!u || u.dead || u.hp <= 0) return st;
   if (u.thunder) st.push(['shock', '⚡', 'Thunder: Water (Dampen) on it = Stunned next turn']);
-  if (u.thunderProof) st.push(['charged', 'ϟ', 'Charged: immune to Thunder for the rest of the fight']);
+  if (u.thunderProof) st.push(['charged', 'ϟ', 'Shocked: immune to Thunder for the rest of the fight']);
   return st;
 };
 
@@ -280,8 +280,9 @@ sideHelp = function (sd) { // eslint-disable-line no-global-assign
   if (sd.boostArea === 'col') return `Boost +${v} on a 1x3 COLUMN: tap any ally, every ally in that column with an unused attack, shield or heal die gets +${v}. One use for Foresight.`;
   if (sd.boostArea === 'all') return `Boost +${v} on EVERY ally with an unused attack, shield or heal die (Grand Boost). One use for Foresight.`;
   if (sd.boostArea === 'row') return `Empower +${v} on a ROW of 3: tap an ally, every ally in that row with an unused attack die gets +${v} (Rally Banner).`;
-  if (sd.action === 'Damage' && elementOf(sd) === 'Electric') return `${sd.area ? `Ranged 2x2 area: ${v} to every enemy in it` : `Ranged: ${v} damage`} + Thunder (it spreads to the 4 neighbours). Thunder + Water = Stunned next turn.`;
-  if (sd.action === 'Damage' && sd.area && elementOf(sd) === 'Water') return `Ranged 2x2 area: ${v} to every enemy in it + Dampen. Water on a Thunder target = Stunned next turn.`;
+  const THUNDER_DAMPEN = 'Thunder + Dampen, in either order = Stunned, then Shocked.';
+  if (sd.action === 'Damage' && elementOf(sd) === 'Electric') return `${sd.area ? `${v} to every enemy in a 2x2` : `Hit for ${v}`} + Thunder (it jumps once to the 4 units next to the target). ${typeLine(sd)} ${THUNDER_DAMPEN}`;
+  if (sd.action === 'Damage' && sd.area && elementOf(sd) === 'Water') return `${v} to every enemy in a 2x2 + 1 Dampen each. ${typeLine(sd)} ${THUNDER_DAMPEN}`;
   return t;
 };
 
