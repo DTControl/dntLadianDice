@@ -395,7 +395,7 @@ testEdit = function (what, id) { // eslint-disable-line no-global-assign
   const t = labT();
   if (what === 'lab' && id === 'menu') { t.lab = 'menu'; render(); return scrollTo(0, 0); }
   if (what === 'lab' && ['builds', 'real', 'custom'].includes(id)) { t.lab = id; render(); return scrollTo(0, 0); }
-  if (what === 'arenaGo') return typeof arenaTest === 'function' ? arenaTest() : undefined;
+  if (what === 'arenaGo') return openArenaSelect({ test: true }); // v174b: was a call to a function that doesn't exist, so the Arena tile did nothing
   if (what === 'buildFoe') { t.buildFoe = id; return render(); }
   if (what === 'realTeam') { t.realTeam = id; return render(); }
   if (what === 'buildGo') {
