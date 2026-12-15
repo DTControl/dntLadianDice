@@ -218,7 +218,9 @@ function fxImpact(id, dmg, { kind = 'hit', soaked = 0, ko = false, maxHp = 10 } 
   // the number
   fxNumber(r, `-${dmg}`, { color: tick ? c2 : '#ff3b2a', glow: c2, big, small: tick });
   if (soaked > 0) fxNumber(r, `⛨-${soaked}`, { color: '#c8d4e6', glow: '#6a7a90', small: true, dx: -26, dy: 14 });
-  if (big) { boardShake(slab, 1); Sfx.crit && !ko && Sfx.crit(); }
+  if (big) { Sfx.crit && !ko && Sfx.crit(); }
+  if (!tick && dmg > 5) boardShake(slab, Math.min(1.8, 0.8 + (dmg - 6) * 0.15)); // v165 (user): only hits over 5 shake the screen, harder the bigger
+  if (!tick && kind === 'heavy' && typeof fxCrack === 'function') fxCrack(slab, dmg); // v165 (user): heavy blows crack the stone
   if (ko) fxKO(r, c2);
 }
 function fxNumber(r, text, { color, glow, big = false, small = false, dx = 0, dy = 0 } = {}) {
