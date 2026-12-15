@@ -56,10 +56,10 @@ function passiveLit(u, id) {
   } catch (e) { /* not on the board */ }
   return false;
 }
-// v167b (user: "square, retro, part of the stone, glow only when the passive is active"): a square stone set in a socket.
+// v167b/c (user: "square, retro, more gemlike, glow only when the passive is active"): a cut stone in a gold setting.
 function gemHtml(p, o = {}) {
   const cls = ['pgem', o.size ? 'is-' + o.size : '', o.lit ? 'is-lit' : ''].filter(Boolean).join(' ');
-  return `<span class="${cls}" tabindex="0" role="button" style="--gc:${p.color}" data-pu="${o.uid || ''}" data-pid="${escA(p.id || '')}" data-gt="${escA(p.name || '')}" data-gx="${escA(p.text || '')}" data-gl="${p.lv || 1}" aria-label="Passive: ${escA(p.name || '')}"><i class="g-core"></i></span>`;
+  return `<span class="${cls}" tabindex="0" role="button" style="--gc:${p.color}" data-pu="${o.uid || ''}" data-pid="${escA(p.id || '')}" data-gt="${escA(p.name || '')}" data-gx="${escA(p.text || '')}" data-gl="${p.lv || 1}" aria-label="Passive: ${escA(p.name || '')}"><i class="g-core"></i><i class="g-glint"></i></span>`;
 }
 function gemsFor(u) {
   const ps = unitPassives(u); if (!ps.length) return '';
@@ -84,21 +84,27 @@ document.addEventListener('pointerover', e => {
 });
 
 // ---------- where the gems go ----------
+// v167c (user: "keep in mind names, statuses... position it better"): the gems are set into the
+// portrait frame's bottom-left corner, clear of the name, the status chips on top and the HP row.
+function gemsIntoFrame(out, gems, closer) {
+  const m = /<div class="pf-wrap[^"]*"[^>]*>/.exec(out);
+  if (m) return out.slice(0, m.index + m[0].length) + gems.replace('class="pgems"', 'class="pgems in-frame"') + out.slice(m.index + m[0].length);
+  const i = out.lastIndexOf(closer);
+  return i < 0 ? out : out.slice(0, i) + gems + out.slice(i);
+}
 const _heroHtml167 = heroHtml;
 heroHtml = function (h) { // eslint-disable-line no-global-assign
   const out = _heroHtml167.apply(this, arguments);
   if (!h || h.dead) return out;
   const gems = gemsFor(h); if (!gems) return out;
-  const i = out.lastIndexOf('</div>');
-  return i < 0 ? out : out.slice(0, i) + gems + out.slice(i);
+  return gemsIntoFrame(out, gems, '</div>');
 };
 const _monsterHtml167 = monsterHtml;
 monsterHtml = function (m) { // eslint-disable-line no-global-assign
   const out = _monsterHtml167.apply(this, arguments);
   if (!m || m.hp <= 0) return out;
   const gems = gemsFor(m); if (!gems) return out;
-  const i = out.lastIndexOf('</button>');
-  return i < 0 ? out : out.slice(0, i) + gems + out.slice(i);
+  return gemsIntoFrame(out, gems, '</button>');
 };
 // The old labels on top of the stone (orc "✚1 ∞", vampire "⊘C") are the gem now.
 const _slabStatus167 = slabStatus;

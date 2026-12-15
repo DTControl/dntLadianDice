@@ -5061,25 +5061,37 @@ body.rw166-on #app .overlay:has(.pick-sides-grid) { display: none !important; }
 .rw-net button.is-on { border-color: #ffd34a; transform: translateY(-3px); box-shadow: 0 0 8px #ffd34a; }
 .rw-btns { display: flex; gap: 10px; justify-content: center; }
 
-/* ===== v167b: passive gems = square stones set in the slab (user) ===== */
-.pgem { position: relative; display: inline-block; flex: none; width: 13px; height: 13px; padding: 2px; cursor: pointer; outline: none; box-sizing: border-box; -webkit-tap-highlight-color: transparent;
-  background: #1a1612; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 rgba(255,255,255,.14), 0 1px 0 rgba(255,255,255,.08); }
-.pgem .g-core { position: relative; display: block; width: 100%; height: 100%;
-  background: color-mix(in srgb, var(--gc) 38%, #3a342c); box-shadow: inset 2px 2px 0 rgba(255,255,255,.16), inset -2px -2px 0 rgba(0,0,0,.42); transition: background .3s, box-shadow .3s; }
-.pgem .g-core::before { content: ''; position: absolute; left: 2px; top: 2px; width: 2px; height: 2px; background: rgba(255,255,255,.28); }
-.pgem.is-lit .g-core, .pgem.is-firing .g-core { background: var(--gc); box-shadow: inset 2px 2px 0 rgba(255,255,255,.55), inset -2px -2px 0 rgba(0,0,0,.35); }
-.pgem.is-lit .g-core::before, .pgem.is-firing .g-core::before { background: #fff; }
-.pgem.is-lit { animation: gem-lit 1.8s ease-in-out infinite; }
-@keyframes gem-lit { 0%, 100% { box-shadow: inset 1px 1px 0 #000, 0 0 0 1px color-mix(in srgb, var(--gc) 60%, #000), 0 0 3px color-mix(in srgb, var(--gc) 50%, transparent); }
-  50% { box-shadow: inset 1px 1px 0 #000, 0 0 0 1px var(--gc), 0 0 9px var(--gc); } }
-.pgem.is-firing { box-shadow: inset 1px 1px 0 #000, 0 0 0 1px #fff, 0 0 12px var(--gc), 0 0 22px var(--gc); }
-.pgem.is-sm { width: 12px; height: 12px; } .pgem.is-md { width: 20px; height: 20px; padding: 3px; } .pgem.is-lg { width: 28px; height: 28px; padding: 4px; }
-.pgem.is-md .g-core::before, .pgem.is-lg .g-core::before { width: 3px; height: 3px; left: 3px; top: 3px; }
-.pgem.is-lg .g-core { box-shadow: inset 3px 3px 0 rgba(255,255,255,.18), inset -3px -3px 0 rgba(0,0,0,.42); }
-.pgem.is-lg.is-lit .g-core { box-shadow: inset 3px 3px 0 rgba(255,255,255,.55), inset -3px -3px 0 rgba(0,0,0,.35); }
+/* ===== v167c: passive gems = cut pixel stones in a gold setting, set into the portrait frame (user) ===== */
+.pgem { --g: color-mix(in srgb, var(--gc) 48%, #3c362c); --sz: 16px; --cut: 4px;
+  position: relative; display: inline-block; flex: none; width: var(--sz); height: var(--sz); cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+/* the setting: dark bronze octagon with a 1px gold lip */
+.pgem::before { content: ''; position: absolute; inset: 0; z-index: 1;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+  background: linear-gradient(135deg, #c8a050 0 30%, #6a4a1a 70%); }
+/* the stone: table in the middle, four crown facets lit from the top-left */
+.pgem .g-core { position: absolute; inset: 2px; z-index: 2; transition: --g .3s;
+  clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px);
+  background:
+    linear-gradient(color-mix(in srgb, var(--g) 82%, #fff), color-mix(in srgb, var(--g) 92%, #000)) 50% 50% / 50% 50% no-repeat,
+    conic-gradient(from -45deg at 50% 50%, color-mix(in srgb, var(--g) 50%, #fff) 0 90deg, var(--g) 90deg 180deg, color-mix(in srgb, var(--g) 50%, #000) 180deg 270deg, color-mix(in srgb, var(--g) 75%, #fff) 270deg 360deg); }
+/* one hard white pixel of shine */
+.pgem .g-glint { position: absolute; z-index: 3; left: 30%; top: 30%; width: 2px; height: 2px; background: rgba(255,255,255,.35); pointer-events: none; }
+/* active: full colour, bright shine, a soft breathing glow behind the setting */
+.pgem.is-lit, .pgem.is-firing { --g: var(--gc); }
+.pgem.is-lit .g-glint, .pgem.is-firing .g-glint { background: #fff; box-shadow: 0 0 2px #fff; }
+.pgem.is-lit::before, .pgem.is-firing::before { background: linear-gradient(135deg, #fff0b0 0 25%, #e0b050 45%, #8a6020 80%); }
+.pgem::after { content: ''; position: absolute; inset: -9px; z-index: 0; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, color-mix(in srgb, var(--gc) 85%, #fff) 0%, color-mix(in srgb, var(--gc) 55%, transparent) 40%, transparent 70%); }
+.pgem.is-lit::after { animation: gem-lit 1.8s ease-in-out infinite; will-change: opacity, transform; }
+.pgem.is-firing::after { opacity: 1; transform: scale(1.5); }
+@keyframes gem-lit { 0%, 100% { opacity: .55; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.12); } }
+.pgem.is-sm { --sz: 12px; } .pgem.is-md { --sz: 22px; --cut: 5px; } .pgem.is-lg { --sz: 30px; --cut: 7px; }
+.pgem:is(.is-md, .is-lg) .g-core { inset: 3px; } .pgem:is(.is-md, .is-lg) .g-glint { width: 3px; height: 3px; }
 .pgems { position: absolute; left: 4px; bottom: 4px; z-index: 6; display: flex; gap: 2px; pointer-events: auto; }
-body.look-field .board .slot .pgems, body.look-field .board .monster .pgems { left: max(4px, 4cqw); bottom: max(4px, 4cqw); }
-body.look-field .board :is(.slot, .monster) .pgem { width: clamp(12px, 11cqw, 17px); height: clamp(12px, 11cqw, 17px); }
+/* on the board: set into the portrait frame's bottom-left corner, stacked upwards */
+.pf-wrap:has(> .pgems.in-frame) { position: relative; }
+.pgems.in-frame { left: -6px; bottom: -6px; flex-direction: column-reverse; gap: 1px; z-index: 7; filter: drop-shadow(1px 1px 0 #000); }
+body.look-field .board :is(.slot, .monster) .pgem { --sz: 18px; --cut: 4px; }
 .mc-gems { display: inline-flex; gap: 2px; margin-left: 4px; vertical-align: middle; }
 .gem-pop { display: flex; gap: 8px; align-items: flex-start; }
 .gem-pop .pgem { margin-top: 2px; pointer-events: none; }
