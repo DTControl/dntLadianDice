@@ -37,9 +37,9 @@ const HERO_ROWS = [
   ['Rodrik', 1, 11, 'd6', ['Tentacle Slam 3', 'Spear 2', 'Water Sword 2', 'Blank', 'Spear 2', 'Water Sword 2'], 'Fighter', 'No', null, 'Full name Rodrik Redwall. Ultimate: Tentacle Slam (3 to a whole column, Dampens all it hits). Spear 2 = a 1x3 area down a column, from any row. Water Sword 2 = melee Water (1 Dampen). HP 11 is a placeholder.'],
   ['Rodrik', 2, 11, 'd6', ['Tentacle Slam 3', 'Spear 3', 'Water Sword 2', 'Undertow 1', 'Spear 3', 'Water Sword 2'], 'Fighter', null, null, 'L2 (user, Dec 9): the Blank becomes Undertow 1 (pull a back-row foe to the front + Dampen 1). Spear 3.'],
   ['Rodrik', 3, 11, 'd6', ['Kraken 3', 'Spear 3', 'Water Sword 2', 'Undertow 1', 'Spear 3', 'Water Sword 2'], 'Fighter', null, null, 'L3 (user, Dec 9): Ult Kraken: the slam hits 2 columns and Freezes. Passive: Dampened foes take +1 from him.'],
-  ['Kichiro', 1, 6, 'd6', ['Rewrite Fate', 'Ranged 1 damage', 'Ranged 1 damage', 'Blank', 'Boost 2', 'Boost 2'], 'Caster', 'No', null, 'Full name Ezume Kichiro. Ultimate: Rewrite Fate (pick an ally\'s unused die and set it to any of its sides; Kichiro also can\'t be targeted this turn). Thrown card = Ranged 1. Boost 2 = +2 to an ally\'s unused attack, shield or heal die. HP 6 is a placeholder.'],
-  ['Kichiro', 2, 6, 'd6', ['Rewrite Fate', 'Card Trick 1', 'Card Trick 1', 'Blank', 'Boost 3', 'Boost 3'], 'Caster', null, null, 'L2 (user, Dec 9): Ranged 1 becomes Card Trick 1 (ranged 1 + Mark 1). Boost 3.'],
-  ['Kichiro', 3, 6, 'd6', ['Rewrite Fate 2', 'Card Trick 1', 'Card Trick 1', 'Echo', 'Boost 3', 'Boost 3'], 'Caster', null, null, "L3 (user, Dec 9): Ult rewrites 2 dice. The Blank becomes Echo (copies the last die used this turn). Passive: +1 party reroll on each fight's first turn."],
+  ['Kichiro', 1, 6, 'd6', ['Rewrite Fate', 'Water 1 +targeted', 'Boost 2', 'Blank', 'Spark 1', 'Boost 2'], 'Caster', 'No', null, 'Full name Ezume Kichiro. Ultimate: Rewrite Fate (pick an ally\'s unused die, spin it to any of its sides; Kichiro also can\'t be targeted this turn). v166 (user, Dec 15, the 1000 cuts build): Targeted Water 1, Ranged Electric 1 (Spark), Boost 2 x2, a blank. Passive Foresight: every Boost/Empower used on your side throws a card at a random enemy (1 damage).'],
+  ['Kichiro', 2, 8, 'd6', ['Rewrite Fate', 'Water 3', 'Boost Line 2', 'Boost Line 2', 'Spark 3', 'Boost Line 2'], 'Caster', null, null, 'L2 (user, Dec 15): HP 8. Ranged Water 3, Ranged Electric 3 (Spark), and his Boosts hit a 1x3 column of allies.'],
+  ['Kichiro', 3, 11, 'd6', ['Rewrite Fate 2', 'Water Burst 3', 'Boost Line 3', 'Boost Line 3', 'Storm 3', 'Boost Line 3'], 'Caster', null, null, 'L3 (user, Dec 15): HP 11. Rewrite Fate fires twice. Ranged 2x2 Water 3 and Electric 3 (Storm), Boost 3 on a 1x3 column. Foresight cards deal Direct damage.'],
   ['Kalius', 1, 6, 'd6', ['Poison Vial 4', 'Empower 1', 'Firebolt 2', 'Blank', 'Firebolt 2', 'Heal 1'], 'Caster', 'No', null, 'Full name Kalius Rainiac. Ultimate: Poison Vial (that square deals 4 poison every turn for the rest of the fight; stacks). Firebolt 2 = ranged Fire. Empower = +1 to an ally\'s attack. HP 6 is a placeholder.'],
   ['Kalius', 2, 6, 'd6', ['Poison Vial 4', 'Empower 1', 'Firebolt 2', 'Vial 2', 'Firebolt 2', 'Antidote'], 'Caster', null, null, 'L2 (user, Dec 9): Heal 1 becomes Antidote (cleanse an ally and their square). The Blank becomes Vial 2 (a 1x1 cloud).'],
   ['Kalius', 3, 6, 'd6', ['Great Vial 4', 'Empower 1', 'Firebolt 2', 'Vial 2', 'Firebolt 2', 'Antidote'], 'Caster', null, null, 'L3 (user, Dec 9): Ult Great Vial = a 2x2 cloud. Passive Volatile: poison on a burning foe explodes for 2 on the 3x3 around it.'],
@@ -716,6 +716,7 @@ const TAGS = {
 const ELEMENTS = {
   Fire:     'Burns. Each Fire hit adds 1 Burn; a burning target takes its Burn as damage every turn, and it stacks.',
   Air:      'Wind and lightning: fast strikes that push and knock things around.',
+  Electric: 'Thunder: an Electric hit puts Thunder on the target and its 4 neighbours (no stacking, it stays all fight). Thunder + Water (Dampen), in either order = Stunned next turn, then immune to Thunder for the rest of the fight.',
   Water:    'Waves and ice: soaks, slows and washes effects away.',
   Poison:   'Lingers and weakens, eating at the target over time.',
   Heavenly: 'Holy light: strong against evil, and it can protect and restore.',
@@ -847,6 +848,11 @@ function parseSide(text) {
   if ((m = body.match(/^drain\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'targeted', 'lifesteal', ...tags])], face: 'drain', label: `Drain ${m[1]}` };
   if ((m = body.match(/^kraken\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['column', 'water', ...tags])], face: 'tentacle', kraken: true, label: `Kraken ${m[1]}` };
   if ((m = body.match(/^card\s+trick\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', ...tags])], mark: 1, face: 'card', label: `Card Trick ${m[1]}` };
+  // v166 (user, Dec 15): Kichiro's 1000 cuts sides. Electric = Thunder; Boost Line = a Boost on a 1x3 column of allies.
+  if ((m = body.match(/^spark\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'electric', ...tags])], label: `Spark ${m[1]}` };
+  if ((m = body.match(/^storm\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'electric', 'area', ...tags])], area: [2, 2], label: `Storm ${m[1]}` };
+  if ((m = body.match(/^water\s+burst\s+(\d+)$/i))) return { action: 'Damage', value: Number(m[1]), tags: [...new Set(['ranged', 'water', 'area', ...tags])], area: [2, 2], label: `Water Burst ${m[1]}` };
+  if ((m = body.match(/^boost\s+line\s+(\d+)$/i))) return { action: 'Boost', value: Number(m[1]), tags, area: [1, 3], boostArea: 'col', label: `Boost ${m[1]} 1x3` };
   if (/^echo$/i.test(body)) return { action: 'Echo', value: 0, tags, label: 'Echo' };
   if (/^rewrite\s+fate\s+2$/i.test(body)) return { action: 'Rewrite', value: 0, tags, times: 2, label: 'Rewrite Fate x2' };
   if (/^antidote$/i.test(body)) return { action: 'Antidote', value: 0, tags, label: 'Antidote' };
