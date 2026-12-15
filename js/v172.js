@@ -48,9 +48,9 @@ function itemSocketsHtml(h) {
   if (!canHoldGear(h)) return '';
   const socks = Array.from({ length: ITEM_SLOTS }, (_, i) => {
     const k = h.items[i], it = k && ITEMS[k];
-    if (!it) return `<span class="isock is-empty" aria-hidden="true"></span>`;
+    if (!it) return `<span class="isock is-empty" aria-hidden="true"><i class="ibowl"></i></span>`;
     const c = (RARITY[it.rarity] || {}).color || '#bbb';
-    return `<span class="isock" tabindex="0" role="button" data-item="${escA(k)}" aria-label="${escA(it.name + ': ' + it.desc)}"><span class="itok" style="--rar:${c}">${icon(it.icon)}</span></span>`;
+    return `<span class="isock" tabindex="0" role="button" data-item="${escA(k)}" aria-label="${escA(it.name + ': ' + it.desc)}"><i class="ibowl"></i><span class="itok" style="--rar:${c}">${icon(it.icon)}</span></span>`;
   }).join('');
   return `<span class="isocks">${socks}</span>`;
 }
@@ -59,9 +59,15 @@ heroHtml = function (h) { // eslint-disable-line no-global-assign
   let out = _heroHtml172.apply(this, arguments);
   if (!h || h.dead) return out;
   const s = itemSocketsHtml(h); if (!s) return out;
-  const hb = out.indexOf('class="h-body"'); if (hb < 0) return out;
-  const j = out.indexOf('</button>', hb); if (j < 0) return out;
-  return out.slice(0, j) + s + out.slice(j);
+  // v172b (user picked mockup C): the sockets sit under the die, inside the portrait frame's box, so they
+  // follow the die at every stone size; the HP row drops below them.
+  const tpl = document.createElement('template'); tpl.innerHTML = out;
+  const pf = tpl.content.querySelector('.h-body .pf-wrap'); if (!pf) return out;
+  pf.insertAdjacentHTML('beforeend', s);
+  const body = tpl.content.querySelector('.h-body'); if (body) body.classList.add('has-isocks');
+  // the passive gem moves up onto the same row, under the portrait: gem left, sockets right, and the HP row gets the full width
+  const gems = tpl.content.querySelector('.h-body .pgems'); if (gems) { gems.classList.add('by-socks'); pf.appendChild(gems); }
+  return tpl.innerHTML;
 };
 // Tap = the item's pop-up (like the gem). Mouse hover opens it too.
 document.addEventListener('click', e => {
