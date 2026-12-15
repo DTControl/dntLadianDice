@@ -89,6 +89,8 @@ document.addEventListener('pointerover', e => {
 function gemsIntoFrame(out, gems, closer) {
   // v168 (user): set into the stone's own bottom-left corner, not the portrait
   gems = gems.replace('class="pgems"', 'class="pgems in-corner"');
+  const hb = out.indexOf('class="h-body"'); // heroes: inside the stone face itself, so the bottom ledge doesn't count
+  if (hb >= 0) { const j = out.indexOf('</button>', hb); if (j >= 0) return out.slice(0, j) + gems + out.slice(j); }
   const i = out.lastIndexOf(closer);
   return i < 0 ? out : out.slice(0, i) + gems + out.slice(i);
 }
