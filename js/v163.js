@@ -243,42 +243,21 @@ slabChips = function (u, foe) { // eslint-disable-line no-global-assign
 const TitleDice = (() => {
   let R = null, scene, cam, canvas, dice = [], raf = 0, last = 0, W = 1, H = 1, geo = null;
   const hasGL = () => { try { const c = document.createElement('canvas'); return !!(window.THREE && (c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { return false; } };
-  // A rounded cube: a finely cut box whose corners are pulled onto spheres, with smooth normals on the bevel.
-  function roundedBox(rad = 0.15, seg = 14) {
-    const g = new THREE.BoxGeometry(1, 1, 1, seg, seg, seg), p = g.attributes.position, nrm = g.attributes.normal, v = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), inner = 0.5 - rad;
-    const warp = x => Math.sign(x) * Math.pow(Math.abs(x) * 2, 0.55) / 2; // more cuts near the edges, where the bevel is
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i); v.set(warp(v.x), warp(v.y), warp(v.z));
-      c.set(Math.max(-inner, Math.min(inner, v.x)), Math.max(-inner, Math.min(inner, v.y)), Math.max(-inner, Math.min(inner, v.z)));
-      n.subVectors(v, c);
-      if (n.lengthSq() > 1e-8) { n.normalize(); v.copy(c).addScaledVector(n, rad); nrm.setXYZ(i, n.x, n.y, n.z); }
-      p.setXYZ(i, v.x, v.y, v.z);
-    }
-    p.needsUpdate = true; nrm.needsUpdate = true;
-    return g;
-  }
-  // A face: the die's body colour, the face art printed inside the flat part, a little worn shine.
-  function faceMat(src, body) {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
+  // v165b (user: the title dice looked goofy and deformed): the exact die from the fight tray: a plain cube, each face the
+  // full pixel-art face (no bevel warp, no inset, nearest filtering), the tray's material, the tray's side layout.
+  function faceMat(src) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = body; g.fillRect(0, 0, 256, 256);
-    const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+    const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; tex.anisotropy = 4;
     const im = new Image();
-    im.onload = () => {
-      const m = 34, s = 256 - m * 2;
-      g.save(); g.beginPath(); if (g.roundRect) g.roundRect(m, m, s, s, 20); else g.rect(m, m, s, s); g.clip();
-      g.imageSmoothingEnabled = false; g.drawImage(im, m, m, s, s); g.restore();
-      g.strokeStyle = '#00000066'; g.lineWidth = 4; g.beginPath(); if (g.roundRect) g.roundRect(m, m, s, s, 20); else g.rect(m, m, s, s); g.stroke();
-      tex.needsUpdate = true;
-    };
+    im.onload = () => { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, 128, 128); tex.needsUpdate = true; };
     im.src = src;
-    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.34, metalness: 0.08 });
+    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.05 });
   }
-  const shade = (hex, k) => { const n = parseInt((hex || '#888').slice(1), 16); const f = x => Math.max(0, Math.min(255, Math.round(x * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
   function pool() { return Object.keys(HEROES).filter(x => HEROES[x].category === 'Hero' && HEROES[x].levels[1] && HEROES[x].levels[1].die === 'd6'); }
   function makeDie(k) {
-    const d = HEROES[k], sides = d.levels[1].sides.slice(0, 6), body = shade(d.color || '#7a6a50', 1.25);
-    const mats = [0, 1, 2, 3, 4, 5].map(i => { const sd = sides[i]; let src = 'art/dice/blank.png'; try { src = faceArt(sd, d.dieStyle) || src; } catch (e) {} return faceMat(art(src), body); });
+    const d = HEROES[k], sides = d.levels[1].sides.slice(0, 6);
+    const mats = [1, 6, 2, 5, 3, 4].map(n => { const sd = sides[n - 1]; let src = 'art/dice/blank.png'; try { src = faceArt(sd, d.dieStyle) || src; } catch (e) {} return faceMat(art(src)); }); // the tray's d6 face order
     return new THREE.Mesh(geo, mats);
   }
   function place(m, fresh) {
@@ -299,7 +278,7 @@ const TitleDice = (() => {
     scene.add(new THREE.HemisphereLight(0xfff2d8, 0x2a1840, 0.75));
     const key = new THREE.DirectionalLight(0xffffff, 1.05); key.position.set(-4, 6, 8); scene.add(key);
     const rim = new THREE.PointLight(0xffc860, 1.1, 30); rim.position.set(3, -5, 4); scene.add(rim);
-    geo = roundedBox();
+    geo = new THREE.BoxGeometry(1, 1, 1); // the tray's d6
     const ks = shuffle(pool());
     for (let i = 0; i < 9; i++) { const m = makeDie(ks[i % ks.length]); dice.push(m); scene.add(m); }
   }
