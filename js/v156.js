@@ -133,7 +133,7 @@ function labEventsHtml() {
     const img = p && ART_DATA[p] ? `<img src="${art(p)}" alt="">` : '';
     return `<button class="lab-ev" data-action="testEdit" data-id="ev:${id}">${img}<b>${labEsc(name)}</b><span>${labEsc(sub)}</span></button>`;
   };
-  return `<p class="muted lab-note">Starts a throwaway run right at that moment. It is never saved and never touches your real run. Party: <b>${who}</b> (L${labT().level}${Object.keys(labGear()).length ? ', with the gear you gave' : ''}), 300 gold. Change the party on the Fights tab.</p>
+  return `<p class="muted lab-note">Starts a throwaway run right at that moment. It is never saved and never touches your real run. Party: <b>${who}</b> (L${labT().level}${Object.keys(labGear()).length ? ', with the gear you gave' : ''}), 300 gold. Change the party in Custom fight.</p>
     ${LAB_EVENTS.map(([g, list]) => `<section class="test-box frame-sm"><h3>${g}</h3><div class="lab-evs">${list.map(card).join('')}</div></section>`).join('')}`;
 }
 function labFind(id) { for (const [, list] of LAB_EVENTS) { const e = list.find(x => x[0] === id); if (e) return e; } return null; }
