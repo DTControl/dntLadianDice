@@ -2733,7 +2733,7 @@ function applyOnce(h, t, v) { // v is let-like: Dampen may cut it
     t.roll = { ...t.roll, value: t.roll.value + v, text: `${t.roll.text || t.roll.value}+${v}` };
     log(`${h.name} empowers ${t.name}: their attack is now ${t.roll.value}.`);
     if (h.roll.haste) { if (t.double !== 'ready') t.dblN = 2; t.double = 'ready'; log(`Shadow Partner: ${t.name}'s die fires twice.`); } // v141
-    foresight();
+    // v168 (user): Foresight counts Boosts only, not Empower
   } else if (h.roll.action === 'Boost') {
     t.roll = { ...t.roll, value: t.roll.value + v, text: `${t.roll.text || t.roll.value}+${v}` };
     log(`${h.name} boosts ${t.name}: their ${sideName({ ...t.roll, value: t.roll.value - v }).toLowerCase()} is now ${t.roll.value}.`);

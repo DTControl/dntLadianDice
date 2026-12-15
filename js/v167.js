@@ -59,7 +59,7 @@ function passiveLit(u, id) {
 // v167b/c (user: "square, retro, more gemlike, glow only when the passive is active"): a cut stone in a gold setting.
 function gemHtml(p, o = {}) {
   const cls = ['pgem', o.size ? 'is-' + o.size : '', o.lit ? 'is-lit' : ''].filter(Boolean).join(' ');
-  return `<span class="${cls}" tabindex="0" role="button" style="--gc:${p.color}" data-pu="${o.uid || ''}" data-pid="${escA(p.id || '')}" data-gt="${escA(p.name || '')}" data-gx="${escA(p.text || '')}" data-gl="${p.lv || 1}" aria-label="Passive: ${escA(p.name || '')}"><i class="g-core"></i><i class="g-glint"></i></span>`;
+  return `<span class="${cls}" tabindex="0" role="button" style="--gc:${p.color}" data-pu="${o.uid || ''}" data-pid="${escA(p.id || '')}" data-gt="${escA(p.name || '')}" data-gx="${escA(p.text || '')}" data-gl="${p.lv || 1}" aria-label="Passive: ${escA(p.name || '')}"><i class="g-core"></i><i class="g-glint"></i><i class="g-tw"></i><i class="g-tw"></i><i class="g-tw"></i><i class="g-tw"></i></span>`;
 }
 function gemsFor(u) {
   const ps = unitPassives(u); if (!ps.length) return '';
@@ -87,8 +87,8 @@ document.addEventListener('pointerover', e => {
 // v167c (user: "keep in mind names, statuses... position it better"): the gems are set into the
 // portrait frame's bottom-left corner, clear of the name, the status chips on top and the HP row.
 function gemsIntoFrame(out, gems, closer) {
-  const m = /<div class="pf-wrap[^"]*"[^>]*>/.exec(out);
-  if (m) return out.slice(0, m.index + m[0].length) + gems.replace('class="pgems"', 'class="pgems in-frame"') + out.slice(m.index + m[0].length);
+  // v168 (user): set into the stone's own bottom-left corner, not the portrait
+  gems = gems.replace('class="pgems"', 'class="pgems in-corner"');
   const i = out.lastIndexOf(closer);
   return i < 0 ? out : out.slice(0, i) + gems + out.slice(i);
 }
@@ -254,7 +254,7 @@ applyOnce = function (h, t) { // eslint-disable-line no-global-assign
 };
 function boostFx(id, n, emp) {
   const slab = slabOf(id); if (!slab) return;
-  const c1 = emp ? '#ffb24a' : '#ffe27a', c2 = emp ? '#e04a14' : '#f0a818';
+  const c1 = emp ? '#ffb24a' : '#efff8a', c2 = emp ? '#e04a14' : '#8fd01a'; // v168: Boost = chartreuse (its keyword colour)
   const r = pageRect(slab), cx = r.left + r.width / 2, bottom = r.top + r.height;
   // a column of light rising through the stone
   fxPlay(fxNode('fx-boostcol', { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', '--c1': c1, '--c2': c2 }),
