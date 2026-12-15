@@ -63,8 +63,8 @@ const _hearts160 = hearts;
 hearts = function (hp, max, o = {}) { // eslint-disable-line no-global-assign
   if (!o.board) return _hearts160.apply(this, arguments);
   const n = Math.max(0, hp), sh = Math.max(0, o.shield || 0);
-  // user (Dec 15): at 5 HP or less with no shield, back to heart symbols (one per HP left, no empty ones); above 5 or with a shield, the number
-  if (n <= 5 && !sh) return _hearts160.call(this, n, n, o).replace('class="hearts', 'class="hearts is-few');
+  // user (Dec 15): at 7 HP or less (v175, was 5) with no shield, back to heart symbols (one per HP left, no empty ones); above 5 or with a shield, the number
+  if (n <= 7 && !sh) return _hearts160.call(this, n, n, o).replace('class="hearts', 'class="hearts is-few');
   const burn = Math.min(n, o.burn || 0), pois = Math.min(n - burn, o.poison || 0), threat = Math.min(n - burn - pois, o.threat || 0);
   const after = n - burn - pois - threat, loss = n - after;
   const shUsed = Math.min(sh, (o.shieldThreat || 0) + (o.shieldTox || 0)), shAfter = sh - shUsed;
