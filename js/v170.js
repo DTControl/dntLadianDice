@@ -131,8 +131,8 @@ function ru170Ult() {
 function ru170Passive() {
   const demo = (lit, name, text, color) => `<span class="ru-gemdemo">${gemHtml({ id: 'demo', name, text, color, lv: 1 }, { lit })}</span>`;
   return glossHtml(`<p>A <b>passive</b> is a rule a unit always has, with no die needed: it works on its own, every turn. Heroes, pawns and enemies can all have one.</p>
-    <div class="ru-sup">${demo(false, 'Foresight', 'Kichiro throws a card for every Boost.', '#4ad0ff')}<div><b>The gem</b><span>Each passive is a small gem carved into the <b>bottom-left corner</b> of the stone, in the owner's colour. Tap or hover it to read the rule.</span></div></div>
-    <div class="ru-sup">${demo(true, 'Foresight', 'Kichiro throws a card for every Boost.', '#4ad0ff')}<div><b>Lit up</b><span><b>Dim</b> = waiting. <b>Lit and twinkling</b> = it is on right now, or it fired this turn. Examples: Kichiro's Foresight (a card for every Boost), the orcs healing 1 each turn, Kalius's Alchemy.</span></div></div>`);
+    <div class="ru-sup">${demo(false, 'Foresight', 'Kichiro throws a card per Boost point.', '#4ad0ff')}<div><b>The gem</b><span>Each passive is a small gem carved into the <b>bottom-left corner</b> of the stone, in the owner's colour. Tap or hover it to read the rule.</span></div></div>
+    <div class="ru-sup">${demo(true, 'Foresight', 'Kichiro throws a card per Boost point.', '#4ad0ff')}<div><b>Lit up</b><span><b>Dim</b> = waiting. <b>Lit and twinkling</b> = it is on right now, or it fired this turn. Examples: Kichiro's Foresight (a card per Boost point), the orcs healing 1 each turn, Kalius's Alchemy.</span></div></div>`);
 }
 function ru170Items() {
   const rar = ['Common', 'Uncommon', 'Rare', 'Super Rare'].map(r => `<b class="ru-rar" style="--rc:${(RARITY[r] || {}).color || '#aaa'}">${r}</b>`).join(' ');

@@ -2751,7 +2751,7 @@ function applyOnce(h, t, v) { // v is let-like: Dampen may cut it
   } else if (h.roll.action === 'Boost') {
     t.roll = { ...t.roll, value: t.roll.value + v, text: `${t.roll.text || t.roll.value}+${v}` };
     log(`${h.name} boosts ${t.name}: their ${sideName({ ...t.roll, value: t.roll.value - v }).toLowerCase()} is now ${t.roll.value}.`);
-    foresight(); // v141 Kichiro
+    foresight(v); // v141 Kichiro; v174 (user): one card per Boost POINT
   } else if (h.roll.action === 'Heal') {
     v = healBoost(h, t, v);
     const healed = Math.min(cutByDampen(t, v), t.maxHp - t.hp);
