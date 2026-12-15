@@ -39,6 +39,17 @@ const Bot = (() => {
   function planAttack() {
     const atk = livingHeroes().filter(h => usable(h) && ['Damage', 'Colossus', 'Stun'].includes(h.roll.action));
     if (!atk.length) return null;
+    // v165 (user): Curse first. Its Weaken makes every hit after it on that foe land harder, so put it where the most other attacks can follow
+    const cursers = atk.filter(h => sideTags(h.roll).includes('curse')), rest = atk.filter(h => !cursers.includes(h));
+    if (cursers.length && rest.length) {
+      let pick = null;
+      for (const c of cursers) for (const m of livingMonsters()) {
+        if (!canReach(c, m) || ehp(m) <= dmgOf(c)) continue; // a foe the curse kills by itself is no setup
+        const s = rest.filter(h => canReach(h, m)).length * (1 + value(m));
+        if (s > 0 && (!pick || s > pick.s)) pick = { h: c, m, s };
+      }
+      if (pick) return pick;
+    }
     const targets = livingMonsters().slice().sort((a, b) => value(b) - value(a));
     for (const m of targets) {
       const can = atk.filter(h => canReach(h, m)).sort((a, b) => dmgOf(a) - dmgOf(b));

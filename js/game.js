@@ -1569,6 +1569,8 @@ function retarget() {
 }
 
 // ---------- turns ----------
+// v165 (user): enemies that Curse act before the ones that just hit, so the Weaken is on the target when the hits land.
+function foeTurnOrder(list) { const c = m => !!(m.intent && foeAct(m.intent.roll).curse); return [...list.filter(c), ...list.filter(m => !c(m))]; }
 
 // Monsters go first: they throw and declare who they'll hit. Then you roll.
 function startTurn() {
@@ -2393,6 +2395,7 @@ function hitMonster(mid, viaLane) {
     state.hits = {};
     for (const t of targets) {
       if (t.hp <= 0) continue;
+      const wk0 = t.weaken || 0, mk0 = t.mark || 0; // v165: what the setup adds, for the payoff pop
       const raw = dmg + ultPlus + (h.strength || 0) + (t.weaken || 0) + heroAttackBonus(h, t, roll0); // v139: Strengthen and Weaken; v141: Mark, passives, items
       const blocked = sideTags(h.roll).includes('direct') ? 0 : Math.min(t.shield || 0, raw);
       t.shield = (t.shield || 0) - blocked;
@@ -2407,6 +2410,7 @@ function hitMonster(mid, viaLane) {
       if (sideTags(h.roll).includes('curse') && raw - blocked > 0 && t.hp > 0) addWeaken(t, (raw - blocked) * pm);
       if (sideTags(h.roll).includes('lifesteal') || (gearHas(h, 'meleeLifesteal') && !isRanged(h.roll))) lifeSteal(h, raw - blocked);
       heroHitEffects(h, t, roll0, raw - blocked);
+      if ((wk0 || mk0) && raw - blocked > 0 && typeof comboPop === 'function') comboPop(t, wk0, mk0, k); // v165 (user): the setup paid off
       if (h.roll.action === 'Stun' && t.hp > 0) { t.stunned = true; log(`${t.label} ${t.name} is stunned and loses its turn.`); }
       log(`${h.name} ${rage ? 'RAGES into' : 'hits'} ${t.label} ${t.name} for ${raw}${el === 'Fire' && t.hp > 0 ? ` and sets it burning (${t.burn})` : ''}.`);
       if (t.hp === 0) log(`${t.label} ${t.name} is down.`);
@@ -2856,8 +2860,9 @@ async function endTurn() {
     const healed = Math.min(cutByDampen(m, m.regen), m.maxHp - m.hp); m.hp += healed; m.regen--;
     if (healed) { log(`${m.label} ${m.name} regenerates ${healed}.`); if (!INSTANT) { flash(m.id, 'is-confused'); render(); await pause(300); } }
   }
-  for (const m of livingMonsters()) {
+  for (const m of foeTurnOrder(livingMonsters())) { // v165 (user): cursers act first, so the hits after them land on Weaken
     if (!m.intent) continue; // joined this turn: rolls next turn
+    if (!INSTANT && typeof foeStep === 'function') await foeStep(m); // v164 (user): one enemy at a time, announced
     if (fleeing.has(m.id) && zoneAt(m) && fleeCell(m) != null) {
       const c = fleeCell(m);
       if (!INSTANT) { flash(m.id, 'is-fizzle'); await pause(300); }
@@ -3041,6 +3046,7 @@ async function endTurn() {
     if (!INSTANT) { render(); await pause(550); }
     if (wiped()) break;
   }
+  if (typeof foeStepDone === 'function') foeStepDone(); // v164
   if (livingHeroes().some(h => h.tox > 0 || h.burn > 0) || (livingHeroes().length && state.pzones && Object.keys(state.pzones).length)) await pzoneTick();
   state.hits = {};
   if (wiped()) return lose(); // v140c: everyone down on both sides is a loss, never a win with an empty party
@@ -3514,14 +3520,15 @@ function toxNext(h) {
 function wardedVs(h, el) { return !!el && (((h.wards || []).includes(el)) || (el === 'Fire' && ((HEROES[h.hero] || {}).passive || {}).id === 'fireproof')); }
 function incoming(h) {
   if (h.untargetable || h.dead || state.phase === 'enemy') return { hp: 0, shield: 0 }; // once you end the turn, the real hits play out
-  let sh = h.shield || 0, hp = 0, ae = h.aegis || 0;
-  for (const m of state.monsters) {
+  let sh = h.shield || 0, hp = 0, ae = h.aegis || 0, wk = 0; // wk: Weaken the cursers ahead of the others will add (v165: they act first)
+  for (const m of foeTurnOrder(state.monsters)) {
     if (!aimVisible(m)) continue;
     for (const x of hitsOf(m)) {
       if (x.hero !== h || wardedVs(h, x.el)) continue;
       if (ae > 0 && x.dmg > 0) { ae--; continue; } // Aegis eats the whole hit
-      const b = x.pierce ? 0 : Math.min(sh, x.dmg);
-      sh -= b; hp += x.dmg - b;
+      const d = x.dmg + (x.dmg > 0 ? wk : 0), b = x.pierce ? 0 : Math.min(sh, d);
+      sh -= b; hp += d - b;
+      if (foeAct(m.intent.roll).curse && d - b > 0) wk += d - b;
     }
   }
   for (const c of livingHeroes().filter(x => x.charmed && !x.stunned && x.charmTarget === h.id && x.roll && !state.hidden.has(x.id))) { // a seduced ally about to hit
@@ -5366,7 +5373,7 @@ function drawAims() {
       for (const id of ids) {
         const to = document.querySelector(`[data-unit="${id}"] .portrait`); if (!from || !to) continue;
         const cls = tox ? 'is-tox' : area ? 'is-aoe' : m.intent.roll.action === 'Seduce' ? 'is-seduce' : '';
-        paths.push(`<path${cls ? ` class="${cls}"` : ''} d="${sideStep(from.getBoundingClientRect(), to.getBoundingClientRect(), true)}" />`);
+        paths.push(`<path data-foe="${m.id}"${cls ? ` class="${cls}"` : ''} d="${sideStep(from.getBoundingClientRect(), to.getBoundingClientRect(), true)}" />`);
       }
     }
   }
@@ -5379,10 +5386,10 @@ function drawAims() {
       if (!from || !rs.length) continue;
       const L = Math.min(...rs.map(r => r.left)) - box.left, T = Math.min(...rs.map(r => r.top)) - box.top, R = Math.max(...rs.map(r => r.right)) - box.left, B = Math.max(...rs.map(r => r.bottom)) - box.top;
       const tox = ['Poison', 'Gas'].includes(m.intent.roll.action); // poison is green, other areas yellow
-      zones.push(`<rect${tox ? ' class="is-tox"' : ''} x="${L + 2}" y="${T + 2}" width="${R - L - 4}" height="${B - T - 4}" rx="6" />`);
+      zones.push(`<rect data-foe="${m.id}"${tox ? ' class="is-tox"' : ''} x="${L + 2}" y="${T + 2}" width="${R - L - 4}" height="${B - T - 4}" rx="6" />`);
       const a = from.getBoundingClientRect(), x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top, x2 = (L + R) / 2, y2 = T;
       const bend = (x2 - x1) * 0.25;
-      paths.push(`<path class="${tox ? 'is-tox' : 'is-aoe'}" d="${aimStep(x1, y1, x2, y2 - 8)}" />`);
+      paths.push(`<path data-foe="${m.id}" class="${tox ? 'is-tox' : 'is-aoe'}" d="${aimStep(x1, y1, x2, y2 - 8)}" />`);
       continue;
     }
     if (!(isFoeAttack(m.intent.roll) || foeAct(m.intent.roll).aims)) continue;
@@ -5391,11 +5398,11 @@ function drawAims() {
     for (const id of ids) {
     const to = document.querySelector(`[data-unit="${id}"] .portrait`);
     if (!from || !to) continue;
-    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), slab = (to.closest('[data-unit]') || to).getBoundingClientRect();
     const x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top;
-    const x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top;
+    const x2 = b.left + b.width / 2 - box.left, y2 = slab.top + 8 - box.top; // v161: the head stops on the slab's top edge, clear of the name
     const bend = (x2 - x1) * 0.25;
-    paths.push(`<path${m.intent.roll.action === 'Seduce' ? ' class="is-seduce"' : m.intent.roll.action === 'Poison' ? ' class="is-tox"' : ''} d="${aimStep(x1, y1, x2, y2 - 6)}" />`);
+    paths.push(`<path data-foe="${m.id}"${m.intent.roll.action === 'Seduce' ? ' class="is-seduce"' : m.intent.roll.action === 'Poison' ? ' class="is-tox"' : ''} d="${aimStep(x1, y1, x2, y2 - 6)}" />`);
     }
   }
   for (const h of livingHeroes().filter(x => x.charmed && !x.stunned && x.charmTarget && x.roll && !state.hidden.has(x.id))) {
