@@ -69,7 +69,7 @@ function miniCardHtml(u, foe) {
     faces = sides.length === 6 ? NET147.map(([s, r, c]) => `<button class="td-face${s === 1 ? ' is-ult' : ''}" data-mch="${u.id}:${s - 1}" style="grid-row:${r};grid-column:${c}">${faceHtml(sides[s - 1], 'net', '', style)}</button>`).join('')
       : sides.map((sd, i) => `<button class="td-face" data-mch="${u.id}:${i}">${faceHtml(sd, 'net', '', style)}</button>`).join('');
     const pp = u.portrait || d.portrait; pic = Array.isArray(pp) ? pp[0] : pp; name = u.nick || u.name; color = d.color || '#6a6a7a';
-    if (sides.length === 6) faces += (u.items || []).slice(0, 2).map((k, i) => ITEMS[k] ? `<i class="td-item mc-slot" data-tdi="${k}" title="${escA(ITEMS[k].name)}" style="grid-row:${i ? 3 : 1};grid-column:4">${icon(ITEMS[k].icon)}</i>` : '').join(''); // the hero card's gear corners
+    if (sides.length === 6) faces += (u.items || []).slice(0, ITEM_SLOTS).map((k, i) => ITEMS[k] ? `<i class="td-item mc-slot" data-tdi="${k}" title="${escA(ITEMS[k].name)}" style="grid-row:${SLOT_CELLS[i][0]};grid-column:${SLOT_CELLS[i][1]}">${icon(ITEMS[k].icon)}</i>` : '').join(''); // the hero card's gear corners
     else foot += (u.items || []).map(k => ITEMS[k] ? `<i class="td-item" data-tdi="${k}" title="${escA(ITEMS[k].name)}">${icon(ITEMS[k].icon)}</i>` : '').join('');
   }
   return `<div class="td-panel mc${u.hp <= 0 ? ' is-dead' : ''}" style="--pc:${color}">

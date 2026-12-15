@@ -3968,7 +3968,7 @@ button.canon-pic:hover { box-shadow: 0 0 0 2px var(--rp-gold), 0 4px 14px #000a;
 .ts-mid { flex: 1 1 auto; min-height: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: stretch; }
 .ts-face { min-width: 0; display: grid; place-items: center; }
 .tb .tb-cell.ts-slab .ts-face .portrait { width: 100%; height: auto; max-height: 100%; aspect-ratio: 1; --pf: 60px; box-shadow: 0 0 0 2px #0b0907, 0 2px 0 3px #00000066; border-radius: 3px; }
-.ts-socks { display: grid; grid-template-rows: 1fr 1fr; gap: 4px; height: 100%; aspect-ratio: .5; max-width: 46%; }
+.ts-socks { display: grid; grid-template-rows: repeat(3, 1fr); gap: 3px; height: 100%; aspect-ratio: .34; max-width: 40%; }
 .ts-sock { position: relative; display: grid; place-items: center; aspect-ratio: 1; height: 100%; max-width: 100%; border-radius: 4px; font-style: normal;
   background: radial-gradient(circle at 50% 40%, #1a1610, #0a0806); box-shadow: inset 0 2px 4px #000, inset 0 0 0 2px #5a4a32, 0 0 0 1px #000, 0 1px 0 2px #ffffff14; transition: box-shadow .2s, transform .2s; }
 .ts-sock > small { position: absolute; left: 3px; top: 2px; font: 700 9px/1 'Pixelify Sans', monospace; color: #8a7652; }
@@ -5238,3 +5238,23 @@ body.look-field .board .slot .pgems.in-corner, body.look-field .board .monster .
 .mx-txt span { font-size: 12.5px; line-height: 1.35; color: #cbbba3; }
 /* v171: Electric chip (user, Dec 15) */
 .kw-E { background: #ffe23a; color: #2a2000; } .kw-t-E { color: #ffe23a; }
+
+/* ---- v172 (user): gear lies in round cavities carved into the stone, bottom right, mirroring the passive gem ---- */
+.isocks { position: absolute; right: 5px; bottom: 5px; z-index: 3; display: flex; gap: 3px; pointer-events: auto; }
+body.look-field .board .slot .isocks { right: 5px; bottom: 5px; }
+.isock { --is: 15px; position: relative; flex: none; width: var(--is); height: var(--is); border-radius: 50%; display: grid; place-items: center;
+  /* a bowl cut into the stone, lit from the top left: dark upper inner wall, a bright lip on the lower right */
+  background: radial-gradient(circle at 62% 66%, rgba(255,255,255,.05), rgba(0,0,0,.30) 55%, rgba(0,0,0,.55) 100%);
+  box-shadow: inset 2px 2px 2px rgba(0,0,0,.70), inset -1px -1px 0 rgba(255,255,255,.10), 1px 1px 0 rgba(255,255,255,.18), -1px -1px 0 rgba(0,0,0,.4); }
+.isock.is-empty::after { content: ''; position: absolute; left: 30%; top: 30%; width: 22%; height: 22%; border-radius: 50%; background: rgba(0,0,0,.25); }
+.isock[data-item] { cursor: help; outline: none; }
+/* the item: a round token resting in its bowl, casting a small shadow onto the floor of the cavity */
+.itok { width: calc(var(--is) - 2px); height: calc(var(--is) - 2px); border-radius: 50%; display: grid; place-items: center; overflow: hidden; transform: translate(.5px, .5px);
+  background: radial-gradient(circle at 36% 30%, color-mix(in srgb, var(--rar) 50%, #3a342b) 0, color-mix(in srgb, var(--rar) 26%, #16120e) 62%, #0b0907 100%);
+  box-shadow: 1px 1px 1px rgba(0,0,0,.75), inset 0 0 0 1px color-mix(in srgb, var(--rar) 70%, #000), inset 1px 1px 0 1px rgba(255,255,255,.18);
+  transition: filter .15s, transform .15s; }
+.itok img.px, .itok .px { width: 72%; height: 72%; image-rendering: pixelated; filter: drop-shadow(1px 1px 0 rgba(0,0,0,.7)); }
+.isock[data-item]:is(:hover, :focus-visible) .itok { filter: brightness(1.35); transform: translate(0, -.5px) scale(1.08); }
+/* the pop-up shows the same token, bigger */
+.item-pop .isock.is-big { --is: 34px; margin-top: 2px; background: radial-gradient(circle at 62% 66%, #3b3630, #1c1915 70%); pointer-events: none; }
+.item-pop .gl-t { color: color-mix(in srgb, var(--gc) 70%, #fff); }

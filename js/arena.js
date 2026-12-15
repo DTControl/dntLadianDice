@@ -39,7 +39,7 @@ function openArenaSelect(opts) {
   const n = test ? (AS && AS.n) || 1 : opts.n;
   AS = { test, n, side: 'you', you: [], them: test ? [] : themList.map(u => u.id), cur: { you: youList[0], them: themList[0] }, youList, themList, opts,
     // v137 (user): 2 item slots under each of your fighters, filled from the items bar
-    gear: Object.fromEntries(youList.map(u => [u.id, [...(u.items || [])].filter(k => ITEMS[k]).slice(0, 2)])),
+    gear: Object.fromEntries(youList.map(u => [u.id, [...(u.items || [])].filter(k => ITEMS[k]).slice(0, ITEM_SLOTS)])),
     pool: test ? Object.keys(ITEMS).filter(k => { const f = ITEMS[k].family && FAMILY_OF[ITEMS[k].family]; return !f || f.keys.length <= 5 || f.keys.indexOf(k) % 6 === 0; }) : [...(state.stash || [])], held: null };
   const el = document.createElement('div');
   el.className = 'as-sel'; el.id = 'asSel';
@@ -118,9 +118,9 @@ function asDraw() {
   el.querySelector('.as-go').disabled = AS.you.length !== AS.n || AS.them.length < 1 || (AS.test && AS.them.length !== AS.n);
 }
 function asGearRow(u) {
-  if (!u) return `<div class="as-gear is-off"><i></i><i></i></div>`;
+  if (!u) return `<div class="as-gear is-off">${'<i></i>'.repeat(ITEM_SLOTS)}</div>`;
   const g = AS.gear[u.id] || [];
-  return `<div class="as-gear">${[0, 1].map(i => { const k = g[i], it = k && ITEMS[k], held = AS.held && AS.held.from === 'slot' && AS.held.id === u.id && AS.held.i === i;
+  return `<div class="as-gear">${Array.from({ length: ITEM_SLOTS }, (_, i) => i).map(i => { const k = g[i], it = k && ITEMS[k], held = AS.held && AS.held.from === 'slot' && AS.held.id === u.id && AS.held.i === i;
     return `<button class="as-gs${it ? ' is-full' : ''}${held ? ' is-held' : ''}" data-as="gslot:${u.id}:${i}"${it ? ` style="--rar:${RARITY[it.rarity].color}" title="${it.name}: ${it.desc}"` : ''}>${it ? icon(it.icon) : '<span>+</span>'}</button>`; }).join('')}</div>`;
 }
 function asGear(cmd, a, c) {
@@ -133,7 +133,7 @@ function asGear(cmd, a, c) {
   const key = h.from === 'pool' ? AS.pool[h.i] : (AS.gear[h.id] || [])[h.i]; if (!key) { AS.held = null; return asDraw(); }
   if (h.from === 'pool') AS.pool.splice(h.i, 1); else AS.gear[h.id].splice(h.i, 1);
   if (g[i]) { const out = g[i]; g[i] = key; if (h.from === 'pool') AS.pool.push(out); else AS.gear[h.id].push(out); }
-  else if (g.length < 2) g.push(key); else { AS.pool.push(key); }
+  else if (g.length < ITEM_SLOTS) g.push(key); else { AS.pool.push(key); }
   AS.held = null; Sfx.pop ? Sfx.pop(3) : Sfx.select && Sfx.select(); asDraw();
 }
 function asSwap(el) { if (!el) return; el.classList.remove('is-swap'); void el.offsetWidth; el.classList.add('is-swap'); }
