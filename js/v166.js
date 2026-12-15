@@ -3,7 +3,7 @@
 //              doesn't stack and stays all fight. Thunder + Water (Dampen), either order = Stunned next turn, and that
 //              unit is immune to Thunder for the rest of the fight.
 //   Kichiro    new L1-L3 dice (data.js). From L2 his Boosts hit a 1x3 column of allies; at L3 Rewrite Fate fires twice.
-//   Foresight  every Boost (or Empower) USE on your side throws one of Kichiro's cards at a random enemy: 1 damage,
+//   Foresight  every Boost USE (v168: not Empower) on your side throws one of Kichiro's cards at a random enemy: 1 damage,
 //              Direct at L3. It counts uses, not points (user). A card visibly flies from his stone.
 //   Items      Echo Deck (Boosts x2), Rally Banner (Empower hits a row of 3), Grand Boost (Boost hits everyone),
 //              Booster (your Empowers become Boosts), Grudge Spring (took damage: next die +2, counts as a Boost).
@@ -115,7 +115,7 @@ function stormFx(u) {
 
 // ======================= 2. Kichiro's passive: Foresight =======================
 if (typeof LEVEL_PASSIVES !== 'undefined') LEVEL_PASSIVES.kichiro = [
-  [1, 'foresight', 'Foresight', 'Whenever Kichiro or an ally uses a Boost or Empower, he throws a card at a random enemy: 1 damage. One card per use (x2 = two uses).'],
+  [1, 'foresight', 'Foresight', 'Whenever Kichiro or an ally uses a Boost, he throws a card at a random enemy: 1 damage. One card per Boost used (x2 = two). Empower does not count.'],
   [3, 'foresight3', 'Foresight III', 'His cards deal Direct damage (straight through shields).'],
 ];
 const CARDS166 = { q: 0, mute: 0 };
@@ -195,7 +195,7 @@ function aoeSupport166(h, list) {
   const once = () => {
     CARDS166.mute++;
     try { for (const t of list) if (!t.dead) applyOnce(h, t, v); } finally { CARDS166.mute--; }
-    foresight(roll.action === 'Empower' ? list.length : 1); // a Boost is one use; a row of Empowers counts each ally (user)
+    if (roll.action === 'Boost') foresight(1); // a Boost is one use; Empower never counts (user, v168)
   };
   const done = () => { h.used = true; afterUse(); };
   if (INSTANT || !ACTION_FX[roll.action]) { for (let k = 0; k < times; k++) once(); return done(); }
@@ -213,11 +213,11 @@ function aoeSupport166(h, list) {
 const V166_ITEMS = [
   ['Echo Deck', 'Rare', 'scroll', 'When your die lands on a Boost, it gets x2: you use it twice, on the same ally or on two different ones. For Kichiro that is two Boosts, so two cards.', [{ type: 'boostTwice' }],
     'x2 on a Boost = the Boost again (+2-3) on its 1-3 Boost faces, about 3, plus a Foresight card: Rare.'],
-  ['Rally Banner', 'Rare', 'star', 'Your Empower (not Boost) hits a whole row: every ally in the row you tap with an attack die gets it (3x1). For Kichiro, each ally empowered counts as one Empower: one card each.', [{ type: 'empowerRow' }],
+  ['Rally Banner', 'Rare', 'star', 'Your Empower (not Boost) hits a whole row: every ally in the row you tap with an attack die gets it (3x1). Empower is not a Boost, so it throws no Kichiro cards.', [{ type: 'empowerRow' }],
     'Empower N on up to 3 allies instead of 1 = +2N, on 1-2 faces: about 4 with Empower 1-2. Rare (user: the AoE items are Rare).'],
   ['Grand Boost', 'Rare', 'crown', 'Your Boosts hit every ally (3x3). For Kichiro it still counts as one use.', [{ type: 'boostAll' }],
     'Boost on ~4 allies instead of 1 = +3x the Boost, on 1-3 faces: 6+, capped to one Foresight card so it isn\'t a boss one-shot. Rare (user).'],
-  ['Booster', 'Uncommon', 'feather', 'Your Empowers become Boosts: they also work on shields and heals.', [{ type: 'booster' }],
+  ['Booster', 'Uncommon', 'feather', 'Your Empowers become Boosts: they also work on shields and heals, and each one throws a Kichiro card.', [{ type: 'booster' }],
     'Same number, wider targets (+1 pip) on 1-2 faces, and it unlocks the Boost items: 2. Uncommon.'],
   ['Grudge Spring', 'Uncommon', 'ring', 'Boost yourself: if you took damage in the enemy turn, your next attack, shield or heal die is Boosted +2. It is a real Boost, so Kichiro throws a card.', [{ type: 'grudgeBoost' }],
     '+2 on most turns you get hit (half the turns or so) = about 1-2, plus a card: Uncommon.'],
@@ -279,7 +279,7 @@ sideHelp = function (sd) { // eslint-disable-line no-global-assign
   const v = sd.value;
   if (sd.boostArea === 'col') return `Boost +${v} on a 1x3 COLUMN: tap any ally, every ally in that column with an unused attack, shield or heal die gets +${v}. One use for Foresight.`;
   if (sd.boostArea === 'all') return `Boost +${v} on EVERY ally with an unused attack, shield or heal die (Grand Boost). One use for Foresight.`;
-  if (sd.boostArea === 'row') return `Empower +${v} on a ROW of 3: tap an ally, every ally in that row with an unused attack die gets +${v} (Rally Banner). Each one counts for Foresight.`;
+  if (sd.boostArea === 'row') return `Empower +${v} on a ROW of 3: tap an ally, every ally in that row with an unused attack die gets +${v} (Rally Banner).`;
   if (sd.action === 'Damage' && elementOf(sd) === 'Electric') return `${sd.area ? `Ranged 2x2 area: ${v} to every enemy in it` : `Ranged: ${v} damage`} + Thunder (it spreads to the 4 neighbours). Thunder + Water = Stunned next turn.`;
   if (sd.action === 'Damage' && sd.area && elementOf(sd) === 'Water') return `Ranged 2x2 area: ${v} to every enemy in it + Dampen. Water on a Thunder target = Stunned next turn.`;
   return t;
