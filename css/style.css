@@ -5135,8 +5135,8 @@ body.look-field .st-chip.gem163.c-charged, .ru-status .c-charged, .stc-card .c-c
 .sx-charged b:nth-child(3) { left: 40%; bottom: 6%; animation-delay: calc(var(--t0) - 1.6s); }
 @keyframes sx-zap { 0%, 78% { opacity: 0; transform: scale(.6); } 82% { opacity: 1; transform: scale(1.15); } 88% { opacity: .3; transform: scale(1); } 92% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
 /* ===== v168: gems in the stone's bottom-left corner; lit = "Christmas tree" (procced this turn or aura on) ===== */
-.pgems.in-corner { left: 2px; bottom: 2px; flex-direction: column-reverse; gap: 1px; z-index: 8; filter: drop-shadow(1px 1px 0 #000); }
-body.look-field .board .slot .pgems.in-corner, body.look-field .board .monster .pgems.in-corner { left: 2px; bottom: 2px; }
+.pgems.in-corner { left: 5px; bottom: 5px; flex-direction: column-reverse; gap: 1px; z-index: 8; filter: drop-shadow(1px 1px 0 #000); }
+body.look-field .board .slot .pgems.in-corner, body.look-field .board .monster .pgems.in-corner { left: 5px; bottom: 5px; }
 .pgem .g-tw { position: absolute; z-index: 4; width: 3px; height: 3px; opacity: 0; pointer-events: none; background: #fff;
   box-shadow: 0 0 3px 1px var(--gc); clip-path: polygon(50% 0, 66% 34%, 100% 50%, 66% 66%, 50% 100%, 34% 66%, 0 50%, 34% 34%); transform: scale(0); }
 .pgem .g-tw:nth-of-type(3) { left: -4px; top: -4px; } .pgem .g-tw:nth-of-type(4) { right: -4px; top: 20%; }
