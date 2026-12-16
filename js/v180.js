@@ -18,7 +18,7 @@
 // ======================= 0. Small shared bits (copied looks: retro choice box, speech bubbles, the i15 pill) =======================
 const V180 = {
   heistTurns: 5, escortTurns: 4, horseHp: 4, spiesPoison: 1, lukeDuelAt: 0.5,
-  zazaMult: { 3: 1, 2: 2, 1: 4 }, healChance: 0.2, doomTurns: 5,
+  zazaMult: { 3: 1, 2: 2, 1: 4 }, healChance: 1 / 3, doomTurns: 5,
 };
 const v180Kind = () => state.screen === 'battle' && !state.testMode ? state.fightKind : null;
 const v180Wait = ms => new Promise(r => setTimeout(r, INSTANT ? 0 : ms));
@@ -141,7 +141,7 @@ slabStatus = (base => function (u, foe) { // eslint-disable-line no-global-assig
   if (foe && u && u.hp > 0 && u.aegis > 0 && !(state.hidden && state.hidden.has && state.hidden.has(u.id))) st.push(['aegis', `◎${u.aegis}`, `Aegis: the next ${u.aegis > 1 ? u.aegis + ' attacks are' : 'attack is'} blocked completely this turn`]);
   if (foe && u && u.hp > 0 && u.loot > 0) st.push(['loot', `💰${u.loot}`, `Carries your ${u.loot} gold. Kill him to get it back.`]);
   if (foe && u && u.hp > 0 && u.zMult > 1) st.push(['zrage', `x${u.zMult}`, `Team Zaza rage: every number on its die is x${u.zMult}`]);
-  if (foe && u && u.hp > 0 && state.fightKind === 'spies' && (u.kind || u.name) === 'Karibo') st.push(['leader', '★', 'Leader: take Karibo down and the spies scatter']);
+  if (foe && u && u.hp > 0 && isSpies180() && (u.kind || u.name) === 'Karibo') st.push(['leader', '★', 'Leader: take Karibo down and the spies scatter']);
   return st;
 })(slabStatus);
 // Aelita's Ult: Doom lands when she acts (so killing or stunning her first stops it).
@@ -589,10 +589,8 @@ offerReward = (base => function () { // eslint-disable-line no-global-assign
   base.apply(this, arguments);
   if (state.testMode || !Array.isArray(state.reward) || !state.reward.length) return;
   if (!livingHeroes().some(h => !h.escort && h.hp < h.maxHp)) return;
-  // v182c (user): about a third of the fights, and it must feel common: a 20% roll plus a guarantee on the 4th reward without it: about 1 reward in 3 overall.
-  const dry = state.healDry180 || 0;
-  if (dry < 3 && Math.random() >= V180.healChance) { state.healDry180 = dry + 1; return; }
-  state.healDry180 = 0;
+  // v182d (user): a plain 1 in 3 roll, never forced (keeps the odds simple to reason about).
+  if (Math.random() >= V180.healChance) return;
   const i = state.reward.findIndex(k => ITEMS[k] && ITEMS[k].rarity === 'Common');
   state.reward[i >= 0 ? i : state.reward.length - 1] = HEAL180;
   render();
