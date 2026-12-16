@@ -36,10 +36,14 @@ function heroSym184(sd) {
     case 'Bloodsuck': return 'c_u_bloodsuck';
     case 'Bloodpact': return 'c_u_blood_pact';
     case 'Weaken': return 'c_orb_curse';
+    case 'Undertow': return 'c_undertow';
     case 'Damage': case 'Colossus': {
       if (f === 'chomp') return L === 'Death Roll' ? 'c_death_roll' : (t.includes('lifesteal') || sd.lifesteal) ? 'c_chomp_lifesteal' : 'c_chomp';
       if (f === 'tentacle') return L === 'Kraken' ? 'c_u_kraken' : 'c_u_tentacle_slam';
       if (f === 'bite') return 'c_bite';
+      if (f === 'shieldbash') return 'c_shieldbash';
+      if (f.startsWith('charge')) return 'c_charge';
+      if (sd.smite || f === 'smite') return 'c_smite';
       if (f === 'stab' || f.startsWith('stab')) return 'c_u_stab';
       if (f === 'dart') return 'c_u_toxic_dart';
       if (f === 'might') return 'c_u_ladian_might';
@@ -79,7 +83,7 @@ function foeSym184(sd) {
     case 'Crush': return u ? 'c_u_crush' : null;
     case 'Quake': return 'c_u_quake';
     case 'Tide': return 'c_fist_water';
-    case 'Wave': return 'c_wave';
+    case 'Wave': return 'c_wave'; // v184b: the water fist (user's README: Wave is a 3x1 area)
     case 'Gale': return 'c_u_gale';
     case 'Blast': return 'c_blast';
     case 'Daze': return 'c_bow_stun';
