@@ -47,7 +47,7 @@ function tierWeights() {
 }
 
 // ---------- statuses ----------
-function v141Reset(u) { u.mark = 0; u.bleed = 0; u.frozen = false; u.shock = 0; u.doom = 0; u.doomX = 0; u.hexLvl = 0; u.guard = false; u.ultBonus = 0; u.riposte = 0; u.kaliusDoomed = false; u.fury = !!u.fury; }
+function v141Reset(u) { u.mark = 0; u.bleed = 0; u.frozen = false; u.shock = 0; u.doom = 0; u.doomX = 0; u.dooms = []; u.hexLvl = 0; u.guard = false; u.ultBonus = 0; u.riposte = 0; u.kaliusDoomed = false; u.fury = !!u.fury; }
 function v141FightStart() {
   state.fightDamp = 0; state.raven = 0; state.ravenLast = null; state.deadSeen = {}; state.lastRites = false; state.lastUsed = null;
   for (const h of state.heroes) v141Reset(h);

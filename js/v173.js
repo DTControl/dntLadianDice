@@ -25,22 +25,35 @@ function doomAt(u) { if (u && !isFoe173(u)) return 10; return partyGear('doomAt5
 const doomDmg177 = u => DOOM_HP * Math.max(1, u.doomX || 1);
 
 // ---------- Doom: immunity, Sands of Ruin, the seal ----------
+// v178 (user, Dec 16): every Doom is its own countdown. Hit 10 Weaken on turn 2: Doom (10) falls on turn 7. Hit 20 on
+// turn 4: a separate Doom x2 (20) falls on turn 9. They never merge or reset. u.dooms = [{ t: turns left, x: level }];
+// u.doom / u.doomX mirror the soonest one, for the chip, the overlay and older code.
+function syncDoom178(u) {
+  const ds = (u.dooms || []).filter(d => d.t > 0); u.dooms = ds;
+  if (!ds.length) { u.doom = 0; u.doomX = 0; return; }
+  const next = ds.reduce((a, d) => d.t < a.t || (d.t === a.t && d.x > a.x) ? d : a);
+  u.doom = next.t; u.doomX = next.x;
+}
+function doomList178(u) { return (u.dooms || []).filter(d => d.t > 0).sort((a, b) => a.t - b.t); }
 addDoom = function (u, n, x) { // eslint-disable-line no-global-assign
   if (!u || u.hp <= 0) return;
   if (doomImmune173(u)) { log(`${unitName(u)} is immune to Doom.`); immuneFx173(u); return; }
   if (isFoe173(u) && partyGear('doomFast')) n = Math.max(1, n - gearCount173('doomFast'));
-  const had = u.doom > 0 ? u.doom : 0;
-  u.doom = had ? Math.min(had, n) : n;           // a running Doom keeps its clock (the sooner one wins)
-  u.doomX = Math.max(had ? u.doomX || 1 : 0, x || 1); // ... and the bigger level
-  log(`${unitName(u)} is Doomed${u.doomX > 1 ? ` x${u.doomX}` : ''}: in ${u.doom} turn${u.doom > 1 ? 's' : ''} it takes ${doomDmg177(u)}, straight through shields.`);
-  if (!had || u.doom < had) doomSealFx(u);
+  if (!u.dooms && u.doom > 0) u.dooms = [{ t: u.doom, x: u.doomX || 1 }]; // a Doom set the old way
+  (u.dooms = u.dooms || []).push({ t: n, x: Math.max(1, x || 1) });
+  syncDoom178(u);
+  log(`${unitName(u)} is Doomed${x > 1 ? ` x${x}` : ''}: in ${n} turn${n > 1 ? 's' : ''} it takes ${DOOM_HP * Math.max(1, x || 1)}, straight through shields.`);
+  doomSealFx(u);
 };
-// Doom counts down when your turn ends, on both sides. At 0: 10 x its level, straight through shields.
+// Every Doom counts down when your turn ends, on both sides. Each one that reaches 0 deals 10 x its level.
 doomTick = function () { // eslint-disable-line no-global-assign
-  for (const m of [...livingMonsters(), ...livingHeroes()].filter(x => x.doom > 0)) {
-    m.doom--;
-    if (m.doom > 0) continue;
-    const d = doomDmg177(m); m.doomX = 0;
+  for (const m of [...livingMonsters(), ...livingHeroes()]) {
+    if (!m.dooms && m.doom > 0) m.dooms = [{ t: m.doom, x: m.doomX || 1 }];
+    if (!(m.dooms || []).length) continue;
+    let d = 0;
+    for (const dm of m.dooms) { dm.t--; if (dm.t <= 0) d += DOOM_HP * Math.max(1, dm.x || 1); }
+    syncDoom178(m);
+    if (!d) continue;
     m.hp = Math.max(0, m.hp - d); state.hits = { ...(state.hits || {}), [m.id]: d };
     log(`DOOM falls on ${unitName(m)}: ${d} damage.`);
     if (!INSTANT) flash(m.id, 'is-doom');
@@ -54,15 +67,33 @@ doomTick = function () { // eslint-disable-line no-global-assign
 
 // ---------- Weaken: the Doom threshold and Cursed Thunder ----------
 let CURSE_SPREAD = false;
+// v178 (user, Dec 16): how the candles count. 'first' = only the first Doom comes sooner (7 / 5), then every 10;
+// 'every' = a level every 7 / 5; 'timer' = levels every 10, the candles make Doom fall 1 / 2 turns sooner.
+const CANDLE_MODE = 'first';
+function CANDLE_TXT178() {
+  if (CANDLE_MODE === 'every') return 'Black Candle: a Doom every 7 Weaken, Death Knell: every 5.';
+  if (CANDLE_MODE === 'timer') return 'Black Candle: those Dooms fall 1 turn sooner, Death Knell: 2 turns sooner.';
+  return 'Black Candle: the first Doom comes at 7 Weaken (then 17, 27...), Death Knell: at 5 (then 15, 25...).';
+}
+function hexLevel(u) {
+  const w = u.weaken || 0, at = doomAt(u);
+  if (CANDLE_MODE === 'every') return Math.floor(w / at);
+  if (CANDLE_MODE === 'timer') return Math.floor(w / 10);
+  return w < at ? 0 : 1 + Math.floor((w - at) / 10);
+}
+function hexTurns(u) {
+  if (CANDLE_MODE !== 'timer' || !isFoe173(u)) return DOOM_FROM_WEAKEN;
+  return Math.max(1, DOOM_FROM_WEAKEN - (partyGear('doomAt5') ? 2 : partyGear('doomAt7') ? 1 : 0));
+}
 function hexCheck(u) {
   if (!u || u.hp <= 0) return;
-  const at = doomAt(u), lvl = Math.floor((u.weaken || 0) / at);
+  const lvl = hexLevel(u);
   if (lvl <= (u.hexLvl || 0)) return;
   u.hexLvl = lvl;
   if (doomImmune173(u)) { immuneFx173(u); log(`${unitName(u)} is immune to Doom.`); return; }
-  log(`Hexed! ${lvl * at} Weaken on ${unitName(u)}: Doom x${lvl}.`);
+  log(`Hexed! ${u.weaken} Weaken on ${unitName(u)}: Doom x${lvl}.`);
   comboStamp173(u, 'HEXED!', `DOOM x${lvl}`, '#d9a0ff', '#5a1090');
-  addDoom(u, u.doom > 0 ? u.doom : DOOM_FROM_WEAKEN, lvl);
+  addDoom(u, hexTurns(u), lvl);
 }
 function spreadCurse(u, n) {
   if (CURSE_SPREAD || !u || n <= 0 || typeof thunderNear !== 'function') return;
@@ -253,9 +284,9 @@ const face173 = (name, rarity, icon, set, what, why) => V173_ITEMS.push({ name, 
   versions: POS5.map(pos => ({ suffix: POS_LABEL[pos], desc: `Your ${POS_LABEL[pos]} side becomes ${what}.`, mods: [{ type: 'face', pos, set }] })) });
 plain173('Sands of Ruin', 'Rare', 'coin', 'Every Doom your party puts on an enemy falls 1 turn sooner (never below 1).', [{ type: 'doomFast' }],
   'Every Doom lands a turn earlier: about 4. Rare.');
-plain173('Black Candle', 'Uncommon', 'book', 'Your party Dooms an enemy at 7 Weaken instead of 10.', [{ type: 'doomAt7' }],
+plain173('Black Candle', 'Uncommon', 'book', 'Your party Dooms an enemy at 7 Weaken instead of 10 (the first Doom; the next ones at 17, 27...).', [{ type: 'doomAt7' }],
   'Doom levels every 7 Weaken instead of 10: about 2-3. Uncommon.');
-plain173('Death Knell', 'Rare', 'skull', 'Your party Dooms an enemy at 5 Weaken instead of 10.', [{ type: 'doomAt5' }],
+plain173('Death Knell', 'Rare', 'skull', 'Your party Dooms an enemy at 5 Weaken instead of 10 (the first Doom; the next ones at 15, 25...).', [{ type: 'doomAt5' }],
   'Most Curse teams reach 5 in a turn: a Doom on almost every enemy, about 5. Rare.');
 plain173('Twin Hex', 'Rare', 'eye', 'The Weaken your Curse attacks and Weaken sides put on is doubled.', [{ type: 'weakenX2' }],
   'Doubles the Weaken on 2-4 faces: +2-6 damage taken and fast Doom: about 4. Rare.');
@@ -277,8 +308,8 @@ for (const f of V173_ITEMS) {
 
 // ---------- Rules and glossary ----------
 Object.assign(V170_WORDS, {
-  Weaken: V170_WORDS.Weaken + ' Black Candle makes it every 7 stacks on enemies, Death Knell every 5.',
-  Doom: `Counts down at the end of every turn. At 0 it takes ${DOOM_HP} damage, straight through shields (Doom x2 = ${DOOM_HP * 2}, x3 = ${DOOM_HP * 3}...).${DOOM_IMM_TXT} Every 10 Weaken is one Doom level, falling ${DOOM_FROM_WEAKEN} turns later.`,
+  Weaken: V170_WORDS.Weaken + ' ' + CANDLE_TXT178(),
+  Doom: `Counts down at the end of every turn. At 0 it takes ${DOOM_HP} damage, straight through shields (Doom x2 = ${DOOM_HP * 2}, x3 = ${DOOM_HP * 3}...).${DOOM_IMM_TXT} Every Doom is its own countdown: a unit can carry several, and each falls on its own turn. Every 10 Weaken adds one, falling ${DOOM_FROM_WEAKEN} turns after the turn it was reached.`,
   Untargetable: V170_WORDS.Untargetable + ' Nobody can Dodge more than 3 turns in a row: the 4th turn they are too tired.',
   Cleanse: 'Wipes the unit clean of every bad status (Burn, Poison, Dampen, Weaken, Bleeding, Mark, Doom, Thunder, Stun, Freeze...) and removes the poison cloud under it.',
 });
@@ -292,7 +323,7 @@ Object.assign(V170_WORDS, {
     GLOSSARY_ROWS.push([['Cursed Thunder'], e.color, e.text]); GLOSSARY['cursed thunder'] = e;
   }
   if (typeof GLOSSARY_ROWS !== 'undefined' && !GLOSSARY.hexed) {
-    const e = { title: 'Hexed', color: '#b46aff', text: 'Every 10 Weaken (7 with Black Candle, 5 with Death Knell) is one Doom level: 10 Weaken = Doom, 20 = Doom x2 (20 damage), and so on. The stacks stay.' };
+    const e = { title: 'Hexed', color: '#b46aff', text: 'Weaken stays. At 10 the unit gets a Doom (10 damage, 5 turns later); at 20 another one, Doom x2 (20 damage, 5 turns after the turn it hit 20); and so on. Each Doom is separate. ' + CANDLE_TXT178() };
     GLOSSARY_ROWS.push([['Hexed'], e.color, e.text]); GLOSSARY.hexed = e;
   }
   if (typeof RU170_STATUS !== 'undefined') for (const [, rows] of RU170_STATUS) for (const r of rows) {
@@ -302,7 +333,7 @@ Object.assign(V170_WORDS, {
   }
   if (typeof RU170_MIX !== 'undefined') {
     const cl = RU170_MIX.find(x => x[3] === 'Cleanse wipes the slate'); if (cl) cl[4] = 'Every bad status is gone (Burn, Poison, Dampen, Weaken, Doom, Thunder...), and so is the poison cloud under the unit.';
-    RU170_MIX.push([['weaken', '⬇17'], ['weaken', 'Curse 3'], [['doom', '⏳5×2'], ['weaken', '⬇20']], 'Hexed: every 10 Weaken = a Doom level', 'Weaken <b>stays all fight</b>. At <b>10</b> the enemy is Doomed (10 damage after 5 turns). The stacks stay: at <b>20</b> it becomes <b>Doom x2</b> (20 damage), 30 = x3, and so on. A running Doom keeps its clock and takes the bigger level. Black Candle: every 7, Death Knell: every 5.' + DOOM_IMM_TXT]);
+    RU170_MIX.push([['weaken', '⬇17'], ['weaken', 'Curse 3'], [['doom', '⏳5×2'], ['weaken', '⬇20']], 'Hexed: every 10 Weaken = a new Doom', 'Weaken <b>stays all fight</b>. At <b>10</b> the enemy gets a Doom: 10 damage 5 turns later. The stacks stay: at <b>20</b> it gets a <b>second, separate Doom x2</b> (20 damage, 5 turns after the turn it hit 20), 30 = Doom x3, and so on. The Dooms never merge. ' + CANDLE_TXT178() + DOOM_IMM_TXT]);
     RU170_MIX.push([['shock', '⚡'], ['weaken', 'Curse 2'], [['weaken', '⬇2'], ['weaken', '⬇2 ×4']], 'Cursed Thunder', 'Curse meets Thunder, in either order: the Weaken <b>jumps to the 4 units next to it</b>, riding purple lightning. It jumps once and never chains.']);
   }
 })();

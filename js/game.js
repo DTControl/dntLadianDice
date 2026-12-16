@@ -2177,7 +2177,7 @@ function lifeSteal(u, n) {
 }
 function cleanseUnit(u, zoneKey, zones) {
   // Cleanse (user, Dec 15): EVERY bad status comes off, not only the four elemental ones. Good ones (Regen, Strengthen, shields) stay.
-  Object.assign(u, { burn: 0, tox: 0, weaken: 0, hexLvl: 0, doomX: 0, dampen: 0, bleed: 0, mark: 0, doom: 0, frozen: false, thunder: false, stun: 0, stunned: false, silence: 0, silenced: false, soaked: 0, confused: false, kaliusDoomed: false });
+  Object.assign(u, { burn: 0, tox: 0, weaken: 0, hexLvl: 0, doomX: 0, dooms: [], dampen: 0, bleed: 0, mark: 0, doom: 0, frozen: false, thunder: false, stun: 0, stunned: false, silence: 0, silenced: false, soaked: 0, confused: false, kaliusDoomed: false });
   if (zoneKey && zones && zones[zoneKey]) delete zones[zoneKey];
   log(`${unitName(u)} is cleansed: no statuses, and the ground under them is clean.`);
 }
@@ -5895,7 +5895,7 @@ function slabStatus(u, foe) {
   if (u.mark > 0) st.push(['mark', `◎+${u.mark}`, `Marked: the next hit on it deals +${u.mark}, then the mark is gone`]);
   if (u.bleed > 0) st.push(['bleed', '🩸', 'Bleeding: loses 1 HP every time it acts. Does not stack. Lasts the fight']);
   if (u.frozen) st.push(['freeze', '❄', "Frozen: can't move, its next hit is halved. Fire shatters the ice for +3"]);
-  if (u.doom > 0) st.push(['doom', `⏳${u.doom}${u.doomX > 1 ? '×' + u.doomX : ''}`, `Doomed${u.doomX > 1 ? ' x' + u.doomX : ''}: in ${u.doom} turn${u.doom > 1 ? 's' : ''} it takes ${10 * Math.max(1, u.doomX || 1)} damage, straight through shields`]);
+  if (u.doom > 0) st.push(['doom', `⏳${u.doom}${u.doomX > 1 ? '×' + u.doomX : ''}${(u.dooms || []).length > 1 ? '+' : ''}`, (u.dooms && u.dooms.length ? [...u.dooms].sort((p, q) => p.t - q.t) : [{ t: u.doom, x: u.doomX || 1 }]).map(d => `Doom${d.x > 1 ? ' x' + d.x : ''}: in ${d.t} turn${d.t > 1 ? 's' : ''} it takes ${10 * Math.max(1, d.x || 1)}`).join('; ') + ', straight through shields']);
   if (u.shock > 0) st.push(['shock', `⚡${u.shock}`, `Shocked: when it's hit, 1 damage jumps to ${u.shock} neighbour${u.shock > 1 ? 's' : ''}`]);
   if (u.fury) st.push(['fury', `Fury+${furyBonus(u)}`, 'Fury: +1 damage for every missing heart (max +3)']);
   if (!foe && u.guard) st.push(['guard', 'Guard', 'Guard: takes the hits meant for the ally standing right behind him this turn']);
