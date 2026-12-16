@@ -70,3 +70,28 @@ startTurn = (base => function () { // eslint-disable-line no-global-assign
   try { if (state.monsters && state.monsters.length) leaderGuard183(); } catch (e) { console.warn('v183 guard', e); }
   return base.apply(this, arguments);
 })(startTurn);
+
+// ======================= 3. The leader sash (user picked C, subtler, top-right corner, no star) =======================
+// A thin diagonal sash over the stone's top-right corner with a small knot and two tails. Red = theirs, blue = ours.
+function sash183() {
+  if (state.screen !== 'battle') return;
+  const want = new Map();
+  for (const m of livingMonsters()) if (isLeader183(m)) want.set(`.monster[data-id="${m.id}"]`, 'red');
+  for (const h of livingHeroes()) if (isLeader183(h)) want.set(`#party [data-unit="${h.id}"]`, 'blue');
+  document.querySelectorAll('.sash183').forEach(s => { const host = s.parentElement; if (!host || ![...want.keys()].some(q => host.matches(q))) s.remove(); });
+  for (const [q, col] of want) {
+    const el = document.querySelector(q); if (!el || el.querySelector(':scope > .sash183')) continue;
+    const s = document.createElement('i'); s.className = `sash183 is-${col}`; s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<b class="sb"></b><b class="sk"></b><b class="st1"></b><b class="st2"></b>';
+    el.appendChild(s);
+  }
+}
+render = (base => function () { // eslint-disable-line no-global-assign
+  const r = base.apply(this, arguments);
+  try { sash183(); } catch (e) { console.warn('v183 sash', e); }
+  return r;
+})(render);
+// The ★ chip goes: the sash says it. Tapping the stone's card/HUD still explains the rule.
+slabStatus = (base => function (u, foe) { // eslint-disable-line no-global-assign
+  return base.apply(this, arguments).filter(x => x[0] !== 'leader');
+})(slabStatus);
