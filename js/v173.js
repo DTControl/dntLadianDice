@@ -1,5 +1,5 @@
 // v173 (user, Dec 15): the DOOM AND DEFENSE build.
-// - Rule: 10 Weaken on an enemy = Doom 3 (items: 7, or 5). Bosses (mid and final) are immune to Doom.
+// - Rule: 10 Weaken on an enemy = Doom 3 (items: 7, or 5). Boss immunity: DOOM_IMMUNE switch (v176).
 // - Rule: no unit can Dodge (Dodge, Untargetable sides, an enemy's Hide) more than 3 turns in a row.
 // - Gideon: his Ult (Confuse / Confuse 2x1 / Mass Confusion) also Dooms what it hits: Doom 5 / 4 / 3.
 // - New side: Weaken N (Targeted, Curse): puts N Weaken on any enemy, no damage.
@@ -12,6 +12,10 @@
 // ---------- numbers ----------
 const DOOM_HP = 10, DOOM_FROM_WEAKEN = 3, GIDEON_ULT_DOOM = { 1: 5, 2: 4, 3: 3 };
 const isBoss173 = u => !!u && (u.type === 'Mid boss' || u.type === 'Boss');
+// v176 (user, Dec 16): who shrugs off Doom. 'none' = everyone takes it (Doom is 10 damage, not a kill).
+const DOOM_IMMUNE = 'none'; // 'none' | 'final' | 'bosses'
+const DOOM_IMM_TXT = { none: '', final: ' The final boss is immune.', bosses: ' Bosses are immune.' }[DOOM_IMMUNE];
+const doomImmune173 = u => !!u && (DOOM_IMMUNE === 'bosses' ? isBoss173(u) : DOOM_IMMUNE === 'final' ? u.type === 'Boss' : false);
 const isFoe173 = u => !!u && (state.monsters || []).includes(u);
 const gearCount173 = type => livingHeroes().filter(h => !h.charmed).reduce((n, h) => n + (typeof allMods === 'function' ? allMods(h).filter(m => m.type === type).length : 0), 0);
 // The Weaken it takes to Doom an enemy: 10, or 7 / 5 with the candles in the party.
@@ -21,7 +25,7 @@ function doomAt() { return partyGear('doomAt5') ? 5 : partyGear('doomAt7') ? 7 :
 const _addDoom173 = addDoom;
 addDoom = function (u, n) { // eslint-disable-line no-global-assign
   if (!u || u.hp <= 0) return;
-  if (isBoss173(u)) { log(`${unitName(u)} is a boss: immune to Doom.`); immuneFx173(u); return; }
+  if (doomImmune173(u)) { log(`${unitName(u)} is immune to Doom.`); immuneFx173(u); return; }
   if (isFoe173(u) && partyGear('doomFast')) n = Math.max(1, n - gearCount173('doomFast'));
   const had = u.doom > 0 ? u.doom : 0;
   _addDoom173.call(this, u, n);
@@ -37,7 +41,8 @@ doomTick = function () { // eslint-disable-line no-global-assign
 // ---------- Weaken: the Doom threshold and Cursed Thunder ----------
 let CURSE_SPREAD = false;
 function hexCheck(u) {
-  if (!isFoe173(u) || u.hp <= 0 || u.doom > 0 || isBoss173(u)) return;
+  if (!isFoe173(u) || u.hp <= 0 || u.doom > 0) return;
+  if (doomImmune173(u)) { if ((u.weaken || 0) >= doomAt() && u._hexImm !== state.turn) { u._hexImm = state.turn; immuneFx173(u); log(`${unitName(u)} is immune to Doom.`); } return; }
   const at = doomAt();
   if ((u.weaken || 0) < at) return;
   log(`Hexed! ${at} Weaken on ${unitName(u)} turns into Doom.`);
@@ -107,7 +112,7 @@ for (const [lv, d] of Object.entries(GIDEON_ULT_DOOM)) {
   u.doom = d;
   u.label = `${u.label || (u.area ? `Confuse ${u.area.join('x')}` : 'Confuse')} + Doom ${d}`;
 }
-if (HEROES.gideon) HEROES.gideon.notes = { ...(HEROES.gideon.notes || {}), doom: 'v173 (user, Dec 15): his Ult also Dooms everything it confuses: Doom 5 at L1, 4 at L2, 3 at L3. Bosses are immune.' };
+if (HEROES.gideon) HEROES.gideon.notes = { ...(HEROES.gideon.notes || {}), doom: 'v173 (user, Dec 15): his Ult also Dooms everything it confuses: Doom 5 at L1, 4 at L2, 3 at L3.' + DOOM_IMM_TXT };
 confuseMonster = function (h, m) { // eslint-disable-line no-global-assign
   snapshot();
   h.used = true;
@@ -162,12 +167,12 @@ paintFace = (base => function (key) { // eslint-disable-line no-global-assign
 if (typeof FACE_CACHE !== 'undefined') FACE_CACHE.clear();
 
 // ---------- side texts ----------
-const DOOM_LINE = `Doom: in N turns it takes ${DOOM_HP} damage, straight through shields. Bosses are immune.`;
+const DOOM_LINE = `Doom: in N turns it takes ${DOOM_HP} damage, straight through shields.${DOOM_IMM_TXT}`;
 const _sideHelp173 = sideHelp;
 sideHelp = function (sd) { // eslint-disable-line no-global-assign
   if (sd && sd.action === 'Weaken') return glossHtml(`Targeted: any enemy, any row. It gets Weaken ${sd.value} (every hit on it this turn deals +1 per stack), no damage. ${doomAtText()}`);
   let out = _sideHelp173.apply(this, arguments);
-  if (sd && sd.action === 'Confuse' && sd.doom) out += ' ' + glossHtml(`Everything it confuses is also Doomed: in ${sd.doom} turns it takes ${DOOM_HP} damage, straight through shields. Bosses are immune.`);
+  if (sd && sd.action === 'Confuse' && sd.doom) out += ' ' + glossHtml(`Everything it confuses is also Doomed: in ${sd.doom} turns it takes ${DOOM_HP} damage, straight through shields.${DOOM_IMM_TXT}`);
   return out;
 };
 function doomAtText() { const at = state && state.screen === 'battle' ? doomAt() : 10; return `${at} Weaken on an enemy turns into Doom ${DOOM_FROM_WEAKEN}.`; }
@@ -258,7 +263,7 @@ for (const f of V173_ITEMS) {
 // ---------- Rules and glossary ----------
 Object.assign(V170_WORDS, {
   Weaken: V170_WORDS.Weaken + ' 10 Weaken on an enemy turns into Doom 3 (Black Candle: 7, Death Knell: 5).',
-  Doom: `Counts down at the end of every turn. At 0 it takes ${DOOM_HP} damage, straight through shields. Bosses are immune. 10 Weaken on an enemy also Dooms it.`,
+  Doom: `Counts down at the end of every turn. At 0 it takes ${DOOM_HP} damage, straight through shields.${DOOM_IMM_TXT} 10 Weaken on an enemy also Dooms it.`,
   Untargetable: V170_WORDS.Untargetable + ' Nobody can Dodge more than 3 turns in a row: the 4th turn they are too tired.',
   Cleanse: 'Wipes the unit clean of every bad status (Burn, Poison, Dampen, Weaken, Bleeding, Mark, Doom, Thunder, Stun, Freeze...) and removes the poison cloud under it.',
 });
@@ -282,7 +287,7 @@ Object.assign(V170_WORDS, {
   }
   if (typeof RU170_MIX !== 'undefined') {
     const cl = RU170_MIX.find(x => x[3] === 'Cleanse wipes the slate'); if (cl) cl[4] = 'Every bad status is gone (Burn, Poison, Dampen, Weaken, Doom, Thunder...), and so is the poison cloud under the unit.';
-    RU170_MIX.push([['weaken', '⬇7'], ['weaken', 'Curse 3'], [['doom', '⏳3']], 'Hexed: 10 Weaken = Doom', 'When an enemy reaches <b>10 Weaken</b> it is Doomed (Doom 3). Black Candle lowers it to 7, Death Knell to 5. Bosses are immune.']);
+    RU170_MIX.push([['weaken', '⬇7'], ['weaken', 'Curse 3'], [['doom', '⏳3']], 'Hexed: 10 Weaken = Doom', 'When an enemy reaches <b>10 Weaken</b> it is Doomed (Doom 3). Black Candle lowers it to 7, Death Knell to 5.' + DOOM_IMM_TXT]);
     RU170_MIX.push([['shock', '⚡'], ['weaken', 'Curse 2'], [['weaken', '⬇2'], ['weaken', '⬇2 ×4']], 'Cursed Thunder', 'Curse meets Thunder, in either order: the Weaken <b>jumps to the 4 units next to it</b>, riding purple lightning. It jumps once and never chains.']);
   }
 })();
@@ -384,7 +389,7 @@ function cursedThunderFx(src, near) {
 if (typeof LAB_BUILDS !== 'undefined') {
   LAB_BUILDS.push({
     id: 'gideonDoom', name: 'Gideon: Doom and Defense', color: '#b46aff', hero: 'gideon',
-    blurb: 'Gideon L3 stacks Weaken (Twin Hex, Hex Echo x3) until enemies are Hexed into Doom, sooner with Death Knell and Sands of Ruin. Kichiro\'s Storm lays Thunder for Cursed Thunder. Stinger, Balasar and Dundee stall behind Warden\'s Plate and Clean Hands. Pick the crew that fights back: bosses are immune to Doom.',
+    blurb: 'Gideon L3 stacks Weaken (Twin Hex, Hex Echo x3) until enemies are Hexed into Doom, sooner with Death Knell and Sands of Ruin. Kichiro\'s Storm lays Thunder for Cursed Thunder. Stinger, Balasar and Dundee stall behind Warden\'s Plate and Clean Hands. Pick the crew that fights back, or a boss.',
     party: [
       ['gideon', 3, 'mid:1', ['twinhex', 'deathknell', 'sandsofruin']],
       ['stinger', 3, 'front:1', ['wardensplate']],
