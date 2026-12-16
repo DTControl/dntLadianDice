@@ -1262,7 +1262,7 @@ const RU_STATUS = [
   ['burn', '🔥', 'Burn', 'From Fire damage: +1 stack per hit. Permanent for the fight, stacks, 1 damage per stack at the end of every turn.'],
   ['dampen', '💧', 'Dampen', 'From Water damage: +1 stack per hit. Puts out all Burn. Heals and shields on that unit are cut by its stacks next turn. Dries after a turn.'],
   ['poison', '☠', 'Poison', 'From Toxic (vials, venom). Stacks. Hits its stacks at the end of the turn, then drops by 1.'],
-  ['weaken', '⬇', 'Weaken', 'From Curse damage: stacks equal to the damage dealt. +1 damage taken per stack. Cleared at the end of the turn.'],
+  ['weaken', '⬇', 'Weaken', 'From Curse damage: stacks equal to the damage dealt. Stays all fight. Every 10 stacks = one Doom level (Doom xN: 10 x N damage after 5 turns).'],
   ['strength', '💪', 'Strengthen', 'From Bless: +1 on every attack per stack, for the whole fight. <b>Weaken eats Strengthen first</b>: a Curse on a blessed unit removes its Strengthen stacks before any Weaken lands.'],
   ['regen', '🩸', 'Lifesteal', 'Heals the attacker 1 for every 1 of damage that reaches HP. Shielded damage, burn and poison ticks give nothing.'],
   ['shield', '✧', 'Cleanse', 'The unit wipes itself and its square clean: burn, poison, clouds, dampen, weaken.'],
@@ -1433,7 +1433,7 @@ function hitsOf(m) {
     : fa.all ? open
     : fa.area ? (() => { const at = areaAnchor(m); return at ? open.filter(h => areaCells(at, fa.area).has(`${h.row}:${h.pos}`)) : []; })()
     : t && !t.dead ? [t] : [];
-  return who.map(h => ({ hero: h, dmg: dmg + (h.weaken || 0), pierce: !!foeAct(roll).pierce || !!fa.direct, el })); // v139: Weaken = +1 taken per stack
+  return who.map(h => ({ hero: h, dmg: dmg, pierce: !!foeAct(roll).pierce || !!fa.direct, el })); // v139: Weaken = +1 taken per stack
 }
 // A block of your board that holds the target, [rows, cols]: 1x2 = it and the square beside it, 2x2 adds the row behind (or in front, at the back).
 // Area attacks are drawn on the board when the intent shows and never follow anyone (user, v102): they're anchored
@@ -2177,13 +2177,13 @@ function lifeSteal(u, n) {
 }
 function cleanseUnit(u, zoneKey, zones) {
   // Cleanse (user, Dec 15): EVERY bad status comes off, not only the four elemental ones. Good ones (Regen, Strengthen, shields) stay.
-  Object.assign(u, { burn: 0, tox: 0, weaken: 0, dampen: 0, bleed: 0, mark: 0, doom: 0, frozen: false, thunder: false, stun: 0, stunned: false, silence: 0, silenced: false, soaked: 0, confused: false, kaliusDoomed: false });
+  Object.assign(u, { burn: 0, tox: 0, weaken: 0, hexLvl: 0, doomX: 0, dampen: 0, bleed: 0, mark: 0, doom: 0, frozen: false, thunder: false, stun: 0, stunned: false, silence: 0, silenced: false, soaked: 0, confused: false, kaliusDoomed: false });
   if (zoneKey && zones && zones[zoneKey]) delete zones[zoneKey];
   log(`${unitName(u)} is cleansed: no statuses, and the ground under them is clean.`);
 }
 function statusTurnEnd(who) { // who: 'foes' at the end of your turn, 'heroes' at the end of theirs
   const list = who === 'foes' ? state.monsters : state.heroes;
-  for (const u of list) { u.weaken = 0; if (u.dampen && (u.dampenT ?? -1) < state.turn) u.dampen = 0; }
+  for (const u of list) { if (u.dampen && (u.dampenT ?? -1) < state.turn) u.dampen = 0; }
 }
 // v139 (user): the Thief's Steal takes the side it hit. The hero's die shows a Blank there for the rest of the fight,
 // and the Thief's Steal side becomes that side (as an enemy side). It all comes back after the fight.
@@ -2409,8 +2409,8 @@ function hitMonster(mid, viaLane) {
     state.hits = {};
     for (const t of targets) {
       if (t.hp <= 0) continue;
-      const wk0 = t.weaken || 0, mk0 = t.mark || 0; // v165: what the setup adds, for the payoff pop
-      const raw = dmg + ultPlus + (h.strength || 0) + (t.weaken || 0) + heroAttackBonus(h, t, roll0); // v139: Strengthen and Weaken; v141: Mark, passives, items
+      const wk0 = 0, mk0 = t.mark || 0; // v177: Weaken no longer adds damage // v165: what the setup adds, for the payoff pop
+      const raw = dmg + ultPlus + (h.strength || 0) + heroAttackBonus(h, t, roll0); // v139: Strengthen and Weaken; v141: Mark, passives, items
       const blocked = sideTags(h.roll).includes('direct') ? 0 : Math.min(t.shield || 0, raw);
       t.shield = (t.shield || 0) - blocked;
       const before = t.hp;
@@ -5869,7 +5869,7 @@ function slabStatus(u, foe) {
   if (u.burn > 0) st.push(['burn', `🔥-${u.burn}`, `Burning: loses ${u.burn} HP when you end the turn, every turn (the orange hearts)`]);
   const tox = (u.tox || 0) + (foe ? zoneAt(u) : pzoneAt(u.row, u.pos)); // v138
   if (tox > 0) st.push(['poison', `☠${tox}`, `Poisoned: loses ${tox} at the end of the turn${(u.tox || 0) < tox ? ' (the cloud under them adds to it)' : ''}`]);
-  if (u.weaken > 0) st.push(['weaken', `⬇${u.weaken}`, `Weakened: takes +${u.weaken} damage from every hit this turn`]);
+  if (u.weaken > 0) st.push(['weaken', `⬇${u.weaken}`, `Weaken ${u.weaken}: stays all fight; every ${typeof doomAt === 'function' ? doomAt(u) : 10} stacks = one more Doom level`]);
   if (u.dampen > 0) st.push(['dampen', `💧${u.dampen}`, `Dampened: heals and shields on it are ${u.dampen} lower, burn is put out`]);
   if (u.strength > 0) st.push(['strength', `💪${u.strength}`, `Strengthened: +${u.strength} on every attack this fight`]);
   if (foe && !arenaVs() && passiveOf(u) === 'orcHeal' && u.hp > 0) st.push(['regen', '✚1 ∞', 'Orc blood (passive): Regen 1 that never runs out. Heals 1 at the start of every turn']); // v140 (user)
@@ -5895,7 +5895,7 @@ function slabStatus(u, foe) {
   if (u.mark > 0) st.push(['mark', `◎+${u.mark}`, `Marked: the next hit on it deals +${u.mark}, then the mark is gone`]);
   if (u.bleed > 0) st.push(['bleed', '🩸', 'Bleeding: loses 1 HP every time it acts. Does not stack. Lasts the fight']);
   if (u.frozen) st.push(['freeze', '❄', "Frozen: can't move, its next hit is halved. Fire shatters the ice for +3"]);
-  if (u.doom > 0) st.push(['doom', `⏳${u.doom}`, `Doomed: in ${u.doom} turn${u.doom > 1 ? 's' : ''} it takes 10 damage, straight through shields`]);
+  if (u.doom > 0) st.push(['doom', `⏳${u.doom}${u.doomX > 1 ? '×' + u.doomX : ''}`, `Doomed${u.doomX > 1 ? ' x' + u.doomX : ''}: in ${u.doom} turn${u.doom > 1 ? 's' : ''} it takes ${10 * Math.max(1, u.doomX || 1)} damage, straight through shields`]);
   if (u.shock > 0) st.push(['shock', `⚡${u.shock}`, `Shocked: when it's hit, 1 damage jumps to ${u.shock} neighbour${u.shock > 1 ? 's' : ''}`]);
   if (u.fury) st.push(['fury', `Fury+${furyBonus(u)}`, 'Fury: +1 damage for every missing heart (max +3)']);
   if (!foe && u.guard) st.push(['guard', 'Guard', 'Guard: takes the hits meant for the ally standing right behind him this turn']);

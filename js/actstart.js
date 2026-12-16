@@ -52,6 +52,7 @@ function actGift() {
     log(`${m.name} joins the party.`);
   }
   addGold(a.gold || 0, a.who);
+  if (a.srGift && ITEMS[a.srGift]) { (state.stash = state.stash || []).push(a.srGift); log(`Euler gives you ${ITEMS[a.srGift].name} (Super Rare). Equip it on the Team screen.`); }
   saveRun();
 }
 // Open one of the act's scenes ('start' when the act begins, 'afterFight1' after its first fight).
@@ -62,6 +63,8 @@ function openScene(key) {
   state.actStart = { act: state.act, scene: key, beat: 0, who: def.who, gold: def.gold || 0,
     guards: shows.includes('guards') ? drawGuards(RULES.startingPawns) : [], heroes: shows.includes('heroes') ? drawHeroes(3) : [],
     items: shows.includes('items') ? (def.offers === 'typhoon' ? TY_KEYS.map(key => ({ kind: 'ty', key })) : eulerItems()) : [] };
+  // v177 (user): Super Rares drop 1% of the time, so Euler hands you one sure Super Rare when Act 1 begins.
+  if (state.act === 1 && shows.includes('guards') && !state.testMode && !state.sandbox) state.actStart.srGift = drawGear(1, i => i.rarity === 'Super Rare', itemDropWeight)[0] || null;
   if (INSTANT) { evsAutoplay(); return true; }
   saveRun();
   buildEvs();
@@ -189,7 +192,7 @@ function buildEvs() {
   if (def.beats.some(b => b.sketch)) table.push(`<div class="evs-sketch">${SKETCH_SVG}<span>the Green Beacon??</span></div>`);
   if (a.guards.length) table.push(`<div class="evs-gift" data-show="guards">
         <div class="evs-gift-head"><span>${a.guards.length} Ladian guards join you</span><span class="evs-gold">${icon('coin')}+${a.gold}</span></div>
-        <div class="evs-guards">${a.guards.map(guardCardHtml).join('')}</div></div>`);
+        <div class="evs-guards">${a.guards.map(guardCardHtml).join('')}</div>${a.srGift && ITEMS[a.srGift] ? `<div class="evs-srgift" style="--rar:${RARITY['Super Rare'].color}"><span class="evs-disc-ico">${icon(ITEMS[a.srGift].icon)}</span><span><b>${ITEMS[a.srGift].name}</b> <small>Super Rare · Euler's gift</small><br><small>${ITEMS[a.srGift].desc}</small></span></div>` : ''}</div>`);
   if (a.heroes.length) table.push(`<div class="evs-gift" data-show="heroes">
         <div class="evs-gift-head"><span>Pick your new teammate</span></div>
         <div class="evs-heroes n${a.heroes.length}">${a.heroes.map(heroOfferHtml).join('')}</div></div>`);

@@ -5336,3 +5336,7 @@ body.look-field .board .party .slot.hero .h-body.h-body .hearts {
   grid-area: hp; justify-self: center; align-self: center; margin: 2px 0 0 !important; max-width: calc(100% - 34px);
 }
 body.look-field .board .party .slot.hero .h-body.h-body .hearts.is-few { --hs: clamp(6px, calc((100cqw - 50px) / max(5, var(--hn, 5))), 13px) !important; }
+/* v177: Euler's Super Rare gift on the act-start table */
+.evs-srgift { display: flex; gap: 8px; align-items: center; margin-top: 8px; padding: 6px 8px; border: 2px solid var(--rar); background: #0d1428d0; color: #f3e6c8; font-size: 12px; text-align: left; }
+.evs-srgift b { color: var(--rar); }
+.evs-srgift .evs-disc-ico { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--rar); background: #1a1410; }
