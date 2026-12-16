@@ -28,42 +28,70 @@ function thunderNear(u) {
   const ri = ROWS.indexOf(u.row);
   return livingHeroes().filter(x => x !== u && ((x.row === u.row && Math.abs(x.pos - u.pos) === 1) || (x.pos === u.pos && Math.abs(ROWS.indexOf(x.row) - ri) === 1)));
 }
-function addThunder(u) {
+// v182 (user, Dec 16): Thunder STACKS. Every Electric hit adds stacks (its number on the target, 1 on each neighbour).
+// At 10 stacks: Overload, stunned, and the 10 are spent. Thunder + Dampen = Shock: stunned + 3 damage, then Shocked.
+function addThunder(u, n = 1) {
   if (!u || u.dead || u.hp <= 0 || u.thunderProof) return false;
-  if (!u.thunder) { u.thunder = true; log(`${unitName(u)} gets Thunder.`); thunderFx(u); }
+  n = Math.max(1, Math.round(n || 1));
+  const had = u.thunder || 0;
+  u.thunder = had + n;
+  log(`${unitName(u)} gets Thunder +${n} (${u.thunder}/${THUNDER_MAX}).`); thunderFx(u);
   stormCheck(u);
+  if (u.thunder >= THUNDER_MAX && u.hp > 0) overloadHit(u);
   return true;
 }
-// Thunder + Water: stunned next turn, then immune to Thunder.
+const THUNDER_MAX = 10, SHOCK_DMG = 3;
+function comboDamage(u, d, who, how) {
+  if (!u || u.hp <= 0) return 0;
+  const got = tickHit(u, d);
+  state.hits = { ...(state.hits || {}), [u.id]: got };
+  if (u.hp === 0) {
+    if (!isFoe166(u)) { u.dead = true; u.killedBy = u.killedBy || { who, how }; log(`${u.name} died. Dead stays dead.`); }
+    else log(`${unitName(u)} is down.`);
+  }
+  return got;
+}
+// 10 Thunder stacks: Overload = stunned, the 10 stacks are spent.
+function overloadHit(u) {
+  u.thunder = Math.max(0, (u.thunder || 0) - THUNDER_MAX);
+  if (isFoe166(u)) u.stunned = true; else u.stun = 1;
+  log(`Overload! 10 Thunder on ${unitName(u)}: stunned${isFoe166(u) ? ', it loses its turn' : ', no roll next turn'}.`);
+  if (typeof comboBanner182 === 'function') comboBanner182(u, 'overload');
+  stormFx(u, 'OVERLOAD!', '✦ STUN');
+}
+// Thunder + Water (Dampen): Shock = stunned + 3 damage, then Shocked (immune to Thunder for the fight).
 function stormCheck(u) {
   if (!u || !u.thunder || !(u.dampen > 0) || u.thunderProof || u.hp <= 0) return;
-  u.thunder = false; u.thunderProof = true;
+  u.thunder = 0; u.thunderProof = true;
   if (isFoe166(u)) u.stunned = true; else u.stun = 1;
-  log(`Storm! Water and Thunder meet on ${unitName(u)}: stunned${isFoe166(u) ? ', it loses its turn' : ', no roll next turn'}. Shocked: immune to Thunder for the rest of the fight.`);
-  stormFx(u);
+  const got = comboDamage(u, SHOCK_DMG, 'Shock', 'Thunder + Water');
+  log(`Shock! Water and Thunder meet on ${unitName(u)}: ${got} damage and stunned${isFoe166(u) ? ', it loses its turn' : ', no roll next turn'}. Now Shocked: immune to Thunder for the rest of the fight.`);
+  if (typeof comboBanner182 === 'function') comboBanner182(u, 'shock');
+  stormFx(u, 'SHOCK!', `-${SHOCK_DMG} STUN`);
 }
-function electricHit(t) {
+function electricHit(t, n = 1) {
   if (!t || t.hp <= 0) return;
-  addThunder(t);
-  for (const n of thunderNear(t)) addThunder(n); // spreads once, never onward (user)
+  const near = thunderNear(t); // who stands next to it before anything happens
+  addThunder(t, n);
+  for (const x of near) addThunder(x, 1); // spreads once, never onward (user)
 }
 const _heroHitEffects166 = heroHitEffects;
 heroHitEffects = function (h, t, roll) { // eslint-disable-line no-global-assign
   const r = _heroHitEffects166.apply(this, arguments);
-  if (roll && elementOf(roll) === 'Electric' && t && t.hp > 0) electricHit(t);
+  if (roll && elementOf(roll) === 'Electric' && t && t.hp > 0) electricHit(t, roll.value || 1);
   return r;
 };
 const _addDampen166 = addDampen;
 addDampen = function (u) { const r = _addDampen166.apply(this, arguments); stormCheck(u); return r; }; // eslint-disable-line no-global-assign
 const _v141FightStart166 = v141FightStart;
-v141FightStart = function () { for (const u of [...(state.heroes || []), ...(state.monsters || [])]) { u.thunder = false; u.thunderProof = false; } CARDS166.q = 0; return _v141FightStart166.apply(this, arguments); }; // eslint-disable-line no-global-assign
+v141FightStart = function () { for (const u of [...(state.heroes || []), ...(state.monsters || [])]) { u.thunder = 0; u.thunderProof = false; } CARDS166.q = 0; return _v141FightStart166.apply(this, arguments); }; // eslint-disable-line no-global-assign
 
 // Rules: Thunder replaces the old Shock (nothing gives Shock out anymore).
-if (typeof STATUS_INFO !== 'undefined') STATUS_INFO.thunder = { name: 'Thunder', rule: 'From Electric hits. Jumps once to the 4 units next to the target. Stays all fight, does not stack. Thunder + Dampen, in either order = Stunned, then Shocked.' };
+if (typeof STATUS_INFO !== 'undefined') STATUS_INFO.thunder = { name: 'Thunder', rule: 'From Electric hits: the hit\'s number in stacks on the target, +1 on each of the 4 units next to it. Stacks stay all fight. 10 stacks = Overload: stunned, the 10 are spent. Thunder + Water (Dampen), either order = Shock: 3 damage + stunned, then Shocked.' };
 // v166b (user): after the Storm stun the unit is Shocked (was 'Charged' until Dec 15): immune to Thunder for the rest of the fight, shown on the stone.
 if (typeof STATUS_INFO !== 'undefined') {
   STATUS_INFO.shock = STATUS_INFO.thunder; // the Thunder chip uses the old Shock slot
-  STATUS_INFO.charged = { name: 'Shocked', rule: 'Immune to Thunder for the rest of the fight. It already took a Thunder + Dampen stun.' };
+  STATUS_INFO.charged = { name: 'Shocked', rule: 'Immune to Thunder for the rest of the fight. It already took a Shock (Thunder + Water: 3 damage + stun).' };
 }
 if (typeof SX163 !== 'undefined') SX163.charged = { ic: 'ϟ', fx: '<b></b><b></b><b></b>' };
 if (typeof RU_STATUS !== 'undefined') { const i = RU_STATUS.findIndex(r => r[0] === 'shock'); const row = ['shock', '⚡', 'Thunder', STATUS_INFO.thunder.rule]; if (i >= 0) RU_STATUS.splice(i, 1, row, ['charged', 'ϟ', 'Charged', STATUS_INFO.charged.rule]); else RU_STATUS.push(row, ['charged', 'ϟ', 'Charged', STATUS_INFO.charged.rule]); }
@@ -72,7 +100,7 @@ const _slabStatus166 = slabStatus;
 slabStatus = function (u, foe) { // eslint-disable-line no-global-assign
   const st = _slabStatus166.apply(this, arguments);
   if (!u || u.dead || u.hp <= 0) return st;
-  if (u.thunder) st.push(['shock', '⚡', 'Thunder: Water (Dampen) on it = Stunned next turn']);
+  if (u.thunder) st.push(['shock', `⚡${u.thunder}`, `Thunder ${u.thunder}/10: at 10 it Overloads (stunned). Water (Dampen) on it = Shock: 3 damage + stunned`]);
   if (u.thunderProof) st.push(['charged', 'ϟ', 'Shocked: immune to Thunder for the rest of the fight']);
   return st;
 };
@@ -89,7 +117,7 @@ function thunderFx(u) {
     slab.animate([{ filter: 'none' }, { filter: 'brightness(1.8) drop-shadow(0 0 8px #ffe840)' }, { filter: 'none' }], { duration: 360 });
   }, 120);
 }
-function stormFx(u) {
+function stormFx(u, word = 'STORM!', sub = 'STUN') {
   if (!fx166On()) return;
   setTimeout(() => {
     const slab = slabOf(u.id); if (!slab) return;
@@ -99,7 +127,7 @@ function stormFx(u) {
       const ln = fxNode('fx-line', { left: cx + 'px', top: cy + 'px', width: rnd(40, 76) + 'px', height: '4px', background: 'linear-gradient(90deg, transparent, #ffe84a)' });
       fxPlay(ln, [{ transform: `rotate(${ang}deg) translateX(6px) scaleX(.1)`, opacity: 0 }, { transform: `rotate(${ang}deg) translateX(26px) scaleX(1)`, opacity: 1, offset: .35 }, { transform: `rotate(${ang}deg) translateX(48px) scaleX(.4)`, opacity: 0 }], { duration: 560, easing: 'ease-out' });
     }
-    const el = fxNode('fx-combo', { left: cx + 'px', top: cy + 'px' }, '<b>STORM!</b><span>STUN</span>');
+    const el = fxNode('fx-combo', { left: cx + 'px', top: cy + 'px' }, `<b>${word}</b><span>${sub}</span>`);
     el.style.setProperty('--c1', '#ffe84a'); el.style.setProperty('--c2', '#2a6ad8');
     fxPlay(el, [
       { transform: 'translate(-50%,-50%) scale(2.6) rotate(-10deg)', opacity: 0 },

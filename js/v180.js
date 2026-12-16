@@ -106,7 +106,7 @@ foeIntentText0 = (base => function (m, target) { // eslint-disable-line no-globa
 // Electric hits on heroes: Thunder on the target and its 4 neighbours (the same rule as ours).
 foeAfterHit = (base => function (m, t, act) { // eslint-disable-line no-global-assign
   const r = base.apply(this, arguments);
-  if (act && act.electric && t && t.hp > 0 && typeof electricHit === 'function') electricHit(t);
+  if (act && act.electric && t && t.hp > 0 && typeof electricHit === 'function') electricHit(t, (m && m.intent && m.intent.roll && m.intent.roll.value) || 1);
   return r;
 })(foeAfterHit);
 // Aegis goes up as soon as the die lands (like their shields): on the Thief in the heist, else on itself.

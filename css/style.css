@@ -5355,3 +5355,17 @@ body.look-field .st-chip.c-leader { background: #0a6a7a; color: #e6fbff; }
 .monster.v180-swap { outline: 3px dashed #ffd34a; outline-offset: 2px; cursor: pointer; animation: v180-swap 0.9s ease-in-out infinite alternate; }
 @keyframes v180-swap { from { box-shadow: 0 0 0 0 #ffd34a00; } to { box-shadow: 0 0 14px 2px #ffd34aaa; } }
 .reward.v180-heal .rc-face { image-rendering: pixelated; object-fit: contain; background: #2a0c10; padding: 8px; }
+
+/* v182: combos (Explosion), Luke's duel bubble */
+.fx.fx-boom182 { position: absolute; pointer-events: none; width: 64px; height: 64px; border-radius: 50%; z-index: 3;
+  background: radial-gradient(circle, #fff6c0 0 18%, #ffb040 30%, #e0501a 52%, rgba(90,200,60,.55) 64%, transparent 72%);
+  box-shadow: 0 0 18px #ff9a30; }
+.fx.fx-ember182 { position: absolute; pointer-events: none; width: 18px; height: 18px; border-radius: 50%; z-index: 3;
+  background: radial-gradient(circle, #fff 0 20%, #ffc040 40%, #e05010 70%, transparent 72%); box-shadow: 0 0 10px #ff8a20; }
+.foe-say.luke-ask182 { pointer-events: auto; white-space: normal; width: min(64vw, 240px); text-align: center; z-index: 61; font-size: 11px; line-height: 1.45; }
+.luke-ask182 p { margin: 0 0 8px; }
+.luke-ask182 .la-btns { display: flex; gap: 8px; justify-content: center; }
+.luke-ask182 button { font: 700 11px/1 'Press Start 2P', monospace; padding: 8px 10px; border: 3px solid #1a1020; border-radius: 6px; box-shadow: 0 3px 0 #1a1020; cursor: pointer; }
+.luke-ask182 button[data-v="yes"] { background: #ffcf3a; color: #1a1020; }
+.luke-ask182 button[data-v="no"] { background: #e8e0d0; color: #1a1020; }
+.luke-ask182 button:active { transform: translateY(2px); box-shadow: 0 1px 0 #1a1020; }
