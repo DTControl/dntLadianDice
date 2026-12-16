@@ -326,7 +326,7 @@ LUKE_TALK.intro = ['Well, well. So you\'re the ones been bustin\' up my boys all
 LUKE_TALK.beaten = ['Alright, alright! Holster it, I yield.', 'My boys had it comin\'. We\'re square.'];
 lkDone = (base => function () { // eslint-disable-line no-global-assign
   const s = state.lukeTalk;
-  if (s && s.stage === 'intro') { lkClose(); state.lukeGoons = 3; return startBattle('luke'); }
+  if (s && s.stage === 'intro') { lkClose(); state.lukeGoons = 2; /* v182 */ return startBattle('luke'); }
   return base.apply(this, arguments);
 })(lkDone);
 

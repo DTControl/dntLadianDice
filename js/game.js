@@ -968,7 +968,8 @@ function districtLook(kind) {
 const AELITA = { arc: 'The Battle for Tops', showChance: 0.3, fight: 3, guards: 2, specialChance: 0.5 }; // placeholders
 // How many times this run has already met this kind of monster (each fight counts once).
 const metCount = name => (state.met || {})[name] || 0;
-const rankFor = name => Math.min(3, metCount(name) + 1);
+// v182: Luke's goons stay rank 1 (Luke is the star; ranked-up crooks made it ~40 HP vs ~10 damage a turn, no heals between fights).
+const rankFor = name => state.fightKind === 'luke' && /^Criminal/.test(name) ? 1 : Math.min(3, metCount(name) + 1);
 // Who you fight. Boss fights are fixed groups; small fights are random from the act's monsters (ENCOUNTERS).
 function pickMonsters() {
   const act = actNow();
