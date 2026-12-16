@@ -19,7 +19,7 @@ const doomImmune173 = u => !!u && (DOOM_IMMUNE === 'bosses' ? isBoss173(u) : DOO
 const isFoe173 = u => !!u && (state.monsters || []).includes(u);
 const gearCount173 = type => livingHeroes().filter(h => !h.charmed).reduce((n, h) => n + (typeof allMods === 'function' ? allMods(h).filter(m => m.type === type).length : 0), 0);
 // The Weaken it takes to Doom an enemy: 10, or 7 / 5 with the candles in the party.
-function doomAt(u) { if (u && !isFoe173(u)) return 10; return partyGear('doomAt5') ? 5 : partyGear('doomAt7') ? 7 : 10; }
+function doomAt(u) { if (u && !isFoe173(u)) return 10; return partyGear('doomAt5') ? 7 : partyGear('doomAt7') ? 8 : 10; } // v179 (user): Death Knell every 7 (was 5), Black Candle every 8 (was 7)
 // v177 (user, Dec 16): Weaken no longer adds +1 per hit and it stays all fight. Every full 10 stacks (7 / 5 with the candles)
 // is one more Doom level: Doom xN deals 10 x N straight through shields when it runs out. Heroes follow the same rule (10).
 const doomDmg177 = u => DOOM_HP * Math.max(1, u.doomX || 1);
@@ -69,9 +69,9 @@ doomTick = function () { // eslint-disable-line no-global-assign
 let CURSE_SPREAD = false;
 // v178 (user, Dec 16): how the candles count. 'first' = only the first Doom comes sooner (7 / 5), then every 10;
 // 'every' = a level every 7 / 5; 'timer' = levels every 10, the candles make Doom fall 1 / 2 turns sooner.
-const CANDLE_MODE = 'first';
+const CANDLE_MODE = 'every'; // v179 (user): "stack every 7" = every level, not only the first
 function CANDLE_TXT178() {
-  if (CANDLE_MODE === 'every') return 'Black Candle: a Doom every 7 Weaken, Death Knell: every 5.';
+  if (CANDLE_MODE === 'every') return 'Black Candle: a Doom every 8 Weaken, Death Knell: every 7.';
   if (CANDLE_MODE === 'timer') return 'Black Candle: those Dooms fall 1 turn sooner, Death Knell: 2 turns sooner.';
   return 'Black Candle: the first Doom comes at 7 Weaken (then 17, 27...), Death Knell: at 5 (then 15, 25...).';
 }
@@ -88,12 +88,13 @@ function hexTurns(u) {
 function hexCheck(u) {
   if (!u || u.hp <= 0) return;
   const lvl = hexLevel(u);
-  if (lvl <= (u.hexLvl || 0)) return;
+  const from = (u.hexLvl || 0) + 1;
+  if (lvl < from) return;
   u.hexLvl = lvl;
   if (doomImmune173(u)) { immuneFx173(u); log(`${unitName(u)} is immune to Doom.`); return; }
   log(`Hexed! ${u.weaken} Weaken on ${unitName(u)}: Doom x${lvl}.`);
   comboStamp173(u, 'HEXED!', `DOOM x${lvl}`, '#d9a0ff', '#5a1090');
-  addDoom(u, hexTurns(u), lvl);
+  for (let l = from; l <= lvl; l++) addDoom(u, hexTurns(u), l); // v179: one big hit past two steps = a Doom for each level
 }
 function spreadCurse(u, n) {
   if (CURSE_SPREAD || !u || n <= 0 || typeof thunderNear !== 'function') return;
@@ -284,9 +285,9 @@ const face173 = (name, rarity, icon, set, what, why) => V173_ITEMS.push({ name, 
   versions: POS5.map(pos => ({ suffix: POS_LABEL[pos], desc: `Your ${POS_LABEL[pos]} side becomes ${what}.`, mods: [{ type: 'face', pos, set }] })) });
 plain173('Sands of Ruin', 'Rare', 'coin', 'Every Doom your party puts on an enemy falls 1 turn sooner (never below 1).', [{ type: 'doomFast' }],
   'Every Doom lands a turn earlier: about 4. Rare.');
-plain173('Black Candle', 'Uncommon', 'book', 'Your party Dooms an enemy at 7 Weaken instead of 10 (the first Doom; the next ones at 17, 27...).', [{ type: 'doomAt7' }],
+plain173('Black Candle', 'Uncommon', 'book', 'Your party Dooms enemies every 8 Weaken instead of every 10.', [{ type: 'doomAt7' }],
   'Doom levels every 7 Weaken instead of 10: about 2-3. Uncommon.');
-plain173('Death Knell', 'Rare', 'skull', 'Your party Dooms an enemy at 5 Weaken instead of 10 (the first Doom; the next ones at 15, 25...).', [{ type: 'doomAt5' }],
+plain173('Death Knell', 'Rare', 'skull', 'Your party Dooms enemies every 7 Weaken instead of every 10.', [{ type: 'doomAt5' }],
   'Most Curse teams reach 5 in a turn: a Doom on almost every enemy, about 5. Rare.');
 plain173('Twin Hex', 'Rare', 'eye', 'The Weaken your Curse attacks and Weaken sides put on is doubled.', [{ type: 'weakenX2' }],
   'Doubles the Weaken on 2-4 faces: +2-6 damage taken and fast Doom: about 4. Rare.');
@@ -435,7 +436,7 @@ function cursedThunderFx(src, near) {
 if (typeof LAB_BUILDS !== 'undefined') {
   LAB_BUILDS.push({
     id: 'gideonDoom', name: 'Gideon: Doom and Defense', color: '#b46aff', hero: 'gideon',
-    blurb: 'Gideon L3 stacks Weaken (Twin Hex, Hex Echo x3) until enemies are Hexed into Doom, sooner with Death Knell and Sands of Ruin. Kichiro\'s Storm lays Thunder for Cursed Thunder. Stinger, Balasar and Dundee stall behind Warden\'s Plate and Clean Hands. Pick the crew that fights back, or a boss.',
+    blurb: 'Gideon L3 stacks Weaken (Twin Hex, Hex Echo x2) until enemies are Hexed into Doom, sooner with Death Knell and Sands of Ruin. Kichiro\'s Storm lays Thunder for Cursed Thunder. Stinger, Balasar and Dundee stall behind Warden\'s Plate and Clean Hands. Pick the crew that fights back, or a boss.',
     party: [
       ['gideon', 3, 'mid:1', ['twinhex', 'deathknell', 'sandsofruin']],
       ['stinger', 3, 'front:1', ['wardensplate']],
