@@ -13,7 +13,7 @@
 const LEVEL_PASSIVES = {
   laedina: [[1, 'herGirls'], [2, 'lolarLuck', "Lolar's Luck", 'Her Recruit pulls the rarer SGE girls 30% more often.']],
   akuma: [[1, 'fireproof'], [3, 'burnFeast', 'Burn Feast', 'His Fire hits deal +1 for every Burn on the target (max +4).']],
-  gideon: [[1, 'hexEcho', 'Hex Echo', 'The statuses of his spells (his Ranged and Targeted attacks) land twice (three times from L3).']],
+  gideon: [[1, 'hexEcho', 'Hex Echo', 'The statuses of his spells (his Ranged and Targeted attacks) land twice.']] /* v179 (user): no x3 at L3 */,
   stinger: [[1, 'ironHide', 'Iron Hide', 'Every turn he starts with Shield 2.'], [3, 'thorns', 'Thorns', 'Thorns 1: melee attackers take 1 back.']],
   balasar: [[1, 'holyReflex', 'Holy Reflex', 'After a heavy attack he gets a free Aegis, ready to use at once.']],
   baltus: [],
@@ -53,8 +53,8 @@ function v141FightStart() {
   for (const h of state.heroes) v141Reset(h);
   for (const m of state.monsters || []) v141Reset(m);
 }
-// Gideon's Hex Echo: his ranged statuses land 2x (3x at L3).
-const procMult = (h, roll) => hasPassive(h, 'hexEcho') && (sideTags(roll).includes('ranged') || sideTags(roll).includes('targeted')) ? (h.level >= 3 ? 3 : 2) : 1; // Dec 15: his orbs became Targeted in v157, they count
+// Gideon's Hex Echo: his ranged statuses land 2x (v179: also at L3).
+const procMult = (h, roll) => hasPassive(h, 'hexEcho') && (sideTags(roll).includes('ranged') || sideTags(roll).includes('targeted')) ? 2 : 1; /* v179 (user): x2 at every level */ // Dec 15: his orbs became Targeted in v157, they count
 function addMark(u, n) { if (!u || n <= 0 || u.hp <= 0) return; u.mark = (u.mark || 0) + n; log(`${unitName(u)} is marked: the next hit on it deals +${u.mark}.`); }
 function addBleed(u, n) { if (!u || n <= 0 || u.hp <= 0) return; u.bleed = (u.bleed || 0) + n; log(`${unitName(u)} bleeds (${u.bleed}): it loses ${u.bleed} every time it acts or moves.`); }
 function addDoom(u, n) { if (!u || u.hp <= 0) return; u.doom = u.doom > 0 ? Math.min(u.doom, n) : n; log(`${unitName(u)} is doomed: in ${u.doom} turn${u.doom > 1 ? 's' : ''} it takes 10.`); }
