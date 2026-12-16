@@ -5309,33 +5309,33 @@ body.look-field .board .party .h-body.has-isocks .hearts { margin-left: 17px !im
 .hc-peek button { margin-left: auto; font: 700 3.2cqw/1 var(--font-display); padding: 1.2cqw 2cqw; background: linear-gradient(180deg, #ffd77a, #d79a32); color: #2a1606; border: 0; cursor: pointer; }
 /* ---- v175 (user): your stones. Portrait top-left, name top-right, die under the name, sockets under the die,
    HP centred at the bottom, gem in the bottom-left corner. Enemy stones are untouched. ---- */
-body.look-field .board .party .slot.hero .h-body.h-body {
+body.look-field:not(.arena-vs) .board .party .slot.hero .h-body.h-body {
       display: grid !important; grid-template-columns: 50% 1fr; grid-template-rows: auto auto auto auto;
   grid-template-areas: "pic name" "pic die" "socks socks" "hp hp";
    align-content: center; justify-content: stretch; justify-items: stretch;
   padding: 5px 5px 4px !important; gap: 3px 5px !important;
 }
-body.look-field .board .party .slot.hero .h-body.h-body .pf-wrap { display: contents !important; }
-body.look-field .board .party .slot.hero .h-body.h-body .h-name {
+body.look-field:not(.arena-vs) .board .party .slot.hero .h-body.h-body .pf-wrap { display: contents !important; }
+body.look-field:not(.arena-vs) .board .party .slot.hero .h-body.h-body .h-name {
   grid-area: name; align-self: start; justify-self: center; margin: 0 !important; max-width: 100%; white-space: nowrap; overflow: hidden;
   font-size: clamp(7.5px, calc((50cqw - 13px) / (var(--nl, 6) * .66)), 16px) !important; text-overflow: clip; line-height: 1.05 !important;
 }
-body.look-field .board .party .slot.hero .h-body.h-body .pf-wrap > .portrait {
+body.look-field:not(.arena-vs) .board .party .slot.hero .h-body.h-body .pf-wrap > .portrait {
   grid-area: pic; width: 100% !important; height: 100% !important; min-height: 0; align-self: stretch;
   box-shadow: 0 0 0 2px #0b0705, 0 0 0 3px var(--ring, #e8d49a), 0 0 0 5px #0b0705 !important;
 }
-body.look-field .board .party .slot.hero .h-body.h-body .pf-wrap > .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
-body.look-field .board .party .slot.hero .h-body.h-body .pf-wrap > .die.badge {
+body.look-field:not(.arena-vs) .board .party .slot.hero .h-body.h-body .pf-wrap > .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+body.look-field:not(.arena-vs) .board .party .slot.hero .h-body.h-body .pf-wrap > .die.badge {
   grid-area: die; --dz: min(calc(50cqw - 15px), calc(100cqh - clamp(20px, 19cqw, 30px) - 52px)); width: var(--dz) !important; height: var(--dz) !important; justify-self: center; align-self: end;
 }
-body.look-field .board .party .slot.hero .h-body.h-body .pf-wrap > .isocks {
+body.look-field:not(.arena-vs) .board .party .slot.hero .h-body.h-body .pf-wrap > .isocks {
   grid-area: socks; position: static !important; inset: auto !important; justify-self: end; margin: 3px 1px 0 0; gap: calc(var(--is) * .3 + 5px) !important;
 }
-body.look-field .board .party .slot.hero .h-body.h-body .isock { --is: clamp(20px, 19cqw, 30px); }
-body.look-field .board .party .slot.hero .h-body.h-body .hearts {
+body.look-field:not(.arena-vs) .board .party .slot.hero .h-body.h-body .isock { --is: clamp(20px, 19cqw, 30px); }
+body.look-field:not(.arena-vs) .board .party .slot.hero .h-body.h-body .hearts {
   grid-area: hp; justify-self: center; align-self: center; margin: 2px 0 0 !important; max-width: calc(100% - 34px);
 }
-body.look-field .board .party .slot.hero .h-body.h-body .hearts.is-few { --hs: clamp(6px, calc((100cqw - 50px) / max(5, var(--hn, 5))), 13px) !important; }
+body.look-field:not(.arena-vs) .board .party .slot.hero .h-body.h-body .hearts.is-few { --hs: clamp(6px, calc((100cqw - 50px) / max(5, var(--hn, 5))), 13px) !important; }
 /* v177: Euler's Super Rare gift on the act-start table */
 .evs-srgift { display: flex; gap: 8px; align-items: center; margin-top: 8px; padding: 6px 8px; border: 2px solid var(--rar); background: #0d1428d0; color: #f3e6c8; font-size: 12px; text-align: left; }
 .evs-srgift b { color: var(--rar); }
@@ -5378,3 +5378,24 @@ body.look-field .st-chip.c-leader { background: #0a6a7a; color: #e6fbff; }
 .sash183 .sk { right: 7px; top: 25px; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, var(--s1), var(--s2)); border: 1.5px solid var(--tr); box-shadow: 0 1px 2px rgba(0,0,0,.6); }
 .sash183 .st1, .sash183 .st2 { right: 10px; top: 33px; width: 4px; height: 12px; background: linear-gradient(var(--s1), var(--s2)); transform: rotate(12deg); clip-path: polygon(0 0,100% 0,100% 100%,50% 80%,0 100%); }
 .sash183 .st2 { right: 14px; transform: rotate(-12deg); }
+
+/* v185 (user): the Arena keeps its old tall-art stones. The item sockets sit in a row under the die (they no longer push
+   the art up), there's no passive plaque, and the passive is the gem in the bottom-left corner (bigger here), heroes and enemies. */
+body.arena-vs .vs-side .slot.hero .h-body .pf-wrap > .isocks { position: absolute !important; inset: auto 0 0 auto !important; margin: 0 !important;
+  display: flex; flex-direction: row; gap: 3px !important; justify-content: flex-end; }
+body.arena-vs .vs-side .slot.hero .h-body .isock { --is: 17px; }
+@media (min-width: 700px) { body.arena-vs .vs-side .slot.hero .h-body .isock { --is: 22px; } }
+body.arena-vs .vs-side .slot.hero .h-body.has-isocks .pf-wrap { --pw: min(calc(50cqw - 8px), calc(100cqh - max(34px, 30cqh))) !important; }
+body.look-field.arena-vs .board .party .h-body.has-isocks .hearts { margin-top: 4px !important; margin-left: 0 !important; margin-right: 0 !important; }
+body.arena-vs .board :is(.slot, .monster) .pgem { --sz: 22px; --cut: 5px; }
+body.arena-vs .board :is(.slot, .monster) .pgems.in-corner { left: 6px; bottom: 6px; }
+/* v185: the victory screen's dice peek */
+.rv185-pop { display: grid; gap: 6px; justify-items: center; }
+.rv185-pop .td-net { display: grid; grid-template-columns: repeat(4, 34px); grid-template-rows: repeat(3, 34px); gap: 3px; }
+.rv185-pop .td-face { width: 34px; height: 34px; display: block; }
+.rv185-pop .td-face > * { width: 100%; height: 100%; }
+.rv185-pop small { color: #cfc3a6; font-size: 10px; text-align: center; }
+[data-rvh] { cursor: help; }
+.gl-pop .rv185-pop { width: 100%; }
+/* v185: 1 VS 1, the die sits under the art: the sockets stack beside it on the right */
+body.arena-vs .vs-side[data-n="1"] .slot.hero .h-body .pf-wrap > .isocks { flex-direction: column; inset: auto 6px 0 auto !important; }

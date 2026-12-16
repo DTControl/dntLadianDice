@@ -1166,7 +1166,7 @@ const heroIsFront = h => heroFirstInCol(h.pos) === h;
 const heroCovered = h => blockers().some(x => x !== h && x.pos === h.pos && heroDepth(x) < heroDepth(h));
 function foeFirstInCol(col) { ensureCols(); const c = livingMonsters().filter(m => m.col === col); return c.length ? c.reduce((a, b) => foeDepth(b) < foeDepth(a) ? b : a) : null; }
 const foeIsFront = m => foeFirstInCol(m.col) === m;
-const foeCovered = m => { ensureCols(); return livingMonsters().some(x => x !== m && x.col === m.col && foeDepth(x) < foeDepth(m)); };
+const foeCovered = m => { ensureCols(); return livingMonsters().some(x => x !== m && x.col === m.col && foeDepth(x) < foeDepth(m)) || (typeof charmCovers185 === 'function' && charmCovers185(m)); }; // v185: a seduced hero in front covers too
 // A square of your board a Melee area can start on: nobody stands in front of it in its column.
 const openSquare = (row, col) => !blockers().some(h => h.pos === col && heroDepth(h) < ROW_IDX[row]);
 // Keyword chips (user, v103): short, colour-coded and gamey. Tap / hover for the meaning. The Rules screen explains them.
