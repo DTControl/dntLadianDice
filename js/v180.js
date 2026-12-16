@@ -607,8 +607,8 @@ takeReward = (base => function (key) { // eslint-disable-line no-global-assign
   if (key !== HEAL180) return base.apply(this, arguments);
   if (state.rewardTaken) return;
   state.rewardTaken = key; Sfx.pop && Sfx.pop(3);
-  const all180 = livingHeroes().filter(h => !h.escort), hurt180 = all180.filter(h => h.hp < h.maxHp);
-  const list = (hurt180.length ? hurt180 : all180).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp));
+  // v181 (user): always let the player pick, from every living stone (most hurt first), even when only one is hurt.
+  const list = livingHeroes().filter(h => !h.escort).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp));
   const heal = h => {
     const got = h.maxHp - h.hp; h.hp = h.maxHp;
     log(got ? `Field Dressing: ${h.name} heals ${got}, back to full (${h.maxHp}).` : `Field Dressing: ${h.name} was already at full HP.`);
@@ -617,7 +617,7 @@ takeReward = (base => function (key) { // eslint-disable-line no-global-assign
     state.team = { tab: 'team', after: 'reward' }; state.teamPick = h.id; state.teamSel = null;
     render();
   };
-  if (INSTANT || list.length < 2) return heal(list[0] || livingHeroes()[0]);
+  if (INSTANT || !list.length) return heal(list[0] || livingHeroes()[0]);
   v180Ask({ who: leadHero(), line: 'Field Dressing: who gets patched up to full HP?', place: 'After the fight', bg: 'art/places/tvhouse.jpg',
     opts: list.map(h => ({ label: `${h.name} · ${h.hp}/${h.maxHp} HP${h.hp >= h.maxHp ? ' (full)' : ''}`, id: h.id })) }, id => heal(hero(id) || list[0]));
 })(takeReward);
