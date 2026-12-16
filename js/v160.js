@@ -41,7 +41,7 @@ function statusStacksOnField() {
   if (!state || state.screen !== 'battle') return 0;
   let n = 0;
   for (const u of [...livingHeroes(), ...livingMonsters()]) {
-    n += (u.burn || 0) + (u.tox || 0) + (u.weaken || 0) + (u.dampen || 0) + (u.bleed > 0 ? 1 : 0) + (u.mark || 0) + (u.shock || 0);
+    n += (u.burn || 0) + (u.tox || 0) + Math.floor((u.weaken || 0) / 5) /* v177: Weaken stays all fight, so 1 per 5 stacks */ + (u.dampen || 0) + (u.bleed > 0 ? 1 : 0) + (u.mark || 0) + (u.shock || 0);
   }
   for (const z of [state.zones || {}, state.pzones || {}]) for (const v of Object.values(z)) n += v > 0 ? v : 0; // poison clouds on the squares
   return n;

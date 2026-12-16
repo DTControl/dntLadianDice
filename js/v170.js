@@ -18,7 +18,7 @@ const V170_WORDS = {
   Ultimate: 'The back side of the die, with a gold ring. A hero\'s signature move; for pawns and enemies, their best side. It is rolled like any other side.',
   Burn: 'Stacks and stays all fight. At the end of every turn it deals 1 damage per stack. Water (Dampen) puts it out.',
   Dampen: 'For one turn: heals, shields and Regen on this unit are N smaller (N = its stacks). Puts out all Burn when it lands. Fire dries it.',
-  Weaken: 'For this turn: every hit on it deals +1 per stack. A Curse removes Strengthen first, 1 for 1, before any Weaken lands.',
+  Weaken: 'Stays all fight (only Cleanse removes it). It adds no damage by itself: every 10 stacks is one Doom level, and Doom xN deals 10 x N straight through shields 5 turns later. A Curse removes Strengthen first, 1 for 1, before any Weaken lands.',
   Strengthen: '+1 on every attack per stack, for the whole fight. A Curse removes it before it can Weaken.',
   Poison: 'Stacks. At the end of every turn it deals its stacks, then drops by 1. Vials leave a cloud: end the turn in it and you gain its Poison.',
   Regen: 'Heals its stacks at the start of your turn, then drops by 1.',
@@ -42,7 +42,7 @@ const V170_WORDS = {
   for (const [k, t] of Object.entries(kwText)) if (KW[k]) KW[k].tip = V170_WORDS[t];
   if (KW.P) KW.P.tip = 'A vial leaves a poison cloud on its square. Whoever ends the turn in it gains that much Poison. Poison deals its stacks at the end of every turn, then drops by 1.';
   if (KW.W) KW.W.tip = 'Water damage adds 1 Dampen: for a turn, heals and shields on that unit are cut by its stacks. It puts out Burn.';
-  if (KW.C) KW.C.tip = 'Curse damage adds Weaken equal to the damage. Weaken = +1 damage taken per stack this turn. It removes Strengthen first.';
+  if (KW.C) KW.C.tip = 'Curse damage adds Weaken equal to the damage. Weaken stays all fight; every 10 stacks = one Doom level (10 x N damage after 5 turns). It removes Strengthen first.';
   if (KW.S) KW.S.tip = 'Only works on the user. A symbol inside a circle always means Self.';
 })();
 

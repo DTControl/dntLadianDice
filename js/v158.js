@@ -48,7 +48,7 @@ const FOES_158 = [
   ['Kitan', 'Boss', 'front', 10, 'Champion', ['Whirl 2', 'Cyclone 2', 'Heal 2 Self', 'Blank', 'Hammer 3', 'Heal 2 Self'],
     'Champion of Aquitar. Passive Challenge: whoever he hits must attack him on their next turn, or lose that turn.', 'kitan'],
   ['Katara', 'Boss', 'back', 8, 'Queen', ['Jinx 3', 'Jinx 2', 'Jinx 2 Heavy', 'Blank', 'Curse 2', 'Curse 2 Heavy'],
-    'Queen of Tercia. Passive Lingering curse: Weaken on your heroes does not wear off at the end of the turn while she stands.', 'katara'],
+    'Queen of Tercia. Passive Lingering curse: Weaken on your heroes does not wear off at the end of the turn while she stands (since v177 Weaken always stays).', 'katara'],
   ['Karibo II', 'Elite', 'back', 5, 'Healer', ['Regenerate 4', 'Heal 4', 'Purify 2', 'Venom 1', 'Purify 2', 'Venom 1'],
     'Karibo, back with the invasion. Ult: Regen 4 on her whole side. Heal 4, two heal + cleanse 2, two ranged poison 1.', 'karibo'],
 ];

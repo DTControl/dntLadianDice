@@ -47,7 +47,7 @@ function tierWeights() {
 }
 
 // ---------- statuses ----------
-function v141Reset(u) { u.mark = 0; u.bleed = 0; u.frozen = false; u.shock = 0; u.doom = 0; u.guard = false; u.ultBonus = 0; u.riposte = 0; u.kaliusDoomed = false; u.fury = !!u.fury; }
+function v141Reset(u) { u.mark = 0; u.bleed = 0; u.frozen = false; u.shock = 0; u.doom = 0; u.doomX = 0; u.hexLvl = 0; u.guard = false; u.ultBonus = 0; u.riposte = 0; u.kaliusDoomed = false; u.fury = !!u.fury; }
 function v141FightStart() {
   state.fightDamp = 0; state.raven = 0; state.ravenLast = null; state.deadSeen = {}; state.lastRites = false; state.lastUsed = null;
   for (const h of state.heroes) v141Reset(h);
@@ -277,7 +277,7 @@ function statusCardHtml(u, key, label, tip) {
 const STATUS_INFO = {
   burn: { name: 'Burn', rule: 'From Fire damage. Permanent, stacks. Water puts it out.' },
   poison: { name: 'Poison', rule: 'Stacks; a cloud adds to it every turn you end there. Fades by 1 a turn out of the clouds.' },
-  weaken: { name: 'Weaken', rule: 'From Curse. +1 damage taken per stack, gone at the end of the turn. Eats Strengthen first.' },
+  weaken: { name: 'Weaken', rule: 'From Curse. Stays all fight. Every 10 stacks = one Doom level. Eats Strengthen first.' },
   dampen: { name: 'Dampen', rule: 'From Water. Heals and shields on it are cut by its stacks. Erases Burn.' },
   strength: { name: 'Strengthen', rule: 'From Bless. +1 on every attack per stack, all fight.' },
   regen: { name: 'Regen', rule: 'Heals its stacks at the start of the turn, then drops by 1.' },
