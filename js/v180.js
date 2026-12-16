@@ -18,7 +18,7 @@
 // ======================= 0. Small shared bits (copied looks: retro choice box, speech bubbles, the i15 pill) =======================
 const V180 = {
   heistTurns: 5, escortTurns: 4, horseHp: 4, spiesPoison: 1, lukeDuelAt: 0.5,
-  zazaMult: { 3: 1, 2: 2, 1: 4 }, healChance: 0.3, doomTurns: 5,
+  zazaMult: { 3: 1, 2: 2, 1: 4 }, healChance: 0.2, doomTurns: 5,
 };
 const v180Kind = () => state.screen === 'battle' && !state.testMode ? state.fightKind : null;
 const v180Wait = ms => new Promise(r => setTimeout(r, INSTANT ? 0 : ms));
@@ -588,7 +588,11 @@ const HEAL180 = 'heal:full';
 offerReward = (base => function () { // eslint-disable-line no-global-assign
   base.apply(this, arguments);
   if (state.testMode || !Array.isArray(state.reward) || !state.reward.length) return;
-  if (!livingHeroes().some(h => !h.escort && h.hp < h.maxHp) || Math.random() >= V180.healChance) return;
+  if (!livingHeroes().some(h => !h.escort && h.hp < h.maxHp)) return;
+  // v182c (user): about a third of the fights, and it must feel common: a 20% roll plus a guarantee on the 4th reward without it: about 1 reward in 3 overall.
+  const dry = state.healDry180 || 0;
+  if (dry < 3 && Math.random() >= V180.healChance) { state.healDry180 = dry + 1; return; }
+  state.healDry180 = 0;
   const i = state.reward.findIndex(k => ITEMS[k] && ITEMS[k].rarity === 'Common');
   state.reward[i >= 0 ? i : state.reward.length - 1] = HEAL180;
   render();
