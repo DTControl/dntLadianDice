@@ -5340,3 +5340,18 @@ body.look-field .board .party .slot.hero .h-body.h-body .hearts.is-few { --hs: c
 .evs-srgift { display: flex; gap: 8px; align-items: center; margin-top: 8px; padding: 6px 8px; border: 2px solid var(--rar); background: #0d1428d0; color: #f3e6c8; font-size: 12px; text-align: left; }
 .evs-srgift b { color: var(--rar); }
 .evs-srgift .evs-disc-ico { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--rar); background: #1a1410; }
+
+/* v180 (user, Dec 16): encounter gimmicks. The rule pill copies the Act 1.5 turn pill; the call copies Regicide's line. */
+.v180-hud { top: calc(env(safe-area-inset-top, 0px) + 50px); }
+body.i15-q .v180-hud { top: calc(env(safe-area-inset-top, 0px) + 82px); }
+.v180-call { z-index: 130; bottom: 96px; width: min(92vw, 400px); }
+.v180-call p { flex: 1; }
+.v180-ask { position: fixed; inset: 0; z-index: 140; }
+.v180-ask .town-ov { z-index: 140; }
+.v180-ask.is-out { opacity: 0; transition: opacity .25s ease; }
+body.look-field .st-chip.c-loot { background: #b08a1c; color: #fff8d0; }
+body.look-field .st-chip.c-zrage { background: #b0140c; color: #fff36a; }
+body.look-field .st-chip.c-leader { background: #0a6a7a; color: #e6fbff; }
+.monster.v180-swap { outline: 3px dashed #ffd34a; outline-offset: 2px; cursor: pointer; animation: v180-swap 0.9s ease-in-out infinite alternate; }
+@keyframes v180-swap { from { box-shadow: 0 0 0 0 #ffd34a00; } to { box-shadow: 0 0 14px 2px #ffd34aaa; } }
+.reward.v180-heal .rc-face { image-rendering: pixelated; object-fit: contain; background: #2a0c10; padding: 8px; }
