@@ -7,16 +7,17 @@
 // Not in yet (the user sends them next): Act 2's events, bosses, scenes and its own monsters. Until then the
 // route is 7 fights (5 small, mid boss, boss) and the fights borrow Act 1's crews and bosses (placeholder).
 
-const ACT2 = { turns: 40, pawn: 'blizhard' };
+const ACT2 = { turns: 40, pawn: 'blizhard' }; // turns: the user's budget (Dec 17: "40 turn timer"); v189 reads it as A2_CFG.limit
 
 // ---------- the act ----------
 ACTS.push({ act: 2, area: 'Actia Island', subtitle: 'The Red Queen', bg: 'jungle', music: null, midBoss: 'Act 1 mid boss', boss: 'Act 1 boss' });
 PANOS[2] = 'art/pano/act2.jpg'; // placeholder: the castle band of the comic's last panel, until the user's own strip comes in
 ACT_POSTERS[2] = { img: 'art/posters/act2_redqueen.jpg', kicker: 'Act II', lines: ['The Red', 'Queen'], theme: 'redqueen', foot: 'Locked Archipelago · Actia Island' };
 
-// Route: 7 battles for now (the user plans about 7). No events or shops until Act 2's own are in.
+// Route (v189, user's timer spec): 7 eligible encounters, then the deadline battle at Protagonia (the 'Boss' slot).
+// Encounter 1 is the beach fight, before Blizhard. Until the user's Act 2 events come in, all 7 are battles.
 buildRoute = (base => function () { // eslint-disable-line no-global-assign
-  if (state.act === 2) { state.pool = []; return ['Fight', 'Fight', 'Fight', 'Fight', 'Mid boss', 'Fight', 'Boss']; }
+  if (state.act === 2) { state.pool = []; return ['Fight', 'Fight', 'Fight', 'Mid boss', 'Fight', 'Fight', 'Fight', 'Boss']; }
   return base.apply(this, arguments);
 })(buildRoute);
 // Act 2 has no monsters of its own yet: its fights borrow Act 1's crews and bosses.
@@ -28,18 +29,36 @@ pickMonsters = (base => function () { // eslint-disable-line no-global-assign
 
 // ---------- the start: poster roll > comic > Blizhard ----------
 const A2 = { skipIntro: false };
+// The act opens: poster roll > comic > straight into the beach fight (user, Dec 17: "First event will be a beach fight.
+// Even before you talk to Blizhard."). Blizhard's scene opens when you come back from it (toMap below).
 startAct = (base => function () { // eslint-disable-line no-global-assign
   if (state.act !== 2) return base.apply(this, arguments);
-  state.a2 = { turns: 0 };
   if (!A2.skipIntro && !INSTANT && state.posterSeen !== 2) {
     return posterRoll({ key: 2, order: [2, 1, 'lock1', 'inv15', 2, 'lock2', 1, 'inv15'], small: state.inv15Done ? 'Act 1.5 complete' : 'Act 1 complete', big: 'Rolling the next act',
       lock: 'A sealed act', then: () => { state.posterSeen = 2; startAct(); } });
   }
-  if (!A2.skipIntro) return base.apply(this, arguments);
-  const has = Cine.has, title = Cine.title; // the Test Lab's "hub only": no comic, no title
-  Cine.has = () => false; Cine.title = (n, done) => done && done();
-  try { return base.apply(this, arguments); } finally { Cine.has = has; Cine.title = title; }
+  state.a2 = a2New(); // a new Act 2 run: a fresh turn ledger (v189)
+  state.a2.metBliz = false;
+  const oas = openActStart, has = Cine.has, title = Cine.title;
+  openActStart = () => { state.actStart = null; }; // eslint-disable-line no-global-assign
+  if (A2.skipIntro) { Cine.has = () => false; Cine.title = (n, done) => done && done(); } // Test Lab: no comic, no title
+  A2.beachNext = true;
+  try { base.apply(this, arguments); } finally { openActStart = oas; Cine.has = has; Cine.title = title; } // eslint-disable-line no-global-assign
+  if (!state.cine) a2Beach();
 })(startAct);
+// After the intro: the beach fight (route step 0) starts by itself.
+function a2Beach() {
+  if (!A2.beachNext || state.act !== 2 || state.step !== 0) return;
+  A2.beachNext = false;
+  enterNode(0);
+}
+fightBoard = (base => function () { return state.act === 2 && state.step === 0 && state.fightKind === 'fight' ? 'beach' : base.apply(this, arguments); })(fightBoard); // eslint-disable-line no-global-assign
+// Back from the beach: Blizhard's scene (once).
+toMap = (base => function () { // eslint-disable-line no-global-assign
+  const out = base.apply(this, arguments);
+  if (state.act === 2 && state.a2 && !state.a2.metBliz && state.step === 1 && !state.testMode) { state.a2.metBliz = true; state.cine = false; openScene('start'); }
+  return out;
+})(toMap);
 
 ACT_SCENES[2] = {
   who: 'Blizhard',
@@ -105,52 +124,7 @@ evsAutoplay = (base => function () { // eslint-disable-line no-global-assign
   return base.apply(this, arguments);
 })(evsAutoplay);
 
-// ---------- the war clock ----------
-const a2Left = () => ACT2.turns - ((state.a2 && state.a2.turns) || 0);
-startTurn = (base => function () { // eslint-disable-line no-global-assign
-  if (state.act === 2 && !state.testMode && state.screen === 'battle' && state.a2 && state.fightKind !== 'arena') {
-    state.a2.turns++;
-    if (state.a2.turns > ACT2.turns) {
-      log(`Out of time: ${ACT2.turns} turns are up and the war has started.`);
-      state.a2.war = true;
-      return lose();
-    }
-  }
-  return base.apply(this, arguments);
-})(startTurn);
-function a2ClockHtml() {
-  const left = Math.max(0, a2Left()), low = left <= 5 ? ' is-low' : '';
-  return `<span class="hud-chip a2-clock${low}" title="Turns left before the war starts"><i class="a2-glass"></i><b>${left}</b></span>`;
-}
-hudHtml = (base => function () { // eslint-disable-line no-global-assign
-  const out = base.apply(this, arguments);
-  return state.act === 2 && state.a2 && !state.testMode ? out.replace('<div class="hud-right">', `<div class="hud-right">${a2ClockHtml()}`) : out;
-})(hudHtml);
-vicRouteHtml = (base => function () { // eslint-disable-line no-global-assign
-  const out = base.apply(this, arguments);
-  if (state.act !== 2 || !state.a2 || !out) return out;
-  return out.replace('<div class="pips">', `${a2ClockHtml()}<div class="pips">`);
-})(vicRouteHtml);
-// In fights the clock also floats top left (the same pill as Act 1.5's turn counter), so it never scrolls away.
-function a2Hud() {
-  const on = state.act === 2 && state.a2 && !state.testMode && state.screen === 'battle' && !['won', 'lost', 'reward', 'choose'].includes(state.phase);
-  let hud = $('a2Hud');
-  if (!on) { if (hud) hud.remove(); return; }
-  if (!hud) { hud = document.createElement('div'); hud.id = 'a2Hud'; hud.className = 'i15-hud a2-hud'; document.body.appendChild(hud); }
-  const left = Math.max(0, a2Left()), html = `<i class="a2-glass"></i> <b>War in</b><em>${left}</em> turns`;
-  if (hud._h !== html) { hud._h = html; hud.innerHTML = html; }
-  hud.classList.toggle('is-low', left <= 5);
-}
-// The loss screen says why: "Party wiped" becomes "The war has started".
-render = (base => function () { // eslint-disable-line no-global-assign
-  const out = base.apply(this, arguments);
-  try { a2Hud(); } catch (e) { console.warn('v188 hud', e); }
-  if (state.phase === 'lost' && state.a2 && state.a2.war) {
-    const h = [...document.querySelectorAll('.overlay .panel h2')].find(x => x.textContent === 'Party wiped');
-    if (h) { h.textContent = 'The war has started'; h.insertAdjacentHTML('afterend', `<p class="a2-war">${ACT2.turns} turns are up on Actia Island.</p>`); }
-  }
-  return out;
-})(render);
+// The war clock (turn ledger, victory-screen timer, HUD chip) lives in js/v189.js.
 
 // ---------- the comic ----------
 // The user's 3-panel strip (art/intro/act2_comic.jpg, 941x1670): the crowning, the throne, the army marching on the fort.
@@ -246,16 +220,18 @@ function comic2(done) {
     done && done();
   });
 }
-Cine.act = (base => function (n, done) { return n === 2 ? comic2(done) : base.apply(this, arguments); })(Cine.act);
+Cine.act = (base => function (n, done) { return n === 2 ? comic2(() => { done && done(); a2Beach(); }) : base.apply(this, arguments); })(Cine.act);
 Cine.has = (base => function (n) { return n === 2 || base.apply(this, arguments); })(Cine.has);
 
 // ---------- Test Lab: Act 2 ----------
 if (typeof LAB_EVENTS !== 'undefined') {
   LAB_EVENTS.push(['Act 2', [
-    ['a2open', 'Act 2 opening', 'Poster roll > comic > Blizhard hub', 'art/posters/act2_redqueen.jpg', ['act2', 'open']],
+    ['a2open', 'Act 2 opening', 'Poster roll > comic > beach fight > Blizhard', 'art/posters/act2_redqueen.jpg', ['act2', 'open']],
     ['a2comic', 'Act 2 comic', 'The Red Queen comic on its own', 'art/intro/act2_comic.jpg', ['act2', 'comic']],
-    ['a2hub', 'Blizhard hub', 'Act 2 start scene only (Blizhard joins + the war clock)', 'art/cards/bliz_angry.jpg', ['act2', 'hub']],
-    ['a2fight', 'Act 2 fight (war clock)', 'First Act 2 fight with the 40-turn clock running', 'art/cards/bliz_bored.jpg', ['act2', 'fight']],
+    ['a2beach', 'Beach fight (encounter 1)', 'Act 2 starts at the beach fight, the war timer counts it', 'art/battle/beach_c.jpg', ['act2', 'beach']],
+    ['a2hub', 'Blizhard hub', 'Back from the beach: Blizhard joins + the war clock', 'art/cards/bliz_angry.jpg', ['act2', 'hub']],
+    ['a2mid', 'War timer: mid run', 'Encounter 4 of 7, 11 turns already spent (2+5+4)', 'art/cards/bliz_sigh.jpg', ['act2', 'mid']],
+    ['a2late', 'War timer: 7th encounter', 'Encounter 7 of 7, 30 of 40 spent: the alarm, maybe the deadline', 'art/cards/bliz_sad.jpg', ['act2', 'late']],
   ]]);
   labRun = (base => function (id) { // eslint-disable-line no-global-assign
     const ev = labFind(id); if (!ev || ev[4][0] !== 'act2') return base.apply(this, arguments);
@@ -264,10 +240,18 @@ if (typeof LAB_EVENTS !== 'undefined') {
     try { base.call(this, id); } finally { startAct = sa; ev[4] = ['act2', how]; } // eslint-disable-line no-global-assign
     state.heroes = state.heroes.filter(h => h.hero !== ACT2.pawn);
     state.act = 2; state.inv15Done = true; state.posterSeen = 0;
-    if (how === 'comic') { state.a2 = { turns: 0 }; return Cine.act(2, () => render()); }
+    if (how === 'comic') { state.a2 = a2New(); return Cine.act(2, () => render()); }
     if (how === 'open') return startAct();
     A2.skipIntro = true;
     try { startAct(); } finally { A2.skipIntro = false; }
-    if (how === 'fight') { if (state.actStart) { evsAutoplay(); closeEvs(); } return enterNode(0); }
+    if (how === 'beach') return;
+    // the others jump ahead: leave the beach fight, settle the earlier encounters with fixed costs (a test fixture)
+    const fixture = { hub: [3], mid: [2, 5, 4], late: [3, 6, 5, 4, 7, 5] }[how] || [];
+    Tray.clear(); state.monsters = []; state.screen = 'map'; state.phase = 'map'; state.fightKind = null;
+    fixture.forEach((cost, i) => { state.step = i; a2Settle(a2SlotId(i), cost, 'fixture'); });
+    state.a2.metBliz = how !== 'hub';
+    state.step = fixture.length;
+    toMap();
+    if (how !== 'hub') enterNode(state.step);
   })(labRun);
 }
