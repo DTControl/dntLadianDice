@@ -1166,7 +1166,7 @@ const heroIsFront = h => heroFirstInCol(h.pos) === h;
 const heroCovered = h => blockers().some(x => x !== h && x.pos === h.pos && heroDepth(x) < heroDepth(h));
 function foeFirstInCol(col) { ensureCols(); const c = livingMonsters().filter(m => m.col === col); return c.length ? c.reduce((a, b) => foeDepth(b) < foeDepth(a) ? b : a) : null; }
 const foeIsFront = m => foeFirstInCol(m.col) === m;
-const foeCovered = m => { ensureCols(); return livingMonsters().some(x => x !== m && x.col === m.col && foeDepth(x) < foeDepth(m)); };
+const foeCovered = m => { ensureCols(); return livingMonsters().some(x => x !== m && x.col === m.col && foeDepth(x) < foeDepth(m)) || (typeof charmCovers185 === 'function' && charmCovers185(m)); }; // v185: a seduced hero in front covers too
 // A square of your board a Melee area can start on: nobody stands in front of it in its column.
 const openSquare = (row, col) => !blockers().some(h => h.pos === col && heroDepth(h) < ROW_IDX[row]);
 // Keyword chips (user, v103): short, colour-coded and gamey. Tap / hover for the meaning. The Rules screen explains them.
@@ -4747,7 +4747,7 @@ function rowCardHtml(o) {
 function districtHtml() {
   const row = n => MONSTERS.find(m => m.name === n);
   const hp = m => (m.hpMin === m.hpMax ? m.hpMin : `${m.hpMin}-${m.hpMax}`) + ' HP';
-  const foeDice = n => { const s = foeSides(n, 1); return diceRowHtml(s, s.findIndex(sd => sd.action === (n === 'Aelita Braum' ? 'Summon' : 'Seduce')), FOE_LOOK); };
+  const foeDice = n => { const s = foeSides(n, 1); return diceRowHtml(s, s.findIndex(sd => sd.ult || sd.action === (n === 'Aelita Braum' ? 'Summon' : 'Seduce')), FOE_LOOK); };
   const tags = (m, first, firstTip) => [tagHtml(first, firstTip), tagHtml(m.role, (ROLES[m.role] || '')), tagHtml(m.row.toLowerCase() + ' row', ROW_TIP[m.row.toLowerCase()]), tagHtml(hp(m), 'Health. Rolled between these numbers each fight.')];
   const big = n => { const m = row(n), boss = n === 'Aelita Braum';
     return bigCardHtml({ cls: 'is-pink', art: DISTRICT_CARDS[n], name: n, open: foeViewDef(n), nameTip: boss ? 'The District\'s owner. Kill her and the fight is won: every worker goes down with her.' : 'Special worker. Comes from her Summon side, ' + Math.round(AELITA.specialChance * 100 / 3) + '% each.',
@@ -4818,7 +4818,7 @@ function foeViewDef(n) {
       levels: { 1: { hp: m.hpMax, die: 'd6', mods: [], sides }, 2: null, 3: null }, notes: { 1: m.notes } };
     return key;
   }
-  const ult = fs.findIndex(sd => sd.action === (n === 'Aelita Braum' ? 'Summon' : 'Seduce'));
+  const ult = fs.findIndex(sd => sd.ult || sd.action === (n === 'Aelita Braum' ? 'Summon' : 'Seduce'));
   HEROES[key] = { name: n, role: m.role, category: n === 'Aelita Braum' ? 'Boss' : DISTRICT_SPECIALS.includes(n) ? 'Special worker' : 'Worker', pool: "Aelita's District", tag: tagOf(n), color: '#c23a86',
     fullName: n, ultimate: sides[ult] ? foeSideName(sides[ult]) : null, ultIdx: ult, foe: true, card: DISTRICT_CARDS[n] || null, portrait: (DISTRICT.find(d => d.kind === n) || {}).img || null,
     group: 'View', start: false, items: [], dieStyle: null, pics: null,
@@ -5299,7 +5299,7 @@ function collectionHtml() {
       const ranks = m => {
         if (!MONSTER_DICE[m.name]) return `<div class="foe-var"><span class="muted">Die: ${m.die}${m.mods[0] ? (m.mods[0].value > 0 ? '+' : '') + m.mods[0].value : ''}, the number is the damage. No ranks yet.</span></div>`;
         if (m.name === 'Luke Simitar') return `<div class="foe-var"><b>Only rank</b>${dice(foeSides(m.name, 1))}</div>`;
-        if (PINK_DICE.has(m.name)) return `<div class="foe-var"><b>Only rank</b> <span class="muted">Seduce: that hero fights for her next turn, then comes back. Summon: a District Worker joins.</span>${dice(foeSides(m.name, 1))}</div>
+        if (PINK_DICE.has(m.name)) return `<div class="foe-var"><b>Only rank</b> <span class="muted">Aelita's charm (passive): one of your stones fights for her each turn. Summon: a District Worker joins.</span>${dice(foeSides(m.name, 1))}</div>
           <div class="ct-grid is-one">${colTile('district', { name: 'District Workers', color: '#c23a86', card: 'art/cards/district_logo.jpg' }, 0, { action: 'data-action="district"', sub: 'Her 3 specials and 12 workers' })}</div>`;
         return [1, 2, 3].map(r => { const R = MONSTER_RANKS[r]; const lo = Math.round(m.hpMin * R.hp), hi = Math.round(m.hpMax * R.hp);
           return `<div class="foe-var"><b>${'▲'.repeat(r - 1) || '•'} Rank ${'I'.repeat(r)}</b> <span class="muted">${lo}-${hi} HP${r === 1 ? ', first meeting' : r === 2 ? ', 2nd meeting' : ', 3rd meeting'}</span>${dice(foeSides(m.name, r))}</div>`; }).join('');

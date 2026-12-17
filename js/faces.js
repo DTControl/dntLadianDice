@@ -244,11 +244,10 @@ function paintFace(key) {
   }
   // corner lines in the ink colour (top left becomes the area size when there is one)
   const a = inset + 5, b = 128 - inset - 5;
-  if (area) {
-    const s = 2, w = textW(area, s);
-    drawText(g, area, a, a, s, S.ink);
-    void w;
-  } else cornerLine(g, a, a, 1, 1, S.ink);
+  const areaBadge = area && SYM_IMG['area_' + area]; // v186 (user): the area is a little grid of squares (2x1 = two side by side), not text
+  if (areaBadge && areaBadge.complete && areaBadge.naturalWidth) g.drawImage(areaBadge, a, a); // native size, nearest neighbour
+  else if (area) drawText(g, area, a, a, 2, S.ink);
+  else cornerLine(g, a, a, 1, 1, S.ink);
   cornerLine(g, b, a, -1, 1, S.ink);
   cornerLine(g, a, b, 1, -1, S.ink);
   if (num) { // number box: "/‾" bracket, then the number (chunky like Dundee's: 4 px per pixel for one digit)

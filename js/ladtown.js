@@ -129,7 +129,6 @@ function lkSkip() {
 function lkDone() {
   const s = state.lukeTalk, el = $('luke');
   if (s.stage === 'intro') { s.choosing = true; el.classList.add('is-choosing'); return; }
-  if (s.stage === 'favor') return openArena();
   if (s.stage === 'duel') { lkClose(); return startBattle('luke'); }
   lkLeave();
 }
@@ -167,11 +166,12 @@ function lukeBeaten() {
 
 // ---------- the Arena ----------
 const ARENA_BG = 'art/places/arena.jpg'; // the user's LadTown Arena painting (v110)
-const ARENA_FOES = ['Vod Blod', 'Kaho Byuabu', 'Stentor Dog', 'Regicide'];
-// opts (Act 1 route v2, user Dec 6): { foes: [names], n: how many champions go in, purse }. No opts = Luke's favor (1v1, random foe, he takes the purse).
+// opts (Act 1 route v2, user Dec 6): { foes: [names], n: how many champions go in, purse }.
+// v186 (user): Luke has no Arena favour anymore; that old pool (with the Stentor Dog) is gone.
 function openArena(opts = null) {
-  const luke = !opts;
-  const list = luke ? [pick(ARENA_FOES)] : opts.foes;
+  if (!opts) return;
+  const luke = false;
+  const list = opts.foes;
   const foes = list.map(n => MONSTERS.find(m => m.name === n)).filter(Boolean);
   const n = luke ? 1 : opts.n || foes.length;
   state.arenaPick = { foe: foes[0], foes, n, sel: [], luke, purse: luke ? ARENA.purse : (opts.purse ?? ARENA.encounterPurse) };

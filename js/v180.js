@@ -203,9 +203,10 @@ const AELITA180 = {
   'Kaho Byuabu':      ['Spark 2', 'Hammer 2', 'Hex 2', 'Sword 1', 'Sword 2', 'Shield 2'],
   'Mano Shishi':      ['Spark 2', 'Curse 2', 'Zap 2', 'Rally 1', 'Curse 1', 'Zap 1'],
 };
-// Aelita's district rolls the new dice in her fight only (summoned workers too). The Arena keeps Kaho's old die.
+// Aelita's district rolls the new dice everywhere (v186, user: no more Seduce sides): her fight, summoned workers,
+// Kaho in the Arena, Test Mode / Test Lab and the Collection. Her charm is a passive now (aelitaCharm).
 foeSides = (base => function (name) { // eslint-disable-line no-global-assign
-  const alt = state.fightKind === 'typhon' && !state.testMode && AELITA180[name];
+  const alt = AELITA180[name];
   if (!alt) return base.apply(this, arguments);
   const was = MONSTER_DICE[name]; MONSTER_DICE[name] = alt;
   try { const s = base.apply(this, arguments); if (s && s[0]) s[0].ult = true; return s; } finally { MONSTER_DICE[name] = was; }
