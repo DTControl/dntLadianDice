@@ -64,7 +64,8 @@ function openScene(key) {
     guards: shows.includes('guards') ? drawGuards(RULES.startingPawns) : [], heroes: shows.includes('heroes') ? drawHeroes(3) : [],
     items: shows.includes('items') ? (def.offers === 'typhoon' ? TY_KEYS.map(key => ({ kind: 'ty', key })) : eulerItems()) : [] };
   // v177 (user): Super Rares drop 1% of the time, so Euler hands you one sure Super Rare when Act 1 begins.
-  if (state.act === 1 && shows.includes('guards') && !state.testMode && !state.sandbox) state.actStart.srGift = drawGear(1, i => i.rarity === 'Super Rare', itemDropWeight)[0] || null;
+  // v181 (user): removed. Euler's Super Rare comes later in the route (Typhoon offer), not at the start.
+  state.actStart.srGift = null;
   if (INSTANT) { evsAutoplay(); return true; }
   saveRun();
   buildEvs();

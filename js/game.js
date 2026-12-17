@@ -968,7 +968,8 @@ function districtLook(kind) {
 const AELITA = { arc: 'The Battle for Tops', showChance: 0.3, fight: 3, guards: 2, specialChance: 0.5 }; // placeholders
 // How many times this run has already met this kind of monster (each fight counts once).
 const metCount = name => (state.met || {})[name] || 0;
-const rankFor = name => Math.min(3, metCount(name) + 1);
+// v182: Luke's goons stay rank 1 (Luke is the star; ranked-up crooks made it ~40 HP vs ~10 damage a turn, no heals between fights).
+const rankFor = name => state.fightKind === 'luke' && /^Criminal/.test(name) ? 1 : Math.min(3, metCount(name) + 1);
 // Who you fight. Boss fights are fixed groups; small fights are random from the act's monsters (ENCOUNTERS).
 function pickMonsters() {
   const act = actNow();
@@ -3190,17 +3191,14 @@ async function foeSummon(m) {
   const kind = special ? pick(specials) : pick(['District Bouncer', 'District Hostess', 'District Teller']);
   const row = MONSTERS.find(x => x.name === kind);
   const w = makeMonster(row, state.monsters.length, null, 1);
-  // its own free square: the front row unless it's a backliner (or the front is full)
-  const lane = r => alive.filter(x => (x.row === 'back') === (r === 'back'));
   ensureCols();
-  let r = w.row === 'back' || lane('front').length >= 3 ? 'back' : 'front';
-  if (lane(r).length >= 3) r = r === 'back' ? 'front' : 'back';
-  w.row = r === 'back' ? 'back' : 'front';
-  const busy = takenCells();
-  for (let sub = 0, done = false; sub < 2 && !done; sub++) for (const c of [1, 0, 2]) {
-    if (!busy.has(`${w.row === 'back' ? 'back' : 'front'}:${sub}:${c}`)) { w.sub = sub; w.col = c; done = true; break; }
-  }
-  if (w.col == null) { w.sub = 0; w.col = 1; }
+  // v181 (user): the board stays 3 wide x 3 deep (1 front row, 2 back rows). Never open a 2nd front row:
+  // a charmed stone takes a front square, so a summon used to spill into front sub 1 and make a 4x3 board.
+  const busy = takenCells(), wantBack = w.row === 'back';
+  const order = wantBack ? [['back', 0], ['back', 1], ['front', 0]] : [['front', 0], ['back', 0], ['back', 1]];
+  w.col = null;
+  for (const [rw, sub] of order) { const c = [1, 0, 2].find(c => !busy.has(`${rw}:${sub}:${c}`)); if (c != null) { w.row = rw; w.sub = sub; w.col = c; break; } }
+  if (w.col == null) { log(`${m.label} ${m.name} calls for help, but there's no room.`); return; }
   if (!INSTANT) { state.anim = true; render(); await districtCall(w); state.anim = false; }
   state.monsters.push(w);
   state.met[kind] = (state.met[kind] || 0) + 1;

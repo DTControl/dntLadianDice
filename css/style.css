@@ -5340,3 +5340,51 @@ body.look-field .board .party .slot.hero .h-body.h-body .hearts.is-few { --hs: c
 .evs-srgift { display: flex; gap: 8px; align-items: center; margin-top: 8px; padding: 6px 8px; border: 2px solid var(--rar); background: #0d1428d0; color: #f3e6c8; font-size: 12px; text-align: left; }
 .evs-srgift b { color: var(--rar); }
 .evs-srgift .evs-disc-ico { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--rar); background: #1a1410; }
+
+/* v180 (user, Dec 16): encounter gimmicks. The rule pill copies the Act 1.5 turn pill; the call copies Regicide's line. */
+.v180-hud { top: calc(env(safe-area-inset-top, 0px) + 50px); }
+body.i15-q .v180-hud { top: calc(env(safe-area-inset-top, 0px) + 82px); }
+.v180-call { z-index: 130; bottom: 96px; width: min(92vw, 400px); }
+.v180-call p { flex: 1; }
+.v180-ask { position: fixed; inset: 0; z-index: 140; }
+.v180-ask .town-ov { z-index: 140; }
+.v180-ask.is-out { opacity: 0; transition: opacity .25s ease; }
+body.look-field .st-chip.c-loot { background: #b08a1c; color: #fff8d0; }
+body.look-field .st-chip.c-zrage { background: #b0140c; color: #fff36a; }
+body.look-field .st-chip.c-leader { background: #0a6a7a; color: #e6fbff; }
+.monster.v180-swap { outline: 3px dashed #ffd34a; outline-offset: 2px; cursor: pointer; animation: v180-swap 0.9s ease-in-out infinite alternate; }
+@keyframes v180-swap { from { box-shadow: 0 0 0 0 #ffd34a00; } to { box-shadow: 0 0 14px 2px #ffd34aaa; } }
+.reward.v180-heal .rc-face { image-rendering: pixelated; object-fit: contain; background: #2a0c10; padding: 8px; }
+
+/* v182: combos (Explosion), Luke's duel bubble */
+.fx.fx-boom182 { position: absolute; pointer-events: none; width: 64px; height: 64px; border-radius: 50%; z-index: 3;
+  background: radial-gradient(circle, #fff6c0 0 18%, #ffb040 30%, #e0501a 52%, rgba(90,200,60,.55) 64%, transparent 72%);
+  box-shadow: 0 0 18px #ff9a30; }
+.fx.fx-ember182 { position: absolute; pointer-events: none; width: 18px; height: 18px; border-radius: 50%; z-index: 3;
+  background: radial-gradient(circle, #fff 0 20%, #ffc040 40%, #e05010 70%, transparent 72%); box-shadow: 0 0 10px #ff8a20; }
+.foe-say.luke-ask182 { pointer-events: auto; white-space: normal; width: min(64vw, 240px); text-align: center; z-index: 61; font-size: 11px; line-height: 1.45; }
+.luke-ask182 p { margin: 0 0 8px; }
+.luke-ask182 .la-btns { display: flex; gap: 8px; justify-content: center; }
+.luke-ask182 button { font: 700 11px/1 'Press Start 2P', monospace; padding: 8px 10px; border: 3px solid #1a1020; border-radius: 6px; box-shadow: 0 3px 0 #1a1020; cursor: pointer; }
+.luke-ask182 button[data-v="yes"] { background: #ffcf3a; color: #1a1020; }
+.luke-ask182 button[data-v="no"] { background: #e8e0d0; color: #1a1020; }
+.luke-ask182 button:active { transform: translateY(2px); box-shadow: 0 1px 0 #1a1020; }
+
+/* v183: leader sash (user: mockup C, subtler, top-right corner, no star). Red = their leader, blue = ours.
+   v183c (user): white pinstripes, satin sheen. v183d (user): tighter into the corner, no knot/tails, a real sash
+   wrapped around the stone: the band crosses the corner and folds over the top and right edges (darker turned-under ends). */
+.sash183 { position: absolute; top: 0; right: 0; width: 42px; height: 42px; overflow: hidden; border-top-right-radius: inherit; pointer-events: none; z-index: 6; --s1: #e0383f; --s2: #8a121c; --s3: #4a0810; }
+.sash183.is-blue { --s1: #4a8cf0; --s2: #14389a; --s3: #081a4a; }
+.sash183 b { position: absolute; display: block; }
+.sash183 .sk, .sash183 .st1, .sash183 .st2 { display: none; }
+.sash183 .sb { left: -1px; top: 12px; width: 62px; height: 10px; transform: rotate(45deg); border-radius: 0;
+  background:
+    linear-gradient(180deg, transparent 0 1px, #fff 1px 2px, transparent 2px calc(100% - 2px), #fff calc(100% - 2px) calc(100% - 1px), transparent calc(100% - 1px)),
+    linear-gradient(90deg, rgba(0,0,0,.55) 0 7%, transparent 22% 78%, rgba(0,0,0,.55) 93%),
+    linear-gradient(180deg, rgba(255,255,255,.45) 0 28%, rgba(255,255,255,0) 50%),
+    linear-gradient(180deg, var(--s1), var(--s2) 70%, var(--s3));
+  box-shadow: 0 2px 2px rgba(0,0,0,.5); }
+.sash183 .sb::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0 30%, rgba(255,255,255,.55) 45%, transparent 60%); background-size: 200% 100%; animation: sash183-shine 4.5s ease-in-out infinite; }
+@keyframes sash183-shine { 0%, 70% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
+/* the ends darken where the sash wraps over the rim and runs behind the stone */
+@media (prefers-reduced-motion: reduce) { .sash183 .sb::after { animation: none; } }

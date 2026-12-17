@@ -56,7 +56,7 @@ function bountyCrew() {
 }
 function lukeCrew() {
   const crooks = MONSTERS.filter(m => /^Criminal/.test(m.name) && m.name !== 'Criminal (Assassin)');
-  return [MONSTERS.find(m => m.name === 'Luke Simitar'), ...Array.from({ length: state.lukeGoons || 4 }, () => pick(crooks))];
+  return [MONSTERS.find(m => m.name === 'Luke Simitar'), ...Array.from({ length: state.lukeGoons || 2 }, () => pick(crooks))];
 }
 
 // ---------- Luke Simitar ----------
@@ -365,7 +365,7 @@ function runEncounter(id, wheeled) {
     case 'snoopo':    return openSnoopo();
     case 'jacha':     e.jacha = true; return openJacha();
     case 'luke':      return openLuke();
-    case 'lukeGang':  state.lukeGoons = 3; return street(() => startBattle('luke'));
+    case 'lukeGang':  state.lukeGoons = 2; /* v182: was 3 */ return street(() => startBattle('luke'));
     case 'zaza': { const mad = !!(e.horseDied || state.zazaAt != null); e.horseDied = false; state.zazaAt = null; return openZazaScene({ mad }); }
   }
 }
