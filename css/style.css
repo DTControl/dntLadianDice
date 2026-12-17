@@ -5596,3 +5596,41 @@ body.look-field .sx.combat-idle {
 /* v191 (user, Dec 17): Arena hearts centred under the stone's image (margin set by js/v191.js); the gem never covers them. */
 body.arena-vs .board :is(.slot.hero .h-body, .monster) > .hearts.under-pic191 { width: max-content !important; max-width: none !important; align-self: flex-start; justify-self: start; margin-right: 0 !important; transform-origin: 50% 50%; }
 body.arena-vs .board :is(.slot, .monster) .pgems.in-corner.at-right191 { left: auto !important; right: 6px; }
+
+/* v192 · menu frames. Preserve layout borders and slice the PNGs independently. */
+.ts2 .title-banner {
+  background: var(--banner) center / contain no-repeat;
+  image-rendering: pixelated; clip-path: none; box-shadow: none;
+}
+.title-screen.ts2 { padding-bottom: max(22px, env(safe-area-inset-bottom, 0px)); }
+.ts-menu .tt-big, .col-screen > .btn, body[data-screen="settings"] .sub-screen > .btn {
+  --sides: 54; --edge: 54px;
+}
+.ts-menu .tt-tile { grid-template-columns: 24px minmax(0, 1fr); column-gap: 9px; min-height: 61px; padding: 8px 10px; }
+.ts-menu .tt-tile b { color: #ffe29c; }
+.ts-menu .tt-tile span { color: #f1eadb; font-size: 11px; }
+.ts-menu .tt-big, .setting.frame-sm { color: #fff1d2; }
+#app :is(.ts-menu button, .title-screen .fs-btn, .start-screen .sp-back,
+    .setting.frame-sm, .setting .btn.small, .drawers .col-tab,
+    :is(body[data-screen="settings"] .sub-screen, .col-screen) > .btn[data-action="back"]) {
+  background: none; border-color: transparent; border-radius: 0; box-shadow: none;
+  image-rendering: pixelated;
+  border-image: var(--face, var(--idle)) 14 var(--sides, 14) fill / 14px var(--edge, 14px) stretch;
+  &:not(.fs-btn) { position: relative; }
+  &:disabled { --face: var(--off); opacity: 1; filter: none; color: #b1b4c4; }
+  &:enabled:active { --face: var(--held); translate: 0 1px; }
+  &:enabled:active:not(.col-tab) { transform: none; }
+  &:enabled:focus-visible::after, &:enabled:hover::after {
+    content: ''; position: absolute; inset: -3px; pointer-events: none;
+    border-image: var(--menu-focus) 6 / 6px stretch;
+  }
+}
+#app .col-screen .hs-card {
+  overflow: visible; box-shadow: 0 10px 18px #000c;
+}
+.hs-content { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.col-screen .hs-card::after {
+  content: ''; position: absolute; inset: -6px; pointer-events: none;
+  border-image: var(--portrait) 14 / 14px stretch; image-rendering: pixelated;
+}
+#app .col-screen .hs-card:is(:hover, :focus-visible) { outline: 2px solid #ffe29c; outline-offset: 6px; }
