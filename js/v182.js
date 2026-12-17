@@ -173,7 +173,7 @@ if (typeof INTRO180 !== 'undefined') {
     v180Call('Euler Lolar', 'art/cards/euler_stern.jpg', `Gas on every square! Whoever ends a turn in it gets Poison ${V180.spiesPoison}.`, 4600);
     await v180Wait(5000);
     if (kar) flash(kar.id, 'is-attacking');
-    v180Call('Euler Lolar', 'art/cards/euler_thinking.jpg', 'Karibo leads them (the ★ on her stone). Take her down and the spies scatter.', 4600);
+    v180Call('Euler Lolar', 'art/cards/euler_thinking.jpg', 'Karibo leads them (the red sash on her stone). Take her down and the spies scatter.', 4600);
     await v180Wait(5000);
   };
 }

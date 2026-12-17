@@ -161,7 +161,6 @@
     'corrupted guard':      ['helm', ['#2e5a8a', '#1e3a5a', null, '#1e2a3a', '#d6a23f', '#e03a2a']],
     'thief':                ['cap',  ['#3a3226', '#241e16', null, '#1a1a1a', '#c8c8d0']],
     'luke simitar':         ['long', ['#8a2a2a', '#5a1a1a', null, '#2a1a10', '#e8e8f0']],
-    'jet set':              ['cap',  ['#1a1a2a', '#0e0e18', null, '#e8e8f0', '#e8b84a']],
     'penumbra':             ['hood', ['#2a2232', '#16121c', '#9a8aa8', '#0e0a12', '#7a5ab8', '#b07ad8']],
     'aelita braum':         ['long', ['#7a2a5a', '#4a1a3a', null, '#e8c060', '#e8b84a']],
     'aelita braum grunt 1': ['helm', ['#7a2a5a', '#4a1a3a', null, '#3a2a30', '#a0a0aa']],
