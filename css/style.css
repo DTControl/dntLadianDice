@@ -5370,14 +5370,27 @@ body.look-field .st-chip.c-leader { background: #0a6a7a; color: #e6fbff; }
 .luke-ask182 button[data-v="no"] { background: #e8e0d0; color: #1a1020; }
 .luke-ask182 button:active { transform: translateY(2px); box-shadow: 0 1px 0 #1a1020; }
 
-/* v183: leader sash (user: mockup C, subtler, top-right corner, no star). Red = their leader, blue = ours. */
-.sash183 { position: absolute; top: 0; right: 0; width: 46px; height: 46px; pointer-events: none; z-index: 6; --s1: #d3363c; --s2: #7a121a; --tr: rgba(243,196,74,.85); }
-.sash183.is-blue { --s1: #3f82e6; --s2: #10307a; }
+/* v183: leader sash (user: mockup C, subtler, top-right corner, no star). Red = their leader, blue = ours.
+   v183c (user: "missing the white stripes, doesn't look premium"): white pinstripes on both edges, a satin sheen, a gold knot. */
+.sash183 { position: absolute; top: 0; right: 0; width: 48px; height: 48px; pointer-events: none; z-index: 6; --s1: #e0383f; --s2: #8a121c; --s3: #4a0810; }
+.sash183.is-blue { --s1: #4a8cf0; --s2: #14389a; --s3: #081a4a; }
 .sash183 b { position: absolute; display: block; }
-.sash183 .sb { left: -4px; top: 19px; width: 62px; height: 6px; transform: rotate(45deg); background: linear-gradient(180deg, var(--s1), var(--s2)); box-shadow: 0 2px 2px rgba(0,0,0,.5); border-radius: 1px; opacity: .92; }
-.sash183 .sk { right: 7px; top: 25px; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, var(--s1), var(--s2)); border: 1.5px solid var(--tr); box-shadow: 0 1px 2px rgba(0,0,0,.6); }
-.sash183 .st1, .sash183 .st2 { right: 10px; top: 33px; width: 4px; height: 12px; background: linear-gradient(var(--s1), var(--s2)); transform: rotate(12deg); clip-path: polygon(0 0,100% 0,100% 100%,50% 80%,0 100%); }
-.sash183 .st2 { right: 14px; transform: rotate(-12deg); }
+.sash183 .sb { left: -5px; top: 18px; width: 66px; height: 9px; transform: rotate(45deg); border-radius: 1px;
+  background:
+    linear-gradient(180deg, transparent 0 1px, #fff 1px 2px, transparent 2px calc(100% - 2px), #fff calc(100% - 2px) calc(100% - 1px), transparent calc(100% - 1px)),
+    linear-gradient(180deg, rgba(255,255,255,.45) 0 28%, rgba(255,255,255,0) 50%),
+    linear-gradient(180deg, var(--s1), var(--s2) 70%, var(--s3));
+  box-shadow: 0 2px 2px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.35); }
+.sash183 .sb::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0 30%, rgba(255,255,255,.55) 45%, transparent 60%); background-size: 200% 100%; animation: sash183-shine 4.5s ease-in-out infinite; }
+@keyframes sash183-shine { 0%, 70% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
+.sash183 .sk { right: 6px; top: 25px; width: 12px; height: 12px; border-radius: 50%; z-index: 1;
+  background: radial-gradient(circle at 35% 30%, #fff8d0 0 12%, #f5cf52 30%, #b8861a 75%, #6a4a08);
+  box-shadow: 0 1px 2px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.5); }
+.sash183 .st1, .sash183 .st2 { right: 9px; top: 33px; width: 5px; height: 13px; transform: rotate(14deg);
+  background: linear-gradient(90deg, #fff 0 1px, transparent 1px calc(100% - 1px), #fff calc(100% - 1px)), linear-gradient(var(--s1), var(--s2));
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 80%,0 100%); filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.sash183 .st2 { right: 14px; transform: rotate(-14deg); }
+@media (prefers-reduced-motion: reduce) { .sash183 .sb::after { animation: none; } }
 
 /* v185 (user): the Arena keeps its old tall-art stones. The item sockets sit in a row under the die (they no longer push
    the art up), there's no passive plaque, and the passive is the gem in the bottom-left corner (bigger here), heroes and enemies. */
