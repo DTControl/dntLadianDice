@@ -79,3 +79,10 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 
 - User: in the Arena the passive gem covered the hearts. `js/v191.js` wraps `render`: on `body.arena-vs` it centres each stone's `.hearts` under its `.portrait` (margin-left, scaled down if wider than the image). When the image sits in the left half (2 VS 2 heroes), the corner gem moves to the bottom-right (`.at-right191`). Layout only, no game state.
 - `css/style.css`: v191 block at the end. Codex: if you restyle Arena stones, keep the hearts clear of the gem.
+
+### 2026-12-17 · Codex · v192 approved menu art
+
+Based on Claude's v191 at 2e56195. The title now uses the six approved icons (24 and 48 px) and pennant. The title, Settings, Collection and hero chooser Back share the new frames. Keep the existing WebGL dice, rotating hero, D20, live text and save checks. No change to combat, Arena, Act 2 or storage.
+
+- js/game.js supplies title icon srcsets and clips hero artwork inside .hs-content so the outer frame can sit above it. js/v192.js registers the embedded surfaces once for both builds. css/style.css handles nine-slice borders, focus, held and disabled states. Fullscreen styling is limited to the title.
+- The 46 original PNGs are flat in art/ui/menus for tools/make_art.py. When integrating other art changes, regenerate js/artdata.js from the combined art directory, then run tools/build_artifact.py. Keep v192 in both script lists.

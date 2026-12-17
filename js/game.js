@@ -5113,7 +5113,11 @@ function titleHtml() {
   const others = shuffle(Object.keys(HEROES).filter(x => x !== k && HEROES[x].category === 'Hero' && d6(x))).slice(0, d6(k) ? 2 : 3);
   const cubes = [...(d6(k) ? [k] : []), ...others].map((x, i) => titleCube(HEROES[x].levels[1].sides, HEROES[x].dieStyle, i)).join('');
   const sparks = Array.from({ length: 16 }, (_, i) => `<i class="ts-spark" style="--x:${(i * 37) % 100}%;--d:${4 + (i * 7) % 5}s;--w:-${(i * 1.3) % 6}s;--s:${0.6 + (i % 3) * 0.3}"></i>`).join('');
-  const tile = (action, sprite, label, sub) => `<button class="tt-tile" data-action="${action}">${icon(sprite)}<b>${label}</b><span>${sub}</span></button>`;
+  const menuIcon = name => {
+    const src = size => art(`art/ui/menus/${name}-${size}.png`);
+    return `<img class="px" alt="" src="${src(24)}" srcset="${src(48)} 2x">`;
+  };
+  const tile = (action, sprite, label, sub) => `<button class="tt-tile" data-action="${action}">${menuIcon(sprite)}<b>${label}</b><span>${sub}</span></button>`;
   return `<div class="title-screen ts2" style="--hc:${d.color || '#d9a646'}">
     <div class="ts-sky"><img src="${art('art/intro/void.jpg')}" alt=""></div>
     <svg class="ts-circle" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="currentColor">
@@ -5131,13 +5135,13 @@ function titleHtml() {
       <p class="ts-who">${escA(d.fullName || d.name)}</p>
     </div>
     <nav class="ts-menu">
-      ${canContinue ? `<button class="tt-big is-main" data-action="continue">${icon('play')}<span>Continue Run</span></button>` : ''}
-      <button class="tt-big${canContinue ? '' : ' is-main'}" data-action="restart">${icon('swords')}<span>New Run</span></button>
+      ${canContinue ? `<button class="tt-big is-main" data-action="continue">${menuIcon('continue')}<span>Continue Run</span></button>` : ''}
+      <button class="tt-big${canContinue ? '' : ' is-main'}" data-action="restart">${menuIcon('new-run')}<span>New Run</span></button>
       <div class="tt-grid">
-        ${tile('collection', 'book', 'Collection', 'Heroes, pawns, enemies, items')}
-        ${tile('rules', 'question', 'Rules', 'The board and keywords')}
-        ${tile('test', 'die', 'Test Lab', 'Fights, events, boards, items')}
-        ${tile('settings', 'gear', 'Settings', 'Dice speed, sound, save')}
+        ${tile('collection', 'collection', 'Collection', 'Heroes, pawns, enemies, items')}
+        ${tile('rules', 'rules', 'Rules', 'The board and keywords')}
+        ${tile('test', 'test-lab', 'Test Lab', 'Fights, events, boards, items')}
+        ${tile('settings', 'settings', 'Settings', 'Dice speed, sound, save')}
       </div>
     </nav>
   </div>`;
@@ -5231,7 +5235,7 @@ function heroShowcase() {
     const lv = d.levels[1], pic = d.card || (Array.isArray(d.portrait) ? d.portrait[0] : d.portrait);
     const faces = lv.sides.map(sd => { const f = faceArt(sd, d.dieStyle); return f ? `<img src="${art(f)}" alt="">` : ''; }).join('');
     return `<button class="hs-card" data-action="viewHero" data-id="${k}" style="--pc:${d.color};--i:${i}">
-      <span class="hs-art">${pic ? `<img src="${art(pic)}" alt="">` : ''}</span>
+      <span class="hs-content"><span class="hs-art">${pic ? `<img src="${art(pic)}" alt="">` : ''}</span>
       <span class="hs-shine"></span>
       <span class="hs-top"><i class="hs-die">${lv.die}</i><i class="hs-hp">${hearts(lv.hp, lv.hp)}</i></span>
       <span class="hs-foot">
@@ -5239,7 +5243,7 @@ function heroShowcase() {
         <span class="hs-role">${d.role || ''}</span>
         ${d.ultimate ? `<span class="hs-ult">Ultimate · ${d.ultimate}</span>` : ''}
         <span class="hs-faces">${faces}</span>
-      </span>
+      </span></span>
     </button>`;
   }).join('')}</div>`;
 }
