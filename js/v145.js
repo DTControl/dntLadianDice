@@ -433,7 +433,7 @@ const COLLECTIVES = [
     extra: () => colTile('district', { name: 'District Workers', color: '#c23a86', card: 'art/cards/district_logo.jpg' }, 0, { action: 'data-action="district"', sub: 'Her 3 specials and 12 workers' }) },
   { id: 'zaza', name: 'Team Zaza', sub: 'The Snoopo Brothers\' hires', pic: 'art/zaza/bianca_full.jpg', note: 'Vod Blod, Vestia and Bianca.', foes: ['Vod Blod', 'Vestia', 'Bianca'] },
   { id: 'streets', name: 'LadTown streets', sub: 'Criminals and Luke', pic: 'art/monsters/criminal_knight.jpg', note: 'The street crews, Luke Simitar and the escort\'s assassin.',
-    foes: ['Criminal (Knight)', 'Criminal (Ranger)', 'Criminal (Caster)', 'Corrupted Guard', 'Thief', 'Criminal (Assassin)', 'Luke Simitar', 'Jet Set'], pawns: ['lukesimitar', 'headoflabor'] },
+    foes: ['Criminal (Knight)', 'Criminal (Ranger)', 'Criminal (Caster)', 'Corrupted Guard', 'Thief', 'Criminal (Assassin)', 'Luke Simitar'], pawns: ['lukesimitar', 'headoflabor'] },
   { id: 'arena', name: 'The Arena', sub: '1v1 and 2v2', pic: 'art/places/arena.jpg', note: 'LadTown\'s arena fighters.', foes: ['Rogart', 'Riegar', 'Transmogar', 'Ricardo Eduardo', 'Mercurius Aurelius', 'Lancerion Jackhaid'] },
   { id: 'undead', name: 'The Undead', sub: 'Edgar\'s and Apple Door\'s', pic: 'art/heroes/appledoor/art.jpg', note: 'What Necromancy brings back, Lancerion, and the doctor herself.',
     pawns: ['appledoor', 'lancerionjackhaid', 'undeadrogue', 'undeadknight', 'undeadhorse', 'undeadcaster'] },

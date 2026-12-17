@@ -128,7 +128,6 @@ const MONSTER_ROWS = [
   ['Corrupted Guard',     'Grunt', 'Front',  7,  9, 'd6', -1, 1, 'Knight',    null, 'A town guard on the take.'],
   ['Thief',               'Grunt', 'Front',  4,  6, 'd6',  0, 1, 'Rogue',     null, 'Quick hands, quick knife.'],
   ['Luke Simitar',        'Elite', 'Front', 12, 12, 'd6',  0, 1, 'Fighter',   null, 'Unique to Act 1. Fight him and he brings 4 LadTown criminals. Some shops will hire him out once he is beaten.'],
-  ['Jet Set',             'Elite', 'Back',   9, 11, 'd8', -1, 1, 'Ranger',    null, 'Unique to Act 1.'],
   ['Penumbra',            'Elite', 'Back',   5,  5, 'd6',  0, 1, 'Rogue',     'Act 1 boss', 'The contortionist. Stands behind Catastrophe: poison, stun and curse from range (user, v144).'],
   // Aelita Braum's District: her fight is fixed (AELITA in game.js). The workers below only come with her.
   ['Aelita Braum',        'Elite', 'Back',   7,  8, 'd6',  0, 1, 'Commander', 'Aelita', 'Glass cannon. Starts behind two District Workers and calls more. Hit the backline early.'],

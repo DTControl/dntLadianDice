@@ -5399,3 +5399,99 @@ body.arena-vs .board :is(.slot, .monster) .pgems.in-corner { left: 6px; bottom: 
 .gl-pop .rv185-pop { width: 100%; }
 /* v185: 1 VS 1, the die sits under the art: the sockets stack beside it on the right */
 body.arena-vs .vs-side[data-n="1"] .slot.hero .h-body .pf-wrap > .isocks { flex-direction: column; inset: auto 6px 0 auto !important; }
+
+/* ===================== v187 (user, Dec 17): the Rules animations, rebuilt from the game's parts =====================
+   One 5.2 s loop per card: the die drops on the stone (beat 1, 34%), white flash + shake, old chips out, new chips in,
+   then the knock-on (beat 2, 50%) on the neighbours. Transform/opacity only; cards off screen are paused. */
+.r7-grid { display: grid; gap: 8px; }
+@media (min-width: 640px) { .r7-grid { grid-template-columns: 1fr 1fr; } }
+.r7-card { display: grid; grid-template-columns: 170px 1fr; gap: 10px; align-items: center; padding: 6px; background: #0b0705; border: 1px solid #3a2a1a; border-radius: 4px; }
+.r7-stage { position: relative; height: 104px; width: 166px; border-radius: 3px; overflow: hidden;
+  background: radial-gradient(#2a1d12, #120b07 75%); }
+.r7-txt > b { display: block; font: 700 13px/1.2 'Pixelify Sans', var(--font-display); color: #ffe7a8; margin-bottom: 3px; }
+.r7-txt span { font-size: 12.5px; line-height: 1.35; color: #e8dcc4; }
+/* the stone */
+.r7-st { position: absolute; top: 30px; width: 50px; height: 66px; border-radius: 3px; display: grid; justify-items: center; align-content: start; padding-top: 5px;
+  background: var(--stone) 0 0 / 96px 96px repeat, #514c46; image-rendering: pixelated;
+  box-shadow: inset 2px 2px 0 #a49c8e, inset -2px -2px 0 #2a2622, 0 0 0 2px #0b0907, 0 3px 0 0 #3a3530, 0 3px 0 2px #0b0907; }
+.r7-pic { width: 38px; height: 38px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 2px #0b0907; image-rendering: auto; }
+.r7-hp { margin-top: 3px; font: 700 11px/1 'Pixelify Sans', monospace; color: #ff6a6a; text-shadow: 1px 1px 0 #000; }
+.r7-gems { position: absolute; left: 50%; top: -14px; translate: -50% 0; display: flex; gap: 1px; z-index: 3; white-space: nowrap; }
+.r7-gems .st-chip.gem163, .r7-sts .st-chip.gem163, .r7-gems .st-chip { display: inline-flex; align-items: center; gap: 1px; height: 16px; min-width: 16px; padding: 0 3px; justify-content: center; border-radius: 8px;
+  font: 700 10px/1 'Pixelify Sans', monospace; font-style: normal; color: #fff; border: 2px solid #0b0907; box-shadow: inset 0 2px 0 #ffffff55, inset 0 -2px 0 #0004, 0 2px 0 #0008; animation: none; }
+.r7-gems .st-chip b, .r7-sts .st-chip b { font: 700 9px/1 sans-serif; opacity: .9; }
+.r7-gems .st-chip em, .r7-sts .st-chip em { font-style: normal; font-size: 11px; text-shadow: 1px 1px 0 #000; }
+.r7-sts li { grid-template-columns: 40px 88px 1fr; }
+.r7-sts .st-chip { justify-self: start; position: static; }
+.r7-out, .r7-in { display: inline-flex; will-change: transform, opacity; }
+.r7-fl { position: absolute; inset: -2px; background: #fff; border-radius: 3px; opacity: 0; pointer-events: none; z-index: 4; }
+.r7-dmg { position: absolute; left: 50%; top: 18px; translate: -50% 0; z-index: 5; font: 700 17px/1 'Pixelify Sans', monospace; color: #ff4a3a; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000; opacity: 0; will-change: transform, opacity; }
+.r7-dmg.is-heal { color: #6aff6a; } .r7-dmg.is-word { color: #bfe0ff; font-size: 12px; }
+/* the die */
+.r7-die { display: inline-block; width: 30px; height: 30px; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 2px #000, 0 3px 6px #000a; background: #111; }
+.r7-die img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.r7-die.is-empty { visibility: hidden; }
+.r7-drop { position: absolute; top: 34px; z-index: 6; translate: -50% 0; opacity: 0; will-change: transform, opacity; pointer-events: none; }
+.r7-stage > .r7-drop { top: 50px; }
+/* combo stamp, like the fight's */
+.r7-stamp { position: absolute; left: 50%; top: 52%; z-index: 7; display: flex; align-items: baseline; gap: 4px; white-space: nowrap; opacity: 0;
+  font: 700 15px/1 'Pixelify Sans', var(--font-display); color: #fff; padding: 3px 7px 4px; background: linear-gradient(180deg, var(--c2), #1a0630); border: 2px solid var(--c1);
+  box-shadow: 0 0 0 2px #000, 0 0 12px var(--c2); text-shadow: 2px 2px 0 #000; will-change: transform, opacity; }
+.r7-stamp span { color: var(--c1); font-size: 16px; text-shadow: 2px 2px 0 #000, 0 0 8px var(--c1); }
+.r7-tick { position: absolute; left: 50%; top: 8px; translate: -50% 0; z-index: 6; font: 700 11px/1 'Pixelify Sans', monospace; color: #ffd27a; letter-spacing: .08em; text-shadow: 1px 1px 0 #000; opacity: 0; will-change: opacity; }
+/* knock-on sparks travel from the middle stone to the neighbours */
+.r7-spark { position: absolute; left: 83px; top: 62px; width: 14px; height: 14px; margin: -7px; border-radius: 50%; z-index: 6; opacity: 0; will-change: transform, opacity; }
+.r7-bolt { background: radial-gradient(#fff 0 25%, #ffe23a 45%, #ffe23a00 70%); }
+.r7-ember { background: radial-gradient(#fff6c0 0 25%, #ff8a1a 50%, #ff3a0000 72%); }
+.r7-curse { background: radial-gradient(#f0d0ff 0 25%, #b040ff 50%, #6a1ab000 72%); }
+
+/* the loop */
+.r7-card.is-on *, .rb7.is-on * { --r7p: running; }
+.r7-card *, .rb7 * { animation-play-state: var(--r7p, paused) !important; }
+.r7-card .r7-drop, .rb7 .r7-drop { animation: r7-fall 5.2s var(--r7d, 0s) linear infinite both; }
+.rb7 .r7-drop.is-b2 { animation-name: r7-fall2; }
+.rb7 .r7-drop.is-up { animation-name: r7-up; }
+.r7-card .is-b1 .r7-fl, .rb7 .is-b1 .r7-fl { animation: r7-flash 5.2s var(--r7d, 0s) linear infinite both; }
+.r7-card .is-b2 .r7-fl, .rb7 .is-b2 .r7-fl { animation: r7-flash2 5.2s var(--r7d, 0s) linear infinite both; }
+.r7-card .r7-st.is-b1 { animation: r7-shake 5.2s var(--r7d, 0s) linear infinite both; }
+.r7-card .r7-st.is-b2 { animation: r7-shake2 5.2s var(--r7d, 0s) linear infinite both; }
+.r7-card .is-b1 .r7-out { animation: r7-out 5.2s var(--r7d, 0s) linear infinite both; }
+.r7-card .is-b1 .r7-in { animation: r7-in 5.2s var(--r7d, 0s) linear infinite both; }
+.r7-card .is-b2 .r7-in { animation: r7-in2 5.2s var(--r7d, 0s) linear infinite both; }
+.r7-card .is-b1 .r7-dmg { animation: r7-dmg 5.2s var(--r7d, 0s) linear infinite both; }
+.r7-card .is-b2 .r7-dmg { animation: r7-dmg2 5.2s var(--r7d, 0s) linear infinite both; }
+.r7-card .r7-stamp { animation: r7-stamp 5.2s var(--r7d, 0s) linear infinite both; }
+.r7-card .r7-spark { animation: r7-spark 5.2s var(--r7d, 0s) ease-out infinite both; }
+.r7-card .r7-tick { animation: r7-tick 5.2s var(--r7d, 0s) linear infinite both; }
+.rb7 .rb-cell { overflow: visible; }
+.rb7 .rb-cell.is-b1, .rb7 .rb-cell.is-b2 { z-index: 2; }
+.rb7 .rb-cell .r7-drop { left: 50%; top: 18%; }
+.rb7 .rb-cell.is-dodge img { opacity: .45; }
+.rb7 .rb-hp { z-index: 3; }
+@keyframes r7-fall { 0%, 12% { transform: translateY(-64px) rotate(-220deg) scale(.7); opacity: 0; } 15% { opacity: 1; }
+  31% { transform: translateY(0) rotate(0) scale(1.08); opacity: 1; } 34% { transform: translateY(-3px) scale(1.2); opacity: 1; } 40%, 100% { transform: translateY(2px) scale(.5); opacity: 0; } }
+@keyframes r7-fall2 { 0%, 30% { transform: translateY(-64px) rotate(-220deg) scale(.7); opacity: 0; } 33% { opacity: 1; }
+  48% { transform: translateY(0) rotate(0) scale(1.08); opacity: 1; } 50% { transform: translateY(-3px) scale(1.2); opacity: 1; } 56%, 100% { transform: translateY(2px) scale(.5); opacity: 0; } }
+@keyframes r7-up { 0%, 10% { transform: translateY(4px) scale(.6); opacity: 0; } 16% { transform: translateY(0) scale(1.1); opacity: 1; } 34% { transform: translateY(0) scale(1); opacity: 1; }
+  48% { transform: translateY(-120px) rotate(200deg) scale(.8); opacity: 1; } 52%, 100% { transform: translateY(-140px) scale(.6); opacity: 0; } }
+@keyframes r7-flash { 0%, 32% { opacity: 0; } 34% { opacity: .95; } 44%, 100% { opacity: 0; } }
+@keyframes r7-flash2 { 0%, 49% { opacity: 0; } 51% { opacity: .9; } 60%, 100% { opacity: 0; } }
+@keyframes r7-shake { 0%, 33%, 42%, 100% { transform: none; } 35% { transform: translateX(-3px); } 37% { transform: translateX(3px); } 39% { transform: translateX(-2px); } }
+@keyframes r7-shake2 { 0%, 50%, 58%, 100% { transform: none; } 52% { transform: translateX(-3px); } 54% { transform: translateX(3px); } 56% { transform: translateX(-1px); } }
+@keyframes r7-out { 0%, 37% { opacity: 1; transform: none; } 43%, 93% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; transform: none; } }
+@keyframes r7-in { 0%, 39% { opacity: 0; transform: scale(1.9); } 45% { opacity: 1; transform: scale(.9); } 48%, 89% { opacity: 1; transform: scale(1); } 95%, 100% { opacity: 0; transform: scale(.6); } }
+@keyframes r7-in2 { 0%, 51% { opacity: 0; transform: scale(1.9); } 56% { opacity: 1; transform: scale(.9); } 59%, 89% { opacity: 1; transform: scale(1); } 95%, 100% { opacity: 0; transform: scale(.6); } }
+@keyframes r7-dmg { 0%, 34% { opacity: 0; transform: translateY(4px) scale(1.5); } 38% { opacity: 1; transform: translateY(0) scale(1); } 70% { opacity: 1; transform: translateY(-14px); } 78%, 100% { opacity: 0; transform: translateY(-18px); } }
+@keyframes r7-dmg2 { 0%, 51% { opacity: 0; transform: translateY(4px) scale(1.5); } 55% { opacity: 1; transform: translateY(0) scale(1); } 78% { opacity: 1; transform: translateY(-14px); } 86%, 100% { opacity: 0; transform: translateY(-18px); } }
+@keyframes r7-stamp { 0%, 38% { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(-10deg); } 43% { opacity: 1; transform: translate(-50%, -50%) scale(.92) rotate(-6deg); }
+  47% { transform: translate(-50%, -50%) scale(1.05) rotate(-6deg); } 50%, 76% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-6deg); } 84%, 100% { opacity: 0; transform: translate(-50%, -80%) scale(.96) rotate(-6deg); } }
+@keyframes r7-spark { 0%, 42% { opacity: 0; transform: translateX(0) scale(.4); } 44% { opacity: 1; } 50% { opacity: 1; transform: translateX(var(--dx)) scale(1.2); } 53%, 100% { opacity: 0; transform: translateX(var(--dx)) scale(.4); } }
+@keyframes r7-tick { 0%, 14% { opacity: 0; } 20%, 60% { opacity: 1; } 70%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .r7-card *, .rb7 * { animation: none !important; } .r7-in { opacity: 1; } .r7-out { display: none; } }
+.rb7 .r7-drop { animation-name: r7-bfall; } .rb7 .r7-drop.is-b2 { animation-name: r7-bfall2; } .rb7 .r7-drop.is-up { animation-name: r7-up; }
+@keyframes r7-bfall { 0%, 14% { transform: translateY(-30px) rotate(-200deg) scale(.6); opacity: 0; } 18% { opacity: 1; }
+  31% { transform: translateY(0) rotate(0) scale(1.08); opacity: 1; } 34% { transform: translateY(-3px) scale(1.2); opacity: 1; } 40%, 100% { transform: translateY(2px) scale(.5); opacity: 0; } }
+@keyframes r7-bfall2 { 0%, 32% { transform: translateY(-30px) rotate(-200deg) scale(.6); opacity: 0; } 36% { opacity: 1; }
+  48% { transform: translateY(0) rotate(0) scale(1.08); opacity: 1; } 50% { transform: translateY(-3px) scale(1.2); opacity: 1; } 56%, 100% { transform: translateY(2px) scale(.5); opacity: 0; } }
+/* small numbers read clearly in the body font (Pixelify's 3/6 blur into 8 at this size) */
+.r7-hp, .r7-dmg, .r7-stamp span, .r7-gems .st-chip em { font-family: var(--font-body), sans-serif !important; font-weight: 800; }
