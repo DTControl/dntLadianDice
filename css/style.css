@@ -5592,3 +5592,7 @@ body.look-field .sx.combat-idle {
 .a2-dot.d2 { width: 9px; height: 9px; right: auto; bottom: auto; }
 .a2-dot.is-whisper { background: #f4ecff; }
 .comic-bubble.a2-think:not(.is-whisper) { font-size: clamp(15px, 4.4vw, 26px); padding: 8px 14px; }
+
+/* v191 (user, Dec 17): Arena hearts centred under the stone's image (margin set by js/v191.js); the gem never covers them. */
+body.arena-vs .board :is(.slot.hero .h-body, .monster) > .hearts.under-pic191 { width: max-content !important; max-width: none !important; align-self: flex-start; justify-self: start; margin-right: 0 !important; transform-origin: 50% 50%; }
+body.arena-vs .board :is(.slot, .monster) .pgems.in-corner.at-right191 { left: auto !important; right: 6px; }
