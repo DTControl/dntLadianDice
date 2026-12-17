@@ -5370,14 +5370,24 @@ body.look-field .st-chip.c-leader { background: #0a6a7a; color: #e6fbff; }
 .luke-ask182 button[data-v="no"] { background: #e8e0d0; color: #1a1020; }
 .luke-ask182 button:active { transform: translateY(2px); box-shadow: 0 1px 0 #1a1020; }
 
-/* v183: leader sash (user: mockup C, subtler, top-right corner, no star). Red = their leader, blue = ours. */
-.sash183 { position: absolute; top: 0; right: 0; width: 46px; height: 46px; pointer-events: none; z-index: 6; --s1: #d3363c; --s2: #7a121a; --tr: rgba(243,196,74,.85); }
-.sash183.is-blue { --s1: #3f82e6; --s2: #10307a; }
+/* v183: leader sash (user: mockup C, subtler, top-right corner, no star). Red = their leader, blue = ours.
+   v183c (user): white pinstripes, satin sheen. v183d (user): tighter into the corner, no knot/tails, a real sash
+   wrapped around the stone: the band crosses the corner and folds over the top and right edges (darker turned-under ends). */
+.sash183 { position: absolute; top: 0; right: 0; width: 42px; height: 42px; overflow: hidden; border-top-right-radius: inherit; pointer-events: none; z-index: 6; --s1: #e0383f; --s2: #8a121c; --s3: #4a0810; }
+.sash183.is-blue { --s1: #4a8cf0; --s2: #14389a; --s3: #081a4a; }
 .sash183 b { position: absolute; display: block; }
-.sash183 .sb { left: -4px; top: 19px; width: 62px; height: 6px; transform: rotate(45deg); background: linear-gradient(180deg, var(--s1), var(--s2)); box-shadow: 0 2px 2px rgba(0,0,0,.5); border-radius: 1px; opacity: .92; }
-.sash183 .sk { right: 7px; top: 25px; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, var(--s1), var(--s2)); border: 1.5px solid var(--tr); box-shadow: 0 1px 2px rgba(0,0,0,.6); }
-.sash183 .st1, .sash183 .st2 { right: 10px; top: 33px; width: 4px; height: 12px; background: linear-gradient(var(--s1), var(--s2)); transform: rotate(12deg); clip-path: polygon(0 0,100% 0,100% 100%,50% 80%,0 100%); }
-.sash183 .st2 { right: 14px; transform: rotate(-12deg); }
+.sash183 .sk, .sash183 .st1, .sash183 .st2 { display: none; }
+.sash183 .sb { left: -1px; top: 12px; width: 62px; height: 10px; transform: rotate(45deg); border-radius: 0;
+  background:
+    linear-gradient(180deg, transparent 0 1px, #fff 1px 2px, transparent 2px calc(100% - 2px), #fff calc(100% - 2px) calc(100% - 1px), transparent calc(100% - 1px)),
+    linear-gradient(90deg, rgba(0,0,0,.55) 0 7%, transparent 22% 78%, rgba(0,0,0,.55) 93%),
+    linear-gradient(180deg, rgba(255,255,255,.45) 0 28%, rgba(255,255,255,0) 50%),
+    linear-gradient(180deg, var(--s1), var(--s2) 70%, var(--s3));
+  box-shadow: 0 2px 2px rgba(0,0,0,.5); }
+.sash183 .sb::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0 30%, rgba(255,255,255,.55) 45%, transparent 60%); background-size: 200% 100%; animation: sash183-shine 4.5s ease-in-out infinite; }
+@keyframes sash183-shine { 0%, 70% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
+/* the ends darken where the sash wraps over the rim and runs behind the stone */
+@media (prefers-reduced-motion: reduce) { .sash183 .sb::after { animation: none; } }
 
 /* v185 (user): the Arena keeps its old tall-art stones. The item sockets sit in a row under the die (they no longer push
    the art up), there's no passive plaque, and the passive is the gem in the bottom-left corner (bigger here), heroes and enemies. */
@@ -5495,3 +5505,94 @@ body.arena-vs .vs-side[data-n="1"] .slot.hero .h-body .pf-wrap > .isocks { flex-
   48% { transform: translateY(0) rotate(0) scale(1.08); opacity: 1; } 50% { transform: translateY(-3px) scale(1.2); opacity: 1; } 56%, 100% { transform: translateY(2px) scale(.5); opacity: 0; } }
 /* small numbers read clearly in the body font (Pixelify's 3/6 blur into 8 at this size) */
 .r7-hp, .r7-dmg, .r7-stamp span, .r7-gems .st-chip em { font-family: var(--font-body), sans-serif !important; font-weight: 800; }
+
+/* ===== v188 (user, Dec 17): Act 2 "The Red Queen": poster title, comic reactions, Blizhard's table, the war clock ===== */
+/* Title: same slam and pixel lettering as Act 1, coloured for this poster: gold "The Red", a crimson banded "Queen",
+   a violet rim that echoes the ghostly girl behind the queen. */
+.pt.is-redqueen { --pt-ink: #1a0410; --pt-glow: rgba(255,70,60,.8); --pt-rim: #8a5ae0; }
+.pt.is-redqueen .pt-kick { background: #8a0e22; color: #ffd86a; }
+.pt.is-redqueen .pt-l1 { font-size: clamp(30px, 9cqw, 60px); --pt-rim: #d89a2a; --pt-grad: linear-gradient(180deg, #fff8dc 0 34%, #ffd86a 34% 68%, #d8962a 68%); }
+.pt.is-redqueen .pt-l2 { font-size: clamp(70px, 21cqw, 140px); line-height: .9; --pt-grad: linear-gradient(180deg, #ffe9dc 0 20%, #ff9a7a 20% 40%, #f0463a 40% 60%, #c01a2e 60% 80%, #6e0a24 80%); }
+.pt.is-redqueen .pt-img { object-position: 50% 55%; }
+/* comic: thought clouds (two little dots trail toward her), a whisper, a crown glint, a sweat drop, a red war pulse, embers */
+.comic-bubble.a2-think { border-radius: 48% 52% 46% 54% / 60% 56% 44% 40%; font-size: clamp(17px, 5vw, 28px); padding: 10px 18px; white-space: nowrap; }
+.comic-bubble.a2-think::after { display: none; }
+.a2-dot { position: absolute; background: #fff; border: 3px solid #120a0a; border-radius: 50%; }
+.a2-dot.d1 { width: 16px; height: 16px; right: 18%; bottom: -16px; }
+.a2-dot.d2 { width: 9px; height: 9px; right: 10%; bottom: -30px; }
+.comic-bubble.a2-think.is-whisper { font-size: clamp(14px, 4vw, 22px); background: #f4ecff; color: #3a2a5a; letter-spacing: .12em; animation: a2-tremble .18s linear infinite; }
+.comic-bubble.a2-think.is-whisper .a2-dot { background: #f4ecff; }
+@keyframes a2-tremble { 0%, 100% { margin-left: 0; } 25% { margin-left: 1px; } 75% { margin-left: -1px; } }
+.a2-glint { position: absolute; z-index: 5; width: 46px; height: 46px; pointer-events: none;
+  background: radial-gradient(circle, #fff 0 12%, transparent 13%), linear-gradient(90deg, transparent 46%, #fff 46% 54%, transparent 54%), linear-gradient(0deg, transparent 46%, #fff 46% 54%, transparent 54%);
+  filter: drop-shadow(0 0 6px #ffe7a0); opacity: 0; }
+.a2-sweat { position: absolute; z-index: 5; width: 13px; height: 13px; background: #bfe9ff; border: 2px solid #12203a; border-radius: 0 50% 50% 50%; opacity: 0; pointer-events: none; }
+.a2-red { position: absolute; left: 0; right: 0; top: 65.2%; bottom: 0; z-index: 3; background: radial-gradient(ellipse at 50% 30%, #ff3a1a55, #6a000088); mix-blend-mode: multiply; opacity: 0; pointer-events: none; }
+.a2-ember { position: absolute; z-index: 4; width: 4px; height: 4px; background: #ffb040; box-shadow: 0 0 6px #ff6a1a; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .comic-bubble.a2-think.is-whisper { animation: none; } }
+/* Blizhard's table: her card next to the war clock */
+.evs.show-bliz .evs-gift[data-show="bliz"] { visibility: visible; }
+.a2-gift { display: flex; gap: 12px; justify-content: center; align-items: stretch; flex-wrap: wrap; }
+.a2-gift > * { opacity: 0; transform: translate3d(0, 26px, 0) scale(.9); transition: opacity .45s ease, transform .55s cubic-bezier(.2, 1.3, .4, 1); }
+.evs.show-bliz .a2-gift > * { opacity: 1; transform: none; }
+.evs.show-bliz .a2-gift > :nth-child(2) { transition-delay: .35s; }
+.a2-have { align-self: center; padding: 10px 14px; font: 600 14px/1.3 'Pixelify Sans', monospace; color: #e8dcff; background: #1a1030cc; border: 2px solid #5a4a8a; border-radius: 6px; }
+.a2-clock-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 112px; padding: 12px 14px;
+  background: #1c0a12; border: 3px solid #d8962a; box-shadow: 0 0 0 2px #2a0c12, 0 6px 0 #000, inset 0 0 18px #8a0e2255; border-radius: 6px; }
+.a2-clock-card b { font: 700 46px/1 'Pixelify Sans', monospace; color: #ffd86a; text-shadow: 3px 3px 0 #6e0a24; }
+.a2-clock-card span { font: 600 12px/1.25 'Pixelify Sans', monospace; letter-spacing: .06em; text-transform: uppercase; color: #ffb8a8; text-align: center; }
+.a2-glass { display: inline-block; width: 1em; height: 1.2em; vertical-align: -.2em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23d8962a' d='M0 0h10v1H0zM0 11h10v1H0z'/%3E%3Cpath fill='%23f2e6c8' d='M1 1h8v2H8v1H7v1H6v2h1v1h1v1h1v2H1V9h1V8h1V7h1V5H3V4H2V3H1z'/%3E%3Cpath fill='%23e0402a' d='M2 2h6v1H7v1H6v1H4V4H3V3H2zM2 10h6V9H7V8H3v1H2z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.a2-clock-card .a2-glass { font-size: 26px; animation: a2-flip 4s ease-in-out infinite; }
+@keyframes a2-flip { 0%, 80% { transform: none; } 90%, 100% { transform: rotate(180deg); } }
+/* the HUD chip: turns left before the war; red and pulsing at 5 or fewer */
+.hud-chip.a2-clock { color: #ffd86a; border-color: #8a0e22; }
+.hud-chip.a2-clock.is-low { color: #fff; background: #8a0e22; animation: a2-low 1s ease-in-out infinite alternate; }
+@keyframes a2-low { from { box-shadow: 0 0 0 #ff3a2a00; } to { box-shadow: 0 0 10px #ff3a2a; } }
+.rv-route-bar .a2-clock { margin-right: 6px; }
+.a2-war { color: #ffb8a8; }
+.a2-comic .comic-caption small { display: block; margin-top: 3px; font-size: .72em; letter-spacing: .08em; }
+.a2-hud { border-color: #2a0c12; } .a2-hud b { margin-left: 2px; }
+/* ===== v189 (user, Dec 17): the Act II war timer on the victory screen (art/ui/actia/ layers, drawn in js/v189.js) ===== */
+.a2t { position: relative; width: 100%; aspect-ratio: 360 / 150; flex: none; overflow: hidden; border-radius: 3px; background: #10081a; }
+.a2t.is-compact { aspect-ratio: 360 / 102; }
+.a2t-cv { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+.a2t-txt { position: absolute; left: 0; top: 0; width: 360px; height: 150px; transform-origin: 0 0; pointer-events: none; }
+.a2t-txt > span { position: absolute; white-space: nowrap; line-height: 1; font-family: 'Pixelify Sans', monospace; font-weight: 700; --sq: 1; transform: scaleX(var(--sq)); transform-origin: 0 50%;
+  text-shadow: 1px 1px 0 #1a0b06; -webkit-font-smoothing: none; }
+.a2t-dl { left: 15px; top: 113px; font-size: 10px; letter-spacing: 1px; color: #ffcf79; }
+.a2t-left { left: 14px; top: 126px; font-size: 19px; color: #ffefc4; transition: color .3s; }
+.a2t-left.is-warn { color: #ff8b67; }
+.a2t-used { right: 17px; top: 112px; font-size: 12px; color: #83f5de; transform-origin: 100% 50%; transition: opacity .3s; }
+.a2t.is-pending .a2t-used { opacity: 0; }
+.a2t-next { margin-top: -4px; text-align: right; font: 600 12px/1.2 'Pixelify Sans', monospace; letter-spacing: .06em; color: #c9c2e0; }
+.a2t-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.a2-deadline { position: fixed; z-index: 90; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 18px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 18px; background: #2a0a10f2; border: 2px solid #ff8b67; border-radius: 4px; box-shadow: 0 4px 0 #000; font: 600 13px/1.2 'Pixelify Sans', monospace; color: #ffd8c8; transition: opacity .5s; }
+.a2-deadline b { font-size: 16px; color: #ff8b67; letter-spacing: .06em; text-transform: uppercase; }
+.a2-deadline.is-out { opacity: 0; }
+
+/* v190 Layered combat sprites ride the existing page-space effects plane. */
+#fx162 canvas.combat-strip { left: 0; top: 0; width: 64px; height: 64px; image-rendering: pixelated; }
+#fx162 .fx-num { z-index: 2; }
+body.look-field .gem163 .combat-badge { width: 14px; height: 14px; vertical-align: middle; image-rendering: pixelated; }
+body.look-field .sx.combat-idle {
+  background-size: 2400% 100%; background-repeat: no-repeat; image-rendering: pixelated;
+  animation: combat-idle 1.2s steps(24, jump-none) var(--t0) infinite;
+}
+@keyframes combat-idle { to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .combat-idle { display: none; } }
+
+/* v188b (user, Dec 17): comic thought bubbles fade in; their dots live on the stage and trail to the thinker (castle for "Help..."). */
+.comic-bubble.a2-think { display: grid; }
+.comic-bubble.a2-think > span { grid-area: 1 / 1; text-align: left; }
+.comic-bubble.a2-think .a2-ghost { visibility: hidden; }
+.a2-dot { position: absolute; z-index: 5; transform: translate(-50%,-50%); background: #fff; border: 3px solid #120a0a; border-radius: 50%; right: auto; bottom: auto; }
+.a2-dot.d1 { width: 16px; height: 16px; right: auto; bottom: auto; }
+.a2-dot.d2 { width: 9px; height: 9px; right: auto; bottom: auto; }
+.a2-dot.is-whisper { background: #f4ecff; }
+.comic-bubble.a2-think:not(.is-whisper) { font-size: clamp(15px, 4.4vw, 26px); padding: 8px 14px; }
+
+/* v191 (user, Dec 17): Arena hearts centred under the stone's image (margin set by js/v191.js); the gem never covers them. */
+body.arena-vs .board :is(.slot.hero .h-body, .monster) > .hearts.under-pic191 { width: max-content !important; max-width: none !important; align-self: flex-start; justify-self: start; margin-right: 0 !important; transform-origin: 50% 50%; }
+body.arena-vs .board :is(.slot, .monster) .pgems.in-corner.at-right191 { left: auto !important; right: 6px; }

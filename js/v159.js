@@ -51,7 +51,7 @@ function posterRoll(o) {
   if (INSTANT) return o.then(o.key);
   document.querySelectorAll('.ex-wheel, .pr').forEach(e => e.remove());
   const el = document.createElement('div'); el.className = 'pr' + (o.cut ? ' is-cut' : '');
-  const order = [o.key, 'lock1', 'lock2', o.key, 'lock3', 'lock1', 'lock2', 'lock3'];
+  const order = o.order || [o.key, 'lock1', 'lock2', o.key, 'lock3', 'lock1', 'lock2', 'lock3']; // v188: o.order mixes in the other acts' posters (order[0] = where it lands)
   const reps = 4, strip = []; for (let r = 0; r < reps; r++) strip.push(...order);
   const land = strip.length - order.length; // the last real poster with a full poster above it
   el.innerHTML = `<div class="pr-strip">${strip.map((k, i) => ACT_POSTERS[k] ? `<div class="pr-card" data-i="${i}" data-k="${k}"></div>`

@@ -93,7 +93,7 @@ function heroAttackBonus(h, t, roll) {
   if (hasPassive(h, 'burnFeast') && elementOf(roll) === 'Fire') b += Math.min(4, t.burn || 0);
   if (hasPassive(h, 'drowning') && t.dampen > 0) b += 1;
   // v143 (user): Rising Tide is on the die itself now (roll.tide, v143.js): +1 per Dampen stack on the field when he rolls
-  if (t.frozen && elementOf(roll) === 'Fire') { b += 3; t.frozen = false; log(`${unitName(t)}'s ice shatters: +3.`); }
+  if (t.frozen && elementOf(roll) === 'Fire') { b += 3; t.frozen = false; combatFx.trigger('ice', t.id); log(`${unitName(t)}'s ice shatters: +3.`); }
   if (partyGear('banner')) b += 1;
   b += furyBonus(h);
   return b;

@@ -73,7 +73,9 @@ function electricHit(t, n = 1) {
   if (!t || t.hp <= 0) return;
   const near = thunderNear(t); // who stands next to it before anything happens
   addThunder(t, n);
-  for (const x of near) addThunder(x, 1); // spreads once, never onward (user)
+  const recipients = [];
+  for (const x of near) if (addThunder(x, 1)) recipients.push(x.id);
+  combatFx.spread(t.id, recipients);
 }
 const _heroHitEffects166 = heroHitEffects;
 heroHitEffects = function (h, t, roll) { // eslint-disable-line no-global-assign
@@ -108,6 +110,7 @@ slabStatus = function (u, foe) { // eslint-disable-line no-global-assign
 // ---------- the look of it ----------
 const fx166On = () => !INSTANT && !reduced() && state.screen === 'battle';
 function thunderFx(u) {
+  if (combatFx.apply('shock', u.id)) return;
   if (!fx166On()) return;
   setTimeout(() => {
     const slab = slabOf(u.id); if (!slab) return;

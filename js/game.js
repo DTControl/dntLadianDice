@@ -1974,6 +1974,7 @@ function undo() {
   if (state.selected || state.moving || state.moveFoe) { state.selected = null; state.moving = null; state.moveBy = null; state.moveFoe = null; state.operate = null; Sfx.cancel(); return render(); }
   const last = state.undo.pop();
   if (!last) return;
+  combatFx.stop();
   const snap = JSON.parse(last);
   state.heroes = snap.heroes; state.monsters = snap.monsters; state.bag = snap.bag; pawnCount = snap.pawnCount; state.zones = snap.zones || {}; state.gold = snap.gold;
   state.hits = {}; state.heals = {};
