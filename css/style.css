@@ -5582,3 +5582,13 @@ body.look-field .sx.combat-idle {
 }
 @keyframes combat-idle { to { background-position: 100% 0; } }
 @media (prefers-reduced-motion: reduce) { .combat-idle { display: none; } }
+
+/* v188b (user, Dec 17): comic thought bubbles fade in; their dots live on the stage and trail to the thinker (castle for "Help..."). */
+.comic-bubble.a2-think { display: grid; }
+.comic-bubble.a2-think > span { grid-area: 1 / 1; text-align: left; }
+.comic-bubble.a2-think .a2-ghost { visibility: hidden; }
+.a2-dot { position: absolute; z-index: 5; transform: translate(-50%,-50%); background: #fff; border: 3px solid #120a0a; border-radius: 50%; right: auto; bottom: auto; }
+.a2-dot.d1 { width: 16px; height: 16px; right: auto; bottom: auto; }
+.a2-dot.d2 { width: 9px; height: 9px; right: auto; bottom: auto; }
+.a2-dot.is-whisper { background: #f4ecff; }
+.comic-bubble.a2-think:not(.is-whisper) { font-size: clamp(15px, 4.4vw, 26px); padding: 8px 14px; }

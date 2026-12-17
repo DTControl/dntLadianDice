@@ -151,12 +151,26 @@ function comic2(done) {
   const stage = el('comic-stage'); stage.style.setProperty('--ratio', COMIC2.ratio);
   const panels = COMIC2.panels.map(p => { const e = el('comic-panel', `<img src="${art(COMIC2.img)}" alt="">`, stage); e.style.clipPath = `polygon(${p.clip})`; e.style.opacity = 0; return e; });
   const reveal = (i, ms = 700) => anim(panels[i], [{ opacity: 0, transform: COMIC2.panels[i].from, filter: 'brightness(2.2)' }, { opacity: 1, transform: 'none', filter: 'brightness(1)' }], { duration: ms });
-  // A thought: a cloud bubble whose words type in, with a blip every few letters. whisper = small, slow, trembling.
-  const think = async (text, x, y, cls = '') => {
-    const b = el(`comic-bubble a2-think ${cls}`, '<span></span><i class="a2-dot d1"></i><i class="a2-dot d2"></i>', stage);
-    b.style.left = x + '%'; b.style.top = y + '%';
-    anim(b, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.3)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.06)', offset: .7 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 380, easing: 'cubic-bezier(.2,1.4,.4,1)' });
-    const s = b.querySelector('span'), slow = cls.includes('is-whisper') ? 140 : 60;
+  // A thought: a cloud bubble that fades in, with its trail of dots leading back to whoever thinks it (tx, ty).
+  // The dots fade in first (from the thinker out), then the bubble, then the words type in. whisper = small, slow, trembling.
+  // The bubble is sized to the full line from the start (ghost text), so it never grows while typing.
+  const think = async (text, x, y, cls = '', tx = x, ty = y + 8) => {
+    const b = el(`comic-bubble a2-think ${cls}`, `<span class="a2-ghost">${text}</span><span class="a2-type"></span>`, stage);
+    b.style.left = x + '%'; b.style.top = y + '%'; b.style.opacity = 0;
+    const sr = stage.getBoundingClientRect(), br = b.getBoundingClientRect();
+    const px = v => v / 100, cx = px(x) * sr.width, cy = px(y) * sr.height, gx = px(tx) * sr.width, gy = px(ty) * sr.height;
+    const dx = gx - cx, dy = gy - cy, k = 1 / Math.max(1e-6, Math.hypot(dx / (br.width / 2), dy / (br.height / 2)));
+    const ex = cx + dx * Math.min(1, k), ey = cy + dy * Math.min(1, k); // where the line to the thinker leaves the bubble
+    const dots = [[.78, 'd2'], [.38, 'd1']].map(([t, d]) => {
+      const e = el(`a2-dot ${d} ${cls}`, '', stage);
+      e.style.left = (ex + (gx - ex) * t) / sr.width * 100 + '%'; e.style.top = (ey + (gy - ey) * t) / sr.height * 100 + '%'; e.style.opacity = 0;
+      return e;
+    });
+    const fade = (e, ms, delay, from) => anim(e, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'translate(-50%,-50%)' }], { duration: ms, delay, easing: 'ease-out', fill: 'forwards' });
+    fade(dots[0], 320, 0, 'translate(-50%,-50%) scale(.6)'); fade(dots[1], 320, 160, 'translate(-50%,-50%) scale(.6)');
+    await fade(b, 560, 300, 'translate(-50%,-44%) scale(.94)')?.finished;
+    b.style.opacity = 1; dots.forEach(d => d.style.opacity = 1);
+    const s = b.querySelector('.a2-type'), slow = cls.includes('is-whisper') ? 140 : 60;
     for (let i = 1; i <= text.length; i++) {
       if (skipped) { s.textContent = text; break; }
       s.textContent = text.slice(0, i);
@@ -177,7 +191,7 @@ function comic2(done) {
     const glint = el('a2-glint', '', stage); glint.style.left = '50%'; glint.style.top = '9.5%';
     anim(glint, [{ opacity: 0, transform: 'translate(-50%,-50%) scale(.2) rotate(0deg)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.2) rotate(45deg)', offset: .4 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(.6) rotate(90deg)' }], { duration: 800 });
     await wait(450);
-    await think('They put me in here...', 31, 23.5);
+    await think('They put me in here...', 29, 23.6, '', 45, 19); // bottom left, trail up to her face
     await wait(1100);
     // 2: the throne. A heartbeat, a slow push in, a sweat drop runs down; she thinks again.
     snd('panel'); reveal(1);
@@ -189,7 +203,7 @@ function comic2(done) {
     anim(drop, [{ opacity: 0, transform: 'translate(0,-6px) rotate(45deg)' }, { opacity: 1, transform: 'translate(0,0) rotate(45deg)', offset: .25 }, { opacity: 1, transform: 'translate(0,14px) rotate(45deg)', offset: .85 }, { opacity: 0, transform: 'translate(0,18px) rotate(45deg)' }], { duration: 1900, delay: 250, easing: 'ease-in' });
     await wait(500);
     snd('heartbeat');
-    await think('Started a war...', 50, 33.5);
+    await think('Started a war...', 38, 30.6, '', 48.5, 37); // over the throne's left post, trail down to her
     await wait(1100);
     // 3: the army marches on the fort: the drums (knocks + small jolts), a rumble, embers rising, a red pulse. A whisper.
     snd('panel'); reveal(2, 900);
@@ -204,7 +218,7 @@ function comic2(done) {
     }
     for (let i = 0; i < 3; i++) { snd('knock', .9); shake(panels[2], 2.5, 220); await wait(420); }
     await wait(250);
-    const help = await think('Help...', 30, 71, 'is-whisper');
+    const help = await think('Help...', 40, 70, 'is-whisper', 66, 72.6); // from the castle: the trail runs down into its gate
     help && anim(help, [{ opacity: 1 }, { opacity: .55 }, { opacity: 1 }], { duration: 900, iterations: 2, fill: 'none', easing: 'ease-in-out' });
     anim(stage, [{ transform: 'scale(1)' }, { transform: 'scale(1.03)' }], { duration: 2400, easing: 'ease-in-out' });
     await wait(1700);

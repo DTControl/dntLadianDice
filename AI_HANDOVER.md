@@ -68,3 +68,9 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - `js/v162.js` matches cues to the next rendered HP change and retains default effects if loading fails. `js/v163.js` and `css/style.css` provide badges and one ambient strip per stone. Preserve live numbers, tips and immunity gems. `js/game.js` cancels transient FX on undo. Never persist these visuals in game state.
 - Compare with `?combatFx=off` or select families using `?combatFx=shock,ice`. Reverting the FX commit removes the integration. Missing sprites fall back per family and reduced motion retains static badges.
 - Tested the combined build with `python3 tools/make_art.py` and `python3 tools/build_artifact.py ../fx-build`. Run a local server with `python3 -m http.server 4322 --bind 127.0.0.1` and run `node tools/combat_fx_test.cjs` with Playwright available. CHROMIUM optionally selects a browser executable. Chromium Test Lab passed at 390 px with FX on and off, 320 px reduced motion and 430 px missing ice sprite. Tested adjacency, Shock, immunity, Overload, shatter, action versus movement, stacked Doom, repeated renders and exit cleanup. No full campaign or physical-device performance test.
+
+### 2026-12-17 · Claude · v188b: Act 2 comic thought bubbles + merged Codex v190
+
+- Fast-forwarded `claude/project-thread-grmoc8` onto `codex/layered-combat-fx` (v190). No conflicts, nothing of Codex's changed.
+- `js/v188.js` `think()`: bubbles fade in (dots first, from the thinker outward, then the bubble). Dots are now stage elements placed on the line from the bubble to a target point (`tx, ty`), so "Help..." trails into the castle. The bubble is sized to its full line from the start (ghost text), so it no longer grows while typing.
+- `css/style.css`: v188b block at the end (`.a2-ghost`, stage-level `.a2-dot`).
