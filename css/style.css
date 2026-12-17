@@ -5495,3 +5495,51 @@ body.arena-vs .vs-side[data-n="1"] .slot.hero .h-body .pf-wrap > .isocks { flex-
   48% { transform: translateY(0) rotate(0) scale(1.08); opacity: 1; } 50% { transform: translateY(-3px) scale(1.2); opacity: 1; } 56%, 100% { transform: translateY(2px) scale(.5); opacity: 0; } }
 /* small numbers read clearly in the body font (Pixelify's 3/6 blur into 8 at this size) */
 .r7-hp, .r7-dmg, .r7-stamp span, .r7-gems .st-chip em { font-family: var(--font-body), sans-serif !important; font-weight: 800; }
+
+/* ===== v188 (user, Dec 17): Act 2 "The Red Queen": poster title, comic reactions, Blizhard's table, the war clock ===== */
+/* Title: same slam and pixel lettering as Act 1, coloured for this poster: gold "The Red", a crimson banded "Queen",
+   a violet rim that echoes the ghostly girl behind the queen. */
+.pt.is-redqueen { --pt-ink: #1a0410; --pt-glow: rgba(255,70,60,.8); --pt-rim: #8a5ae0; }
+.pt.is-redqueen .pt-kick { background: #8a0e22; color: #ffd86a; }
+.pt.is-redqueen .pt-l1 { font-size: clamp(30px, 9cqw, 60px); --pt-rim: #d89a2a; --pt-grad: linear-gradient(180deg, #fff8dc 0 34%, #ffd86a 34% 68%, #d8962a 68%); }
+.pt.is-redqueen .pt-l2 { font-size: clamp(70px, 21cqw, 140px); line-height: .9; --pt-grad: linear-gradient(180deg, #ffe9dc 0 20%, #ff9a7a 20% 40%, #f0463a 40% 60%, #c01a2e 60% 80%, #6e0a24 80%); }
+.pt.is-redqueen .pt-img { object-position: 50% 55%; }
+/* comic: thought clouds (two little dots trail toward her), a whisper, a crown glint, a sweat drop, a red war pulse, embers */
+.comic-bubble.a2-think { border-radius: 48% 52% 46% 54% / 60% 56% 44% 40%; font-size: clamp(17px, 5vw, 28px); padding: 10px 18px; white-space: nowrap; }
+.comic-bubble.a2-think::after { display: none; }
+.a2-dot { position: absolute; background: #fff; border: 3px solid #120a0a; border-radius: 50%; }
+.a2-dot.d1 { width: 16px; height: 16px; right: 18%; bottom: -16px; }
+.a2-dot.d2 { width: 9px; height: 9px; right: 10%; bottom: -30px; }
+.comic-bubble.a2-think.is-whisper { font-size: clamp(14px, 4vw, 22px); background: #f4ecff; color: #3a2a5a; letter-spacing: .12em; animation: a2-tremble .18s linear infinite; }
+.comic-bubble.a2-think.is-whisper .a2-dot { background: #f4ecff; }
+@keyframes a2-tremble { 0%, 100% { margin-left: 0; } 25% { margin-left: 1px; } 75% { margin-left: -1px; } }
+.a2-glint { position: absolute; z-index: 5; width: 46px; height: 46px; pointer-events: none;
+  background: radial-gradient(circle, #fff 0 12%, transparent 13%), linear-gradient(90deg, transparent 46%, #fff 46% 54%, transparent 54%), linear-gradient(0deg, transparent 46%, #fff 46% 54%, transparent 54%);
+  filter: drop-shadow(0 0 6px #ffe7a0); opacity: 0; }
+.a2-sweat { position: absolute; z-index: 5; width: 13px; height: 13px; background: #bfe9ff; border: 2px solid #12203a; border-radius: 0 50% 50% 50%; opacity: 0; pointer-events: none; }
+.a2-red { position: absolute; left: 0; right: 0; top: 65.2%; bottom: 0; z-index: 3; background: radial-gradient(ellipse at 50% 30%, #ff3a1a55, #6a000088); mix-blend-mode: multiply; opacity: 0; pointer-events: none; }
+.a2-ember { position: absolute; z-index: 4; width: 4px; height: 4px; background: #ffb040; box-shadow: 0 0 6px #ff6a1a; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .comic-bubble.a2-think.is-whisper { animation: none; } }
+/* Blizhard's table: her card next to the war clock */
+.evs.show-bliz .evs-gift[data-show="bliz"] { visibility: visible; }
+.a2-gift { display: flex; gap: 12px; justify-content: center; align-items: stretch; flex-wrap: wrap; }
+.a2-gift > * { opacity: 0; transform: translate3d(0, 26px, 0) scale(.9); transition: opacity .45s ease, transform .55s cubic-bezier(.2, 1.3, .4, 1); }
+.evs.show-bliz .a2-gift > * { opacity: 1; transform: none; }
+.evs.show-bliz .a2-gift > :nth-child(2) { transition-delay: .35s; }
+.a2-have { align-self: center; padding: 10px 14px; font: 600 14px/1.3 'Pixelify Sans', monospace; color: #e8dcff; background: #1a1030cc; border: 2px solid #5a4a8a; border-radius: 6px; }
+.a2-clock-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 112px; padding: 12px 14px;
+  background: #1c0a12; border: 3px solid #d8962a; box-shadow: 0 0 0 2px #2a0c12, 0 6px 0 #000, inset 0 0 18px #8a0e2255; border-radius: 6px; }
+.a2-clock-card b { font: 700 46px/1 'Pixelify Sans', monospace; color: #ffd86a; text-shadow: 3px 3px 0 #6e0a24; }
+.a2-clock-card span { font: 600 12px/1.25 'Pixelify Sans', monospace; letter-spacing: .06em; text-transform: uppercase; color: #ffb8a8; text-align: center; }
+.a2-glass { display: inline-block; width: 1em; height: 1.2em; vertical-align: -.2em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23d8962a' d='M0 0h10v1H0zM0 11h10v1H0z'/%3E%3Cpath fill='%23f2e6c8' d='M1 1h8v2H8v1H7v1H6v2h1v1h1v1h1v2H1V9h1V8h1V7h1V5H3V4H2V3H1z'/%3E%3Cpath fill='%23e0402a' d='M2 2h6v1H7v1H6v1H4V4H3V3H2zM2 10h6V9H7V8H3v1H2z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.a2-clock-card .a2-glass { font-size: 26px; animation: a2-flip 4s ease-in-out infinite; }
+@keyframes a2-flip { 0%, 80% { transform: none; } 90%, 100% { transform: rotate(180deg); } }
+/* the HUD chip: turns left before the war; red and pulsing at 5 or fewer */
+.hud-chip.a2-clock { color: #ffd86a; border-color: #8a0e22; }
+.hud-chip.a2-clock.is-low { color: #fff; background: #8a0e22; animation: a2-low 1s ease-in-out infinite alternate; }
+@keyframes a2-low { from { box-shadow: 0 0 0 #ff3a2a00; } to { box-shadow: 0 0 10px #ff3a2a; } }
+.rv-route-bar .a2-clock { margin-right: 6px; }
+.a2-war { color: #ffb8a8; }
+.a2-comic .comic-caption small { display: block; margin-top: 3px; font-size: .72em; letter-spacing: .08em; }
+.a2-hud { border-color: #2a0c12; } .a2-hud b { margin-left: 2px; }
