@@ -115,7 +115,7 @@ const LAB_EVENTS = [
     ['snoopo', 'Snoopo Brothers', 'Horse escort fight', null, ['enc', 'snoopo']],
     ['zaza', 'Team Zaza', 'After a good escort ("we need that 30g back")', null, ['enc', 'zaza']],
     ['zazaMad', 'Team Zaza (horse died)', '"You punked us. Now pay."', 'art/snoopo/duo_face.jpg', ['zazaMad']],
-    ['luke', 'Luke Simitar', 'Pay / arena / fight', null, ['enc', 'luke']],
+    ['luke', 'Luke Simitar', 'Him + 2 goons, duel offer at half HP', null, ['enc', 'luke']],
     ['lukeGang', 'Luke Simitar + goons', 'Straight to the fight', null, ['enc', 'lukeGang']],
     ['jacha', "N. Jacha's Emporium", 'Shop (you get 300g here)', null, ['enc', 'jacha']],
     ['clyde', "Clyde's Library", 'Pick 1 of 3 spells', null, ['enc', 'clyde']],
