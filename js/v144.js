@@ -23,6 +23,7 @@ addBleed = function (u) { // eslint-disable-line no-global-assign
 bleedTick = function (u, why) { // eslint-disable-line no-global-assign
   if (!u || !(u.bleed > 0) || u.hp <= 0 || why === 'moves') return; // moving is not acting
   u.bleed = 1; u.hp = Math.max(0, u.hp - 1); state.hits = { ...(state.hits || {}), [u.id]: 1 }; // always 1 HP, through shields
+  combatFx.trigger('bleed', u.id);
   log(`${unitName(u)} bleeds 1 as it acts.`);
   if (u.hp <= 0) { if (u.hero || u.category) { u.dead = true; u.killedBy = u.killedBy || { who: 'Bleeding', how: 'blood loss' }; log(`${u.name} died. Dead stays dead.`); } else log(`${unitName(u)} bleeds out.`); }
 };

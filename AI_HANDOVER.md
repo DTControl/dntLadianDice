@@ -57,3 +57,14 @@ If your work has to touch the other side's area, keep the change small and say s
 - The animation only reads `state.a2` and the ledger entry. Never change `state.a2` from render, timers or animation code.
 
 **Open (user to decide):** what happens at 0 turns, costs for Act 2 events, the real Act 2 enemies and bosses (fights borrow Act 1's for now), and the hub strip art (`art/pano/act2.jpg` is cut from the comic).
+
+### 2026-12-17 · Codex · v190 layered combat effects
+
+Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layered-combat-fx` into that line or a descendant. The default branch was still v165. The earlier v188 patch and Claude prompt are superseded. No changes to the Act II timer, ledger, progression, combat values or save format.
+
+- `js/v190.js` owns the renderer. It loads after game.js and before the combat hooks in both index.html and tools/build_artifact.py. Keep this order. The 24 PNGs in `art/fx/ladian/` are included via tools/make_art.py and js/artdata.js. Each animation strip uses 64 px cells at 50 ms per frame at normal speed. The four badges are 16 px.
+- `js/v166.js` electricHit passes only neighbors that accepted addThunder. The links show Thunder stacks. Shock, Overload and immunity still resolve in Claude's code. Do not reconnect obsolete shockJump. `js/v141.js` triggers ice break only at the Fire bonus in heroAttackBonus.
+- `js/v144.js` uses the active bleedTick override. An action costs 1 HP through shields, movement does not. `js/v173.js` handles Doom application and grouped expirations on both sides. Preserve later countdowns and the one verdict per affected unit per tick.
+- `js/v162.js` matches cues to the next rendered HP change and retains default effects if loading fails. `js/v163.js` and `css/style.css` provide badges and one ambient strip per stone. Preserve live numbers, tips and immunity gems. `js/game.js` cancels transient FX on undo. Never persist these visuals in game state.
+- Compare with `?combatFx=off` or select families using `?combatFx=shock,ice`. Reverting the FX commit removes the integration. Missing sprites fall back per family and reduced motion retains static badges.
+- Tested the combined build with `python3 tools/make_art.py` and `python3 tools/build_artifact.py ../fx-build`. Run a local server with `python3 -m http.server 4322 --bind 127.0.0.1` and run `node tools/combat_fx_test.cjs` with Playwright available. CHROMIUM optionally selects a browser executable. Chromium Test Lab passed at 390 px with FX on and off, 320 px reduced motion and 430 px missing ice sprite. Tested adjacency, Shock, immunity, Overload, shatter, action versus movement, stacked Doom, repeated renders and exit cleanup. No full campaign or physical-device performance test.

@@ -43,7 +43,7 @@ addDoom = function (u, n, x) { // eslint-disable-line no-global-assign
   (u.dooms = u.dooms || []).push({ t: n, x: Math.max(1, x || 1) });
   syncDoom178(u);
   log(`${unitName(u)} is Doomed${x > 1 ? ` x${x}` : ''}: in ${n} turn${n > 1 ? 's' : ''} it takes ${DOOM_HP * Math.max(1, x || 1)}, straight through shields.`);
-  doomSealFx(u);
+  if (!combatFx.apply('doom', u.id)) doomSealFx(u);
 };
 // Every Doom counts down when your turn ends, on both sides. Each one that reaches 0 deals 10 x its level.
 doomTick = function () { // eslint-disable-line no-global-assign
@@ -56,8 +56,10 @@ doomTick = function () { // eslint-disable-line no-global-assign
     if (!d) continue;
     m.hp = Math.max(0, m.hp - d); state.hits = { ...(state.hits || {}), [m.id]: d };
     log(`DOOM falls on ${unitName(m)}: ${d} damage.`);
-    if (!INSTANT) flash(m.id, 'is-doom');
-    doomFallFx(m.id, d);
+    if (!combatFx.trigger('doom', m.id)) {
+      if (!INSTANT) flash(m.id, 'is-doom');
+      doomFallFx(m.id, d);
+    }
     if (m.hp === 0) {
       if (!isFoe173(m)) { m.dead = true; m.killedBy = m.killedBy || { who: 'Doom', how: 'doom' }; log(`${m.name} died. Dead stays dead.`); }
       else log(`${unitName(m)} is down.`);

@@ -5571,3 +5571,14 @@ body.arena-vs .vs-side[data-n="1"] .slot.hero .h-body .pf-wrap > .isocks { flex-
   padding: 10px 18px; background: #2a0a10f2; border: 2px solid #ff8b67; border-radius: 4px; box-shadow: 0 4px 0 #000; font: 600 13px/1.2 'Pixelify Sans', monospace; color: #ffd8c8; transition: opacity .5s; }
 .a2-deadline b { font-size: 16px; color: #ff8b67; letter-spacing: .06em; text-transform: uppercase; }
 .a2-deadline.is-out { opacity: 0; }
+
+/* v190 Layered combat sprites ride the existing page-space effects plane. */
+#fx162 canvas.combat-strip { left: 0; top: 0; width: 64px; height: 64px; image-rendering: pixelated; }
+#fx162 .fx-num { z-index: 2; }
+body.look-field .gem163 .combat-badge { width: 14px; height: 14px; vertical-align: middle; image-rendering: pixelated; }
+body.look-field .sx.combat-idle {
+  background-size: 2400% 100%; background-repeat: no-repeat; image-rendering: pixelated;
+  animation: combat-idle 1.2s steps(24, jump-none) var(--t0) infinite;
+}
+@keyframes combat-idle { to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .combat-idle { display: none; } }

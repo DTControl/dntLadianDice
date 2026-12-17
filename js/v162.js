@@ -377,6 +377,7 @@ function fxWatch() {
   const now = fxSnap();
   const prev = FX162.prev;
   FX162.prev = now;
+  if (key !== FX162.key || state.phase === 'formation') combatFx.stop();
   if (key !== FX162.key || !prev || !fxOn() || state.phase === 'formation') { FX162.key = key; return; }
   const all = [...(state.heroes || []), ...(state.monsters || [])];
   const t = performance.now();
@@ -389,7 +390,10 @@ function fxWatch() {
     const h = FX162.hint[u.id], fresh = h && t - h.t < 1500;
     if (lost > 0 && !p.dead) {
       if (fresh && h.del === 'orb') fxRune(u.id, (FX_COLORS[h.kind] || FX_COLORS.curse)[1]);
-      fxImpact(u.id, lost, { kind: fresh && h.kind !== 'heal' && h.kind !== 'shield' && h.kind !== 'support' ? h.kind : fxStatusKind(u), soaked: shDrop > 0 ? shDrop : 0, ko: c.dead, maxHp: c.max });
+      if (!combatFx.impact(u.id, lost, shDrop, c.dead)) {
+        const kind = fresh && !['heal', 'shield', 'support'].includes(h.kind) ? h.kind : fxStatusKind(u);
+        fxImpact(u.id, lost, { kind, soaked: Math.max(0, shDrop), ko: c.dead, maxHp: c.max });
+      }
       if (p.sh > 0 && c.sh === 0) fxShatter(u.id);
     } else if (lost === 0 && shDrop > 0 && !c.dead) { // the shield ate the whole hit
       const r = slabOf(u.id) && pageRect(slabOf(u.id));
@@ -406,6 +410,7 @@ const _render162 = render;
 render = function () { // eslint-disable-line no-global-assign
   const r = _render162.apply(this, arguments);
   try { fxWatch(); } catch (e) { console.warn('fx162', e); }
+  finally { combatFx.rendered(); }
   return r;
 };
 document.body.classList.add('fx162');
@@ -449,12 +454,12 @@ function fxStatusDiff(id, p, c) {
   if (on('fireW')) fxBuff(id, 'fireward'); if (on('waterW')) fxBuff(id, 'waterward');
   if (up('regen') && c.regen - p.regen > 1) fxBuff(id, 'regen'); // a new Regen, not the turn's tick
   if (up('strength')) fxBuff(id, 'bless'); if (up('weaken')) fxBuff(id, 'curse');
-  if (up('mark')) fxBuff(id, 'mark'); if (on('doom') || (c.doom && p.doom === 0)) fxBuff(id, 'doom');
+  if (up('mark')) fxBuff(id, 'mark'); if (on('doom') && !combatFx.enabled('doom')) fxBuff(id, 'doom');
   if (on('confused')) fxBuff(id, 'confuse'); if (on('stunned')) fxBuff(id, 'stun'); if (on('silenced')) fxBuff(id, 'silence');
   if (c.x2 && c.x2 !== p.x2) fxBuff(id, 'x2');
   if (on('guard')) fxBuff(id, 'guard'); if (up('riposte')) fxBuff(id, 'riposte'); if (up('reflect')) fxBuff(id, 'reflect');
-  if (on('frozen')) fxBuff(id, 'freeze');
-  if (up('dampen')) fxBuff(id, 'drip'); if (up('bleed')) fxBuff(id, 'blood');
+  if (on('frozen') && !combatFx.apply('ice', id)) fxBuff(id, 'freeze');
+  if (up('dampen')) fxBuff(id, 'drip'); if (up('bleed') && !combatFx.apply('bleed', id)) fxBuff(id, 'blood');
   if (c.target && p.target && c.target !== p.target && state.phase === 'assign') fxBuff(id, 'taunt');
   const bad = ['burn', 'tox', 'weaken', 'dampen'];
   if (state.phase === 'assign' && bad.filter(k => p[k] > 0 && !c[k]).length >= 1 && bad.every(k => !c[k]) && bad.filter(k => p[k] > 0).length >= 1 && (p.burn || p.tox)) fxBuff(id, 'cleanse');

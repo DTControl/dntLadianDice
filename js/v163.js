@@ -231,10 +231,17 @@ slabChips = function (u, foe) { // eslint-disable-line no-global-assign
   const keep = base.replace(/<div class="st-chips">[\s\S]*$/, ''); // the old overlays (embers, aegis bubble, fire/water shield) stay
   const t0 = `--t0:${-Math.round(performance.now() % 600000)}ms`; // animations continue across re-renders instead of restarting
   const seen = new Set(), layers = [];
-  for (const [k] of st) if (!seen.has(k) && SX163[k]) { seen.add(k); layers.push(`<i class="sx sx-${k}" style="${t0}">${k === 'doom' ? `<b>${u.doom}</b>` : SX163[k].fx}</i>`); }
+  for (const [k] of st) {
+    if (seen.has(k) || !SX163[k]) continue;
+    seen.add(k);
+    if (combatFx.replaceIdle(k)) continue;
+    const body = k === 'doom' ? `<b>${u.doom}</b>` : k === 'freeze' && combatFx.enabled('ice') ? '' : SX163[k].fx;
+    layers.push(`<i class="sx sx-${k}" style="${t0}">${body}</i>`);
+  }
+  layers.push(combatFx.idle(seen, t0));
   const gems = st.map(([k, t, tip]) => {
     const num = (String(t).match(/\d+/) || [''])[0];
-    return `<i class="st-chip gem163 c-${k}" title="${escA(tip)}" data-st="${k}"><b>${(SX163[k] || {}).ic || '•'}</b>${num && k !== 'x2' ? `<em>${num}</em>` : k === 'x2' ? `<em>${num || 2}</em>` : ''}</i>`;
+    return `<i class="st-chip gem163 c-${k}" title="${escA(tip)}" data-st="${k}"><b>${combatFx.badge(k) || (SX163[k] || {}).ic || '•'}</b>${num && k !== 'x2' ? `<em>${num}</em>` : k === 'x2' ? `<em>${num || 2}</em>` : ''}</i>`;
   }).join('');
   return keep + layers.join('') + `<div class="st-chips gems163">${gems}</div>`;
 };
