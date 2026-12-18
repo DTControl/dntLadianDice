@@ -100,3 +100,12 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - It starts a sandbox run at step 8, sets up the real final boss lineup (startFight stubbed so no intro plays), drops them to 0 HP and calls `afterUse()`: real victory screen, Euler's "Act 1 Complete", Rest, then the next-act poster roll (Act 1.5). Never saved.
 - v195b (user): same for Act 1.5. Tile "Act 1.5 finish" (also last card of Events > Act 1.5): wave 3 set up with `state.inv15 = {stage: 3, turns: 12}`, dropped, `afterUse()`: victory, Euler hero pick, level point, Apple Door, Act 2 poster roll.
 - Test fixture only, no gameplay or visual changes. Loaded after v194 in index.html and tools/build_artifact.py.
+
+### 2026-12-18 · Claude · v196: Act 2 Actia route + events (Redian tournament)
+
+- User's Act 2 event list is in. `js/v196.js` gives Act 2 its own route: beach > Blizhard hub > 2 encounters (early pool wheel) > Blizhard item > mid boss (Talim or Red Devils) > 2 encounters (late pool) > Blizhard item > semi-final (Captain Alex + beefy guy) > final boss GEWA.
+- War timer: `A2_CFG.ids` is now indexed by the 10 route steps with nulls on the Blizhard stops and GEWA, so it still counts 7 battles (beach, 1, 2, mid, 5, 6, semi). Ledger ids unchanged.
+- Events (`A2_EVENTS`): only the Redian tournament is real. The rest are slots (name, icon, wheel entry) that play a placeholder fight with borrowed Act 1 enemies until the user sends specs. Perri's shop opens the normal shop and settles its slot at 0 turns. Bosses are placeholder fights behind a title wipe.
+- Redian tournament: two 1v1 Arena matches back to back (`state.a2tour`). Match 1 = Trob (8 HP, `MONSTER_DICE.Trob`, new foe action `Leech` = melee lifesteal). Match 2 = random Arena regular (placeholder). Match 1 pays nothing and doesn't settle; match 2 settles both matches' turns (`fightPolicy` set for that one call). Announcer is "Joseph" in Act 2 (same art). Backdrop uses `art/places/redia.jpg` once it exists.
+- Visuals (Codex): Trob has no art yet; his faces use `c_sword_lifesteal` / `c_u_stun`. Wheel title reads "Exploring Actia Island". The Blizhard table header reads "Blizhard's gifts".
+- Test Lab > Events > Act 2: one card per event, Blizhard item, mid boss, semi-final, GEWA. a2mid / a2late fixtures were remapped onto the new route.
