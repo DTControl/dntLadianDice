@@ -1,0 +1,14 @@
+# Game tests (headless, Playwright)
+
+Engine-level checks for every hero die side, passive and item. They drive the real game code in a Test Lab fight
+(INSTANT mode, plus a few animated checks in `real.cjs`), and never touch the saved run.
+
+Run a static server from the repo root first: `python3 -m http.server 4322 --bind 127.0.0.1`
+
+- `node sides.cjs [heroKey,...]` every side of every unit at every level, used for real; writes sides.json to the temp dir.
+- `node passives.cjs [testName]` one scenario per passive (Foresight, Hex Echo, Iron Hide, Thorns, ...).
+- `node items_run.cjs [itemKey,...]` every item: start-of-fight stats, changed faces, and the changed side used vs. without the item.
+- `node itemtests.cjs [testName]` targeted scenarios for items with triggers (Encore Medal, Echo Deck, Doom items, ...).
+- `node special.cjs` Suit, Bloodsuck, Encore, Operate, Move, Undertow, Rewrite x2.
+- `node real.cjs` Kichiro Boost cards and Gideon curse/ult with animations on, tapping the real buttons.
+- `node doom.cjs` Weaken -> Doom level -> 10 damage after 5 turns, and Cursed Thunder.
