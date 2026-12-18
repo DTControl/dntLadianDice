@@ -28,3 +28,19 @@ startTest = (base => function () { // eslint-disable-line no-global-assign
   if (state.screen === 'battle') for (const h of state.heroes || []) if ((h.items || []).length) gearHp(h);
   return r;
 })(startTest);
+
+// 4. Kalius L3 Volatile (user, Dec 18: "should not stack, it's just poison"): Volatile IS the fire + poison blast for
+//    his poison. It used to go off AND then the v182 Fire + Poison explosion went off on the same foe, so neighbours
+//    took 4. Now the Volatile blast spends that foe's Burn and Poison, so the v182 explosion has nothing left to use.
+volatileBlast = (base => function (h, m) { // eslint-disable-line no-global-assign
+  const fires = !!(m && hasPassive(h, 'volatile') && m.burn > 0 && m.hp > 0);
+  const r = base.apply(this, arguments);
+  if (fires && m) {
+    // Alchemy (burning + poisoned = Doom 2) still counts before the Burn and Poison are spent.
+    if (m.hp > 0 && !m.kaliusDoomed && partyHas('alchemy') && ((m.tox || 0) + zoneAt(m)) > 0) { m.kaliusDoomed = true; addDoom(m, 2); }
+    m.burn = 0; m.tox = 0;
+  }
+  return r;
+})(volatileBlast);
+if (typeof LEVEL_PASSIVES !== 'undefined' && LEVEL_PASSIVES.kalius && LEVEL_PASSIVES.kalius[1])
+  LEVEL_PASSIVES.kalius[1][3] = 'His poison (a vial or a dart) landing on a burning enemy explodes: 2 damage to every enemy around it (the 3x3). This is its Fire + Poison blast, so it does not also explode a second time.';
