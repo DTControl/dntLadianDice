@@ -93,3 +93,9 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - `js/v194.js`: `tapHero`, `hitMonster`, `hitColumn`, `useOnHero` take the x off for one use (`h.double = null`, count in `h.xnLeft`); the `afterUse` wrapper gives the die back with one less (`xnGiveBack194`). `moveHere` also gives it back. Rage, Dodge, Retribution, Guard keep the old behaviour (Rage still multiplies next turn's x). The die badge shows x4/x3 (`dieBadge` wrapper). Rules text, the x chip tooltip and the item texts follow the new rule.
 - Codex: FX that play a "x2" double flight (v153/v162) won't play now for those sides; each use is its own normal flight. The `.x2-tag` text can now read x3/x4.
 - Test: `tools/gametest/xn.cjs` (includes an animated run with real button taps).
+
+### 2026-12-18 · Claude · v195: Test Lab "Act 1 finish" jump
+
+- User: a button in the test area to go to the finish of Act 1. `js/v195.js` adds a Test Lab menu tile "Act 1 finish" (after Events) and the same card at the end of Events > Story route.
+- It starts a sandbox run at step 8, sets up the real final boss lineup (startFight stubbed so no intro plays), drops them to 0 HP and calls `afterUse()`: real victory screen, Euler's "Act 1 Complete", Rest, then the next-act poster roll (Act 1.5). Never saved.
+- Test fixture only, no gameplay or visual changes. Loaded after v194 in index.html and tools/build_artifact.py.

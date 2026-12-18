@@ -31,7 +31,7 @@ for i, c in enumerate(chunks, 1):
     name = f'art-{i}-{hashlib.md5(body.encode()).hexdigest()[:8]}.js'
     open(OUT + name, 'w').write(body)
     out += f'<script src="{name}"></script>\n'
-for f in ['look', 'data', 'dice', 'faces', 'sfx', 'tray', 'game', 'v190', 'v141', 'v142', 'v143', 'actstart', 'jacha', 'snoopo', 'typhon', 'arena', 'ladtown', 'bot', 'cine', 'v144', 'v145', 'v146', 'v147', 'v148', 'v149', 'v152', 'v153', 'v154', 'v155', 'v156', 'v157', 'v158', 'v159', 'v160', 'v161', 'v162', 'v163', 'v164', 'v165', 'v166', 'v167', 'v168', 'v169', 'v170', 'v171', 'v172', 'v173', 'v174', 'v175', 'v177', 'v178', 'v180', 'v181', 'v182', 'v183', 'v184', 'v185', 'v187', 'v188', 'v189', 'v191', 'v193', 'v194']:
+for f in ['look', 'data', 'dice', 'faces', 'sfx', 'tray', 'game', 'v190', 'v141', 'v142', 'v143', 'actstart', 'jacha', 'snoopo', 'typhon', 'arena', 'ladtown', 'bot', 'cine', 'v144', 'v145', 'v146', 'v147', 'v148', 'v149', 'v152', 'v153', 'v154', 'v155', 'v156', 'v157', 'v158', 'v159', 'v160', 'v161', 'v162', 'v163', 'v164', 'v165', 'v166', 'v167', 'v168', 'v169', 'v170', 'v171', 'v172', 'v173', 'v174', 'v175', 'v177', 'v178', 'v180', 'v181', 'v182', 'v183', 'v184', 'v185', 'v187', 'v188', 'v189', 'v191', 'v193', 'v194', 'v195']:
     out += '<script>\n' + open(R + 'js/' + f + '.js').read() + '\n</script>\n'
 open(OUT + 'ladiandice.html', 'w').write(out)
 print('page', len(out), 'art files', [os.path.getsize(OUT + f) for f in sorted(os.listdir(OUT)) if f.startswith('art-')])
