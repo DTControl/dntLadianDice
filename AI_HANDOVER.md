@@ -79,3 +79,17 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 
 - User: in the Arena the passive gem covered the hearts. `js/v191.js` wraps `render`: on `body.arena-vs` it centres each stone's `.hearts` under its `.portrait` (margin-left, scaled down if wider than the image). When the image sits in the left half (2 VS 2 heroes), the corner gem moves to the bottom-right (`.at-right191`). Layout only, no game state.
 - `css/style.css`: v191 block at the end. Codex: if you restyle Arena stones, keep the hearts clear of the gem.
+
+### 2026-12-18 · Claude · v193: full skill / item / passive test pass + stat item fix
+
+- User asked to test every skill, item and passive. Headless harness added in `tools/gametest/` (see its README). It drives the real game functions in Test Lab fights (INSTANT) plus a few animated checks with real button taps. Results: every hero/pawn die side at every level (432) works without errors, all 18 hero passives do what their text says, all 227 items checked.
+- Bug fixed in `js/v193.js` (gameplay data, no visuals): stat items (Whetstone, Lucky Ring, Headsman Axe, Leather Cap, Iron Helm, Leather Vest, Troll Heart, Buckler, Tower Shield) had their numbers stored as text, so Whetstone turned Damage 2 into "201", two HP items gave +12 instead of +3, and Buckler's shield was "01". v193 converts every numeric item value to a number once at load, repairs inflated max HP on loading an old save (`gearHp` on `loadRun`), and applies gear max HP in Test Lab fights.
+- `index.html` and `tools/build_artifact.py` load `js/v193.js` last. Codex: v192 is your menu PR, so this took 193.
+- v193b (user, Dec 18): Kalius L3 Volatile no longer stacks with the v182 Fire + Poison explosion ("it's just poison"). `volatileBlast` wrapper in `js/v193.js` spends the foe's Burn and Poison after its blast (Alchemy's Doom 2 is applied first), so `explodeCheck182` doesn't fire again on that foe. Neighbours take 2, not 4.
+
+### 2026-12-18 · Claude · v194: xN = reuse the die N times
+
+- User rule: a die with xN is used once on any target, then it stays unused with x(N-1) and stays selected (x4, x3, x2, then a plain die). Before, x2 hit or healed the same target twice in a row.
+- `js/v194.js`: `tapHero`, `hitMonster`, `hitColumn`, `useOnHero` take the x off for one use (`h.double = null`, count in `h.xnLeft`); the `afterUse` wrapper gives the die back with one less (`xnGiveBack194`). `moveHere` also gives it back. Rage, Dodge, Retribution, Guard keep the old behaviour (Rage still multiplies next turn's x). The die badge shows x4/x3 (`dieBadge` wrapper). Rules text, the x chip tooltip and the item texts follow the new rule.
+- Codex: FX that play a "x2" double flight (v153/v162) won't play now for those sides; each use is its own normal flight. The `.x2-tag` text can now read x3/x4.
+- Test: `tools/gametest/xn.cjs` (includes an animated run with real button taps).
