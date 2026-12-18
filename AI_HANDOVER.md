@@ -98,4 +98,5 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 
 - User: a button in the test area to go to the finish of Act 1. `js/v195.js` adds a Test Lab menu tile "Act 1 finish" (after Events) and the same card at the end of Events > Story route.
 - It starts a sandbox run at step 8, sets up the real final boss lineup (startFight stubbed so no intro plays), drops them to 0 HP and calls `afterUse()`: real victory screen, Euler's "Act 1 Complete", Rest, then the next-act poster roll (Act 1.5). Never saved.
+- v195b (user): same for Act 1.5. Tile "Act 1.5 finish" (also last card of Events > Act 1.5): wave 3 set up with `state.inv15 = {stage: 3, turns: 12}`, dropped, `afterUse()`: victory, Euler hero pick, level point, Apple Door, Act 2 poster roll.
 - Test fixture only, no gameplay or visual changes. Loaded after v194 in index.html and tools/build_artifact.py.
