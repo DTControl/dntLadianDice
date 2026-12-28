@@ -6,10 +6,9 @@
 //   2. Rank II (the second time you meet a kind) adds less HP: x1.15 (was x1.3).
 //   3. Turn 1 can cost you a unit, but never the whole fight (your last unit, your champion, the escorted horse).
 //   4. No enemy throws the same face two turns running, or stalls (shield, heal, hide, blank) two turns running.
-//   5. The last grunt standing gives up at half HP: no mop-up turns.
-//   6. More two-criminal openers, never the same one as your last run; street crews don't repeat inside a run. Luke brings
-//      two different goons from all five kinds; the late heist's extra man changes, and the crew's sides can be mirrored.
-//   7. No normal fight goes past 5 turns: whoever is left when turn 6 starts gives up, and you win.
+//   5. Street crews don't repeat inside a run. Luke brings two different goons from all five kinds; the late heist's extra
+//      man changes, and the crew's sides can be mirrored.
+// v198 (user): no give-up at half HP and no turn cap, both were here for a day. A fight ends when its puzzle is solved.
 // Boss fights (mid boss, final boss, Act 1.5 wave 3, the Yota beach landing) keep their exact old numbers.
 // All tuning lives in the tables of section 1. Player dice, items and the Auto bot are not touched.
 
@@ -140,32 +139,14 @@ rollMonster = (base => function (m) { // eslint-disable-line no-global-assign
   return r;
 })(rollMonster);
 
-// ======================= 5. The last grunt gives up =======================
-surrenderCheck = (base => function () { // eslint-disable-line no-global-assign
-  if (base.apply(this, arguments)) return true;
-  if (state.testMode || state.phase === 'won' || state.arena || state.fightKind === 'inv15' || bossFight197() || (state.awayFoes || []).length) return false;
-  const foes = livingMonsters(), m = foes[0];
-  if (foes.length !== 1 || state.monsters.length < 2 || m.type !== 'Grunt' || m.hp > m.maxHp / 2 || m.heistRole === 'thief') return false;
-  const beast = SHADOW_NAMES_157.has(m.kind || m.name);
-  m.surrendered = true; m.hp = 0; m.noted = true;
-  log(beast ? `${m.label} ${m.name} is the last one and badly hurt. It melts back into the dark.` : `${m.label} ${m.name} is the last one standing and badly hurt: that's enough, he surrenders.`);
-  if (!INSTANT) foeSay(m.id, beast ? 'Hsss...' : pick(['I\'m done! Take it!', 'Not worth it!', 'Alright, you win!']), 1800);
-  return true;
-})(surrenderCheck);
-
-// ======================= 6. Crews don't repeat =======================
-SQUADS.push({ act: 1, from: 1, to: 1, name: 'Purse cutters', members: ['Thief', 'Criminal (Ranger)'] },
-  { act: 1, from: 1, to: 1, name: 'Hexed thugs', members: ['Criminal (Knight)', 'Criminal (Caster)'] }); // still 2 criminals (user, v115)
-const OPENER197 = 'ladiandice-last-opener';
+// ======================= 5. Crews don't repeat =======================
 pickMonsters = (base => function () { // eslint-disable-line no-global-assign
   let out = base.apply(this, arguments);
   if (state.fightKind !== 'fight' || state.testMode) return out;
-  const key = l => l.map(m => m.name).sort().join('+'), first = state.act === 1 && state.smallFight <= 1;
-  if (first || !state.crews197) state.crews197 = [];
-  let last = null; if (first) try { last = localStorage.getItem(OPENER197); } catch (e) { /* private mode */ }
-  for (let n = 0; n < 12 && (key(out) === last || state.crews197.includes(key(out))); n++) out = base.apply(this, arguments);
+  const key = l => l.map(m => m.name).sort().join('+');
+  if ((state.act === 1 && state.smallFight <= 1) || !state.crews197) state.crews197 = []; // the first fight's own crews: v198
+  for (let n = 0; n < 12 && state.crews197.includes(key(out)); n++) out = base.apply(this, arguments);
   state.crews197.push(key(out));
-  if (first && !state.sandbox) try { localStorage.setItem(OPENER197, key(out)); } catch (e) { /* private mode */ }
   return out;
 })(pickMonsters);
 // Luke's goons: any two different street criminals (it was Knight / Ranger / Caster, often the same one twice).
@@ -189,14 +170,3 @@ zazaColumn = (base => function () { // eslint-disable-line no-global-assign
   }
   return r;
 })(zazaColumn);
-
-// ======================= 7. Nothing past 5 turns =======================
-// The heist (gone after 5 with your gold) and the escort (4) keep the user's own clocks: they end before this one.
-const MAX_TURNS197 = 5;
-startTurn = (base => function () { // eslint-disable-line no-global-assign
-  if (state.screen === 'battle' && !state.testMode && !bossFight197() && state.fightKind !== 'heist' && state.turn > MAX_TURNS197 && livingMonsters().length && !wiped() && !['won', 'lost'].includes(state.phase)) {
-    const beast = state.fightKind === 'shadow';
-    return foesGiveUp(beast ? 'The beasts have had enough: they melt back into the dark.' : 'They have had enough: the fight is yours.', beast ? ['Hsss...', 'Grrr...'] : ['Enough!', "You're too stubborn!", 'We are done here!']);
-  }
-  return base.apply(this, arguments);
-})(startTurn);

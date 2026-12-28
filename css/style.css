@@ -5596,3 +5596,11 @@ body.look-field .sx.combat-idle {
 /* v191 (user, Dec 17): Arena hearts centred under the stone's image (margin set by js/v191.js); the gem never covers them. */
 body.arena-vs .board :is(.slot.hero .h-body, .monster) > .hearts.under-pic191 { width: max-content !important; max-width: none !important; align-self: flex-start; justify-self: start; margin-right: 0 !important; transform-origin: 50% 50%; }
 body.arena-vs .board :is(.slot, .monster) .pgems.in-corner.at-right191 { left: auto !important; right: 6px; }
+
+/* v198 (user, Dec 29): fights as moving puzzles. Chips: off balance, Luke's shot, where the Thief runs next. */
+body.look-field .st-chip.c-off198 { background: #b0140c; color: #fff36a; }
+body.look-field .st-chip.c-shot198 { background: #8a2a10; color: #fff; }
+body.look-field .st-chip.c-runl198, body.look-field .st-chip.c-runr198 { background: #1c6a3a; color: #eaffea; }
+body.look-field .monster.st-off198 { rotate: -3deg; }
+.lane198 { position: absolute; inset: 0; z-index: 6; pointer-events: none; border: 3px solid #ff3a2a; border-radius: 6px; background: #ff2a1a30; box-shadow: inset 0 0 0 2px #2a0400; }
+.lane198.is-clear { border-color: #6ad06a; background: #3ab03a26; }

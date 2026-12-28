@@ -110,11 +110,20 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - Visuals (Codex): Trob has no art yet; his faces use `c_sword_lifesteal` / `c_u_stun`. Wheel title reads "Exploring Actia Island". The Blizhard table header reads "Blizhard's gifts".
 - Test Lab > Events > Act 2: one card per event, Blizhard item, mid boss, semi-final, GEWA. a2mid / a2late fixtures were remapped onto the new route.
 
+### 2026-12-29 · Claude · v198: basic fights as moving puzzles
+
+- User: up until the bosses, fights should feel like moving puzzles: work out one problem in 1-3 turns, then on to the next. No turn caps.
+- `js/v198.js`, numbers in `PUZ198`. First battle: a brute marks a column (Slash 3) on odd turns; if nobody stands in it he is off balance next turn (Blank, takes x2). Criminals: the Thief runs one column a turn (`run198`), Aegis behind the Aegis crook, Hide behind anyone else, open with nobody in front. Luke: Hammer 5 on odd turns, 4 damage in the turn breaks it (stunned + off balance at once).
+- Solving it (`solved198`) ends the fight through `v180Check` and `foesGiveUp`, a normal win. `kind198()` gates everything; other fights and bosses are untouched.
+- Planned sides are real sides of the die: `rollMonster` re-rolls until the planned one lands. Keep that wrapper outermost.
+- Visual hooks (plain CSS, free for Codex to polish): `.lane198` / `.is-clear` on the marked squares, `.monster.st-off198`, chips `c-off198`, `c-shot198`, `c-runl198`, `c-runr198`, and the `v180Hud` pill text.
+- Test: `tools/gametest/puzzles.cjs`.
+
 ### 2026-12-28 · Claude · v197: shorter, less repetitive normal fights
 
 - User: non-boss fights should end within 3 turns (tank or annoying enemies excepted). After the first version: losing a unit is fine, the problem is the length and repetitiveness of the first battle, Luke, the criminals and anything past 5 turns.
 - `js/v197.js`, all numbers in `BAL197`: less enemy HP, smaller enemy shields and heals, rank II HP x1.15 (was x1.3), Arena HP caps. Attack numbers are the old ones. It overrides `MONSTERS`, `MONSTER_DICE`, `MONSTER_RANKS`, `HEIST`, `SPIES180` at load. Tune there, not in data.js.
-- Rules for normal fights: no enemy throws the same face, or stalls, two turns running (`rollMonster`); the last grunt gives up at half HP (`surrenderCheck`); whoever is left when turn 6 starts gives up (`startTurn`, `foesGiveUp`); crews vary (`pickMonsters`, `lukeCrew`, heist setup in `zazaColumn`).
+- Rules for normal fights: no enemy throws the same face, or stalls, two turns running (`rollMonster`); crews vary (`pickMonsters`, `lukeCrew`, heist setup in `zazaColumn`). The half HP give-up and the 5-turn cap of v197b were removed in v198 (user).
 - Turn 1 can kill a unit, but not end the fight: `calmOpening197` runs before the `Monsters roll` animation. Keep that group title, the hook looks for it.
 - Aquitar spies: the gas stays at 1 a turn. The other user gimmicks are unchanged.
 - Boss fights (`mid`, `boss`, `beach`, Act 1.5 wave 3) are built from the saved old numbers and skip all of the above.
