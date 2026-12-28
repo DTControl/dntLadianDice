@@ -109,3 +109,12 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - Redian tournament: two 1v1 Arena matches back to back (`state.a2tour`). Match 1 = Trob (8 HP, `MONSTER_DICE.Trob`, new foe action `Leech` = melee lifesteal). Match 2 = random Arena regular (placeholder). Match 1 pays nothing and doesn't settle; match 2 settles both matches' turns (`fightPolicy` set for that one call). Announcer is "Joseph" in Act 2 (same art). Backdrop uses `art/places/redia.jpg` once it exists.
 - Visuals (Codex): Trob has no art yet; his faces use `c_sword_lifesteal` / `c_u_stun`. Wheel title reads "Exploring Actia Island". The Blizhard table header reads "Blizhard's gifts".
 - Test Lab > Events > Act 2: one card per event, Blizhard item, mid boss, semi-final, GEWA. a2mid / a2late fixtures were remapped onto the new route.
+
+### 2026-12-28 · Claude · v197: faster, safer normal fights
+
+- User: every non-boss fight should be less dangerous and end within 3 turns (unless the enemy is specially annoying or a tank), and turn 1 losses must be rarer.
+- `js/v197.js`: all numbers are in the `BAL197` table (enemy HP, hits, shields, rank II HP x1.15 instead of x1.3, Arena HP caps). It overrides `MONSTERS`, `MONSTER_DICE`, `MONSTER_RANKS`, `HEIST`, `SPIES180` and Aelita's die at load. Tune there, not in data.js.
+- Boss fights (`mid`, `boss`, `beach`, Act 1.5 wave 3) are built from the saved old numbers in the `makeMonster` wrapper.
+- Fair opening: on turn 1 of a normal fight, `calmOpening197` runs before the `Monsters roll` animation (or after `startTurn` in the Arena). Enemies whose hits would kill a unit roll again. Keep the group title `Monsters roll`: the hook looks for it.
+- Aquitar spies: the gas stays at 1 a turn, it no longer adds up. All other gimmicks are unchanged.
+- No visual changes. Tests: `tools/gametest/fightmath.cjs` (arithmetic per fight, plays nothing) and `tools/gametest/opening.cjs`.
