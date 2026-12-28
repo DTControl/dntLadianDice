@@ -13,4 +13,4 @@ Run a static server from the repo root first: `python3 -m http.server 4322 --bin
 - `node real.cjs` Kichiro Boost cards and Gideon curse/ult with animations on, tapping the real buttons.
 - `node doom.cjs` Weaken -> Doom level -> 10 damage after 5 turns, and Cursed Thunder.
 - `node fightmath.cjs [port] [openings]` per fight: enemy HP, our expected damage, turns to win, and what the opening roll could kill. Arithmetic only.
-- `node opening.cjs [port]` v197: boss numbers unchanged, spies' gas, and three animated fights through turn 1.
+- `node opening.cjs [port]` v197: boss numbers unchanged, spies' gas, enemy turn and crew variety, last grunt, the 5-turn limit, and three animated fights through turn 1.

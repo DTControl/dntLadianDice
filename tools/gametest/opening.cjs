@@ -17,6 +17,16 @@ const { chromium } = require('playwright');
       startBattle('spies'); await new Promise(r => setTimeout(r, 400)); for (const h of state.heroes) h.tox = 0; const tox = []; const h = state.heroes[0]; h.hp = h.maxHp = 40;
       for (let i = 0; i < 4; i++) { const was = h.hp; await pzoneTick(); tox.push(was - h.hp); } o.gasPerTurn = tox;
       o.boxes = pzoneAt(h.row, h.pos);
+      labRun('s0'); state.heroes.forEach(h => { h.hp = h.maxHp = 40; }); let same = 0, stall = 0, n = 0; // 200 enemy turns: no repeated face, no 2 stalls running
+      for (let k = 0; k < 10; k++) { startBattle('luke'); let prev = {}; for (let t = 1; t <= 7; t++) { state.turn = t; for (const m of state.monsters) { const r = rollMonster(m), q = prev[m.id]; if (q) { n++; if (face197(q) === face197(r)) same++; if (STALL197.has(q.action) && STALL197.has(r.action)) stall++; } prev[m.id] = r; } } }
+      o.enemyTurns = n; o.repeatedFace = same; o.doubleStall = stall;
+      state.heroes.forEach(h => { h.hp = 3; }); startBattle('fight'); const two = state.monsters, L = two[1]; two[0].hp = 0; L.type = 'Grunt'; L.hp = L.maxHp; const healthy = surrenderCheck.call(null) && L.surrendered; if (!healthy) { L.hp = Math.floor(L.maxHp / 2); } o.lastGrunt = { givesUpHealthy: !!healthy, givesUpAtHalf: surrenderCheck() };
+      state.smallFight = 1; const crews = []; state.crews197 = []; state.act = 2; for (let i = 0; i < 4; i++) { state.smallFight = 1; startBattle('fight'); crews.push(state.monsters.map(m => m.kind || m.name).sort().join('+')); } o.crews = crews; o.crewRepeats = 4 - new Set(crews).size;
+      const crewsOf = (kind, n) => { const c = new Set(); for (let i = 0; i < n; i++) { startBattle(kind); c.add(state.monsters.map(m => `${m.kind}@${m.row}${m.col}`).sort().join(' ')); } return c.size; };
+      state.act = 1; state.step = 3; o.lukeCrews = crewsOf('luke', 60); o.heistCrews = crewsOf('heist', 60);
+      o.turn6 = {}; for (const k of ['fight', 'luke', 'shadow', 'zaza', 'typhon', 'inv15']) { labRun('s0'); state.heroes.forEach(h => { h.hp = h.maxHp = 9; }); state.inv15 = k === 'inv15' ? { stage: 1, turns: 0, offered: [] } : null; startBattle(k); state.turn = 5; startTurn(); const t5 = livingMonsters().length > 0 && state.phase !== 'won'; state.turn = 6; startTurn(); await new Promise(r => setTimeout(r, 60)); o.turn6[k] = `${t5 ? 'on' : 'OVER'} at 5, ${k === 'inv15' ? 'stage ' + state.inv15.stage : state.phase} at 6`; }
+      labRun('s0'); state.arena = { foe: MONSTERS.find(m => m.name === 'Rogart'), foes: [MONSTERS.find(m => m.name === 'Rogart')], n: 1, purse: 20, ids: [state.heroes[0].id] }; startBattle('arena'); state.turn = 6; startTurn(); await new Promise(r => setTimeout(r, 60)); o.turn6.arena = state.phase;
+      startBattle('mid'); state.turn = 6; startTurn(); o.turn6.midBoss = `${state.phase}, ${livingMonsters().length} standing`;
       return o;
     });
     await p.close(); return ['logic', r, p.errs];

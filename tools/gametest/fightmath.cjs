@@ -33,7 +33,7 @@ const { chromium } = require('playwright');
     const dmgOf = () => { const o = {}; for (const m of livingMonsters()) { const r = m.intent && m.intent.roll; if (!r) continue; const fa = foeAct(r); for (const x of hitsOf(m)) o[x.hero.id] = (o[x.hero.id] || 0) + x.dmg * (r.twice || fa.twice ? 2 : 1) + (fa.tox ? r.value : 0) + (x.el === 'Fire' ? 1 : 0) + (fa.bleed ? 1 : 0); } return o; };
     const res = [];
     for (const [name, kind, party, level, s] of fights) {
-      labRun('s0'); let hp = 0, guard = 0, dmg = 0, kills = 0, worst = 0, out = 0, err = null;
+      labRun('s0'); let wipes = 0, mop = 0, hp = 0, guard = 0, dmg = 0, kills = 0, worst = 0, out = 0, err = null;
       for (let i = 0; i < N; i++) {
         Tray.clear();
         pawnCount = {}; state.heroes = Object.entries(party).map(([c, k]) => { const [r, q] = c.split(':'); const h = labMember(k, level, r, Number(q), []); h.row = r; h.pos = Number(q); if (k === 'headoflabor') h.escort = true; return h; });
@@ -45,10 +45,11 @@ const { chromium } = require('playwright');
         hp += state.monsters.reduce((a, m) => a + m.maxHp, 0);
         guard += state.monsters.reduce((a, m) => a + (m.sides || []).reduce((x, d) => x + (['Shield', 'Heal', 'Mend', 'Purify'].includes(d.action) ? d.value : 0), 0) / 6, 0);
         const d = dmgOf(), sum = Object.values(d).reduce((x, y) => x + y, 0); dmg += sum; worst = Math.max(worst, sum);
-        if (state.heroes.some(h => (d[h.id] || 0) >= h.hp)) kills++;
+        if (state.heroes.some(h => (d[h.id] || 0) >= h.hp)) kills++; if (state.heroes.filter(h => !h.escort).every(h => (d[h.id] || 0) >= h.hp) || state.heroes.some(h => h.escort && (d[h.id] || 0) >= h.hp)) wipes++;
+        const g = state.monsters.filter(m => m.type === 'Grunt'); if (typeof STALL197 !== 'undefined' && !bossFight197() && !['arena', 'inv15'].includes(kind) && state.monsters.length > 1 && g.length) mop += g.reduce((a, m) => a + m.maxHp, 0) / g.length / 2; // the last one gives up at half
       }
       const H = hp / N, G = guard / N, net = Math.max(.1, out - G * .7); // some of the shielding lands on someone you weren't hitting
-      res.push({ fight: name, foeHP: +H.toFixed(1), 'block/turn': +G.toFixed(1), 'our dmg/turn': +out.toFixed(1), turns: +(H / net).toFixed(1), 'T1 dmg avg': +(dmg / N).toFixed(1), 'T1 max': worst, 'T1 lethal %': Math.round(100 * kills / N), ...(err ? { err } : {}) });
+      res.push({ fight: name, foeHP: +H.toFixed(1), 'block/turn': +G.toFixed(1), 'our dmg/turn': +out.toFixed(1), turns: +((H - mop / N) / net).toFixed(1), 'T1 dmg avg': +(dmg / N).toFixed(1), 'T1 max': worst, 'T1 unit lost %': Math.round(100 * kills / N), 'T1 fight lost %': Math.round(100 * wipes / N), 'dmg taken/fight': +(dmg / N * (H - mop / N) / net).toFixed(0), ...(err ? { err } : {}) });
     }
     return res;
   }, N);

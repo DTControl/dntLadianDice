@@ -110,11 +110,12 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - Visuals (Codex): Trob has no art yet; his faces use `c_sword_lifesteal` / `c_u_stun`. Wheel title reads "Exploring Actia Island". The Blizhard table header reads "Blizhard's gifts".
 - Test Lab > Events > Act 2: one card per event, Blizhard item, mid boss, semi-final, GEWA. a2mid / a2late fixtures were remapped onto the new route.
 
-### 2026-12-28 · Claude · v197: faster, safer normal fights
+### 2026-12-28 · Claude · v197: shorter, less repetitive normal fights
 
-- User: every non-boss fight should be less dangerous and end within 3 turns (unless the enemy is specially annoying or a tank), and turn 1 losses must be rarer.
-- `js/v197.js`: all numbers are in the `BAL197` table (enemy HP, hits, shields, rank II HP x1.15 instead of x1.3, Arena HP caps). It overrides `MONSTERS`, `MONSTER_DICE`, `MONSTER_RANKS`, `HEIST`, `SPIES180` and Aelita's die at load. Tune there, not in data.js.
-- Boss fights (`mid`, `boss`, `beach`, Act 1.5 wave 3) are built from the saved old numbers in the `makeMonster` wrapper.
-- Fair opening: on turn 1 of a normal fight, `calmOpening197` runs before the `Monsters roll` animation (or after `startTurn` in the Arena). Enemies whose hits would kill a unit roll again. Keep the group title `Monsters roll`: the hook looks for it.
-- Aquitar spies: the gas stays at 1 a turn, it no longer adds up. All other gimmicks are unchanged.
-- No visual changes. Tests: `tools/gametest/fightmath.cjs` (arithmetic per fight, plays nothing) and `tools/gametest/opening.cjs`.
+- User: non-boss fights should end within 3 turns (tank or annoying enemies excepted). After the first version: losing a unit is fine, the problem is the length and repetitiveness of the first battle, Luke, the criminals and anything past 5 turns.
+- `js/v197.js`, all numbers in `BAL197`: less enemy HP, smaller enemy shields and heals, rank II HP x1.15 (was x1.3), Arena HP caps. Attack numbers are the old ones. It overrides `MONSTERS`, `MONSTER_DICE`, `MONSTER_RANKS`, `HEIST`, `SPIES180` at load. Tune there, not in data.js.
+- Rules for normal fights: no enemy throws the same face, or stalls, two turns running (`rollMonster`); the last grunt gives up at half HP (`surrenderCheck`); whoever is left when turn 6 starts gives up (`startTurn`, `foesGiveUp`); crews vary (`pickMonsters`, `lukeCrew`, heist setup in `zazaColumn`).
+- Turn 1 can kill a unit, but not end the fight: `calmOpening197` runs before the `Monsters roll` animation. Keep that group title, the hook looks for it.
+- Aquitar spies: the gas stays at 1 a turn. The other user gimmicks are unchanged.
+- Boss fights (`mid`, `boss`, `beach`, Act 1.5 wave 3) are built from the saved old numbers and skip all of the above.
+- No visual changes. Tests: `tools/gametest/fightmath.cjs` (arithmetic, plays nothing) and `tools/gametest/opening.cjs`.
