@@ -193,19 +193,8 @@ v180Check = (base => function (when) { // eslint-disable-line no-global-assign
 })(v180Check);
 
 // ======================= 6. Reading it: intro line, pill, chips =======================
-Object.defineProperty(INTRO180, 'fight', { configurable: true, enumerable: true, get: () => opener198() ? async () => {
-  v180Call('Euler Lolar', 'art/cards/euler_thinking.jpg', 'The big one swings at a whole column. Step out of the red squares: he\'ll miss, stumble, and take double damage next turn.', 4600);
-  await v180Wait(3000);
-} : null });
-INTRO180.luke = async () => {
-  v180Call('Luke Simitar', 'art/luke/face.jpg', `Hit me for ${PUZ198.lukeBreak} before I shoot, partner, or somebody big goes down.`, 4200);
-  await v180Wait(2800);
-};
-INTRO180.heist = (base => async () => {
-  await base();
-  v180Call('Euler Lolar', 'art/cards/euler_stern.jpg', 'He runs one column a turn. Get him when nobody stands in front of him!', 4000);
-  await v180Wait(2600);
-})(INTRO180.heist);
+// v199 (user: "embarrassed at the text boxes"): no explaining boxes. The enemy says one line in character, the passive
+// on its stone carries the rule, and the board shows it (marked column, run arrow, glow).
 function next198() { // where the Thief runs next: -1 left, 1 right, 0 stays
   const th = heistThief(); if (!th || th.hp <= 0 || state.turn >= V180.heistTurns || th.stunned || th.rooted || th.confused) return 0;
   return Math.sign(path198(th, (th.step198 || 0) + 1) - th.col);
@@ -215,7 +204,7 @@ function pill198() { // [html, low]
   if (k === 'swing') {
     const b = brute198(); if (!b || b.hp <= 0) return null;
     if (!b.intent) return ['<b>Big swing</b> Empty the column he marks', false];
-    if (off198(b)) return ['<b>Off balance!</b> Hits on him do <em>x2</em>', true];
+    if (off198(b)) return ['<b>Off balance!</b> Hits on him do <em>double</em>', true];
     if (b.intent && b.intent.roll.action === 'Slash' && !b.stunned && !b.confused) return hitsOf(b).length ? ['<b>Big swing</b> Empty the red column', true] : ['<b>Big swing</b> Column empty: <em>he\'ll miss</em>', false];
     return ['<b>Big swing</b> Next one comes <em>next turn</em>', false];
   }
@@ -227,7 +216,7 @@ function pill198() { // [html, low]
   if (k === 'luke') {
     const l = luke198(); if (!l || l.hp <= 0) return null;
     if (!l.intent) return [`<b>Luke</b> ${PUZ198.lukeBreak} damage breaks his shot`, false];
-    if (off198(l)) return ['<b>Shot broken!</b> Hits on Luke do <em>x2</em>', true];
+    if (off198(l)) return ['<b>Shot broken!</b> Hits on Luke do <em>double</em>', true];
     if (shotUp198(l)) return [`<b>Luke aims</b> Break it: <em>${Math.min(PUZ198.lukeBreak, shotHit198(l))}/${PUZ198.lukeBreak}</em> damage`, true];
     return ['<b>Luke</b> Next big shot <em>next turn</em>', false];
   }
@@ -241,7 +230,7 @@ v180Hud = (base => function () { // eslint-disable-line no-global-assign
   if (hud._h !== p[0]) { hud._h = p[0]; hud.innerHTML = p[0]; }
   hud.classList.toggle('is-low', !!p[1]);
 })(v180Hud);
-Object.assign(SX163, { off198: { ic: '×', fx: '' }, shot198: { ic: '⌖', fx: '' }, runl198: { ic: '◀', fx: '' }, runr198: { ic: '▶', fx: '' } });
+Object.assign(SX163, { off198: { ic: '!', fx: '' }, shot198: { ic: '⌖', fx: '' }, runl198: { ic: '◀', fx: '' }, runr198: { ic: '▶', fx: '' } });
 Object.assign(STATUS_INFO, {
   off198: { name: 'Off balance', rule: 'He does nothing, and hits on him are doubled this turn.' },
   shot198: { name: 'Big shot', rule: 'Enough damage in one turn breaks it and puts him off balance.' },
@@ -251,7 +240,7 @@ Object.assign(STATUS_INFO, {
 slabStatus = (base => function (u, foe) { // eslint-disable-line no-global-assign
   const st = base.apply(this, arguments), k = foe && u && u.hp > 0 && state.v180 && !state.v180.done ? kind198() : null;
   if (!k) return st;
-  if (off198(u)) st.push(['off198', 'x2', 'Off balance: he does nothing, and hits on him are doubled this turn']);
+  if (off198(u)) st.push(['off198', '!', 'Off balance: he does nothing, and hits on him are doubled this turn']);
   if (k === 'luke' && u.kind === 'Luke Simitar' && shotUp198(u)) { const n = PUZ198.lukeBreak - shotHit198(u); if (n > 0) st.push(['shot198', `⌖${n}`, `${n} more damage this turn breaks his shot`]); }
   if (u.heistRole === 'thief' && u.intent) { const d = next198(); if (d) st.push([d < 0 ? 'runl198' : 'runr198', d < 0 ? '◀' : '▶', `Next turn he runs one column ${d < 0 ? 'left' : 'right'}`]); }
   return st;

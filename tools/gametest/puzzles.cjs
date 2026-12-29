@@ -38,8 +38,16 @@ const { chromium } = require('playwright');
     ok('Luke aims Hammer 5', l.intent.roll.action === 'Hammer' && l.intent.roll.value === 5, where); hit(state.heroes[0], l, 3); ok('3 damage: still up', shotUp198(l)); hit(state.heroes[1], l, 1); ok('4 damage: broken', off198(l) && l.stunned && !hitsOf(l).length);
     ok('x2 after the break', hit(state.heroes[2], l, 1) === 2, l.hp); await T(); l = luke198(); ok('turn 2: no hammer, balance back', !off198(l) && l.intent.roll.action !== 'Hammer', l.intent.roll.action);
     await T(); l = luke198(); if (l.hp > 0) ok('turn 3: aims again', shotUp198(l)); l.hp = 0; afterUse(); ok('Luke down = win', state.phase === 'won' || state.screen !== 'battle', state.phase);
+    // --- Shadow remnants (v199) ---
+    for (let i = 0; i < 12; i++) { state.shadowStage = 1 + i % 3; await start('shadow'); state.shadowStage = 1 + i % 3; startBattle('shadow'); await nap(20); if (!heart199() || heart199().row === 'back' || livingMonsters().filter(x => x.heart199).length !== 1 || livingMonsters().filter(x => x.next199).length !== 1 || next199() === heart199()) ok('one core, one next', false, i); }
+    state.shadowStage = 1; await start('shadow'); state.monsters.forEach(x => { x.hp = x.maxHp = 9; }); let c = heart199(), n = next199(), d = livingMonsters().find(x => x !== c);
+    const v = [1, 2, 3, 5].map(q => { d.hp = 9; return hit(state.heroes[0], d, q); }); ok('half on the others (1,2,3,5)', v.join() === '1,1,1,2', v); ok('full on the core', hit(state.heroes[0], c, 3) === 3);
+    snapshot(); c.hp = 0; afterUse(); ok('carrier dies: jumps to the one shown', heart199() === n && next199() && next199() !== n); undo(); ok('undo brings it back', heart199().id === c.id && next199().id === n.id);
+    n = next199(); await T(); ok('jumps every turn', heart199().id === n.id); livingMonsters().slice(1).forEach(x => { x.hp = 0; }); afterUse(); ok('last beast takes full damage', heart199() === livingMonsters()[0] && hit(state.heroes[0], livingMonsters()[0], 3) === 3);
+    // --- passives (v199) ---
+    for (const [k, want] of [['fight', ['bigSwing']], ['heist', ['bodyguard', 'getaway']], ['luke', ['bigShot']], ['shadow', ['oneHeart']], ['mid', []], ['snoopo', []], ['typhon', []]]) { await start(k); const got = [...new Set(state.monsters.flatMap(x => unitPassives(x).map(q => q.id)))].filter(q => PAS199[q]).sort(); ok(`${k} passives`, got.join() === want.join(), got); }
     // --- the rest: no cap, no give-up, bosses untouched ---
-    for (const k of ['shadow', 'zaza', 'mid']) { await start(k); state.turn = 7; startTurn(); await nap(20); ok(`${k} goes past turn 6`, livingMonsters().length > 0 && state.phase !== 'won' && kind198() === null); }
+    for (const k of ['shadow', 'zaza', 'mid']) { await start(k); state.turn = 7; startTurn(); await nap(20); ok(`${k} goes past turn 6`, livingMonsters().length > 0 && state.phase !== 'won' && kind198() === null && !!1); }
     await start('fight'); state.smallFight = 2; startBattle('fight'); ok('fight 2 is a normal fight', !state.monsters.some(x => x.brute198), state.monsters.map(x => x.name));
     return out;
   });

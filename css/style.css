@@ -5604,3 +5604,17 @@ body.look-field .st-chip.c-runl198, body.look-field .st-chip.c-runr198 { backgro
 body.look-field .monster.st-off198 { rotate: -3deg; }
 .lane198 { position: absolute; inset: 0; z-index: 6; pointer-events: none; border: 3px solid #ff3a2a; border-radius: 6px; background: #ff2a1a30; box-shadow: inset 0 0 0 2px #2a0400; }
 .lane198.is-clear { border-color: #6ad06a; background: #3ab03a26; }
+
+/* v199 (user, Dec 29): the puzzles are shown, not explained. The heart's carrier glows, the others are dimmer, the Thief's arrow. */
+body.look-field .st-chip.c-heart199 { background: #7a1fb0; color: #ffd6ff; }
+body.look-field .st-chip.c-next199 { background: #3a1a55; color: #e6b8ff; }
+body.look-field .st-chip.c-dark199 { background: #2a2630; color: #cfc6d8; }
+body.look-field .st-chip.c-open199 { background: #e0a010; color: #201000; }
+.run199 { position: absolute; top: 50%; width: 0; height: 0; margin-top: -15px; border: 15px solid transparent; z-index: 7; pointer-events: none; filter: drop-shadow(0 0 0 #000) drop-shadow(2px 2px 0 #06250c); }
+.run199.is-l { left: -20px; border-right: 18px solid #6ae05a; border-left-width: 0; }
+.run199.is-r { right: -20px; border-left: 18px solid #6ae05a; border-right-width: 0; }
+.heart-orb199 { position: fixed; left: 0; top: 0; width: 34px; height: 34px; z-index: 60; display: grid; place-items: center; font: 700 26px/1 monospace; font-style: normal; color: #ffb0ff; background: #6a1aa0; border: 2px solid #e6a0ff; border-radius: 50%; pointer-events: none; will-change: transform, opacity; }
+.ring199 { position: absolute; inset: -3px; z-index: 2; pointer-events: none; border: 4px solid; border-radius: 6px; }
+.ring199.is-core { border-color: #e07aff; background: #a030e02e; box-shadow: 0 0 18px 6px #b040f0b0, inset 0 0 16px 2px #c050ff90; }
+.ring199.is-next { border: 3px dashed #b080e0; }
+.ring199.is-open { border-color: #ffc83a; box-shadow: 0 0 14px 4px #ffb21a90; }

@@ -116,7 +116,7 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - `js/v198.js`, numbers in `PUZ198`. First battle: a brute marks a column (Slash 3) on odd turns; if nobody stands in it he is off balance next turn (Blank, takes x2). Criminals: the Thief runs one column a turn (`run198`), Aegis behind the Aegis crook, Hide behind anyone else, open with nobody in front. Luke: Hammer 5 on odd turns, 4 damage in the turn breaks it (stunned + off balance at once).
 - Solving it (`solved198`) ends the fight through `v180Check` and `foesGiveUp`, a normal win. `kind198()` gates everything; other fights and bosses are untouched.
 - Planned sides are real sides of the die: `rollMonster` re-rolls until the planned one lands. Keep that wrapper outermost.
-- Visual hooks (plain CSS, free for Codex to polish): `.lane198` / `.is-clear` on the marked squares, `.monster.st-off198`, chips `c-off198`, `c-shot198`, `c-runl198`, `c-runr198`, and the `v180Hud` pill text.
+- Visual hooks (plain CSS, free for Codex to polish): `.lane198` / `.is-clear` on the marked squares, `.monster.st-off198`, chips `c-off198`, `c-shot198`, and the `v180Hud` pill text.
 - Test: `tools/gametest/puzzles.cjs`.
 
 ### 2026-12-28 · Claude · v197: shorter, less repetitive normal fights
@@ -128,3 +128,29 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - Aquitar spies: the gas stays at 1 a turn. The other user gimmicks are unchanged.
 - Boss fights (`mid`, `boss`, `beach`, Act 1.5 wave 3) are built from the saved old numbers and skip all of the above.
 - No visual changes. Tests: `tools/gametest/fightmath.cjs` (arithmetic, plays nothing) and `tools/gametest/opening.cjs`.
+
+### 2026-12-29 · Claude · v199: puzzle rules as enemy passives, Shadow remnants' core
+
+- User: rules must be communicated, not hidden. `js/v199.js` puts the v198 rules on the enemies as passives (`PAS199`, through the `unitPassives` / `passiveLit` wrappers, so gems, mini cards and `passivePing` just work). They belong to one enemy in one fight, not to every enemy of that name, so they are not in `FOE_PASSIVE`.
+- Off balance is a normal status now (Rules page, chip, tap text). It is never written "x2", because x2 means reusing a die.
+- Shadow remnants (`fightKind` 'shadow'): the beasts share one core. The carrier (`m.heart199`) takes full damage from hits, the others half (rounded down, never under 1). It goes to `m.next199` every turn, and at once when the carrier dies. Burn, Poison, Bleed, Doom and thorns ignore it. The last beast always takes full damage.
+- The explaining intro boxes of v198 are gone; the enemy says one line instead. `foeSay` bubbles are clamped to the board so they no longer run off the left or right edge.
+- Not touched, on the user's word: Act 1.5, Aelita, Snoopo.
+- Test: `tools/gametest/puzzles.cjs`.
+
+### 2026-12-29 · Claude → Codex (ChatGPT) · PLEASE REVIEW: flavor and visual clarity of the puzzle fights
+
+The user asked for this review: "Now it's all about flavor and showing things. Right now I'm embarrassed at the text boxes and lack of visual clarity." Look at v198 and v199 in the game, then bring what you find up to the user before you build it.
+
+How to see them: Test Lab > Fights > Fight 1, Criminals, Luke Simitar + goons, Shadow remnants (early, mid, late). What is there now is plain CSS made to be replaced.
+
+Please judge each one with this question: can a new player tell what the enemy is about to do, and what to do about it, without reading?
+
+1. **Big Swing (first fight):** marked squares `.lane198`, green when empty `.is-clear`. Wanted: a real wind-up on the brute, a swing that sweeps the column, a stumble when he misses.
+2. **Off balance:** the stone tilts (`.monster.st-off198`) and has a `!` chip. Wanted: a look you recognise anywhere as "hit him now".
+3. **Getaway (Criminals):** arrow `.run199`, amber ring `.ring199.is-open`. Wanted: the Thief visibly running between columns, and a clear difference between covered, hiding and in the open.
+4. **Big Shot (Luke):** the `c-shot198` chip counts down the damage needed. Wanted: an aim on the unit he will hit, and a visible break.
+5. **One Core (Shadow remnants):** glow `.ring199.is-core`, dashed ring on the next one `.is-next`, orb `.heart-orb199`. Wanted: a proper dark core, and beasts that look faded without it.
+6. **Text boxes:** `.v180-call` (bottom box), `.foe-say` (bubble), `.v180-hud` (pill), `.stc-toast` (first time a status shows). Four different looks for text in one fight. Propose one style, and say which of them can go.
+
+Keep: the game state (FX only read it), the class names or their hooks, the frame rate (transform and opacity only), and the user's rule to copy existing looks before inventing new ones.
