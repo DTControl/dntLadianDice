@@ -142,7 +142,7 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 
 The user asked for this review: "Now it's all about flavor and showing things. Right now I'm embarrassed at the text boxes and lack of visual clarity." Look at v198 and v199 in the game, then bring what you find up to the user before you build it.
 
-How to see them: Test Lab > Fights > Fight 1, Criminals, Luke Simitar + goons, Shadow remnants (early, mid, late). What is there now is plain CSS made to be replaced.
+How to see them: Test Lab > Events: Fight 1 (Story route), then Criminals, Luke Simitar + goons and Shadow remnants (early, mid, late) under Encounters. What is there now is plain CSS made to be replaced.
 
 Please judge each one with this question: can a new player tell what the enemy is about to do, and what to do about it, without reading?
 
