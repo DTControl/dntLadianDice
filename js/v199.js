@@ -3,7 +3,7 @@
 //   1. The puzzle rules of v198 are enemy passives now: a gem on the stone with a name and the rule, lit while it matters,
 //      flaring with its name when it fires. Same system as Orc blood or Growing thorns, but per enemy and per fight.
 //   2. Off balance is a status like the others: Rules page, chip, tap to read. ("x2" stays the word for reusing a die.)
-//   3. Shown on the board: the Thief's arrow points where he runs next, a marked-up stone when he is in the open.
+//   3. Shown on the board: the Thief's arrow points where a hit sends him, a marked-up stone when he is in the open.
 //   4. Shadow remnants: they share one core. Only the beast that carries it takes full damage, the others take half.
 //      It jumps every turn, and the moment its carrier dies. You always see who gets it next, so you can chain it.
 // Not touched (user): Act 1.5, Aelita, Snoopo.
@@ -11,8 +11,8 @@
 // ======================= 1. Passives on one enemy (not on every enemy of that name) =======================
 const PAS199 = {
   bigSwing: { name: 'Big Swing', color: '#ff5a3a', text: 'Every other turn: swings at a whole column of yours, marked in red. If the column is empty he misses and is Off balance next turn.' },
-  getaway:  { name: 'Getaway', color: '#5fd04a', text: 'Runs one column every turn. Hides behind his crew; with nobody in front he is in the open. After 5 turns he is gone with your gold.' },
-  bodyguard: { name: 'Bodyguard', color: '#4a9aff', text: 'Raises Aegis on the Thief while the Thief stands right behind him.' },
+  getaway:  { name: 'Slippery', color: '#5fd04a', text: 'Every hit that hurts him sends him behind another crook, the way his arrow points. Nobody left to hide behind: he is cornered. After 5 turns he is gone with your gold.' },
+  bodyguard: { name: 'Bodyguard', color: '#4a9aff', text: 'Every other turn: raises Aegis on the Thief. If he falls, that Aegis falls with him.' },
   bigShot:  { name: 'Big Shot', color: '#ffb21a', text: `Every other turn: aims Hammer 5 at your healthiest unit he can reach. ${PUZ198.lukeBreak} damage on him that turn breaks the shot and puts him Off balance.` },
   oneHeart: { name: 'One Core', color: '#c05aff', text: 'The beasts share one core. Its carrier takes full damage from hits, the others take half. It jumps every turn, and when its carrier dies.' },
 };
@@ -32,7 +32,7 @@ passiveLit = (base => function (u, id) { // eslint-disable-line no-global-assign
   if (!PAS199[id]) return base.apply(this, arguments);
   if (id === 'bigSwing') return !!(u.intent && u.intent.roll.action === 'Slash');
   if (id === 'getaway') return !!u.intent && !cover198(u);
-  if (id === 'bodyguard') { const th = heistThief(); return !!(th && th.hp > 0 && cover198(th) === u); }
+  if (id === 'bodyguard') { const th = heistThief(); return !!(th && th.hp > 0 && th.aegis > 0); }
   if (id === 'bigShot') return shotUp198(u);
   return !!u.heart199;
 })(passiveLit);
@@ -58,7 +58,7 @@ INTRO180.luke = async () => {
 INTRO180.heist = (base => async () => {
   await base();
   const th = heistThief(); if (!th) return;
-  if (!INSTANT) { document.querySelectorAll('.v180-call').forEach(e => e.remove()); foeSay(th.id, 'Cover me, boys! I\'m running!', 1500); ping199(th, 'getaway', 200); }
+  if (!INSTANT) { document.querySelectorAll('.v180-call').forEach(e => e.remove()); foeSay(th.id, 'Try and catch me!', 1500); ping199(th, 'getaway', 200); }
   await v180Wait(1300);
 })(INTRO180.heist);
 INTRO180.shadow = async () => {
@@ -70,7 +70,6 @@ startTurn = (base => function () { // eslint-disable-line no-global-assign
   const r = base.apply(this, arguments);
   if (!INSTANT && state.turn > 1 && state.screen === 'battle' && state.phase !== 'won') {
     const k = kind198();
-    if (k === 'heist') ping199(heistThief(), 'getaway', 300);
     if (k === 'swing' && brute198() && brute198().intent && brute198().intent.roll.action === 'Slash') ping199(brute198(), 'bigSwing', 900);
     if (k === 'luke' && shotUp198(luke198())) ping199(luke198(), 'bigShot', 900);
   }
@@ -147,7 +146,7 @@ Object.assign(STATUS_INFO, {
   heart199: { name: 'The core', rule: 'Takes full damage. It jumps every turn, and when its carrier dies.' },
   next199: { name: 'Next core', rule: 'The core jumps here next.' },
   dark199: { name: 'No core', rule: 'Hits on it deal half damage.' },
-  open199: { name: 'In the open', rule: 'Nobody in front of him: no Aegis, no hiding.' },
+  open199: { name: 'In the open', rule: 'Nobody in front of him: melee reaches him.' },
 });
 slabStatus = (base => function (u, foe) { // eslint-disable-line no-global-assign
   let st = base.apply(this, arguments);
@@ -157,11 +156,11 @@ slabStatus = (base => function (u, foe) { // eslint-disable-line no-global-assig
     else st.push(['dark199', '½', 'No core: hits deal half damage']);
     if (u.next199) st.push(['next199', '◇', 'The core jumps here next']);
   }
-  if (u.heistRole === 'thief' && kind198() === 'heist') { st = st.filter(x => !/^run[lr]198$/.test(x[0])); if (!cover198(u)) st.push(['open199', '!', 'In the open: nobody in front of him']); }
+  if (u.heistRole === 'thief' && kind198() === 'heist') { if (!cover198(u)) st.push(['open199', '!', 'In the open: nobody in front of him']); }
   return st;
 })(slabStatus);
 // Drawn inside the stone, so it moves with it: the core's glow, a dashed ring on the next one, an amber ring on a Thief
-// in the open, and the Thief's arrow on the side he runs to.
+// in the open, and the Thief's arrow on the side a hit sends him.
 monsterHtml = (base => function (m) { // eslint-disable-line no-global-assign
   const out = base.apply(this, arguments);
   if (!m || m.hp <= 0 || !m.intent) return out;
@@ -170,7 +169,7 @@ monsterHtml = (base => function (m) { // eslint-disable-line no-global-assign
   else if (m.heistRole === 'thief' && kind198() === 'heist') {
     const d = next198();
     if (!cover198(m)) a += '<i class="ring199 is-open" aria-hidden="true"></i>';
-    if (d) a += `<i class="run199 ${d < 0 ? 'is-l' : 'is-r'}" title="Next turn he runs one column ${d < 0 ? 'left' : 'right'}" aria-hidden="true"></i>`;
+    if (d) a += `<i class="run199 ${d < 0 ? 'is-l' : 'is-r'}" title="A hit sends him ${d < 0 ? 'left' : 'right'}" aria-hidden="true"></i>`;
   }
   const i = a ? out.lastIndexOf('</button>') : -1;
   return i < 0 ? out : out.slice(0, i) + a + out.slice(i);

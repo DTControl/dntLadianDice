@@ -38,7 +38,7 @@ const BAL197 = {
     'Mammoth Beast':   [11, 11, null],          // 17, the tank: may take a 4th turn
   },
   ranks: { 2: { hp: 1.15, plus: 1, blank: 'Sword 1' }, 3: { hp: 1.6, plus: 1, blank: 'Sword 2' } },
-  heist: { hp: { thief: 5, aegis: 4, water: 3, ranger: 3 }, aegis: ['Aegis 1', 'Sword 2', 'Sword 1', 'Blank', 'Sword 2', 'Sword 1'] },
+  heist: { hp: { thief: 5, aegis: 3, water: 3, ranger: 3 }, aegis: ['Aegis 1', 'Sword 2', 'Sword 1', 'Blank', 'Sword 2', 'Sword 1'] },
   spies: {
     hp: { 'Aquitar Warrior': 3, 'Aquitar Archer': 3, Karibo: 4 },
     aegis: ['Aegis 1', 'Sword 1', 'Shield 1', 'Aegis 1', 'Sword 2', 'Shield 1'],

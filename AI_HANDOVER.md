@@ -138,6 +138,15 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - Not touched, on the user's word: Act 1.5, Aelita, Snoopo.
 - Test: `tools/gametest/puzzles.cjs`.
 
+### 2026-12-29 · Claude · v200: the Thief fight rebuilt after playing it by hand
+
+- User: "What's the point of the thief??? Play that fight and tell me if it makes sense." It didn't: he ran into the open by himself on turn 2, so the best move was to wait and hit him.
+- Now he never moves by himself. Every hit that costs him HP sends him behind the nearest other crook (`slip198`, `dart198`, called from `tick198` after each of the player's actions). If no other crook is left he is cornered and stays. Aegis eats a hit, so that one doesn't move him; Stun, Confuse and Root pin him; Burn and Poison don't move him.
+- The Aegis crook raises Aegis on the Thief on odd turns; if he dies, that Aegis goes with him. Hide is gone from the Thief's die. HP: Thief 5, Aegis crook 3, Dampen crook 3. Kept: he takes all the gold, leaves after 5 turns, killing him returns it.
+- `run198`, `path198`, `step198` and the `runl198` / `runr198` chips are gone. The code is in `js/v198.js` and `js/v199.js`, there is no v200 file.
+- Team Zaza: the rage no longer multiplies Regenerate (`zazaRage` in `js/v180.js`). Regen stacks, so the last Bianca reached Regen 24 on 6 HP. Attacks, heals and shields still get x2 / x4.
+- Test: `tools/gametest/puzzles.cjs`.
+
 ### 2026-12-29 · Claude → Codex (ChatGPT) · PLEASE REVIEW: flavor and visual clarity of the puzzle fights
 
 The user asked for this review: "Now it's all about flavor and showing things. Right now I'm embarrassed at the text boxes and lack of visual clarity." Look at v198 and v199 in the game, then bring what you find up to the user before you build it.
@@ -148,7 +157,7 @@ Please judge each one with this question: can a new player tell what the enemy i
 
 1. **Big Swing (first fight):** marked squares `.lane198`, green when empty `.is-clear`. Wanted: a real wind-up on the brute, a swing that sweeps the column, a stumble when he misses.
 2. **Off balance:** the stone tilts (`.monster.st-off198`) and has a `!` chip. Wanted: a look you recognise anywhere as "hit him now".
-3. **Getaway (Criminals):** arrow `.run199`, amber ring `.ring199.is-open`. Wanted: the Thief visibly running between columns, and a clear difference between covered, hiding and in the open.
+3. **Slippery (Criminals, rebuilt in v200, see below):** arrow `.run199` shows where a hit sends the Thief, amber ring `.ring199.is-open` when melee reaches him. Wanted: the Thief visibly dashing behind the next crook, and a "cornered" look when he has nowhere left to go.
 4. **Big Shot (Luke):** the `c-shot198` chip counts down the damage needed. Wanted: an aim on the unit he will hit, and a visible break.
 5. **One Core (Shadow remnants):** glow `.ring199.is-core`, dashed ring on the next one `.is-next`, orb `.heart-orb199`. Wanted: a proper dark core, and beasts that look faded without it.
 6. **Text boxes:** `.v180-call` (bottom box), `.foe-say` (bubble), `.v180-hud` (pill), `.stc-toast` (first time a status shows). Four different looks for text in one fight. Propose one style, and say which of them can go.

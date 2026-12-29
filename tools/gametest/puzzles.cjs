@@ -22,17 +22,22 @@ const { chromium } = require('playwright');
     await start('fight'); await T(); ok('not dodged: turn 2 is a sword, no stumble', !off198(brute198()) && brute198().intent.roll.action === 'Sword'); const c1 = brute198().mark198.pos; await T();
     if (brute198() && brute198().hp > 0) ok('turn 3 slash on another column if there is one', brute198().intent.roll.action === 'Slash', [c1, brute198().mark198.pos]);
     // --- criminals ---
-    for (let i = 0; i < 6; i++) {
-      await start('heist'); state.heroes.forEach(h => { h.hp = h.maxHp = 60; }); state.step = i % 2 ? 3 : 0; startBattle('heist'); await nap(20);
-      state.heroes.forEach(h => { h.hp = h.maxHp = 60; }); const w = [];
-      for (let t = 1; t <= 5; t++) { const th = heistThief(), c = cover198(th); w.push(`${th.col}${c ? c.heistRole === 'aegis' ? 'A' : 'c' : 'o'}:${th.intent.roll.action}${th.aegis ? '+Aegis' : ''}`); if (t < 5) await T(); }
-      const good = w.every(x => /A:Backstab\+Aegis|c:Hide$|o:Backstab$/.test(x)); ok(`thief run ${state.monsters.length} crooks`, good, w);
+    const heist = async (step, hp = 5) => { await start('heist'); state.step = step; startBattle('heist'); await nap(20); state.heroes.forEach(h => { h.hp = h.maxHp = hp; }); return heistThief(); }; // low HP: more than 10x theirs and they surrender
+    for (let i = 0; i < 6; i++) { // left alone he never moves, the Aegis comes every other turn, and he leaves after 5
+      let th = await heist(i % 2 ? 4 : 1, 60); const w = [], n = state.monsters.length;
+      for (let t = 1; t <= 5; t++) { th = heistThief(); w.push(`${th.col}${th.aegis ? 'A' : '-'}${cover198(th) ? 'c' : 'o'}`); if (t < 5) await T(); }
+      ok(`thief left alone, ${n} crooks`, w.join() === '1Ac,1-c,1Ac,1-c,1Ac', w);
       if (!i) { await T(); ok('gone after 5 turns', state.screen !== 'battle' || !livingMonsters().length, state.screen); }
     }
-    await start('heist'); const g0 = heistThief().loot; let th = heistThief(), a = cover198(th); a.hp = 0; afterUse(); ok('cover down: exposed, no Aegis', !cover198(th) && !th.aegis);
-    await T(); th = heistThief(); ok('turn 2 position', true, th.col); th.hp = 0; afterUse(); ok('thief down = win, gold back', state.phase === 'won' && state.gold >= g0, [state.phase, g0, state.gold]);
-    await start('heist'); while (state.turn < 4) await T(); th = heistThief(); a = cover198(th); const hid = foeHiding(th); if (a) { a.hp = 0; afterUse(); } ok('hidden behind the Dampen crook, exposed when he falls', hid && !foeHiding(th), th.intent.roll.action);
-    await start('heist'); th = heistThief(); th.stunned = true; await T(); ok('stun holds him', heistThief().col === 1);
+    let th = await heist(1); const g0 = th.loot, crook = r => state.monsters.find(x => x.heistRole === r), wc = crook('water').col, dmg = v => { heistThief().hp -= v; afterUse(); };
+    afterUse(); ok('a blocked hit does not move him', heistThief().col === 1); ok('arrow points at the other crook', next198() === Math.sign(wc - 1));
+    dmg(1); ok('hurt: behind the other crook', heistThief().col === wc && cover198(heistThief()) === crook('water')); dmg(1); ok('hurt again: back', heistThief().col === 1);
+    snapshot(); dmg(1); undo(); ok('undo puts him back', heistThief().col === 1 && heistThief().hp === 3);
+    crook('aegis').hp = 0; afterUse(); ok('Aegis crook down: Aegis gone, in the open, he stays', !heistThief().aegis && !cover198(heistThief()) && heistThief().col === 1);
+    crook('water').hp = 0; heistThief().hp = 2; heistThief().seen198 = 3; ok('nobody left: cornered', next198() === 0); heistThief().hp = 0; afterUse(); ok('thief down = win, gold back', state.phase === 'won' && state.gold >= g0, [state.phase, g0, state.gold]);
+    th = await heist(1); th.stunned = true; dmg(1); ok('stun pins him', heistThief().col === 1); th = await heist(1); th.hp -= 1; await T(); ok('burn does not move him', heistThief().col === 1);
+    ok('no Hide on his die', !heistThief().sides.some(x => x.action === 'Hide'));
+    await start('zaza'); const zz = k => state.monsters.find(x => x.kind === k); zz('Vod Blod').hp = 0; zz('Vestia').hp = 0; afterUse(); ok('last of Team Zaza: x4 hits, plain Regenerate', zz('Bianca').sides.filter(x => x.action === 'Regenerate').every(x => x.value <= 4) && zz('Bianca').sides.some(x => x.action === 'Fire' && x.value >= 8), zz('Bianca').sides.map(x => x.action + x.value));
     // --- Luke ---
     await start('luke'); let l = luke198(); const where = state.monsters.map(x => `${x.kind}@${x.row}${x.col}`);
     ok('Luke aims Hammer 5', l.intent.roll.action === 'Hammer' && l.intent.roll.value === 5, where); hit(state.heroes[0], l, 3); ok('3 damage: still up', shotUp198(l)); hit(state.heroes[1], l, 1); ok('4 damage: broken', off198(l) && l.stunned && !hitsOf(l).length);

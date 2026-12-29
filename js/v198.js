@@ -5,9 +5,10 @@
 //   First battle, the big swing   A brute marks a whole column (Slash 3) every other turn. Get everyone out of it and he
 //                                 swings at air: Off balance, he loses his next turn and takes x2. Or shield it, or drop
 //                                 him first. The marked column can always be emptied with the moves you have.
-//   Criminals, the getaway        The Thief runs one column a turn, his next step shows on his stone. Behind the Aegis crook
-//                                 he has Aegis, behind anyone else he Hides, with nobody in front he is in the open. Wait
-//                                 for the gap or make one by dropping the crook that covers him. 5 turns and he's gone (user).
+//   Criminals, the getaway        Every hit that hurts the Thief sends him behind another crook, the way his arrow points. So
+//                                 you corner him: in the open he takes one hit and is gone again, unless the crook he'd
+//                                 slip behind is already down. v200: he used to run by himself, which solved the fight for
+//                                 you (user: "What's the point of the thief???"). 5 turns and he's gone with your gold (user).
 //   Luke, the big shot            Every other turn he aims Hammer 5. 4 damage in one turn breaks the shot: Off balance at
 //                                 once, x2 for the rest of the turn. So small hits first, big ones after. Or bait the shot
 //                                 with someone who can take it. His duel offer at half HP stays (user).
@@ -16,7 +17,7 @@
 const PUZ198 = {
   brute: { hp: 6, die: ['Slash 3', 'Shield 1', 'Slash 3', 'Blank', 'Sword 2', 'Sword 2'] },
   openers: [['Criminal (Knight)', 'Thief'], ['Criminal (Knight)', 'Criminal (Ranger)'], ['Criminal (Knight)', 'Criminal (Caster)'], ['Corrupted Guard', 'Thief']],
-  thiefHp: 6, lukeBreak: 4,
+  thiefHp: 5, lukeBreak: 4,
 };
 const OPENER198 = 'ladiandice-last-opener';
 const opener198 = () => !state.testMode && state.fightKind === 'fight' && state.act === 1 && state.smallFight <= 1;
@@ -40,33 +41,46 @@ zazaColumn = (base => function () { // eslint-disable-line no-global-assign
     const b = state.monsters.find(m => ['Criminal (Knight)', 'Corrupted Guard'].includes(m.kind || m.name));
     if (b) { v180Sides(b, PUZ198.brute.die, false); setHp180(b, PUZ198.brute.hp); b.brute198 = true; b.row = 'front'; }
   }
-  const th = !state.testMode && heistThief(); if (th) { setHp180(th, PUZ198.thiefHp); th.step198 = 0; }
+  const th = !state.testMode && heistThief(); if (th) { setHp180(th, PUZ198.thiefHp); th.seen198 = th.hp; }
   return r;
 })(zazaColumn);
 
-// ======================= 2. The Thief's run =======================
-// Middle, the open side, middle, behind the Dampen crook, middle. A stun or Root holds him where he is.
+// ======================= 2. The Thief slips away when he is hurt (v200) =======================
+// He never moves by himself. A hit that costs him HP sends him behind the nearest other crook (his arrow). Nobody left to hide behind: cornered, he stays.
+// Aegis eats a hit, so that one doesn't move him. Stun, Confuse and Root pin him. Burn and poison don't move him.
+HEIST.thief = ['Backstab 2', 'Blank', 'Backstab 1', 'Blank', 'Backstab 1', 'Backstab 1']; // Hide is gone: it only said "wait"
+HEIST.aegis = ['Aegis 1', 'Sword 2', 'Aegis 1', 'Blank', 'Sword 2', 'Sword 1'];
 const depth198 = m => m.row === 'back' ? 1 + (m.sub || 0) : 0; // 0 = the front row
 const cover198 = m => livingMonsters().filter(x => x !== m && x.col === m.col && depth198(x) < depth198(m)).sort((a, b) => depth198(b) - depth198(a))[0] || null;
-function path198(th, step) {
-  const water = state.monsters.find(m => m.heistRole === 'water'), home = th.wet198 != null ? th.wet198 : (th.wet198 = water && water.col === 2 ? 2 : 0);
-  return [1, 2 - home, 1, home][step % 4];
+const pinned198 = th => !!(th.stunned || th.confused || th.rooted);
+function slip198(th) { // the column a hit sends him to, or null when he is cornered or pinned
+  if (!th || th.hp <= 0 || pinned198(th)) return null;
+  const cols = [0, 1, 2].filter(c => c !== th.col && livingMonsters().some(x => x !== th && x.col === c && depth198(x) === 0));
+  return cols.length ? cols.sort((a, b) => Math.abs(a - th.col) - Math.abs(b - th.col) || a - b)[0] : null;
 }
-function run198() {
-  const th = heistThief(); if (!th || th.hp <= 0) return;
+const next198 = () => { const th = heistThief(), to = slip198(th); return to == null ? 0 : Math.sign(to - th.col); }; // -1 left, 1 right, 0 stays
+function dart198(th) {
   ensureCols();
-  if (state.turn <= 1 || state.turn > V180.heistTurns || th.stunned || th.confused || th.rooted) return;
-  th.step198 = (th.step198 || 0) + 1;
-  const to = th.col + Math.sign(path198(th, th.step198) - th.col), was = { row: th.row, sub: th.sub || 0, col: th.col };
+  const to = slip198(th); if (to == null) return;
+  const was = { row: th.row, sub: th.sub || 0, col: th.col }, el = !INSTANT && foeEl180(th), x0 = el && el.getBoundingClientRect().left;
   const o = livingMonsters().find(x => x !== th && x.row === 'back' && !(x.sub || 0) && x.col === to);
   Object.assign(th, { row: 'back', sub: 0, col: to });
   if (o) Object.assign(o, was); // somebody was there: they swap
   const c = cover198(th);
-  log(`The Thief runs ${to === was.col ? 'back into cover' : to > was.col ? 'right' : 'left'}${c ? `, behind ${c.label} ${c.name}` : ': nobody in front of him, he is in the open!'}`);
+  log(`The Thief is hurt and slips behind ${c ? `${c.label} ${c.name}` : 'the crew'}.`);
+  if (INSTANT) return;
+  const id = th.id; Sfx.whoosh && Sfx.whoosh();
+  setTimeout(() => {
+    const n = foeEl180(th); if (!n) return;
+    const dx = x0 - n.getBoundingClientRect().left;
+    if (x0 && Math.abs(dx) > 4 && !(typeof reduced === 'function' && reduced())) n.animate([{ transform: `translate3d(${dx}px,0,0)` }, { transform: 'translate3d(0,0,0)' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    setTimeout(() => foeSay(id, pick(['Too slow!', 'Behind you, boys!', 'Ow! Cover me!']), 1300), 280); // once he has landed
+  }, 40);
 }
 startTurn = (base => function () { // eslint-disable-line no-global-assign
-  if (kind198() === 'heist') try { run198(); } catch (e) { console.warn('v198 run', e); }
-  return base.apply(this, arguments);
+  const r = base.apply(this, arguments), th = heistThief();
+  if (th) th.seen198 = th.hp; // burn and poison ticked before this don't count as hits
+  return r;
 })(startTurn);
 
 // ======================= 3. Planned sides (still real sides of their dice) =======================
@@ -104,9 +118,7 @@ function want198(m) { // the side this enemy means to throw this turn, or null
   if (k === 'swing' && m.brute198) return odd ? r => r.action === 'Slash' : r => r.action === 'Sword';
   if (k === 'luke' && m.kind === 'Luke Simitar') return odd ? r => r.action === 'Hammer' && r.value >= 5 : r => r.action !== 'Hammer';
   if (k === 'heist') {
-    const th = heistThief(), c = th && th.hp > 0 ? cover198(th) : null;
-    if (m === th) return c && c.heistRole !== 'aegis' ? r => r.action === 'Hide' : r => r.action === 'Backstab';
-    if (m.heistRole === 'aegis') return c === m ? r => r.action === 'Aegis' : r => r.action !== 'Aegis';
+    if (m.heistRole === 'aegis') return odd ? r => r.action === 'Aegis' : r => r.action !== 'Aegis';
   }
   return null;
 }
@@ -147,12 +159,11 @@ function tick198() { // after each of your actions, and once more right before t
     }
   }
   if (k === 'heist') {
-    const th = heistThief();
-    if (th && th.hp > 0 && th.intent && !cover198(th) && (th.aegis > 0 || th.intent.roll.action === 'Hide')) { // his cover just fell
-      th.aegis = 0; if (th.intent.roll.action === 'Hide') th.intent = { targetId: null, roll: { ...th.intent.roll, action: 'Blank', value: 0, side: 4 } };
-      log('Nobody in front of the Thief any more: he is in the open.');
-      if (!INSTANT) { const id = th.id; setTimeout(() => foeSay(id, 'Hey! Cover me!', 1500), 60); }
-    }
+    const th = heistThief(), guard = state.monsters.find(m => m.heistRole === 'aegis');
+    if (!th || th.hp <= 0) return;
+    if (th.aegis > 0 && guard && guard.hp <= 0) { th.aegis = 0; log('The Aegis crook is down, and his Aegis on the Thief with him.'); }
+    if (th.hp < (th.seen198 ?? th.maxHp) && state.phase !== 'enemy') dart198(th);
+    th.seen198 = th.hp;
   }
 }
 afterUse = (base => function () { // eslint-disable-line no-global-assign
@@ -195,10 +206,6 @@ v180Check = (base => function (when) { // eslint-disable-line no-global-assign
 // ======================= 6. Reading it: intro line, pill, chips =======================
 // v199 (user: "embarrassed at the text boxes"): no explaining boxes. The enemy says one line in character, the passive
 // on its stone carries the rule, and the board shows it (marked column, run arrow, glow).
-function next198() { // where the Thief runs next: -1 left, 1 right, 0 stays
-  const th = heistThief(); if (!th || th.hp <= 0 || state.turn >= V180.heistTurns || th.stunned || th.rooted || th.confused) return 0;
-  return Math.sign(path198(th, (th.step198 || 0) + 1) - th.col);
-}
 function pill198() { // [html, low]
   const k = kind198();
   if (k === 'swing') {
@@ -211,7 +218,7 @@ function pill198() { // [html, low]
   if (k === 'heist') {
     const th = heistThief(); if (!th || th.hp <= 0) return null;
     const left = V180.heistTurns - state.turn + 1, open = !cover198(th);
-    return [`<b>Heist</b> ${left <= 1 ? '<em>Last turn!</em>' : `<em>${left}</em> turns left`} · ${open ? '<em>Thief in the open!</em>' : 'Thief behind cover'}`, open || left <= 2];
+    return [`<b>Heist</b> ${left <= 1 ? '<em>Last turn!</em>' : `<em>${left}</em> turns left`} · ${next198() ? open ? '<em>Thief in the open!</em>' : 'Hit him and he slips away' : '<em>Thief cornered!</em>'}`, open || left <= 2];
   }
   if (k === 'luke') {
     const l = luke198(); if (!l || l.hp <= 0) return null;
@@ -230,19 +237,16 @@ v180Hud = (base => function () { // eslint-disable-line no-global-assign
   if (hud._h !== p[0]) { hud._h = p[0]; hud.innerHTML = p[0]; }
   hud.classList.toggle('is-low', !!p[1]);
 })(v180Hud);
-Object.assign(SX163, { off198: { ic: '!', fx: '' }, shot198: { ic: '⌖', fx: '' }, runl198: { ic: '◀', fx: '' }, runr198: { ic: '▶', fx: '' } });
+Object.assign(SX163, { off198: { ic: '!', fx: '' }, shot198: { ic: '⌖', fx: '' } });
 Object.assign(STATUS_INFO, {
   off198: { name: 'Off balance', rule: 'He does nothing, and hits on him are doubled this turn.' },
   shot198: { name: 'Big shot', rule: 'Enough damage in one turn breaks it and puts him off balance.' },
-  runl198: { name: 'Running left', rule: 'Covered he is hard to reach. With nobody in front he is in the open.' },
-  runr198: { name: 'Running right', rule: 'Covered he is hard to reach. With nobody in front he is in the open.' },
 });
 slabStatus = (base => function (u, foe) { // eslint-disable-line no-global-assign
   const st = base.apply(this, arguments), k = foe && u && u.hp > 0 && state.v180 && !state.v180.done ? kind198() : null;
   if (!k) return st;
   if (off198(u)) st.push(['off198', '!', 'Off balance: he does nothing, and hits on him are doubled this turn']);
   if (k === 'luke' && u.kind === 'Luke Simitar' && shotUp198(u)) { const n = PUZ198.lukeBreak - shotHit198(u); if (n > 0) st.push(['shot198', `⌖${n}`, `${n} more damage this turn breaks his shot`]); }
-  if (u.heistRole === 'thief' && u.intent) { const d = next198(); if (d) st.push([d < 0 ? 'runl198' : 'runr198', d < 0 ? '◀' : '▶', `Next turn he runs one column ${d < 0 ? 'left' : 'right'}`]); }
   return st;
 })(slabStatus);
 
