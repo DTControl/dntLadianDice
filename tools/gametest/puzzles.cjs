@@ -38,6 +38,12 @@ const { chromium } = require('playwright');
     th = await heist(1); th.stunned = true; dmg(1); ok('stun pins him', heistThief().col === 1); th = await heist(1); th.hp -= 1; await T(); ok('burn does not move him', heistThief().col === 1);
     ok('no Hide on his die', !heistThief().sides.some(x => x.action === 'Hide'));
     await start('zaza'); const zz = k => state.monsters.find(x => x.kind === k); zz('Vod Blod').hp = 0; zz('Vestia').hp = 0; afterUse(); ok('last of Team Zaza: x4 hits, plain Regenerate', zz('Bianca').sides.filter(x => x.action === 'Regenerate').every(x => x.value <= 4) && zz('Bianca').sides.some(x => x.action === 'Fire' && x.value >= 8), zz('Bianca').sides.map(x => x.action + x.value));
+    // --- spread attacks (v201): sword hits from 3 enemies land on 3 units, a kill still comes first, Aelita keeps the old aim ---
+    await start('spies'); let spreadOk = true, killOk = true; const sword = { action: 'Dart', value: 1, side: 1, thrown: [] };
+    for (let i = 0; i < 30; i++) { state.turn = 10 + i; livingHeroes().forEach(h => { h.hp = 12; h.shield = 0; }); const ids = livingMonsters().slice(0, 3).map(x => smartPick(x, sword, livingHeroes()).id); if (new Set(ids).size < 3) spreadOk = false; const w = livingHeroes()[i % 4]; w.hp = 1; if (smartPick(livingMonsters()[0], sword, livingHeroes()) !== w) killOk = false; }
+    ok('three enemies, three targets', spreadOk); ok('a kill still comes first', killOk);
+    ok('spread off for Aelita, bosses, Snoopo', ['typhon', 'mid', 'boss', 'snoopo', 'inv15'].every(k => { const f = state.fightKind; state.fightKind = k; const r = !spread201(); state.fightKind = f; return r; }));
+    await start('zaza'); ok('Zaza HP 8/6/5', state.monsters.map(x => x.maxHp).sort((a, b) => b - a).join() === '8,6,5', state.monsters.map(x => x.maxHp));
     // --- Luke ---
     await start('luke'); let l = luke198(); const where = state.monsters.map(x => `${x.kind}@${x.row}${x.col}`);
     ok('Luke aims Hammer 5', l.intent.roll.action === 'Hammer' && l.intent.roll.value === 5, where); hit(state.heroes[0], l, 3); ok('3 damage: still up', shotUp198(l)); hit(state.heroes[1], l, 1); ok('4 damage: broken', off198(l) && l.stunned && !hitsOf(l).length);

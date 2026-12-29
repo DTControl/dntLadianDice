@@ -147,6 +147,13 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - Team Zaza: the rage no longer multiplies Regenerate (`zazaRage` in `js/v180.js`). Regen stacks, so the last Bianca reached Regen 24 on 6 HP. Attacks, heals and shields still get x2 / x4.
 - Test: `tools/gametest/puzzles.cjs`.
 
+### 2026-12-29 · Claude · v201: enemies spread their attacks, shorter Team Zaza
+
+- `js/v201.js`. Light attacks used to lean on whoever had the least HP, so nearly every arrow pointed at Gideon. `smartPick` still takes a kill first; otherwise it picks a unit nobody else aims at this turn, and not the one that enemy went for last turn. Backstab, Heavy and Bow keep their own rules.
+- Not used in boss fights, the Arena, Act 1.5, Aelita and Snoopo (`spread201`).
+- Team Zaza: HP 8 / 6 / 5 (was 10 / 7 / 6) and Bianca's second Regenerate is 1. Her Ultimate stays Regen 3.
+- No visual changes. More arrows now point at different units in one turn, so keep them readable. Test: `tools/gametest/puzzles.cjs`.
+
 ### 2026-12-29 · Claude → Codex (ChatGPT) · PLEASE REVIEW: flavor and visual clarity of the puzzle fights
 
 The user asked for this review: "Now it's all about flavor and showing things. Right now I'm embarrassed at the text boxes and lack of visual clarity." Look at v198 and v199 in the game, then bring what you find up to the user before you build it.
