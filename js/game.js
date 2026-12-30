@@ -1092,6 +1092,7 @@ function moveTo(id, row, pos) {
     const o = memberAt(row, pos);
     if (h.rooted || (o && o.rooted)) { state.warn = `${h.rooted ? h.name : o.name} is Rooted and can't move.`; Sfx.cancel(); return render(); }
     if (h.moved) { state.warn = `${h.name} already moved this turn.`; Sfx.cancel(); return render(); }
+    if (typeof closed202 === 'function' && closed202(row, pos)) { state.warn = 'Closed border: nobody can step there this turn.'; Sfx.cancel(); return render(); }
     if (!stepOk(h, row, pos)) { state.warn = `${h.name} can only step ${stepRange(h) > 1 ? 'two squares' : 'one square'}: up, down, left or right.`; Sfx.cancel(); return render(); }
     h.moved = true;
   }
@@ -1358,7 +1359,7 @@ function foeTargets(m, roll) {
 }
 // A Ranged side with no ally in front of the monster can't be used (user rule, both sides).
 // Ranged needs an ally in front; Melee can't have one (user, v109). Either way the side is wasted.
-const foeNoCover = (m, roll) => !arenaVs() && !!(roll && (foeAct(roll).reach === 'R' ? !foeCovered(m) : foeAct(roll).reach === 'M' && foeCovered(m)));
+const foeNoCover = (m, roll) => !arenaVs() && !(typeof freeAim202 === 'function' && freeAim202(m)) && !!(roll && (foeAct(roll).reach === 'R' ? !foeCovered(m) : foeAct(roll).reach === 'M' && foeCovered(m)));
 // Where a Melee area starts: the open square that catches the most heroes (ties: random).
 function aimArea(m, roll) {
   const fa = foeAct(roll), open = livingHeroes().filter(h => !h.untargetable && !h.charmed);
@@ -2014,7 +2015,7 @@ const ROW_IDX = { front: 0, mid: 1, back: 2 };
 // A unit moving itself in a fight: one square up, down, left or right, and that's it (user, v104). Swapping counts.
 // v141: Runner's Boots let the wearer step 2 squares.
 const stepRange = h => gearHas(h, 'move2') ? 2 : 1;
-const stepOk = (h, row, pos) => { if (!h) return false; const d = Math.abs(ROW_IDX[row] - ROW_IDX[h.row]) + Math.abs(pos - h.pos); return d >= 1 && d <= stepRange(h); };
+const stepOk = (h, row, pos) => { if (!h) return false; const d = Math.abs(ROW_IDX[row] - ROW_IDX[h.row]) + Math.abs(pos - h.pos); return d >= 1 && d <= stepRange(h) && !(typeof closed202 === 'function' && closed202(row, pos)); }; // v202: Geopolitical closes squares
 function inMoveRange(row, pos) {
   if (!state.moveBy) { const h = hero(state.moving), o = memberAt(row, pos); return stepOk(h, row, pos) && !(o && o.rooted); }
   const by = hero(state.moveBy), h = hero(state.moving);
@@ -2033,6 +2034,7 @@ function moveHere(cell) {
   if (!moveTargetsOn() || !h || h.dead || (!by && !canMoveNow(h))) return;
   const [row, posS] = cell.split(':'); const pos = Number(posS);
   if (h.row === row && h.pos === pos) return;
+  if (!by && typeof closed202 === 'function' && closed202(row, pos)) { state.warn = 'Closed border: nobody can step there this turn.'; Sfx.cancel(); return render(); }
   if (!by && !stepOk(h, row, pos)) { state.warn = `${h.name} can only step ${stepRange(h) > 1 ? 'two squares' : 'one square'}: up, down, left or right.`; Sfx.cancel(); return render(); }
   if (by && Math.abs(ROW_IDX[row] - ROW_IDX[h.row]) + Math.abs(pos - h.pos) > by.roll.value) { state.warn = `${by.name} can move ${h.name} up to ${by.roll.value} square${by.roll.value > 1 ? 's' : ''}.`; Sfx.cancel(); return render(); }
   snapshot();

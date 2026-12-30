@@ -140,7 +140,7 @@ slabStatus = (base => function (u, foe) { // eslint-disable-line no-global-assig
   const st = base.apply(this, arguments);
   if (foe && u && u.hp > 0 && u.aegis > 0 && !(state.hidden && state.hidden.has && state.hidden.has(u.id))) st.push(['aegis', `◎${u.aegis}`, `Aegis: the next ${u.aegis > 1 ? u.aegis + ' attacks are' : 'attack is'} blocked completely this turn`]);
   if (foe && u && u.hp > 0 && u.loot > 0) st.push(['loot', `💰${u.loot}`, `Carries your ${u.loot} gold. Kill him to get it back.`]);
-  if (foe && u && u.hp > 0 && u.zMult > 1) st.push(['zrage', `x${u.zMult}`, `Team Zaza rage: every number on its die is x${u.zMult}`]);
+  if (foe && u && u.hp > 0 && u.zMult > 1) st.push(['zrage', `x${u.zMult}`, `Team Zaza rage: every number on its die is x${u.zMult}, except Regenerate`]);
   if (foe && u && u.hp > 0 && isSpies180() && (u.kind || u.name) === 'Karibo') st.push(['leader', '★', 'Leader: take Karibo down and the spies scatter']);
   return st;
 })(slabStatus);
@@ -430,9 +430,9 @@ function zazaRage() {
   for (const m of alive) {
     if ((m.zMult || 1) === want) continue;
     const was = m.zMult || 1; m.zMult = want;
-    for (const sd of m.sides || []) { if (sd.zBase == null) sd.zBase = sd.value; if (sd.zBase) sd.value = sd.zBase * want; }
-    const r = m.intent && m.intent.roll; if (r) { if (r.zBase == null) r.zBase = r.value; if (r.zBase) r.value = r.zBase * want; }
-    log(`${m.label} ${m.name} goes into a rage: x${want}${was > 1 ? ` (was x${was})` : ''}. Every number on its die is x${want}.`);
+    for (const sd of m.sides || []) { if (sd.zBase == null) sd.zBase = sd.value; if (sd.zBase && sd.action !== 'Regenerate') sd.value = sd.zBase * want; } // v200: Regen stacks, x4 on it healed her 24 a turn
+    const r = m.intent && m.intent.roll; if (r) { if (r.zBase == null) r.zBase = r.value; if (r.zBase && r.action !== 'Regenerate') r.value = r.zBase * want; }
+    log(`${m.label} ${m.name} goes into a rage: x${want}${was > 1 ? ` (was x${was})` : ''}. Every number on its die is x${want}, except Regenerate.`);
     if (!INSTANT) { const id = m.id; setTimeout(() => { flash(id, 'is-thorngrow'); foeSay(id, want >= 4 ? 'YOU WILL PAY!' : 'For Team Zaza!', 1600); }, 120); }
   }
   if (!INSTANT) render();

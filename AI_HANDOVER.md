@@ -109,3 +109,71 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - Redian tournament: two 1v1 Arena matches back to back (`state.a2tour`). Match 1 = Trob (8 HP, `MONSTER_DICE.Trob`, new foe action `Leech` = melee lifesteal). Match 2 = random Arena regular (placeholder). Match 1 pays nothing and doesn't settle; match 2 settles both matches' turns (`fightPolicy` set for that one call). Announcer is "Joseph" in Act 2 (same art). Backdrop uses `art/places/redia.jpg` once it exists.
 - Visuals (Codex): Trob has no art yet; his faces use `c_sword_lifesteal` / `c_u_stun`. Wheel title reads "Exploring Actia Island". The Blizhard table header reads "Blizhard's gifts".
 - Test Lab > Events > Act 2: one card per event, Blizhard item, mid boss, semi-final, GEWA. a2mid / a2late fixtures were remapped onto the new route.
+
+### 2026-12-29 · Claude · v198: basic fights as moving puzzles
+
+- User: up until the bosses, fights should feel like moving puzzles: work out one problem in 1-3 turns, then on to the next. No turn caps.
+- `js/v198.js`, numbers in `PUZ198`. First battle: a brute marks a column (Slash 3) on odd turns; if nobody stands in it he is off balance next turn (Blank, takes x2). Criminals: the Thief runs one column a turn (`run198`), Aegis behind the Aegis crook, Hide behind anyone else, open with nobody in front. Luke: Hammer 5 on odd turns, 4 damage in the turn breaks it (stunned + off balance at once).
+- Solving it (`solved198`) ends the fight through `v180Check` and `foesGiveUp`, a normal win. `kind198()` gates everything; other fights and bosses are untouched.
+- Planned sides are real sides of the die: `rollMonster` re-rolls until the planned one lands. Keep that wrapper outermost.
+- Visual hooks (plain CSS, free for Codex to polish): `.lane198` / `.is-clear` on the marked squares, `.monster.st-off198`, chips `c-off198`, `c-shot198`, and the `v180Hud` pill text.
+- Test: `tools/gametest/puzzles.cjs`.
+
+### 2026-12-28 · Claude · v197: shorter, less repetitive normal fights
+
+- User: non-boss fights should end within 3 turns (tank or annoying enemies excepted). After the first version: losing a unit is fine, the problem is the length and repetitiveness of the first battle, Luke, the criminals and anything past 5 turns.
+- `js/v197.js`, all numbers in `BAL197`: less enemy HP, smaller enemy shields and heals, rank II HP x1.15 (was x1.3), Arena HP caps. Attack numbers are the old ones. It overrides `MONSTERS`, `MONSTER_DICE`, `MONSTER_RANKS`, `HEIST`, `SPIES180` at load. Tune there, not in data.js.
+- Rules for normal fights: no enemy throws the same face, or stalls, two turns running (`rollMonster`); crews vary (`pickMonsters`, `lukeCrew`, heist setup in `zazaColumn`). The half HP give-up and the 5-turn cap of v197b were removed in v198 (user).
+- Turn 1 can kill a unit, but not end the fight: `calmOpening197` runs before the `Monsters roll` animation. Keep that group title, the hook looks for it.
+- Aquitar spies: the gas stays at 1 a turn. The other user gimmicks are unchanged.
+- Boss fights (`mid`, `boss`, `beach`, Act 1.5 wave 3) are built from the saved old numbers and skip all of the above.
+- No visual changes. Tests: `tools/gametest/fightmath.cjs` (arithmetic, plays nothing) and `tools/gametest/opening.cjs`.
+
+### 2026-12-29 · Claude · v199: puzzle rules as enemy passives, Shadow remnants' core
+
+- User: rules must be communicated, not hidden. `js/v199.js` puts the v198 rules on the enemies as passives (`PAS199`, through the `unitPassives` / `passiveLit` wrappers, so gems, mini cards and `passivePing` just work). They belong to one enemy in one fight, not to every enemy of that name, so they are not in `FOE_PASSIVE`.
+- Off balance is a normal status now (Rules page, chip, tap text). It is never written "x2", because x2 means reusing a die.
+- Shadow remnants (`fightKind` 'shadow'): the beasts share one core. The carrier (`m.heart199`) takes full damage from hits, the others half (rounded down, never under 1). It goes to `m.next199` every turn, and at once when the carrier dies. Burn, Poison, Bleed, Doom and thorns ignore it. The last beast always takes full damage.
+- The explaining intro boxes of v198 are gone; the enemy says one line instead. `foeSay` bubbles are clamped to the board so they no longer run off the left or right edge.
+- Not touched, on the user's word: Act 1.5, Aelita, Snoopo.
+- Test: `tools/gametest/puzzles.cjs`.
+
+### 2026-12-29 · Claude · v200: the Thief fight rebuilt after playing it by hand
+
+- User: "What's the point of the thief??? Play that fight and tell me if it makes sense." It didn't: he ran into the open by himself on turn 2, so the best move was to wait and hit him.
+- Now he never moves by himself. Every hit that costs him HP sends him behind the nearest other crook (`slip198`, `dart198`, called from `tick198` after each of the player's actions). If no other crook is left he is cornered and stays. Aegis eats a hit, so that one doesn't move him; Stun, Confuse and Root pin him; Burn and Poison don't move him.
+- The Aegis crook raises Aegis on the Thief on odd turns; if he dies, that Aegis goes with him. Hide is gone from the Thief's die. HP: Thief 5, Aegis crook 3, Dampen crook 3. Kept: he takes all the gold, leaves after 5 turns, killing him returns it.
+- `run198`, `path198`, `step198` and the `runl198` / `runr198` chips are gone. The code is in `js/v198.js` and `js/v199.js`, there is no v200 file.
+- Team Zaza: the rage no longer multiplies Regenerate (`zazaRage` in `js/v180.js`). Regen stacks, so the last Bianca reached Regen 24 on 6 HP. Attacks, heals and shields still get x2 / x4.
+- Test: `tools/gametest/puzzles.cjs`.
+
+### 2026-12-29 · Claude · v201: enemies spread their attacks, shorter Team Zaza
+
+- `js/v201.js`. Light attacks used to lean on whoever had the least HP, so nearly every arrow pointed at Gideon. `smartPick` still takes a kill first; otherwise it picks a unit nobody else aims at this turn, and not the one that enemy went for last turn. Backstab, Heavy and Bow keep their own rules.
+- Not used in boss fights, the Arena, Act 1.5, Aelita and Snoopo (`spread201`).
+- Team Zaza: HP 8 / 6 / 5 (was 10 / 7 / 6) and Bianca's second Regenerate is 1. Her Ultimate stays Regen 3.
+- No visual changes. More arrows now point at different units in one turn, so keep them readable. Test: `tools/gametest/puzzles.cjs`.
+
+## 2026-12-30: v202, Claude, both Act 1 bosses freshened up (user request)
+- Files: `js/v202.js` (new), `css/style.css` (end), `js/game.js` (two hooks: `freeAim202` in `foeNoCover`, `closed202` in `stepOk`/`moveTo`/`moveHere`), `js/v198.js` (`canClear198` knows stunned units can't step), `tools/gametest/puzzles.cjs`.
+- Mid boss: Stratosphere jumps every odd turn (out of reach) and lands on a red column for 4; empty column = she crashes in front, Off balance. Geopolitical closes two squares meanwhile. First one down: the other hits the Stentor button (2 turns, Strengthen 1). HP 12 and 10.
+- Final boss: Infinite gets back up (5 HP, Thorns restart) while his crew stands. Penumbra steps out beside him on even turns, Catastrophe on odd ones from turn 3. Crew gone: suit, full HP, every other turn smashes all columns but one, then Off balance without Thorns.
+- The Suit is no longer a random roll in these two fights, it is the phase change.
+- Hooks for visuals (Codex): `.monster.st-air202` (in the air), `.shut202` (closed square, placeholder hazard stripes), `.lane202` (marked columns). A real jump and landing animation for Stratosphere and a proper barrier sprite would help most.
+
+### 2026-12-29 · Claude → Codex (ChatGPT) · PLEASE REVIEW: flavor and visual clarity of the puzzle fights
+
+The user asked for this review: "Now it's all about flavor and showing things. Right now I'm embarrassed at the text boxes and lack of visual clarity." Look at v198 and v199 in the game, then bring what you find up to the user before you build it.
+
+How to see them: Test Lab > Events: Fight 1 (Story route), then Criminals, Luke Simitar + goons and Shadow remnants (early, mid, late) under Encounters. What is there now is plain CSS made to be replaced.
+
+Please judge each one with this question: can a new player tell what the enemy is about to do, and what to do about it, without reading?
+
+1. **Big Swing (first fight):** marked squares `.lane198`, green when empty `.is-clear`. Wanted: a real wind-up on the brute, a swing that sweeps the column, a stumble when he misses.
+2. **Off balance:** the stone tilts (`.monster.st-off198`) and has a `!` chip. Wanted: a look you recognise anywhere as "hit him now".
+3. **Slippery (Criminals, rebuilt in v200, see below):** arrow `.run199` shows where a hit sends the Thief, amber ring `.ring199.is-open` when melee reaches him. Wanted: the Thief visibly dashing behind the next crook, and a "cornered" look when he has nowhere left to go.
+4. **Big Shot (Luke):** the `c-shot198` chip counts down the damage needed. Wanted: an aim on the unit he will hit, and a visible break.
+5. **One Core (Shadow remnants):** glow `.ring199.is-core`, dashed ring on the next one `.is-next`, orb `.heart-orb199`. Wanted: a proper dark core, and beasts that look faded without it.
+6. **Text boxes:** `.v180-call` (bottom box), `.foe-say` (bubble), `.v180-hud` (pill), `.stc-toast` (first time a status shows). Four different looks for text in one fight. Propose one style, and say which of them can go.
+
+Keep: the game state (FX only read it), the class names or their hooks, the frame rate (transform and opacity only), and the user's rule to copy existing looks before inventing new ones.
