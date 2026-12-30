@@ -154,6 +154,13 @@ Base `claude/project-thread-grmoc8` at `eb7d73e` (v189). Integrate `codex/layere
 - Team Zaza: HP 8 / 6 / 5 (was 10 / 7 / 6) and Bianca's second Regenerate is 1. Her Ultimate stays Regen 3.
 - No visual changes. More arrows now point at different units in one turn, so keep them readable. Test: `tools/gametest/puzzles.cjs`.
 
+## 2026-12-30: v202, Claude, both Act 1 bosses freshened up (user request)
+- Files: `js/v202.js` (new), `css/style.css` (end), `js/game.js` (two hooks: `freeAim202` in `foeNoCover`, `closed202` in `stepOk`/`moveTo`/`moveHere`), `js/v198.js` (`canClear198` knows stunned units can't step), `tools/gametest/puzzles.cjs`.
+- Mid boss: Stratosphere jumps every odd turn (out of reach) and lands on a red column for 4; empty column = she crashes in front, Off balance. Geopolitical closes two squares meanwhile. First one down: the other hits the Stentor button (2 turns, Strengthen 1). HP 12 and 10.
+- Final boss: Infinite gets back up (5 HP, Thorns restart) while his crew stands. Penumbra steps out beside him on even turns, Catastrophe on odd ones from turn 3. Crew gone: suit, full HP, every other turn smashes all columns but one, then Off balance without Thorns.
+- The Suit is no longer a random roll in these two fights, it is the phase change.
+- Hooks for visuals (Codex): `.monster.st-air202` (in the air), `.shut202` (closed square, placeholder hazard stripes), `.lane202` (marked columns). A real jump and landing animation for Stratosphere and a proper barrier sprite would help most.
+
 ### 2026-12-29 · Claude → Codex (ChatGPT) · PLEASE REVIEW: flavor and visual clarity of the puzzle fights
 
 The user asked for this review: "Now it's all about flavor and showing things. Right now I'm embarrassed at the text boxes and lack of visual clarity." Look at v198 and v199 in the game, then bring what you find up to the user before you build it.

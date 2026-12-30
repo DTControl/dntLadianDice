@@ -5617,3 +5617,8 @@ body.look-field .st-chip.c-open199 { background: #e0a010; color: #201000; }
 .ring199.is-core { border-color: #e07aff; background: #a030e02e; box-shadow: 0 0 18px 6px #b040f0b0, inset 0 0 16px 2px #c050ff90; }
 .ring199.is-next { border: 3px dashed #b080e0; }
 .ring199.is-open { border-color: #ffc83a; box-shadow: 0 0 14px 4px #ffb21a90; }
+
+/* v202 (user, Dec 30): the two bosses. Stratosphere in the air, Geopolitical's closed squares. */
+body.look-field .st-chip.c-air202 { background: #0a5a8a; color: #dff6ff; }
+body.look-field .monster.st-air202 { translate: 0 -12px; scale: .9; opacity: .72; transition: translate .3s ease-out, scale .3s ease-out, opacity .3s; }
+.shut202 { position: absolute; inset: 0; z-index: 6; pointer-events: none; border: 3px solid #ffb21a; border-radius: 6px; background: repeating-linear-gradient(45deg, #ffb21ad0 0 9px, #1a1208d0 9px 18px); opacity: .82; }

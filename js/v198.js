@@ -92,7 +92,7 @@ function canClear198(pos) {
     const [at, moved] = q.shift();
     if (!at.some(c => c % 3 === pos)) return true;
     for (let i = 0; i < us.length; i++) {
-      if (moved & (1 << i) || us[i].rooted) continue;
+      if (moved & (1 << i) || us[i].rooted || us[i].stunned) continue; // stunned: only a swap moves it
       for (let c = 0; c < 9; c++) {
         if (!stepOk({ ...us[i], row: ROWS[Math.floor(at[i] / 3)], pos: at[i] % 3 }, ROWS[Math.floor(c / 3)], c % 3)) continue;
         const j = at.indexOf(c); if (j >= 0 && us[j].rooted) continue;
