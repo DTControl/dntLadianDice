@@ -177,3 +177,10 @@ Please judge each one with this question: can a new player tell what the enemy i
 6. **Text boxes:** `.v180-call` (bottom box), `.foe-say` (bubble), `.v180-hud` (pill), `.stc-toast` (first time a status shows). Four different looks for text in one fight. Propose one style, and say which of them can go.
 
 Keep: the game state (FX only read it), the class names or their hooks, the frame rate (transform and opacity only), and the user's rule to copy existing looks before inventing new ones.
+
+## 2026-12-31: v203, Claude, new Auto play AI (user request)
+- Files: `js/bot.js` (rewritten), `tools/gametest/bot.cjs` (new). No visual changes.
+- `Sim` copies the fight and runs the game's own functions on the copy with drawing, sound, saves and timers muted. `Bot` tries plays there (beam search), lets the enemies answer a few times, then taps the best line in the real fight. Rerolls: every other side of a die is tried and compared with the average of a new throw.
+- It thinks in 8 ms slices between frames, about a second per decision at most, less work on a slow phone.
+- **If you add a global function that draws, plays sound, saves or starts a timer during a fight action, and it is not behind `INSTANT`, add its name to `Sim.MUTE`.** Otherwise it fires hundreds of times while Auto thinks. `INSTANT` is true and `Sim.open()` is true while a copy is running.
+- `node tools/gametest/bot.cjs` checks that thinking leaves the real fight untouched and that Auto still wins.
