@@ -189,3 +189,6 @@ Keep: the game state (FX only read it), the class names or their hooks, the fram
 - Rules (`js/game.js` rulesHtml, `js/v170.js`): moving costs the roll (user's decision). The fight itself did not change.
 - `js/bot.js`: Auto now counts the poison of the next turns, so it steps out of clouds sooner.
 - `tools/gametest/runs.cjs` plays whole Act 1 runs with a loot brain (rewards, recruits, shop, gear), `runs_report.cjs` prints turns, damage, and where and why runs stopped. Test tools only: in the game you still pick your own loot.
+
+## 2027-01-01: v205, Claude, HP items no longer heal when swapped
+- `gearHp` in `js/game.js`: taking an HP item off takes back the HP it gave (never below 1, the rest is kept in `h.gearOwed` and paid when an HP item goes back on). Test: `tools/gametest/gearhp.cjs`. No item numbers changed.

@@ -420,7 +420,15 @@ function gearHp(h) {
   const want = modFlags({ items: h.items || [] }).hp, had = h.gearHp || 0;
   if (want === had) return;
   h.maxHp += want - had; h.gearHp = want;
-  h.hp = want > had ? h.hp + (want - had) : Math.min(h.hp, h.maxHp);
+  // v205: an item takes back the HP it gave, so swapping gear never heals. It can't kill: what it couldn't take is owed when one goes back on.
+  if (want > had) {
+    const owed = h.hp >= h.maxHp - (want - had) ? 0 : Math.min(h.gearOwed || 0, want - had); // healed to full since: nothing owed
+    h.gearOwed = h.hp >= h.maxHp - (want - had) ? 0 : (h.gearOwed || 0) - owed;
+    h.hp += want - had - owed;
+  } else {
+    const take = Math.max(0, Math.min(had - want, h.hp - 1));
+    h.gearOwed = (h.gearOwed || 0) + (had - want) - take; h.hp = Math.min(h.hp - take, h.maxHp);
+  }
 }
 function addGold(n, why) { state.gold = (state.gold || 0) + n; if (why) log(`+${n} gold (${why}).`); }
 function fightGold() { // v134: the Snoopo Brothers add 30 on top if their horse made it
