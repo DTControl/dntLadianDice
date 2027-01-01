@@ -82,7 +82,7 @@ const Sim = (() => {
 
 const Bot = (() => {
   const CFG = { width: 14, quickWidth: 3, leaves: 8, rollouts: 4, slice: 8, budget: 420, wait: 1300, capped: false, tries: 1400, deep: 0, quickTries: 160,
-    hp: 1.1, body: 13, foe: 4, foeHp: 1.1, bite: 1.3, chief: 3.5, crew: .4 };
+    hp: 1.1, body: 13, foe: 4, foeHp: 1.1, bite: 1.3, focus: 1, cloud: .8, chief: 3.5, crew: .4 };
 
   // ---------- how good is a position ----------
   const dmgFace = sd => ((FOE_ACTIONS[sd.action] || {}).attack ? (sd.value || 0) * (FOE_ACTIONS[sd.action].all ? 3 : FOE_ACTIONS[sd.action].row || FOE_ACTIONS[sd.action].col || FOE_ACTIONS[sd.action].area ? 1.6 : 1) : sd.action === 'Blank' ? 0 : 1);
@@ -101,19 +101,23 @@ const Bot = (() => {
     if (state.fightKind === 'boss' && k === 'Infinite' && state.monsters.some(x => x.hp > 0 && (x.kind === 'Penumbra' || x.kind === 'Catastrophe'))) return .45; // he gets up again while they stand
     return 1;
   }
+  // Poison grows every turn you stand in the cloud and only fades outside it: count the next turns, not just this one.
+  const gasAhead = h => { const z = pzoneAt(h.row, h.pos), t = h.tox || 0; return z ? 2 * t + 3 * z : t * (t - 1) / 2; };
   function heroWorth(h, hp) {
     if (h.dead || hp <= 0) return 0;
     let v = (h.escort ? 40 : h.pawn ? (h.category === 'Special pawn' ? 9 : 7) : CFG.body + 2 * (h.level || 1)) + CFG.hp * hp + 3 * Math.min(1, hp / 5);
-    v -= 2.5 * (h.burn || 0) + 1.2 * (h.tox || 0) + 1.5 * (h.bleed || 0) + .6 * (h.dampen || 0) + .2 * (h.weaken || 0);
+    v -= 2.5 * (h.burn || 0) + 1.2 * (h.tox || 0) + CFG.cloud * Math.min(hp, gasAhead(h)) + 1.5 * (h.bleed || 0) + .6 * (h.dampen || 0) + .2 * (h.weaken || 0);
     v += 2 * (h.strength || 0) + .7 * Math.min(h.regen || 0, Math.max(0, h.maxHp - hp)) + .4 * (h.ultBonus || 0) + (h.reflect > 0 ? 2 : 0) + (h.double === 'armed' ? 4 : 0);
     if (!h.pawn) v += 3 * state.heroes.filter(x => x.owner === h.id && !x.dead).length; // they fall with their master
     if (h.stun || h.stunned) v -= 3.5; if (h.silence > 0) v -= 3 * h.silence; if (h.seduce) v -= 3;
     return Math.max(1, v);
   }
+  // Focus: the last hearts of a stone are worth more than the first, so finishing one beats scratching two.
+  const left = (hp, max) => hp <= 0 ? 0 : max * Math.pow(Math.min(1, hp / max), CFG.focus);
   function foeWorth(m) {
     if (m.hp <= 0) return 0;
     const ticks = Math.min(m.hp, 1.8 * (m.burn || 0) + 1.3 * ((m.tox || 0) + zoneAt(m)) + .8 * (m.bleed || 0) + ((m.doom > 0 || (m.dooms || []).length) ? 6 : 0) + .45 * (m.weaken || 0) + .3 * (m.thunder || 0) + .7 * (m.mark || 0));
-    let v = CFG.foe + CFG.bite * bite(m) + CFG.foeHp * (m.hp - .8 * ticks) + .5 * (m.shield || 0) + 1.5 * (m.strength || 0) + (m.regen || 0) + (m.thorns || 0) - .4 * (m.dampen || 0);
+    let v = CFG.foe + CFG.bite * bite(m) + CFG.foeHp * left(m.hp - .8 * ticks, m.maxHp || m.hp) + .5 * (m.shield || 0) + 1.5 * (m.strength || 0) + (m.regen || 0) + (m.thorns || 0) - .4 * (m.dampen || 0);
     return Math.max(1, v) * weight(m) * (1 + .08 * Math.max(0, state.turn - 10)); // a fight that drags: press on
   }
   const over = () => state.phase === 'won' ? 1 : state.phase === 'lost' || wiped() ? -1 : state.screen !== 'battle' ? -.3 : 0;
