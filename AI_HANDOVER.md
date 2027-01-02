@@ -192,3 +192,9 @@ Keep: the game state (FX only read it), the class names or their hooks, the fram
 
 ## 2027-01-01: v205, Claude, HP items no longer heal when swapped
 - `gearHp` in `js/game.js`: taking an HP item off takes back the HP it gave (never below 1, the rest is kept in `h.gearOwed` and paid when an HP item goes back on). Test: `tools/gametest/gearhp.cjs`. No item numbers changed.
+
+## 2027-01-02: v206, Claude, Auto AI: no more stuck fights, unit values
+- `js/bot.js` `ahead()`: a fight with a second phase counts that phase from the start. The bot used to keep the last of Infinite's crew alive because killing it brings him back at full HP.
+- `js/bot.js` `power()` / `Bot.unitWorth`: heroes and pawns are valued by their own dice, gear and rerolls. Was one number for all heroes, one for all pawns. A new action or item mod should get a value in `sideWorth` / `unitWorth`.
+- `tools/gametest/runs.cjs`: loot brain deals all gear out again after every fight, wants 5 units first and somebody who reaches the back row. `tools/gametest/fights.cjs` replays saved fights.
+- Known, not changed: a seduced stone can stand right in front of Aelita, so an all-melee party often can't reach her.

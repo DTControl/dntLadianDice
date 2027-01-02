@@ -82,7 +82,52 @@ const Sim = (() => {
 
 const Bot = (() => {
   const CFG = { width: 14, quickWidth: 3, leaves: 8, rollouts: 4, slice: 8, budget: 420, wait: 1300, capped: false, tries: 1400, deep: 0, quickTries: 160,
-    hp: 1.1, body: 13, foe: 4, foeHp: 1.1, bite: 1.3, focus: 1, cloud: .8, chief: 3.5, crew: .4 };
+    hp: 1.1, foe: 4, foeHp: 1.1, bite: 1.3, focus: 1, cloud: .8, chief: 3.5, crew: .4, phase: 34 };
+
+  // ---------- how good is a unit: the loot test (tools/gametest/runs.cjs) asks this too ----------
+  // A side is worth the damage it deals or the damage it denies (shields, heals, dodges, stuns), a unit is worth the best it can expect
+  // from a throw and two rerolls, and an item is worth what it adds to whoever gains the most from it.
+  const FIX = { Dodge: 2.2, Untargetable: 2.2, Aegis: 2.5, Recruit: 3.2, Confuse: 3, Stun: 3, Silence: 2.5, Taunt: 1.2, Retribution: 2.2, Rage: 4, Rewrite: 3, Encore: 2.8, Operate: 1.5, Suit: 3.5, Bloodpact: 2, Antidote: 1, Move: .8, Doom: 4, Guard: 2, ThickSkin: 2, Undertow: 2, Prayer: 2, Echo: 2 };
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const has = (ms, t) => ms.filter(m => m.type === t);
+  function sideWorth(sd, h, f, ms) {
+    const T = sd.tags || [], a = sd.action, v = sd.value || 0; if (a === 'Blank') return 0;
+    const any = (...l) => l.some(t => T.includes(t)); let w;
+    if (['Damage', 'Colossus', 'Poison', 'Bloodsuck'].includes(a)) {
+      const allKw = has(ms, 'allKw').map(m => m.kw), area = has(ms, 'allArea').length;
+      let n = v + f.atk + f.bonus; if (a === 'Poison') n = v * 1.3; if (a === 'Bloodsuck') n *= 1.5;
+      w = n * (any('all') ? 2.6 : any('area', 'slash', 'spear', 'row', 'column') || area ? 1.45 : 1);
+      if (any('ranged') || f.ranged) w *= 1.02;
+      if (any('targeted', 'light') || allKw.includes('targeted')) w *= 1.18;
+      if (f.heavy || any('heavy')) w *= .88;
+      const fire = any('fire') || (has(ms, 'meleeFire').length && !any('ranged'));
+      w += (fire ? 1.3 : 0) + (any('toxic') ? 1.2 : 0) + (any('curse') ? .8 : 0) + (any('water') ? .7 : 0) + (any('electric') ? .5 : 0) + (any('slice', 'bleed') ? .8 : 0) + (any('wind') ? .4 : 0) + (any('direct') ? .3 : 0);
+      if (any('lifesteal') || (has(ms, 'meleeLifesteal').length && !any('ranged'))) w += n * .5;
+      if (any('growth') || allKw.includes('growth')) w += 1;
+      if (has(ms, 'execute').length) w += .8; if (has(ms, 'overkill').length) w += .6;
+    } else if (a === 'Shield') w = (v + f.bonus) * .85 + (any('fire', 'water') ? .5 : 0);
+    else if (['Heal', 'DivineHeal', 'Remedy'].includes(a)) w = (v + f.bonus) * .7 * (a === 'Heal' ? 1 : 1.5) + (any('cleanse') ? .4 : 0);
+    else if (a === 'Empower' || a === 'Boost') w = (v + f.bonus) * .9;
+    else w = FIX[a] != null ? FIX[a] : 1.5;
+    const x = any('x4') ? 3 : any('x3') ? 2.4 : any('x2') ? 1.8 : 1;
+    return w * Math.max(x, has(ms, 'crown').length ? 1.8 : 1);
+  }
+  function unitWorth(h) {
+    const ms = allMods(h), f = modFlags(h), v = liveSides(h).map(sd => sideWorth(sd, h, f, ms));
+    let e = mean(v); for (let i = 0; i < state_rerolls(h); i++) e = mean(v.map(x => Math.max(x, e)));
+    if (has(ms, 'chaos').length) e += .8; if (f.explode) e += v[0] / 6; if (has(ms, 'wildUlt').length) e += .4; if (has(ms, 'ultEcho').length) e += v[0] * .3;
+    if (has(ms, 'firstStrike').length) e += e / 5;
+    e += .2 * f.hp + .28 * f.shield + .35 * has(ms, 'thorns').reduce((a, m) => a + (m.value || 1), 0) + .9 * has(ms, 'stoneskin').length + .1 * has(ms, 'move2').length;
+    e += has(ms, 'banner').length * .7 * livingHeroes().length + has(ms, 'shieldPlus2').length * 1.2 + has(ms, 'empowerRow').length * 1 + has(ms, 'keepShield').length * .5;
+    return e;
+  }
+  const state_rerolls = h => h.pawn && !RULES.pawnsCanReroll ? 0 : 2;
+  const known = new Map(); // a unit's worth only changes with its gear and level
+  function power(h) {
+    const k = `${h.id}|${h.hero}|${h.level}|${(h.items || []).join()}`; let v = known.get(k);
+    if (v == null) { if (known.size > 400) known.clear(); try { v = unitWorth(h); } catch (e) { v = h.pawn ? 1 : 3; } known.set(k, v); }
+    return v;
+  }
 
   // ---------- how good is a position ----------
   const dmgFace = sd => ((FOE_ACTIONS[sd.action] || {}).attack ? (sd.value || 0) * (FOE_ACTIONS[sd.action].all ? 3 : FOE_ACTIONS[sd.action].row || FOE_ACTIONS[sd.action].col || FOE_ACTIONS[sd.action].area ? 1.6 : 1) : sd.action === 'Blank' ? 0 : 1);
@@ -103,9 +148,10 @@ const Bot = (() => {
   }
   // Poison grows every turn you stand in the cloud and only fades outside it: count the next turns, not just this one.
   const gasAhead = h => { const z = pzoneAt(h.row, h.pos), t = h.tox || 0; return z ? 2 * t + 3 * z : t * (t - 1) / 2; };
+  const body = h => 4 + 3.4 * power(h); // what you lose when this one falls: its dice, its gear and its rerolls (it used to be the same number for every hero)
   function heroWorth(h, hp) {
     if (h.dead || hp <= 0) return 0;
-    let v = (h.escort ? 40 : h.pawn ? (h.category === 'Special pawn' ? 9 : 7) : CFG.body + 2 * (h.level || 1)) + CFG.hp * hp + 3 * Math.min(1, hp / 5);
+    let v = (h.escort ? 40 : body(h)) + CFG.hp * hp + 3 * Math.min(1, hp / 5);
     v -= 2.5 * (h.burn || 0) + 1.2 * (h.tox || 0) + CFG.cloud * Math.min(hp, gasAhead(h)) + 1.5 * (h.bleed || 0) + .6 * (h.dampen || 0) + .2 * (h.weaken || 0);
     v += 2 * (h.strength || 0) + .7 * Math.min(h.regen || 0, Math.max(0, h.maxHp - hp)) + .4 * (h.ultBonus || 0) + (h.reflect > 0 ? 2 : 0) + (h.double === 'armed' ? 4 : 0);
     if (!h.pawn) v += 3 * state.heroes.filter(x => x.owner === h.id && !x.dead).length; // they fall with their master
@@ -120,19 +166,28 @@ const Bot = (() => {
     let v = CFG.foe + CFG.bite * bite(m) + CFG.foeHp * left(m.hp - .8 * ticks, m.maxHp || m.hp) + .5 * (m.shield || 0) + 1.5 * (m.strength || 0) + (m.regen || 0) + (m.thorns || 0) - .4 * (m.dampen || 0);
     return Math.max(1, v) * weight(m) * (1 + .08 * Math.max(0, state.turn - 10)); // a fight that drags: press on
   }
+  // A fight with a second phase: what still has to come counts from the start. Without this the bot saw "kill the last of the crew" as
+  // "Infinite is back at full HP", and kept the dog alive at 1 HP for forty turns rather than begin the last phase.
+  function ahead() {
+    if (state.act !== 1) return 0;
+    const up = k => state.monsters.some(m => m.hp > 0 && m.kind === k);
+    if (state.fightKind === 'boss') { const i = state.monsters.find(m => m.kind === 'Infinite'); return i && i.fin202 == null && (up('Penumbra') || up('Catastrophe')) ? CFG.phase : 0; }
+    return 0;
+  }
   const over = () => state.phase === 'won' ? 1 : state.phase === 'lost' || wiped() ? -1 : state.screen !== 'battle' ? -.3 : 0;
   // After the enemy turn (or a win): count what is left.
   function worthNow() {
     const o = over(); let v = o === 1 ? 300 : o === -1 ? -300 : o ? -60 : 0;
     for (const h of state.heroes) v += heroWorth(h, h.hp);
     if (o === 1) return v;
+    v -= ahead();
     for (const m of state.monsters) { v -= foeWorth(m); if (m.hp > 0 && (m.stunned || off198(m))) v += off198(m) ? 7 : 4; }
     return v;
   }
   // During your turn: the same, with the hits you can see coming already taken off.
   function worthSoon() {
     const o = over(); if (o) return worthNow();
-    let v = 0;
+    let v = -ahead();
     for (const h of state.heroes) {
       if (h.dead) continue;
       const inc = incoming(h).hp, tick = Math.max(0, toxNext(h) + (h.burn || 0) - Math.max(0, (h.shield || 0) - incoming(h).shield));
@@ -302,6 +357,7 @@ const Bot = (() => {
 
   const faceWorth = r => r.action === 'Blank' ? 0 : ((r.value || 0) + 1) * ((r.tags || []).some(t => t === 'area' || t === 'column' || t === 'row' || t === 'all') ? 1.6 : 1);
   // 1. Keep or reroll. Each hero on its own: this side against the average of a new throw, and of the best of two if two are left.
+  const stat = { think: 0, ids: 0, look: 0, ms: 0 };
   function* planKeeps(root) {
     const keep = {}; let ids, now;
     yield Sim.run(() => { Sim.load(root); state.phase = 'assign'; state.heroes.forEach(h => { h.locked = false; }); root = Sim.take(); ids = livingHeroes().filter(h => h.roll && !h.stunned && !h.charmed && !h.used && (!h.pawn || RULES.pawnsCanReroll)).map(h => h.id); });
@@ -310,7 +366,7 @@ const Bot = (() => {
     const look = {}; Sim.run(() => { Sim.load(root); for (const id of ids) { const h = hero(id), all = liveSides(h).map(faceWorth); look[id] = faceWorth(h.roll) - all.reduce((x, y) => x + y, 0) / all.length; } });
     ids.sort((a, b) => look[a] - look[b]);
     for (const id of ids) {
-      if (tired()) { keep[id] = look[id] >= 0; continue; }
+      stat.ids++; if (tired()) { stat.look++; keep[id] = look[id] >= 0; continue; }
       const vals = []; let n, side; const memo = {};
       Sim.run(() => { Sim.load(root); const h = hero(id); n = liveSides(h).length; side = h.roll.side; });
       for (let i = 1; i <= n; i++) {
@@ -358,7 +414,7 @@ const Bot = (() => {
     if (state.phase === 'rolling') {
       const key = dice();
       if (keepKey !== key) {
-        const keep = await drive(planKeeps(rootNow())); if (!keep || dice() !== key) return false;
+        const t0 = performance.now(), keep = await drive(planKeeps(rootNow())); stat.think++; stat.ms += performance.now() - t0; if (!keep || dice() !== key) return false;
         keepKey = key;
         for (const h of livingHeroes()) if (h.id in keep && keep[h.id] !== !!h.locked) toggleLock(h.id);
         if (state.rerolls > 0 && Object.values(keep).some(k => !k)) { plan = null; if (live) return true; } // show the locks for a moment, then throw
@@ -395,5 +451,5 @@ const Bot = (() => {
     }, state.phase === 'assign' ? 420 : 350);
   }
   function toggle() { state.auto = !state.auto; plan = null; keepKey = ''; Sfx.select(); render(); tick(); }
-  return { step, tick, toggle, CFG, worthNow, worthSoon };
+  return { step, tick, toggle, CFG, worthNow, worthSoon, unitWorth, stat };
 })();

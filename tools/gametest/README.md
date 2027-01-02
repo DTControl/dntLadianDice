@@ -16,5 +16,6 @@ Run a static server from the repo root first: `python3 -m http.server 4322 --bin
 - `node opening.cjs [port]` v197: boss numbers unchanged, spies' gas, enemy turn and crew variety, and three animated fights through turn 1.
 - `node runs.cjs [port] [runs] [seed] [out.jsonl]` v204: whole Act 1 runs by the Auto AI with a loot brain, then `node runs_report.cjs out.jsonl` for the numbers.
 - `node gearhp.cjs` v205: HP items never heal when taken off, put back on or passed around.
+- `SNAP=s.jsonl node runs.cjs ...` also saves every fight as it starts; `K=boss,typhon node fights.cjs s.jsonl 2` plays those same fights again with the bot you have now (v206). Far less noise than whole runs when you change js/bot.js.
 - `node bot.cjs [port] [fights] [kinds]` v203: the Auto AI leaves the real fight untouched while it thinks, wins the Act 1 fights and never gets stuck.
 - `node puzzles.cjs [port]` v198: the rules of the three puzzle fights (first battle's big swing, the Thief's run, Luke's big shot), and that nothing else is capped.
