@@ -109,7 +109,7 @@ function ru170Flow() {
   return glossHtml(`<ol class="ru-steps">
     <li><b>The enemies roll first.</b> Their dice land in the middle and each one shows what it will do: arrows for single hits, yellow boxes for Area attacks, numbers for damage.</li>
     <li><b>You roll every die at once.</b> Tap dice to keep them, then reroll the rest (2 rerolls a turn).</li>
-    <li><b>Use your dice</b> in any order: tap a die, then its target. Each unit can also move one square once a turn (chapter 4).</li>
+    <li><b>Use your dice</b> in any order: tap a die, then its target. Or move that unit one square instead: <b>moving costs its roll</b> (chapter 4).</li>
     <li><b>Done:</b> the enemies act. Then end-of-turn effects tick (Burn, Poison, Doom).</li>
   </ol>
   <p>You win when every enemy is down. Enemies (not bosses) surrender when your team's HP is more than 10 times theirs.</p>`);
@@ -144,7 +144,7 @@ function ru170Board() {
   const P = ['front', 'mid', 'back'];
   return `<p>Your party stands on 3 rows (front, mid, back) and 3 <b>columns</b>. The enemy stands on its own board the same way. What matters is <b>who stands in front of whom</b> in each column: the first unit in a column covers everyone behind it.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma', cls: 'is-front', mark: '1st' }, 'mid:1': { who: 'gideon' }, 'back:1': { who: 'laedina' } }, 'Akuma is first in the middle column. Gideon and Laedina stand behind him. The left and right columns are empty all the way back.')}
-      <p id="rules-X"><b>Moving.</b> Anyone can move unless they're <b class="kw-t-X">Rooted</b>. In a fight a unit moves <b>one square</b> (up, down, left or right, swapping with whoever is there), once a turn. Drag it before the roll, or skip its die after. Before a fight, place your team freely on the Team screen.</p>`;
+      <p id="rules-X"><b>Moving.</b> Anyone can move unless they're <b class="kw-t-X">Rooted</b>. In a fight a unit moves <b>one square</b> (up, down, left or right, swapping with whoever is there), once a turn. <b>Moving costs its roll</b>: after the dice land, a unit uses its die or moves, never both. Before a fight, place your team freely on the Team screen.</p>`;
 }
 const _rulesHtml170 = rulesHtml;
 rulesHtml = function () { // eslint-disable-line no-global-assign

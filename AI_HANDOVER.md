@@ -177,3 +177,24 @@ Please judge each one with this question: can a new player tell what the enemy i
 6. **Text boxes:** `.v180-call` (bottom box), `.foe-say` (bubble), `.v180-hud` (pill), `.stc-toast` (first time a status shows). Four different looks for text in one fight. Propose one style, and say which of them can go.
 
 Keep: the game state (FX only read it), the class names or their hooks, the frame rate (transform and opacity only), and the user's rule to copy existing looks before inventing new ones.
+
+## 2026-12-31: v203, Claude, new Auto play AI (user request)
+- Files: `js/bot.js` (rewritten), `tools/gametest/bot.cjs` (new). No visual changes.
+- `Sim` copies the fight and runs the game's own functions on the copy with drawing, sound, saves and timers muted. `Bot` tries plays there (beam search), lets the enemies answer a few times, then taps the best line in the real fight. Rerolls: every other side of a die is tried and compared with the average of a new throw.
+- It thinks in 8 ms slices between frames, about a second per decision at most, less work on a slow phone.
+- **If you add a global function that draws, plays sound, saves or starts a timer during a fight action, and it is not behind `INSTANT`, add its name to `Sim.MUTE`.** Otherwise it fires hundreds of times while Auto thinks. `INSTANT` is true and `Sim.open()` is true while a copy is running.
+- `node tools/gametest/bot.cjs` checks that thinking leaves the real fight untouched and that Auto still wins.
+
+## 2027-01-01: v204, Claude, Rules text, poison in the Auto AI, whole-run test
+- Rules (`js/game.js` rulesHtml, `js/v170.js`): moving costs the roll (user's decision). The fight itself did not change.
+- `js/bot.js`: Auto now counts the poison of the next turns, so it steps out of clouds sooner.
+- `tools/gametest/runs.cjs` plays whole Act 1 runs with a loot brain (rewards, recruits, shop, gear), `runs_report.cjs` prints turns, damage, and where and why runs stopped. Test tools only: in the game you still pick your own loot.
+
+## 2027-01-01: v205, Claude, HP items no longer heal when swapped
+- `gearHp` in `js/game.js`: taking an HP item off takes back the HP it gave (never below 1, the rest is kept in `h.gearOwed` and paid when an HP item goes back on). Test: `tools/gametest/gearhp.cjs`. No item numbers changed.
+
+## 2027-01-02: v206, Claude, Auto AI: no more stuck fights, unit values
+- `js/bot.js` `ahead()`: a fight with a second phase counts that phase from the start. The bot used to keep the last of Infinite's crew alive because killing it brings him back at full HP.
+- `js/bot.js` `power()` / `Bot.unitWorth`: heroes and pawns are valued by their own dice, gear and rerolls. Was one number for all heroes, one for all pawns. A new action or item mod should get a value in `sideWorth` / `unitWorth`.
+- `tools/gametest/runs.cjs`: loot brain deals all gear out again after every fight, wants 5 units first and somebody who reaches the back row. `tools/gametest/fights.cjs` replays saved fights.
+- Known, not changed: a seduced stone can stand right in front of Aelita, so an all-melee party often can't reach her.

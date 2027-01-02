@@ -420,7 +420,15 @@ function gearHp(h) {
   const want = modFlags({ items: h.items || [] }).hp, had = h.gearHp || 0;
   if (want === had) return;
   h.maxHp += want - had; h.gearHp = want;
-  h.hp = want > had ? h.hp + (want - had) : Math.min(h.hp, h.maxHp);
+  // v205: an item takes back the HP it gave, so swapping gear never heals. It can't kill: what it couldn't take is owed when one goes back on.
+  if (want > had) {
+    const owed = h.hp >= h.maxHp - (want - had) ? 0 : Math.min(h.gearOwed || 0, want - had); // healed to full since: nothing owed
+    h.gearOwed = h.hp >= h.maxHp - (want - had) ? 0 : (h.gearOwed || 0) - owed;
+    h.hp += want - had - owed;
+  } else {
+    const take = Math.max(0, Math.min(had - want, h.hp - 1));
+    h.gearOwed = (h.gearOwed || 0) + (had - want) - take; h.hp = Math.min(h.hp - take, h.maxHp);
+  }
 }
 function addGold(n, why) { state.gold = (state.gold || 0) + n; if (why) log(`+${n} gold (${why}).`); }
 function fightGold() { // v134: the Snoopo Brothers add 30 on top if their horse made it
@@ -1251,7 +1259,7 @@ function rulesHtml() {
       <p>Once poisoned, it <b>stays on you</b> (☠N): you lose that much at the end of every turn, then it <b>drops by 1</b> (only while you're out of a cloud; standing in one keeps stacking it). A <b>single-target</b> poison hit (Ranged, Melee or Targeted, like a Toxic Dart or Vestia's Venom Bolt) skips the cloud and poisons the one it hits at once. The green hearts show what poison will take this turn.</p>
       ${miniBoard(P, { 'front:1': { who: 'akuma' }, 'front:2': { who: 'gideon', cls: 'is-tox', mark: '☠3' } }, 'A Poison 3 cloud on Gideon\'s square: each turn he ends there adds 3 to his poison.')}`)}
     ${sec('status', 'Statuses', kwChips(['F', 'W', 'C', 'V', 'D', 'T', 'S']), ruStatusHtml())}
-    ${sec('X', 'Moving <small class="ru-na">(not applicable in arena)</small>', kwChips(['X']), `<p>Anyone can move, unless they're <b>Rooted</b>. In a fight a unit moves <b>one square</b>: up, down, left or right (swapping with whoever is there), once a turn. Do it before the roll by dragging, or after the roll by skipping its die. Before a fight, place your team freely on the Team screen. Just remember: whoever has nobody in front can get hit by Melee.</p>`)}
+    ${sec('X', 'Moving <small class="ru-na">(not applicable in arena)</small>', kwChips(['X']), `<p>Anyone can move, unless they're <b>Rooted</b>. In a fight a unit moves <b>one square</b>: up, down, left or right (swapping with whoever is there), once a turn. <b>Moving costs its roll</b>: after the dice land, a unit uses its die or moves, never both. Before a fight, place your team freely on the Team screen. Just remember: whoever has nobody in front can get hit by Melee.</p>`)}
     ${sec('dice', 'Dice standard', '', ruDiceHtml())}
     ${sec('support', 'Support dice', '', ruSupportHtml())}
     ${sec('overlays', 'Overlays on the tokens', '', ruOverlayHtml())}
